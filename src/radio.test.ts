@@ -476,3 +476,88 @@ it("records returned IQ even across policy revisions, excludes stale capture IDs
   expect(states.at(-1)?.phase).toBe("complete");
   expect(states.at(-1)?.reason).toBe("Receiver stopped");
 });
+
+it("isolates search measurements by tuning revision and dwell ID and aborts without accepting old results", async () => {
+  const session = new RadioSession();
+  await session.connect(defaults);
+  const worker = workers[0],
+    controller = new AbortController(),
+    settled = vi.fn();
+  const measuring = session.measureFrequency(
+    { ...defaults, decoder: "none", center: 434e6, channel: 434e6, gain: 22.9 },
+    2400000,
+    0.5,
+    controller.signal,
+    settled,
+    1.2,
+  );
+  await pair();
+  const command = worker.messages.find(
+    (m) => m.type === "search-measure" && m.command,
+  );
+  expect(command?.type).toBe("search-measure");
+  if (command?.type !== "search-measure" || !command.command)
+    throw Error("Missing measurement");
+  const { id, revision } = command.command;
+  expect(command.command.reactionSeconds).toBe(1.2);
+  expect(device.setGain).toHaveBeenLastCalledWith(22.9);
+  const frame = {
+    type: "processed" as const,
+    events: [],
+    rms: -40,
+    clipping: 0,
+    elapsed: 1,
+    samples: 65536,
+    revision,
+  };
+  worker.onmessage?.({
+    data: { ...frame, revision: revision - 1, search: { id, settled: true } },
+  });
+  worker.onmessage?.({
+    data: { ...frame, search: { id: id - 1, settled: true } },
+  });
+  expect(settled).not.toHaveBeenCalled();
+  worker.onmessage?.({ data: { ...frame, search: { id, settled: true } } });
+  expect(settled).toHaveBeenCalledOnce();
+  const rejected = expect(measuring).rejects.toThrow(/canceled/);
+  controller.abort();
+  await rejected;
+  expect(worker.messages.at(-1)).toEqual({
+    type: "search-measure",
+    command: null,
+  });
+  // The next operation can restore the entire original receiver configuration.
+  const restoring = session.update(defaults);
+  await pair();
+  await restoring;
+  expect(device.setCenterFrequency).toHaveBeenLastCalledWith(defaults.center);
+  expect(device.setGain).toHaveBeenLastCalledWith(defaults.gain);
+  await stop(session);
+});
+
+it("waits for an in-flight retune on search cancel, then restores original auto gain without enabling a dwell", async () => {
+  const session = new RadioSession(),
+    original = { ...defaults, gain: null };
+  await session.connect(original);
+  const controller = new AbortController();
+  const measuring = session.measureFrequency(
+    { ...original, decoder: "none", gain: 22.9, center: 434e6, channel: 434e6 },
+    2400000,
+    0.5,
+    controller.signal,
+  );
+  const rejected = expect(measuring).rejects.toThrow();
+  controller.abort();
+  // A canceled user action must not leave a delayed hardware write after restore.
+  await pair();
+  await rejected;
+  expect(
+    workers[0].messages.some((m) => m.type === "search-measure" && m.command),
+  ).toBe(false);
+  const restoring = session.update(original);
+  await pair();
+  await restoring;
+  expect(device.setCenterFrequency).toHaveBeenLastCalledWith(original.center);
+  expect(device.setGain).toHaveBeenLastCalledWith(null);
+  await stop(session);
+});

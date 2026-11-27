@@ -7,6 +7,7 @@ import type { ArmerPolicy } from "../armer/model";
 import type { NfmMonitorConfig } from "../presets/model";
 import { spectrum } from "./spectrum";
 import { DecoderHost } from "./decoder-host";
+import { SearchSampler } from "../find-frequency/sampler";
 
 const host = new DecoderHost();
 let settings: Settings;
@@ -22,6 +23,7 @@ let loading = Promise.resolve();
 let configuring = Promise.resolve();
 let configuration = 0;
 let closed = false;
+let search: SearchSampler | undefined;
 function send(message: WorkerOut, transfer: Transferable[] = []) {
   postMessage(message, transfer);
 }
@@ -33,6 +35,7 @@ function configure(
 ) {
   validateSettings(s);
   settings = s;
+  search = undefined;
   revision = nextRevision;
   samplesProcessed = 0;
   lastSpectrum = -Infinity;
@@ -73,6 +76,7 @@ async function process(data?: ArrayBuffer) {
       if (input.referenceTime) event.batch.referenceTime = input.referenceTime;
     }
   const count = iq.byteLength / iqStride(input.format);
+  const measurement = search?.push(iq);
   samplesProcessed += count;
   let fft: Float32Array | undefined;
   if (spectrumEnabled && count > 0 && start - lastSpectrum >= 30) {
@@ -96,6 +100,7 @@ async function process(data?: ArrayBuffer) {
       type: "processed",
       recording,
       spectrum: fft,
+      search: measurement,
       events: result.events,
       rms: count ? 10 * Math.log10(power / count + 1e-12) : -120,
       clipping: count ? (clipped / (count * 2)) * 100 : 0,
@@ -107,6 +112,13 @@ async function process(data?: ArrayBuffer) {
     [
       ...(recording ? [recording.data] : []),
       ...(fft ? [fft.buffer] : []),
+      ...(measurement?.result
+        ? [
+            measurement.result.mean.buffer,
+            measurement.result.peak.buffer,
+            measurement.result.hits.buffer,
+          ]
+        : []),
       ...decoderTransfers(result.events),
     ],
   );
@@ -123,6 +135,18 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
   loading = loading
     .then(async () => {
       switch (data.type) {
+        case "search-measure":
+          search =
+            data.command &&
+            data.command.revision === revision &&
+            input.format === "cu8"
+              ? new SearchSampler(
+                  data.command,
+                  settings.center,
+                  input.sampleRate,
+                )
+              : undefined;
+          break;
         case "init":
           spectrumEnabled = data.spectrum ?? true;
           input = data.input ?? liveInput;

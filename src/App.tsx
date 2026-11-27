@@ -37,6 +37,9 @@ import {
 } from "lucide-react";
 import { BrowserAudio } from "./audio";
 import { Spectrum } from "./components/Spectrum";
+import { FindFrequency } from "./components/FindFrequency";
+import type { Candidate } from "./find-frequency/model";
+import type { SearchPort } from "./find-frequency/workflow";
 import { MultiplexSpectrumView } from "./components/MultiplexSpectrum";
 import { RdsPanel } from "./components/RdsPanel";
 import type { RdsStatus } from "./rds/model";
@@ -204,7 +207,11 @@ export default function App() {
   const [source, setSource] = useState<"idle" | "live" | "test" | "replay">(
     "idle",
   );
-  const [busy, setBusy] = useState(false);
+  const [receiverBusy, setBusy] = useState(false);
+  const [findLocked, setFindLocked] = useState(false);
+  const [findCandidates, setFindCandidates] = useState<Candidate[]>([]);
+  const findLock = useRef(false);
+  const busy = receiverBusy || findLocked;
   const [audioBusy, setAudioBusy] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(50);
@@ -249,6 +256,62 @@ export default function App() {
   radio.current.onReceiver = setReceiverInfo;
   if (!audio.current) audio.current = new BrowserAudio();
   const active = source !== "idle";
+  function acquireFrequencySearch(gain: number): SearchPort {
+    if (
+      sourceRef.current !== "live" ||
+      receiverBusy ||
+      findLock.current ||
+      recordLocked ||
+      recordIntent.current
+    )
+      throw Error(
+        "Finish the current receiver operation or IQ recording before searching.",
+      );
+    const previous = structuredClone(settingsRef.current);
+    const monitor = appliedMonitor;
+    const draft = { ...rfDraft };
+    findLock.current = true;
+    setFindLocked(true);
+    setFrozen(false);
+    setSpectrumVisible(true);
+    setError("");
+    audio.current!.pause();
+    audio.current!.clear();
+    setPlaying(false);
+    setAppliedMonitor(null);
+    return {
+      measure: async (s, rate, seconds, signal, settled, reaction) =>
+        radio.current!.measureFrequency(
+          { ...s, gain },
+          rate,
+          seconds,
+          signal,
+          () => {
+            setSettings({ ...s, gain });
+            setRfDraft({ gain, auto: false, ppm: String(s.ppm) });
+            fft.current = null;
+            settled();
+          },
+          reaction,
+        ),
+      restore: async () => {
+        try {
+          if (sourceRef.current !== "live")
+            throw Error("Receiver disconnected.");
+          await radio.current!.update(previous, monitor);
+          setAppliedMonitor(monitor);
+        } finally {
+          // Preserve the saved configuration even when the USB device vanished.
+          settingsRef.current = previous;
+          setSettings(previous);
+          setRfDraft(draft);
+          fft.current = null;
+          findLock.current = false;
+          setFindLocked(false);
+        }
+      },
+    };
+  }
   function chooseSource(next: SourceOptions) {
     if (active || busy) return;
     if (
@@ -471,6 +534,7 @@ export default function App() {
     }
   }, [spectrumVisible]);
   useEffect(() => {
+    if (findLock.current) return;
     try {
       localStorage.setItem("spectrum-settings", JSON.stringify(settings));
     } catch {
@@ -570,7 +634,7 @@ export default function App() {
     next: Settings,
     monitor: NfmMonitorConfig | null = null,
   ): Promise<boolean> {
-    if (busy) return false;
+    if (receiverBusy || findLock.current) return false;
     try {
       if (source === "replay")
         throw Error(
@@ -885,7 +949,7 @@ export default function App() {
     setBusy(false);
   }
   async function startRecording(mode: "disk" | "download", seconds: number) {
-    if (recordPreparing || busy || !active) return;
+    if (recordPreparing || busy || findLock.current || !active) return;
     recordIntent.current = true;
     setError("");
     setRecordPreparing(true);
@@ -1004,15 +1068,17 @@ export default function App() {
           </div>
           <div className={`connection-pill ${active ? "connected" : ""}`}>
             <span />
-            {busy
-              ? "Applying…"
-              : source === "live"
-                ? `${receiver.name} connected`
-                : source === "replay"
-                  ? "Replaying local I/Q"
-                  : source === "test"
-                    ? "Generated test signal"
-                    : "Receiver disconnected"}
+            {findLocked
+              ? "Finding frequency…"
+              : busy
+                ? "Applying…"
+                : source === "live"
+                  ? `${receiver.name} connected`
+                  : source === "replay"
+                    ? "Replaying local I/Q"
+                    : source === "test"
+                      ? "Generated test signal"
+                      : "Receiver disconnected"}
           </div>
         </div>
 
@@ -1172,6 +1238,7 @@ export default function App() {
                 <>
                   <Spectrum
                     data={fft}
+                    candidates={findCandidates}
                     sampleRate={inputRate}
                     settings={displaySettings}
                     source={source}
@@ -1214,7 +1281,8 @@ export default function App() {
                             : "Waiting for receiver"}
                     </span>
                     <span>
-                      8,192 FFT <b>·</b> 293 Hz / bin
+                      {FFT_SIZE.toLocaleString()} FFT <b>·</b>{" "}
+                      {Math.round(inputRate / FFT_SIZE)} Hz / bin
                     </span>
                   </div>
                   <div className="display-options">
@@ -1246,6 +1314,45 @@ export default function App() {
                 </>
               )}
             </div>
+            <FindFrequency
+              settings={settings}
+              receiver={receiver}
+              live={source === "live"}
+              disabled={
+                receiverBusy || recordLocked || (active && source !== "live")
+              }
+              onAcquire={acquireFrequencySearch}
+              onCandidates={setFindCandidates}
+              onTune={async (c) => {
+                // Return to spectrum-only exploration; decoding remains a separate choice.
+                const limit = (
+                  receiver.frequencyRanges ?? [[receiver.minHz, receiver.maxHz]]
+                ).find(([lo, hi]) => c.frequency >= lo && c.frequency <= hi)!;
+                const center = Math.round(
+                  Math.max(
+                    limit[0],
+                    Math.min(
+                      limit[1],
+                      c.frequency -
+                        Math.min(settings.sampleRate, receiver.nativeRate) *
+                          0.2,
+                    ),
+                  ),
+                );
+                if (
+                  !(await apply({
+                    ...settingsRef.current,
+                    decoder: "none",
+                    center,
+                    channel: Math.round(c.frequency),
+                    span: settings.sampleRate,
+                  }))
+                )
+                  throw Error(
+                    "Could not tune the candidate. Check the receiver connection and try again.",
+                  );
+              }}
+            />
             {settings.decoder === "adsb" && (
               <Suspense
                 fallback={<p className="caption">Loading aircraft tracker…</p>}

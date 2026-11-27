@@ -1,4 +1,5 @@
 import type { MeteorBiasCommand } from "./meteor/bias";
+import type { SearchCommand, SearchUpdate } from "./find-frequency/model";
 import type { AdsbBatch } from "./adsb/model";
 import type { SameBatch, SameOptions } from "./same/model";
 import type { DecoderInput, MeteorStatus, ChannelImage } from "./meteor/model";
@@ -98,6 +99,7 @@ export type DecoderEvent =
       state: "searching" | "minute" | "confirmed";
     };
 export type WorkerIn =
+  | { type: "search-measure"; command: SearchCommand | null }
   | { type: "same-options"; options: SameOptions }
   | { type: "spectrum-visibility"; enabled: boolean }
   | { type: "meteor-bias"; command: MeteorBiasCommand }
@@ -136,6 +138,7 @@ export type WorkerOut =
        * worker -> main -> recorder. Never detach or mutate it after enqueue. */
       recording?: { id: number; data: ArrayBuffer };
       spectrum?: Float32Array;
+      search?: SearchUpdate;
       events: DecoderEvent[];
       rms: number;
       clipping: number;

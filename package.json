@@ -50,7 +50,8 @@
     "test:browser:meteor-doppler": "node scripts/browser-meteor-doppler-check.mjs",
     "test:browser:sources": "node scripts/browser-sources-check.mjs",
     "test:bridge": "python3 -m unittest discover -s bridge -v",
-    "test:browser:high-rate": "node scripts/browser-high-rate-check.mjs"
+    "test:browser:high-rate": "node scripts/browser-high-rate-check.mjs",
+    "test:browser:find-frequency": "node scripts/browser-find-frequency-check.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "5.3.0",

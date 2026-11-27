@@ -16,6 +16,7 @@ import { SAMPLE_RATE, validateSettings, type Settings } from "./model";
 import type { Frame, WorkerIn, WorkerOut } from "./types";
 import type { ArmerPolicy } from "./armer/model";
 import type { NfmMonitorConfig } from "./presets/model";
+import type { SearchDwell } from "./find-frequency/model";
 
 import { IqRecorder } from "./recording/recorder";
 import {
@@ -53,6 +54,73 @@ export interface ReplayState {
   sampleRate: number;
 }
 export class RadioSession {
+  private searchId = 0;
+  private searchMeasurement?: {
+    id: number;
+    settled: boolean;
+    onSettled: () => void;
+    resolve: (d: SearchDwell) => void;
+    reject: (e: Error) => void;
+  };
+  /** Exclusive live-search dwell: normal retune/drain/revision rules apply.
+   * Completion is driven by observed samples, never elapsed UI time. */
+  async measureFrequency(
+    settings: Settings,
+    usableRate: number,
+    seconds: number,
+    signal: AbortSignal,
+    onSettled: () => void = () => {},
+    reactionSeconds = 0,
+  ): Promise<SearchDwell> {
+    if (this.source !== "live" || !this.running)
+      throw Error("Connect a receiver before finding a frequency.");
+    if (this.searchMeasurement)
+      throw Error("A search measurement is already running.");
+    signal.throwIfAborted();
+    await this.update({ ...settings, decoder: "none" });
+    signal.throwIfAborted();
+    const id = ++this.searchId;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const abort = () =>
+      this.searchMeasurement?.id === id &&
+      this.searchMeasurement.reject(Error("Search canceled."));
+    try {
+      return await new Promise<SearchDwell>((resolve, reject) => {
+        this.searchMeasurement = {
+          id,
+          settled: false,
+          onSettled,
+          resolve,
+          reject,
+        };
+        signal.addEventListener("abort", abort, { once: true });
+        timer = setTimeout(
+          () =>
+            reject(
+              Error(
+                "Not enough receiver samples arrived to complete this measurement. Reconnect and try again.",
+              ),
+            ),
+          (seconds + reactionSeconds + 12) * 1000,
+        );
+        this.post({
+          type: "search-measure",
+          command: {
+            id,
+            revision: this.revision,
+            usableRate,
+            seconds,
+            reactionSeconds,
+          },
+        });
+      });
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      this.searchMeasurement = undefined;
+      this.post({ type: "search-measure", command: null });
+    }
+  }
   onReplay: (state: ReplayState) => void = () => {};
   private replayState?: ReplayState;
   onFrame: (frame: Frame, backlog: number) => void = () => {};
@@ -239,6 +307,18 @@ export class RadioSession {
           return;
         }
         this.busy = false;
+        if (
+          data.search &&
+          data.revision === this.revision &&
+          data.search.id === this.searchMeasurement?.id
+        ) {
+          const measurement = this.searchMeasurement!;
+          if (data.search?.settled && !measurement.settled) {
+            measurement.settled = true;
+            measurement.onSettled();
+          }
+          if (data.search?.result) measurement.resolve(data.search.result);
+        }
         for (const event of data.events)
           if (
             event.type === "telemetry" &&
@@ -631,6 +711,7 @@ export class RadioSession {
   }
   stop(reason = "Receiver stopped"): Promise<void> {
     if (this.stopping) return this.stopping;
+    this.searchMeasurement?.reject(Error(reason));
     const recording = this.stopRecording(reason);
     this.running = false;
     clearTimeout(this.timer);

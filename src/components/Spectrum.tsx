@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { Camera, Pause, Play, RotateCcw } from "lucide-react";
 import { spectrumPath } from "./spectrum-path";
+import type { Candidate } from "../find-frequency/model";
 import {
   binRange,
   clampChannel,
@@ -37,6 +38,7 @@ export function Spectrum({
   onChannel,
   onFreeze,
   onReset,
+  candidates = [],
 }: {
   data: RefObject<Float32Array | null>;
   sampleRate?: number;
@@ -48,6 +50,7 @@ export function Spectrum({
   onChannel: (hz: number) => void;
   onFreeze: () => void;
   onReset: () => void;
+  candidates?: Candidate[];
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const hover = useRef<number | null>(null);
@@ -58,8 +61,17 @@ export function Spectrum({
     peakHold,
     source,
     sampleRate,
+    candidates,
   });
-  current.current = { settings, floor, frozen, peakHold, source, sampleRate };
+  current.current = {
+    settings,
+    floor,
+    frozen,
+    peakHold,
+    source,
+    sampleRate,
+    candidates,
+  };
   const reset = useRef(0);
   useEffect(() => {
     reset.current++;
@@ -84,6 +96,7 @@ export function Spectrum({
         peakHold,
         source,
         sampleRate,
+        candidates,
       } = current.current;
       const rect = c.getBoundingClientRect(),
         dpr = Math.min(devicePixelRatio || 1, 2);
@@ -262,6 +275,32 @@ export function Spectrum({
         if (peakHold && peaks) trace(peaks, "#8e9a6570", false);
         trace(average, "#8ae3bf", true);
       }
+      candidates.forEach((candidate, i) => {
+        const x = xFor(candidate.frequency);
+        if (x < left || x > right) return;
+        ctx.fillStyle = candidate.confirmed ? "#91e5c022" : "#c1afff16";
+        ctx.fillRect(
+          xFor(candidate.low),
+          top,
+          Math.max(2 * dpr, xFor(candidate.high) - xFor(candidate.low)),
+          chartBottom - top,
+        );
+        ctx.strokeStyle = candidate.confirmed ? "#91e5c0" : "#c1afff";
+        ctx.setLineDash([2 * dpr, 4 * dpr]);
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, chartBottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.font = `${10 * dpr}px 'IBM Plex Mono',monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText(
+          `FIND ${i + 1}`,
+          Math.max(left + 22 * dpr, Math.min(right - 22 * dpr, x)),
+          top + (14 + (i % 2) * 14) * dpr,
+        );
+      });
       if (hover.current !== null) {
         const x = left + hover.current * w;
         ctx.strokeStyle = "#d1dce45c";

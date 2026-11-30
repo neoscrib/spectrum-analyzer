@@ -8,7 +8,7 @@ in this repository runs the same image locally.
 
 Kubernetes configuration belongs to private
 [neoscrib/homelab-gitops](https://github.com/neoscrib/homelab-gitops), locally
-`~/code/k8s-migration`:
+`~/code/homelab-gitops`:
 
 - `apps/spectrum-analyzer/`: combined Deployment and Service, HTTPRoute,
   dedicated certificate, image pin, and the combined-server rollout phase.

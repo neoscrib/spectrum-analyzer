@@ -71,7 +71,11 @@ filtering, file/replay instructions, validation commands and limitations.
 
 The production Kubernetes deployment at **https://spectrumsdr.com** uses the
 existing Traefik Gateway and cert-manager Spaceship DNS challenge. See
-[deployment manifests and instructions](deploy/kubernetes/README.md).
+[GitOps ownership and deployment status](docs/GITOPS.md). Kubernetes manifests
+and shared Gateway configuration belong in the private
+`neoscrib/homelab-gitops` repository; this source repo keeps Docker Compose for
+local use. The Flux ownership handoff is approved; its verification is recorded
+in the GitOps deployment runbook.
 
 ```sh
 # Set RR_APP_KEY in .env.local (see .env.example), then:

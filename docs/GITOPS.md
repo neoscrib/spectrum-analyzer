@@ -28,10 +28,37 @@ All workload changes and rollbacks go through Git and Flux.
 
 `.github/workflows/publish.yml` builds one combined image,
 `ghcr.io/neoscrib/spectrum-analyzer`, with source commit-SHA and `latest` tags.
-It publishes only; it does not write Kubernetes or GitOps resources. The separate
-nginx and API image builds are removed. Production selects the published source
-SHA and verified GHCR digest in the GitOps repository; publishing `latest` alone
-does not update the cluster.
+After a successful publish on the default branch (`master`), its dispatch job
+requests one image update from private `neoscrib/homelab-gitops/main`. It passes
+app ID `spectrum-analyzer` and the exact full-SHA tag exported by the build job;
+that same output supplies the GHCR build tag. A failed publish skips dispatch,
+and manual runs on other branches cannot publish or deploy.
+
+The GitOps worker uses its own `GITHUB_TOKEN` to update the mapped Kustomize
+image entry, validates that only the intended workload image changes, and
+commits that one manifest. Flux deploys Git normally. The caller contains no
+overlay paths, Kubernetes credentials, or per-app promotion script. The separate
+nginx/API builds remain removed. Publishing `latest` alone is not deployment.
+
+## Dispatch credential and verification
+
+Actions Secret `HOMELAB_GITOPS_DISPATCH_TOKEN` holds a fine-grained PAT restricted
+to `neoscrib/homelab-gitops` with **Actions: write**. The existing approved local
+credential was provisioned through stdin; its value is never an input, output,
+artifact or log. The source workflow's normal `GITHUB_TOKEN` publishes its own
+package and cannot write the separate private repository. No reusable-workflow
+sharing or Contents-write PAT is needed for this public-source dispatch.
+
+Keep Actions enabled in both repos. After a release, check the source
+**Publish image** run and its dispatch job, then the private repo's
+**Dispatch deployed image update** run, its one-file commit and Flux Ready at
+that Git revision. A successful HTTP dispatch only acknowledges queueing;
+it does not prove the worker or deployment succeeded.
+
+Automated releases use unique published SHA tags. Changing the tag clears the
+previous digest so it cannot override the new image; repeating a selected tag
+is a no-op and retains any existing digest. Do not overwrite old SHA tags.
+Optional manually verified digests remain supported by the GitOps release helper.
 
 The initial migration used these historical phases:
 
@@ -51,12 +78,11 @@ app-only pruning. They are no longer active rollback resources. The GitOps
 pruning runbook records the deletion and recovery procedure; no Secret is
 deleted, including the optional Secret named `spectrum-analyzer-api`.
 
-Later releases preserve `phase:pruned` and update one combined image pin.
-Use `scripts/spectrum_analyzer_release.py --phase pruned` with the new published
-SHA and verified digest. The GitOps single-image updater
-has a `spectrum-analyzer` mapping; this source does not automatically dispatch it.
-Use the GitOps release helper to include a verified digest, then commit/push and
-verify natural Flux reconciliation (or request reconciliation through Flux).
+Later releases automatically preserve `phase:pruned` and update one combined
+image pin. For a reviewed manual promotion with a verified digest, use
+`scripts/spectrum_analyzer_release.py --phase pruned`, then commit/push through
+GitOps. Release rollback restores the prior combined image tag/digest in Git;
+it does not require bringing back the split-image application.
 
 ## Routing, credentials and recovery
 

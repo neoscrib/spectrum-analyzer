@@ -10,13 +10,14 @@ Kubernetes configuration belongs to private
 [neoscrib/homelab-gitops](https://github.com/neoscrib/homelab-gitops), locally
 `~/code/k8s-migration`:
 
-- `apps/spectrum-analyzer/`: Deployments, Services, HTTPRoute, dedicated
-  certificate, image pins, and the combined-server rollout phase.
+- `apps/spectrum-analyzer/`: combined Deployment and Service, HTTPRoute,
+  dedicated certificate, image pin, and the combined-server rollout phase.
 - `scripts/spectrum_analyzer_release.py`: local manifest preparation for each
   reviewed phase; it never writes to Kubernetes.
 - `docs/spectrum-analyzer-combined-server.md`: rollout, verification and rollback.
 - `infrastructure/config/gateways/`: shared Gateway and existing HTTPS listener.
-- `clusters/homelab/spectrum-analyzer.yaml`: Flux child; pruning/force remain off.
+- `clusters/homelab/spectrum-analyzer.yaml`: app pruning enabled; force off;
+  Orphan deletion policy. The Certificate is protected from pruning.
 
 The six-resource Flux adoption was approved on 2026-11-30. The operator also
 explicitly approved completing the combined-server release in the live
@@ -32,7 +33,7 @@ nginx and API image builds are removed. Production selects the published source
 SHA and verified GHCR digest in the GitOps repository; publishing `latest` alone
 does not update the cluster.
 
-For the initial migration, prepare/push/verify three phases separately:
+The initial migration used these historical phases:
 
 1. **prepare:** roll the frontend to Go on container port 8081, keeping the
    Service's public port 80 and `maxUnavailable: 0`. API routing still goes to
@@ -45,7 +46,14 @@ For the initial migration, prepare/push/verify three phases separately:
    Service remain declared for compatibility and rollback; no resource is pruned.
    Only the combined image now has running application pods.
 
-Later releases update one frontend image pin. The GitOps single-image updater
+The operator subsequently approved removing both legacy API objects with
+app-only pruning. They are no longer active rollback resources. The GitOps
+pruning runbook records the deletion and recovery procedure; no Secret is
+deleted, including the optional Secret named `spectrum-analyzer-api`.
+
+Later releases preserve `phase:pruned` and update one combined image pin.
+Use `scripts/spectrum_analyzer_release.py --phase pruned` with the new published
+SHA and verified digest. The GitOps single-image updater
 has a `spectrum-analyzer` mapping; this source does not automatically dispatch it.
 Use the GitOps release helper to include a verified digest, then commit/push and
 verify natural Flux reconciliation (or request reconciliation through Flux).
@@ -55,8 +63,8 @@ verify natural Flux reconciliation (or request reconciliation through Flux).
 The Go server dispatches `/api/` internally and serves the frontend from
 `/app/static`. `/healthz` checks process health without calling RadioReference
 or a TLE provider. The existing Gateway terminates TLS with `spectrumsdr-cert`;
-cert-manager uses the existing Spaceship issuer. The legacy API Service keeps
-its original ClusterIP/port 8081 and forwards to the combined server after cutover.
+cert-manager uses the existing Spaceship issuer. The retired API Service and
+Deployment are removed; all production traffic uses `spectrum-analyzer:80`.
 
 The running workload references existing `ghcr-pull` and optionally reads
 `RR_APP_KEY` from Secret `spectrum-analyzer-api`. No new key is created. Users
@@ -68,5 +76,8 @@ Rollback reverses these phases: bring the old API back and verify it first,
 restore API routing, then restore the saved nginx deployment spec/image if
 needed. Reverting only the image to nginx would leave the wrong container port,
 probes and security settings. The GitOps runbook retains the exact original
-manifests and pins. Preserve the shared Gateway, certificate, Service IPs and
-browser-local state; do not use manual rollout undo against an active Flux owner.
+manifests and pins. Recreating the deleted legacy Service gives it a new UID
+and explicitly requests its former ClusterIP, which must still be free. A
+conflicting allocation requires a reviewed configuration change. Preserve the combined Service IP,
+shared Gateway, certificate and browser-local state; do not use manual rollout
+undo against an active Flux owner.

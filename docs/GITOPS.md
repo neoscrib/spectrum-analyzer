@@ -2,67 +2,71 @@
 
 Production is **https://spectrumsdr.com**, namespace `myapps`. The browser
 connects to RTL-SDR/HackRF over WebUSB or an optional local SoapySDR bridge.
-The cluster runs nginx and a Go API; neither requires USB access or persistent
-storage. Docker Compose in this repository remains the local deployment path.
+One Go process serves the frontend and API. The container needs no USB access,
+root privileges, writable filesystem, or persistent storage. Docker Compose
+in this repository runs the same image locally.
 
-Kubernetes configuration has moved to the private
-[neoscrib/homelab-gitops](https://github.com/neoscrib/homelab-gitops) repository:
+Kubernetes configuration belongs to private
+[neoscrib/homelab-gitops](https://github.com/neoscrib/homelab-gitops), locally
+`~/code/k8s-migration`:
 
-- `apps/spectrum-analyzer/`: both Deployments, both Services, the HTTPRoute,
-  the dedicated `spectrumsdr-cert` Certificate and both image pins.
-- `infrastructure/config/gateways/`: the shared `myapps-gateway`, including
-  its existing `spectrumsdr-https` listener.
-- `clusters/homelab/spectrum-analyzer.yaml`: the app's Flux child definition.
-- `docs/spectrum-analyzer-adoption.md`: review gates, checks and rollback.
+- `apps/spectrum-analyzer/`: Deployments, Services, HTTPRoute, dedicated
+  certificate, image pins, and the combined-server rollout phase.
+- `scripts/spectrum_analyzer_release.py`: local manifest preparation for each
+  reviewed phase; it never writes to Kubernetes.
+- `docs/spectrum-analyzer-combined-server.md`: rollout, verification and rollback.
+- `infrastructure/config/gateways/`: shared Gateway and existing HTTPS listener.
+- `clusters/homelab/spectrum-analyzer.yaml`: Flux child; pruning/force remain off.
 
-**Ownership handoff:** the operator approved activation on 2026-11-30, including
-publishing the existing local app commit. The GitOps deployment runbook records
-the six-resource adoption and verification. Removing the old
-`deploy/kubernetes/` files and Gateway-editing helper does not itself change the
-cluster. Do not reintroduce manual apply scripts or copy the manifests back
-here. The shared
-Gateway remains outside the app unit and its Flux candidate stays suspended.
+The six-resource Flux adoption was approved on 2026-11-30. The operator also
+explicitly approved completing the combined-server release in the live
+environment. Do not reintroduce manual apply scripts or Gateway mutation here.
+All workload changes and rollbacks go through Git and Flux.
 
-## Images and future promotion
+## Image and release flow
 
-`.github/workflows/publish.yml` currently publishes the frontend and API to
-GHCR, tagging both with the source commit SHA. It does not deploy to Kubernetes.
-The homelab preparation preserves the currently running tags and digests.
-Publishing `latest` does not update the cluster.
+`.github/workflows/publish.yml` builds one combined image,
+`ghcr.io/neoscrib/spectrum-analyzer`, with source commit-SHA and `latest` tags.
+It publishes only; it does not write Kubernetes or GitOps resources. The separate
+nginx and API image builds are removed. Production selects the published source
+SHA and verified GHCR digest in the GitOps repository; publishing `latest` alone
+does not update the cluster.
 
-After the ownership handoff is approved and verified, the intended release flow
-is: publish both images successfully, then dispatch one update to the private
-GitOps repository with app ID `spectrum-analyzer` and their shared published
-tag. That update must change both image entries atomically in one Git commit.
-The shared updater currently supports single-image apps; paired promotion is
-the next implementation step, and no Spectrum dispatch caller is enabled yet.
-The public source repository cannot call the private reusable workflow directly.
-Use the existing `workflow_dispatch` approach when paired support is ready;
-keep the repository-scoped Actions-write token in Actions Secrets, never here.
+For the initial migration, prepare/push/verify three phases separately:
+
+1. **prepare:** roll the frontend to Go on container port 8081, keeping the
+   Service's public port 80 and `maxUnavailable: 0`. API routing still goes to
+   the old API, which stays at one replica. Test frontend, WASM, offline readiness,
+   and the new server's API through the frontend Service.
+2. **cutover:** route all public requests to `spectrum-analyzer:80`, and retarget
+   the legacy API Service to the same ready Go pods. Keep the old API pod running
+   until the new route and both Service paths have been checked.
+3. **retired:** scale the old API Deployment to zero. Its immutable old image and
+   Service remain declared for compatibility and rollback; no resource is pruned.
+   Only the combined image now has running application pods.
+
+Later releases update one frontend image pin. The GitOps single-image updater
+has a `spectrum-analyzer` mapping; this source does not automatically dispatch it.
+Use the GitOps release helper to include a verified digest, then commit/push and
+verify natural Flux reconciliation (or request reconciliation through Flux).
 
 ## Routing, credentials and recovery
 
-The HTTPRoute sends `/api` to `spectrum-analyzer-api:8081` and `/` to
-`spectrum-analyzer:80`. The existing Gateway listener terminates TLS with
-`spectrumsdr-cert`; cert-manager renews it through the existing Spaceship issuer.
-Do not edit the shared listener from this source repository or commit generated
-TLS Secret data.
+The Go server dispatches `/api/` internally and serves the frontend from
+`/app/static`. `/healthz` checks process health without calling RadioReference
+or a TLE provider. The existing Gateway terminates TLS with `spectrumsdr-cert`;
+cert-manager uses the existing Spaceship issuer. The legacy API Service keeps
+its original ClusterIP/port 8081 and forwards to the combined server after cutover.
 
-Both workloads reference the existing `ghcr-pull` Secret. The API optionally
-reads `RR_APP_KEY` from Secret `spectrum-analyzer-api`. That Secret was absent
-at the 2026-11-30 checkpoint, so RadioReference developer-key lookup is
-unconfigured. Radio reception and saved/manual aliases remain usable. If the
-key is enabled later, use the GitOps repository's reviewed SOPS process.
-Users still supply their own RadioReference Premium login. Credentials and
-API responses must not enter the offline cache, Git, logs or CI artifacts.
+The running workload references existing `ghcr-pull` and optionally reads
+`RR_APP_KEY` from Secret `spectrum-analyzer-api`. No new key is created. Users
+still supply their own Premium login for RadioReference. Credentials and API
+responses stay out of Git, logs and offline caches. If a key is introduced later,
+use the GitOps repository's SOPS workflow.
 
-Verify both Deployments, TLS, route acceptance, `/api/armer/aliases`, and the
-browser's offline-ready state after adoption or release. USB permissions and
-browser-local preferences stay on the user's computer. HTTP checks cannot
-validate physical-radio reception.
-
-Once Flux owns the resources, roll back a release by restoring **both** image
-pins in Git. Emergency manual recovery first requires pausing the relevant
-Flux owners as documented in the GitOps runbook; otherwise reconciliation can
-undo the intervention. Do not delete the app or alter the shared Gateway as a
-rollback step.
+Rollback reverses these phases: bring the old API back and verify it first,
+restore API routing, then restore the saved nginx deployment spec/image if
+needed. Reverting only the image to nginx would leave the wrong container port,
+probes and security settings. The GitOps runbook retains the exact original
+manifests and pins. Preserve the shared Gateway, certificate, Service IPs and
+browser-local state; do not use manual rollout undo against an active Flux owner.

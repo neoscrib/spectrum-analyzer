@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import { Clock3, Radio } from "lucide-react";
 import type { WwvStatus } from "../types";
 
@@ -32,19 +33,25 @@ export function WwvPanel({
   const label = (s: number) =>
     s === 2 ? "M" : s === -1 ? "—" : s === -2 ? "·" : String(s);
   return (
-    <div className="wwv-panel" aria-label="WWV digital time code">
-      <div className="wwv-heading">
-        <h2>
-          <Clock3 size={18} /> WWV digital time code
-        </h2>
-        <span
-          className={
-            status?.confirmed && active ? "wwv-stage confirmed" : "wwv-stage"
-          }
-        >
-          {stage}
-        </span>
-      </div>
+    <CollapsibleSection
+      className="wwv-panel"
+      aria-label="WWV digital time code"
+      title="WWV digital time code"
+      header={
+        <div className="wwv-heading">
+          <h2>
+            <Clock3 size={18} /> WWV digital time code
+          </h2>
+          <span
+            className={
+              status?.confirmed && active ? "wwv-stage confirmed" : "wwv-stage"
+            }
+          >
+            {stage}
+          </span>
+        </div>
+      }
+    >
       {test && (
         <p className="wwv-test-label">
           <Radio size={14} /> Generated test transmission · fixed 2026-11-20
@@ -145,6 +152,6 @@ export function WwvPanel({
         three minutes from an arbitrary start. Year assumes 2000–2099; no
         computer-clock correction is applied.
       </p>
-    </div>
+    </CollapsibleSection>
   );
 }

@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import {
   memo,
   useEffect,
@@ -355,19 +356,27 @@ export function SamePanel({
   }
   if (!supported && !records.length) return null;
   return (
-    <section className="rds-panel same-panel" aria-label="EAS/SAME reception">
-      <div className="rds-heading">
-        <h2>EAS / SAME</h2>
-        <span className="chip">
-          {supported && settings.same.enabled
-            ? active
-              ? Object.keys(diagnostics).length
-                ? "Listening to demodulated audio"
-                : "Enabling · awaiting audio"
-              : "Enabled · receiver stopped"
-            : "Disabled"}
-        </span>
-      </div>
+    <CollapsibleSection
+      className="rds-panel same-panel"
+      aria-label="EAS/SAME reception"
+      title="EAS / SAME"
+      mobileOnly={false}
+      defaultOpen={false}
+      header={
+        <div className="rds-heading">
+          <h2>EAS / SAME</h2>
+          <span className="chip">
+            {supported && settings.same.enabled
+              ? active
+                ? Object.keys(diagnostics).length
+                  ? "Listening to demodulated audio"
+                  : "Enabling · awaiting audio"
+                : "Enabled · receiver stopped"
+              : "Disabled"}
+          </span>
+        </div>
+      }
+    >
       <div className="same-controls">
         <label className="checkbox-label">
           <input
@@ -620,6 +629,6 @@ export function SamePanel({
           {error}
         </p>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }

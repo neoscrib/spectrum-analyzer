@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import { Circle, Download, Square } from "lucide-react";
 import { useState } from "react";
 import {
@@ -41,17 +42,23 @@ export function IqRecordingPanel({
   const rate = state.info ? recordingRate(state.info) : sampleRate;
   const byteRate = rate * 2;
   return (
-    <section className="panel iq-panel" aria-label="IQ recording">
-      <div className="panel-title">
-        <h2>
-          <Circle
-            size={16}
-            className={state.phase === "recording" ? "iq-rec-dot" : ""}
-          />{" "}
-          IQ recording
-        </h2>
-        <span className="chip">CU8</span>
-      </div>
+    <CollapsibleSection
+      className="panel iq-panel"
+      aria-label="IQ recording"
+      title="IQ recording"
+      header={
+        <div className="panel-title">
+          <h2>
+            <Circle
+              size={16}
+              className={state.phase === "recording" ? "iq-rec-dot" : ""}
+            />{" "}
+            IQ recording
+          </h2>
+          <span className="chip">CU8</span>
+        </div>
+      }
+    >
       <p className="caption">
         CU8 at {rate / 1e6} MSPS · {size(byteRate)}/s ({size(byteRate * 60)}
         /min).
@@ -203,6 +210,6 @@ export function IqRecordingPanel({
         window while recording. Applying receiver or decoder settings finishes
         this file. Stop recording and wait for saving before closing this tab.
       </p>
-    </section>
+    </CollapsibleSection>
   );
 }

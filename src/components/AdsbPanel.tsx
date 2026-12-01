@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import { useEffect, useMemo, useState, useRef, type RefObject } from "react";
 import { AdsbMap } from "./AdsbMap";
 import {
@@ -162,29 +163,35 @@ export function AdsbPanel(p: Props) {
     </button>
   );
   return (
-    <section className="adsb-panel" aria-label="ADS-B aircraft tracking">
-      <div className="section-heading">
-        <div>
-          <h2>Aircraft · 1090 MHz</h2>
-          <p className="caption">
-            Locally received Mode S / 1090ES ·{" "}
-            {batch?.source === "test"
-              ? "Generated IQ · synthetic aircraft"
-              : batch?.source === "replay"
-                ? "Recorded IQ replay"
-                : "Live receiver"}{" "}
-            · {p.active ? "Receiving" : "Receiver stopped"}
-          </p>
+    <CollapsibleSection
+      className="adsb-panel"
+      aria-label="ADS-B aircraft tracking"
+      title="Aircraft · 1090 MHz"
+      header={
+        <div className="section-heading">
+          <div>
+            <h2>Aircraft · 1090 MHz</h2>
+            <p className="caption">
+              Locally received Mode S / 1090ES ·{" "}
+              {batch?.source === "test"
+                ? "Generated IQ · synthetic aircraft"
+                : batch?.source === "replay"
+                  ? "Recorded IQ replay"
+                  : "Live receiver"}{" "}
+              · {p.active ? "Receiving" : "Receiver stopped"}
+            </p>
+          </div>
+          <span className="chip">
+            {aircraft.length} aircraft ·{" "}
+            {
+              aircraft.filter((a) => a.position && now - a.position.at <= 15)
+                .length
+            }{" "}
+            positions
+          </span>
         </div>
-        <span className="chip">
-          {aircraft.length} aircraft ·{" "}
-          {
-            aircraft.filter((a) => a.position && now - a.position.at <= 15)
-              .length
-          }{" "}
-          positions
-        </span>
-      </div>
+      }
+    >
       <div className="adsb-map-controls">
         <label className="checkbox-label">
           <input
@@ -610,6 +617,6 @@ export function AdsbPanel(p: Props) {
         Locally decoded reports are unauthenticated and unsuitable for
         navigation or safety decisions.
       </p>
-    </section>
+    </CollapsibleSection>
   );
 }

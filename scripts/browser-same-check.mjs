@@ -49,6 +49,7 @@ try {
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
   const panel = page.getByRole("region", { name: "EAS/SAME reception" });
   await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "EAS / SAME", exact: true }).click();
   assert(
     !requests.some((u) => /same_bg.*\.wasm/.test(u)),
     "SAME disabled must not load its WASM",

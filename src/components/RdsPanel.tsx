@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import { useState } from "react";
 import {
   broadcastClock,
@@ -38,16 +39,24 @@ export function RdsPanel({
           : "Searching";
   const clock = broadcastClock(status?.clock ?? null);
   return (
-    <section className="rds-panel" aria-label="RDS/RBDS reception">
-      <div className="rds-heading">
-        <h2>RDS / RBDS</h2>
-        <span
-          className={`chip ${receiving ? "armer-lock" : ""}`}
-          data-testid="rds-state"
-        >
-          {state}
-        </span>
-      </div>
+    <CollapsibleSection
+      className="rds-panel"
+      aria-label="RDS/RBDS reception"
+      title="RDS / RBDS"
+      mobileOnly={false}
+      defaultOpen={false}
+      header={
+        <div className="rds-heading">
+          <h2>RDS / RBDS</h2>
+          <span
+            className={`chip ${receiving ? "armer-lock" : ""}`}
+            data-testid="rds-state"
+          >
+            {state}
+          </span>
+        </div>
+      }
+    >
       {enabled ? (
         <>
           {test && (
@@ -199,6 +208,6 @@ export function RdsPanel({
           Enable Decode RDS/RBDS in the WFM panel to read station information.
         </p>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }

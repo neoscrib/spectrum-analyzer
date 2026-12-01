@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import { useEffect, useState } from "react";
 import {
   ookText,
@@ -46,17 +47,25 @@ export function OokPanel({
   const set = <K extends keyof OokOptions>(key: K, value: OokOptions[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
   return (
-    <section className="ook-panel" aria-label="OOK / ASK reception">
-      <div className="nfm-heading">
-        <h2>OOK / ASK pulse analyzer</h2>
-        <span className={`chip ${active && status?.high ? "armer-lock" : ""}`}>
-          {!active
-            ? "Stopped"
-            : status?.high
-              ? "High level"
-              : "Listening for bursts"}
-        </span>
-      </div>
+    <CollapsibleSection
+      className="ook-panel"
+      aria-label="OOK / ASK reception"
+      title="OOK / ASK pulse analyzer"
+      header={
+        <div className="nfm-heading">
+          <h2>OOK / ASK pulse analyzer</h2>
+          <span
+            className={`chip ${active && status?.high ? "armer-lock" : ""}`}
+          >
+            {!active
+              ? "Stopped"
+              : status?.high
+                ? "High level"
+                : "Listening for bursts"}
+          </span>
+        </div>
+      }
+    >
       {test && (
         <p className="armer-test-note">
           GENERATED OOK / ASK IQ · 433.920 MHz · alternating on/off and
@@ -401,6 +410,6 @@ export function OokPanel({
           </p>
         </>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }

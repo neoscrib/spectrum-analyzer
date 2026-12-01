@@ -17,7 +17,7 @@ Capture rates up to **20 MSPS** are available on compatible sources. Spectrum di
 
 ## Find Frequency
 
-**Find Frequency** below the spectrum guides a live receiver through an idle background sweep, discovery while you trigger your device, and irregular trigger/idle confirmation trials. Choose one or more ranges (or **Use current view**) within the connected receiver’s tuning limits. Gain is fixed throughout the search; auto gain and your original tuning/decoder/monitor settings are restored on cancel. Searching pauses decoding and cannot run during IQ recording or replay. **Use frequency** finishes the search in spectrum-only mode, where you can select any compatible decoder or record IQ normally.
+**Find Frequency** at the bottom of the workspace guides a live receiver through an idle background sweep, discovery while you trigger your device, and irregular trigger/idle confirmation trials. Choose one or more ranges (or **Use current view**) within the connected receiver’s tuning limits. Gain is fixed throughout the search; auto gain and your original tuning/decoder/monitor settings are restored on cancel. Searching pauses decoding and cannot run during IQ recording or replay. **Use frequency** finishes the search in spectrum-only mode, where you can select any compatible decoder or record IQ normally.
 
 Measurements run in the existing capture worker only during requested dwells. Consecutive 2,048-sample Hann FFTs retain peak power as well as mean linear power and brief-peak occupancy. Two baseline passes and three discovery passes use overlapping windows, discarding the outer 12% on each side and the central ±1.5% of the usable native band. Window starts/directions change across passes. A shared absolute-frequency grid groups adjacent bins and merges overlapping-window detections. Previously active frequencies can qualify when their activity changes. Wide searches automatically use coarser aggregation cells to keep retained statistics bounded (approximately 200,000 cells), while retaining native short-FFT peaks and their actual frequencies. The UI reports this grouping; narrow the ranges for finer bandwidth estimates and faster searches.
 
@@ -26,6 +26,12 @@ The strongest eight candidates are tested with five trigger/idle pairs each. Pro
 Retunes use the normal drained-read/revision pipeline plus 120 ms of discarded post-tune samples. Partial FFTs never cross a retune. Cancel aborts pending measurement, waits for any in-flight tune, and restores the saved receiver settings. Disconnects stop the search and preserve the original settings for reconnection. Search tuning is not persisted over the normal saved configuration.
 
 `npm test` covers intermittent and persistent signals, changed baseline activity, multiple correlated candidates, inconclusive searches, overlapping/DC/edge coverage, retune/reaction exclusions, cancellation, stale revisions, and restoration. With the development server running, `npm run test:browser:find-frequency` sends generated intermittent IQ through a simulated HackRF USB interface and the actual capture worker. It checks discovery, confirmation at offset tuner positions, duplicate ranges, normal tuning/capture handoff, cancellation, and mobile layout; no physical radio is accessed.
+
+## Phone layout
+
+At the existing phone breakpoint (580 px and below), the introductory page heading is omitted and Receiver appears before the spectrum/waterfall. Main cards and decoder output sections can be folded with their heading controls and start expanded. EAS/SAME and RDS/RBDS are collapsible on every screen size and start collapsed. Find Frequency is a separate card beneath the rest of the workspace.
+
+Folding keeps form values, IQ/replay state and decoder history mounted. Reception and audio continue; folding the spectrum or multiplex view pauses that view’s FFT work without changing the saved display preference. Desktop restores the full phone-only sections while preserving the phone’s fold choices. `npm run test:browser:mobile-layout` checks phone/desktop ordering, default fold states, optional decoder panels, resize behavior, preserved controls and live test-audio continuity.
 
 ## Install and use offline
 

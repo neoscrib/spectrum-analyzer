@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import type { MeteorBiasCommand } from "../meteor/bias";
 import { MeteorBiasControls } from "./MeteorBiasControls";
 import { useEffect, useState, useRef } from "react";
@@ -249,27 +250,33 @@ export function MeteorPanel({
     status?.lastFrameSample !== undefined &&
     status.samples - status.lastFrameSample < status.sampleRate * 2;
   return (
-    <section className="meteor-panel" aria-label="Meteor-M decoder">
-      <div className="section-heading">
-        <div>
-          <h2>
-            Meteor-M <small>LRPT · WASM</small>
-          </h2>
-          <p className="caption">
-            Shared I/Q → frequency correction → FIR / RRC → timing + carrier
-            recovery → Viterbi / RS → packets → imagery
-          </p>
+    <CollapsibleSection
+      className="meteor-panel"
+      aria-label="Meteor-M decoder"
+      title="Meteor-M decoder"
+      header={
+        <div className="section-heading">
+          <div>
+            <h2>
+              Meteor-M <small>LRPT · WASM</small>
+            </h2>
+            <p className="caption">
+              Shared I/Q → frequency correction → FIR / RRC → timing + carrier
+              recovery → Viterbi / RS → packets → imagery
+            </p>
+          </div>
+          <span className={`chip ${fresh ? "locked" : ""}`}>
+            {source === "idle"
+              ? "Stopped"
+              : fresh
+                ? "Frames synchronized"
+                : status?.pll
+                  ? "Carrier tracking · awaiting frames"
+                  : "Acquiring"}
+          </span>
         </div>
-        <span className={`chip ${fresh ? "locked" : ""}`}>
-          {source === "idle"
-            ? "Stopped"
-            : fresh
-              ? "Frames synchronized"
-              : status?.pll
-                ? "Carrier tracking · awaiting frames"
-                : "Acquiring"}
-        </span>
-      </div>
+      }
+    >
       {error && (
         <p className="error-banner" role="alert">
           {error}
@@ -796,6 +803,6 @@ export function MeteorPanel({
           Decoder source and licenses
         </a>
       </p>
-    </section>
+    </CollapsibleSection>
   );
 }

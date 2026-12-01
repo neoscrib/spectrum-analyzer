@@ -263,6 +263,7 @@ try {
       .click();
   }
   const same = page.getByRole("region", { name: "EAS/SAME reception" });
+  await same.getByRole("button", { name: "EAS / SAME", exact: true }).click();
   await same
     .getByText("Recorded audio, IQ replay & generated test", { exact: true })
     .click();

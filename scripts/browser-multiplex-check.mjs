@@ -168,6 +168,7 @@ try {
     { timeout: 15000 },
   );
   await expect(page.getByTestId("rds-pty")).toHaveText("Country (10)");
+  await page.getByRole("button", { name: "RDS / RBDS", exact: true }).click();
   await page.getByLabel("RDS program type region").selectOption("rds");
   await expect(page.getByTestId("rds-pty")).toHaveText("Pop music (10)");
   await page.getByLabel("RDS program type region").selectOption("rbds");

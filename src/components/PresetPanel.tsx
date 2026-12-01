@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Download,
@@ -317,55 +318,61 @@ export function PresetPanel({
   // Keep bank selection and activity history mounted across decoder changes.
   if (settings.decoder !== "nfm") return null;
   return (
-    <section className="preset-panel panel" aria-label="Frequency presets">
-      <div className="preset-heading">
-        <div>
-          <div className="eyebrow">FREQUENCY BANKS</div>
-          <h2>
-            <Radio size={19} /> Tune, monitor, explore.
-          </h2>
-          <p>Saved channels with their own decoder, filter, and squelch.</p>
+    <CollapsibleSection
+      className="preset-panel panel"
+      aria-label="Frequency presets"
+      title="Frequency banks"
+      header={
+        <div className="preset-heading">
+          <div>
+            <div className="eyebrow">FREQUENCY BANKS</div>
+            <h2>
+              <Radio size={19} /> Tune, monitor, explore.
+            </h2>
+            <p>Saved channels with their own decoder, filter, and squelch.</p>
+          </div>
+          <div className="preset-actions">
+            <button
+              onClick={() =>
+                download(
+                  "spectrum-presets.json",
+                  JSON.stringify(library, null, 2),
+                  "application/json",
+                )
+              }
+            >
+              <Download size={14} /> Export banks
+            </button>
+            <label className="preset-file">
+              <Upload size={14} /> Import banks
+              <input
+                aria-label="Import preset banks"
+                type="file"
+                accept=".json,application/json"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  try {
+                    if (file.size > 1024 * 1024)
+                      throw Error("Use a preset library smaller than 1 MB.");
+                    const value = JSON.parse(await file.text());
+                    validateLibrary(value);
+                    if (scan) await stop();
+                    setLibrary(value);
+                    setBankId(value.banks[0].id);
+                    setNotice("Imported preset library.");
+                    setError("");
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : String(e));
+                  }
+                }}
+              />
+            </label>
+          </div>
         </div>
-        <div className="preset-actions">
-          <button
-            onClick={() =>
-              download(
-                "spectrum-presets.json",
-                JSON.stringify(library, null, 2),
-                "application/json",
-              )
-            }
-          >
-            <Download size={14} /> Export banks
-          </button>
-          <label className="preset-file">
-            <Upload size={14} /> Import banks
-            <input
-              aria-label="Import preset banks"
-              type="file"
-              accept=".json,application/json"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (!file) return;
-                try {
-                  if (file.size > 1024 * 1024)
-                    throw Error("Use a preset library smaller than 1 MB.");
-                  const value = JSON.parse(await file.text());
-                  validateLibrary(value);
-                  if (scan) await stop();
-                  setLibrary(value);
-                  setBankId(value.banks[0].id);
-                  setNotice("Imported preset library.");
-                  setError("");
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : String(e));
-                }
-              }}
-            />
-          </label>
-        </div>
-      </div>
+      }
+    >
       <div className="preset-toolbar">
         <label className="preset-field">
           Radio service / bank
@@ -889,6 +896,6 @@ export function PresetPanel({
           {notice}
         </p>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }

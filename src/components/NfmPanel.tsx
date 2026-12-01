@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import type { NfmTelemetry } from "../presets/model";
 import { toneLabel } from "../presets/model";
 export function NfmPanel({
@@ -13,22 +14,28 @@ export function NfmPanel({
     status?.channels.find((c) => c.id === status.selectedId) ??
     status?.channels[0];
   return (
-    <section className="nfm-panel" aria-label="NFM reception">
-      <div className="nfm-heading">
-        <h2>Narrowband FM</h2>
-        <span
-          className={`chip ${active && selected?.open ? "armer-lock" : ""}`}
-          data-testid="nfm-squelch"
-        >
-          {!active
-            ? "Stopped"
-            : selected?.open
-              ? "Squelch open"
-              : selected?.carrier
-                ? "Carrier · waiting for code"
-                : "Squelch closed"}
-        </span>
-      </div>
+    <CollapsibleSection
+      className="nfm-panel"
+      aria-label="NFM reception"
+      title="Narrowband FM"
+      header={
+        <div className="nfm-heading">
+          <h2>Narrowband FM</h2>
+          <span
+            className={`chip ${active && selected?.open ? "armer-lock" : ""}`}
+            data-testid="nfm-squelch"
+          >
+            {!active
+              ? "Stopped"
+              : selected?.open
+                ? "Squelch open"
+                : selected?.carrier
+                  ? "Carrier · waiting for code"
+                  : "Squelch closed"}
+          </span>
+        </div>
+      }
+    >
       {test && (
         <p className="armer-test-note">
           GENERATED NFM IQ · Test tones and codes, not received radio traffic.
@@ -70,6 +77,6 @@ export function NfmPanel({
         equivalents are shown together; manufacturer “privacy code” numbers
         vary.
       </p>
-    </section>
+    </CollapsibleSection>
   );
 }

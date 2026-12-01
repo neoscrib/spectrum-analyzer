@@ -235,7 +235,9 @@ try {
     .first()
     .getByRole("button", { name: "Use frequency", exact: true })
     .click();
-  await expect(panel).not.toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Find Frequency", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByLabel("Decoder", { exact: true })).toHaveValue("none");
   await expect(
     page.getByRole("button", { name: "Record IQ", exact: true }),
@@ -331,8 +333,8 @@ try {
     .getByRole("button", { name: "Connect HackRF", exact: true })
     .click();
   await expect(
-    page.getByText("HackRF Pro connected", { exact: true }),
-  ).toBeVisible();
+    page.locator(".receiver-panel .receiver-details strong"),
+  ).toHaveText("HackRF Pro");
   await expect(
     page.getByRole("button", { name: "Stop receiver", exact: true }),
   ).toBeEnabled();

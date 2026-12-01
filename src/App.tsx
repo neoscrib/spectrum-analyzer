@@ -37,6 +37,10 @@ import {
 } from "lucide-react";
 import { BrowserAudio } from "./audio";
 import { Spectrum } from "./components/Spectrum";
+import {
+  CollapsibleSection,
+  usePhoneLayout,
+} from "./components/CollapsibleSection";
 import { FindFrequency } from "./components/FindFrequency";
 import type { Candidate } from "./find-frequency/model";
 import type { SearchPort } from "./find-frequency/workflow";
@@ -127,6 +131,9 @@ const emptyMetrics: Metrics = {
 };
 
 export default function App() {
+  const phoneLayout = usePhoneLayout();
+  const [receiverOpen, setReceiverOpen] = useState(true);
+  const [spectrumOpen, setSpectrumOpen] = useState(true);
   const [settings, setSettings] = useState(readSettings);
   const [sourceOptions, setSourceOptions] = useState(readSourceOptions);
   const [receiverInfo, setReceiverInfo] = useState<ReceiverInfo | null>(null);
@@ -226,12 +233,16 @@ export default function App() {
       return true;
     }
   });
-  const spectrumVisibleRef = useRef(spectrumVisible);
-  spectrumVisibleRef.current = spectrumVisible;
+  const spectrumDisplayed = spectrumVisible && (!phoneLayout || spectrumOpen);
+  const spectrumVisibleRef = useRef(spectrumDisplayed);
+  spectrumVisibleRef.current = spectrumDisplayed;
   const [peakHold, setPeakHold] = useState(false);
   const [floor, setFloor] = useState(-100);
   const [multiplexOpen, setMultiplexOpen] = useState(false);
-  const multiplexEnabled = multiplexOpen && settings.decoder === "wfm";
+  const [multiplexSectionOpen, setMultiplexSectionOpen] = useState(true);
+  const multiplexSelected = multiplexOpen && settings.decoder === "wfm";
+  const multiplexEnabled =
+    multiplexSelected && (!phoneLayout || multiplexSectionOpen);
   const multiplexVisible = useRef(multiplexEnabled);
   multiplexVisible.current = multiplexEnabled;
   const multiplex = useRef<MultiplexSpectrum | null>(null);
@@ -274,6 +285,7 @@ export default function App() {
     setFindLocked(true);
     setFrozen(false);
     setSpectrumVisible(true);
+    setSpectrumOpen(true);
     setError("");
     audio.current!.pause();
     audio.current!.clear();
@@ -526,13 +538,13 @@ export default function App() {
   }, [multiplexEnabled]);
   useEffect(() => {
     fft.current = null;
-    radio.current!.setSpectrumEnabled(spectrumVisible);
+    radio.current!.setSpectrumEnabled(spectrumDisplayed);
     try {
       localStorage.setItem("spectrum-show-rf-plots", String(spectrumVisible));
     } catch {
       /* Display preferences are optional when storage is unavailable. */
     }
-  }, [spectrumVisible]);
+  }, [spectrumVisible, spectrumDisplayed]);
   useEffect(() => {
     if (findLock.current) return;
     try {
@@ -1032,6 +1044,117 @@ export default function App() {
         }
       : settings;
 
+  const receiverPanel = (
+    <CollapsibleSection
+      className="panel receiver-panel"
+      title="Receiver"
+      expanded={receiverOpen}
+      onExpandedChange={setReceiverOpen}
+      aria-label="Receiver"
+      header={
+        <div className="panel-title">
+          <h2>
+            <Usb size={17} /> Receiver
+          </h2>
+          <span className="chip">{receiver.transport.toUpperCase()}</span>
+        </div>
+      }
+    >
+      <div className="receiver-details">
+        <div className="device-icon">
+          <Radio size={24} />
+        </div>
+        <div>
+          <strong>{receiver.name}</strong>
+          <span>
+            {(receiver.minHz / 1e6).toFixed(2)}–
+            {(receiver.maxHz / 1e6).toFixed(2)} MHz
+          </span>
+        </div>
+      </div>
+      <ReceiverSource
+        rate={settings.sampleRate}
+        onRateChange={chooseCaptureRate}
+        known={
+          (!!receiverInfo && receiverInfo.sampleRate === settings.sampleRate) ||
+          sourceOptions.kind === "rtl"
+        }
+        options={sourceOptions}
+        info={receiver}
+        disabled={active || busy}
+        onChange={chooseSource}
+      />
+      <div className="capture-row">
+        <span>Stream rate</span>
+        <strong>
+          {(inputRate / 1e6).toFixed(inputRate === SAMPLE_RATE ? 1 : 4)}{" "}
+          <small>MSPS</small>
+        </strong>
+      </div>
+      <p className="caption">
+        {replayView
+          ? "Recorded sample rate."
+          : "Actual stream rate; device rate is shown above."}{" "}
+        Display span and decoder bandwidth are independent.
+      </p>
+      {active ? (
+        <button
+          className="button stop-button"
+          disabled={busy}
+          onClick={() => void stop()}
+        >
+          <Square size={15} fill="currentColor" /> Stop{" "}
+          {source === "replay"
+            ? "replay"
+            : source === "test"
+              ? "test signal"
+              : "receiver"}
+        </button>
+      ) : (
+        <>
+          <button
+            className="button primary"
+            disabled={busy}
+            onClick={() => void start("live")}
+          >
+            <Power size={17} />
+            {busy
+              ? "Connecting…"
+              : sourceOptions.kind === "rtl"
+                ? "Connect RTL-SDR"
+                : sourceOptions.kind === "hackrf"
+                  ? "Connect HackRF"
+                  : "Connect SDR bridge"}
+          </button>
+          <button
+            className="button test-button"
+            disabled={busy || settings.sampleRate !== SAMPLE_RATE}
+            onClick={() => void start("test")}
+          >
+            <FlaskConical size={15} />{" "}
+            {settings.decoder === "adsb"
+              ? "Try ADS-B test signal"
+              : settings.decoder === "meteor"
+                ? "Try Meteor noise test signal"
+                : settings.decoder === "rtl433"
+                  ? "Try rtl_433 test signal"
+                  : settings.decoder === "ook"
+                    ? "Try OOK / ASK test signal"
+                    : settings.decoder === "nfm"
+                      ? "Try NFM test signal"
+                      : settings.decoder === "armer"
+                        ? "Try ARMER test signal"
+                        : settings.decoder === "wwv"
+                          ? "Try WWV test signal"
+                          : settings.decoder === "am"
+                            ? "Try AM test signal"
+                            : "Try FM test signal"}
+          </button>
+        </>
+      )}
+    </CollapsibleSection>
+  );
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -1060,27 +1183,29 @@ export default function App() {
       </header>
 
       <main>
-        <div className="page-heading">
-          <div>
-            <div className="eyebrow">THE RADIO SPECTRUM, IN YOUR BROWSER</div>
-            <h1>Explore the airwaves.</h1>
-            <p>Tune in, take a closer look, and decode what you find.</p>
+        {!phoneLayout && (
+          <div className="page-heading">
+            <div>
+              <div className="eyebrow">THE RADIO SPECTRUM, IN YOUR BROWSER</div>
+              <h1>Explore the airwaves.</h1>
+              <p>Tune in, take a closer look, and decode what you find.</p>
+            </div>
+            <div className={`connection-pill ${active ? "connected" : ""}`}>
+              <span />
+              {findLocked
+                ? "Finding frequency…"
+                : busy
+                  ? "Applying…"
+                  : source === "live"
+                    ? `${receiver.name} connected`
+                    : source === "replay"
+                      ? "Replaying local I/Q"
+                      : source === "test"
+                        ? "Generated test signal"
+                        : "Receiver disconnected"}
+            </div>
           </div>
-          <div className={`connection-pill ${active ? "connected" : ""}`}>
-            <span />
-            {findLocked
-              ? "Finding frequency…"
-              : busy
-                ? "Applying…"
-                : source === "live"
-                  ? `${receiver.name} connected`
-                  : source === "replay"
-                    ? "Replaying local I/Q"
-                    : source === "test"
-                      ? "Generated test signal"
-                      : "Receiver disconnected"}
-          </div>
-        </div>
+        )}
 
         {error && (
           <div role="alert" className="error-banner">
@@ -1121,238 +1246,211 @@ export default function App() {
         )}
 
         <div className="workspace">
-          <section className="analyzer panel" aria-label="Spectrum analyzer">
-            <div className="tuning-bar">
-              <form
-                className="center-tuner"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void apply(moveCenter(settings, Number(centerInput) * 1e6));
-                }}
-              >
-                <label htmlFor="center">CENTER FREQUENCY</label>
-                <div className="frequency-input">
-                  <input
-                    id="center"
-                    type="number"
-                    min={receiver.minHz / 1e6}
-                    max={receiver.maxHz / 1e6}
-                    step="0.0001"
-                    value={
-                      source === "replay" && replayView
-                        ? mhz(replayView.settings.center)
-                        : centerInput
-                    }
-                    onChange={(e) => setCenterInput(e.target.value)}
-                    disabled={busy || source === "replay"}
-                  />
-                  <span>MHz</span>
-                  <button
-                    type="submit"
-                    className="tune-button"
-                    disabled={busy || source === "replay"}
-                  >
-                    Tune
-                  </button>
-                </div>
-              </form>
-              <div className="span-control">
-                <label htmlFor="span">DISPLAY SPAN</label>
-                <div className="span-input">
-                  <button
-                    className="icon-button"
-                    aria-label="Zoom in"
-                    onClick={() => zoom(0.5)}
-                    disabled={displaySettings.span <= 25000}
-                  >
-                    <Minus size={15} />
-                  </button>
-                  <div className="select-wrap">
-                    <select
-                      id="span"
-                      value={displaySettings.span}
-                      onChange={(e) =>
-                        setSettings((s) => ({
-                          ...s,
-                          span: Number(e.target.value),
-                        }))
+          {phoneLayout && receiverPanel}
+          <div className="analyzer panel">
+            <CollapsibleSection
+              title="Spectrum & waterfall"
+              aria-label="Spectrum analyzer"
+              className="spectrum-section"
+              expanded={spectrumOpen}
+              onExpandedChange={(open) => {
+                setSpectrumOpen(open);
+                setFrozen(false);
+              }}
+            >
+              <div className="tuning-bar">
+                <form
+                  className="center-tuner"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void apply(moveCenter(settings, Number(centerInput) * 1e6));
+                  }}
+                >
+                  <label htmlFor="center">CENTER FREQUENCY</label>
+                  <div className="frequency-input">
+                    <input
+                      id="center"
+                      type="number"
+                      min={receiver.minHz / 1e6}
+                      max={receiver.maxHz / 1e6}
+                      step="0.0001"
+                      value={
+                        source === "replay" && replayView
+                          ? mhz(replayView.settings.center)
+                          : centerInput
                       }
+                      onChange={(e) => setCenterInput(e.target.value)}
+                      disabled={busy || source === "replay"}
+                    />
+                    <span>MHz</span>
+                    <button
+                      type="submit"
+                      className="tune-button"
+                      disabled={busy || source === "replay"}
                     >
-                      {[
-                        ...new Set([
-                          20000000,
-                          16000000,
-                          12000000,
-                          10000000,
-                          8000000,
-                          6000000,
-                          4000000,
-                          SAMPLE_RATE,
-                          1200000,
-                          600000,
-                          300000,
-                          150000,
-                          75000,
-                          25000,
-                          displaySettings.span,
-                          inputRate,
-                        ]),
-                      ]
-                        .filter((v) => v <= inputRate)
-                        .sort((a, b) => b - a)
-                        .map((v) => (
-                          <option key={v} value={v}>
-                            {spanLabel(v)}
-                          </option>
-                        ))}
-                    </select>
-                    <ChevronDown size={13} />
+                      Tune
+                    </button>
                   </div>
-                  <button
-                    className="icon-button"
-                    aria-label="Zoom out"
-                    onClick={() => zoom(2)}
-                    disabled={displaySettings.span >= inputRate}
-                  >
-                    <Plus size={15} />
-                  </button>
+                </form>
+                <div className="span-control">
+                  <label htmlFor="span">DISPLAY SPAN</label>
+                  <div className="span-input">
+                    <button
+                      className="icon-button"
+                      aria-label="Zoom in"
+                      onClick={() => zoom(0.5)}
+                      disabled={displaySettings.span <= 25000}
+                    >
+                      <Minus size={15} />
+                    </button>
+                    <div className="select-wrap">
+                      <select
+                        id="span"
+                        value={displaySettings.span}
+                        onChange={(e) =>
+                          setSettings((s) => ({
+                            ...s,
+                            span: Number(e.target.value),
+                          }))
+                        }
+                      >
+                        {[
+                          ...new Set([
+                            20000000,
+                            16000000,
+                            12000000,
+                            10000000,
+                            8000000,
+                            6000000,
+                            4000000,
+                            SAMPLE_RATE,
+                            1200000,
+                            600000,
+                            300000,
+                            150000,
+                            75000,
+                            25000,
+                            displaySettings.span,
+                            inputRate,
+                          ]),
+                        ]
+                          .filter((v) => v <= inputRate)
+                          .sort((a, b) => b - a)
+                          .map((v) => (
+                            <option key={v} value={v}>
+                              {spanLabel(v)}
+                            </option>
+                          ))}
+                      </select>
+                      <ChevronDown size={13} />
+                    </div>
+                    <button
+                      className="icon-button"
+                      aria-label="Zoom out"
+                      onClick={() => zoom(2)}
+                      disabled={displaySettings.span >= inputRate}
+                    >
+                      <Plus size={15} />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div className="spectrum-visibility">
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={spectrumVisible}
-                  aria-controls="rf-spectrum"
-                  onChange={(e) => {
-                    setSpectrumVisible(e.target.checked);
-                    setFrozen(false);
-                  }}
-                />
-                Show spectrum &amp; waterfall
-              </label>
-            </div>
-            <div id="rf-spectrum" hidden={!spectrumVisible}>
-              {spectrumVisible && (
-                <>
-                  <Spectrum
-                    data={fft}
-                    candidates={findCandidates}
-                    sampleRate={inputRate}
-                    settings={displaySettings}
-                    source={source}
-                    floor={floor}
-                    frozen={frozen}
-                    peakHold={peakHold}
-                    onChannel={selectChannel}
-                    onFreeze={() => setFrozen(!frozen)}
-                    onReset={() => setFrozen(false)}
+              <div className="spectrum-visibility">
+                <label className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={spectrumVisible}
+                    aria-controls="rf-spectrum"
+                    onChange={(e) => {
+                      setSpectrumVisible(e.target.checked);
+                      setFrozen(false);
+                    }}
                   />
-                  <div className="plot-footer">
-                    <span>
-                      <span className="trace-dot" />
-                      {frozen
-                        ? "View frozen · reception continues"
-                        : active
-                          ? source === "replay"
-                            ? `Recorded I/Q · ${(inputRate / 1e6).toFixed(4)} MSPS`
-                            : source === "test"
-                              ? settings.decoder === "adsb"
-                                ? "Generated ADS-B IQ · synthetic aircraft"
-                                : settings.decoder === "meteor"
-                                  ? "Generated noise · acquisition test, no satellite imagery"
-                                  : settings.decoder === "wwv"
-                                    ? `Synthetic WWV IQ · ${testSpeed}×`
-                                    : settings.decoder === "rtl433"
-                                      ? "Generated rtl_433 IQ · OOK + FSK devices"
-                                      : settings.decoder === "ook"
-                                        ? "Generated OOK / ASK IQ · PWM test payload A6"
-                                        : settings.decoder === "nfm"
-                                          ? "Generated NFM IQ · scheduled FRS test calls"
-                                          : settings.decoder === "armer"
-                                            ? "Generated P25 IQ · test vocoder data"
-                                            : settings.decoder === "am"
-                                              ? "Synthetic AM IQ · 1 kHz tone + adjacent station"
-                                              : "Synthetic IQ · L 1 kHz / R 2 kHz"
-                              : "Live IQ stream"
-                          : metrics.samples
-                            ? "Stopped · last received spectrum"
-                            : "Waiting for receiver"}
-                    </span>
-                    <span>
-                      {FFT_SIZE.toLocaleString()} FFT <b>·</b>{" "}
-                      {Math.round(inputRate / FFT_SIZE)} Hz / bin
-                    </span>
-                  </div>
-                  <div className="display-options">
-                    <label className="checkbox-label">
-                      <input
-                        type="checkbox"
-                        checked={peakHold}
-                        onChange={(e) => setPeakHold(e.target.checked)}
-                      />{" "}
-                      Peak hold
-                    </label>
-                    <label className="floor-control">
-                      Display floor{" "}
-                      <input
-                        aria-label="Display floor"
-                        type="range"
-                        min="-120"
-                        max="-60"
-                        step="5"
-                        value={floor}
-                        onChange={(e) => setFloor(Number(e.target.value))}
-                      />
-                      <span>{floor} dBFS</span>
-                    </label>
-                    <span className="spectrum-hint">
-                      Click spectrum to tune decoder
-                    </span>
-                  </div>
-                </>
-              )}
-            </div>
-            <FindFrequency
-              settings={settings}
-              receiver={receiver}
-              live={source === "live"}
-              disabled={
-                receiverBusy || recordLocked || (active && source !== "live")
-              }
-              onAcquire={acquireFrequencySearch}
-              onCandidates={setFindCandidates}
-              onTune={async (c) => {
-                // Return to spectrum-only exploration; decoding remains a separate choice.
-                const limit = (
-                  receiver.frequencyRanges ?? [[receiver.minHz, receiver.maxHz]]
-                ).find(([lo, hi]) => c.frequency >= lo && c.frequency <= hi)!;
-                const center = Math.round(
-                  Math.max(
-                    limit[0],
-                    Math.min(
-                      limit[1],
-                      c.frequency -
-                        Math.min(settings.sampleRate, receiver.nativeRate) *
-                          0.2,
-                    ),
-                  ),
-                );
-                if (
-                  !(await apply({
-                    ...settingsRef.current,
-                    decoder: "none",
-                    center,
-                    channel: Math.round(c.frequency),
-                    span: settings.sampleRate,
-                  }))
-                )
-                  throw Error(
-                    "Could not tune the candidate. Check the receiver connection and try again.",
-                  );
-              }}
-            />
+                  Show spectrum &amp; waterfall
+                </label>
+              </div>
+              <div id="rf-spectrum" hidden={!spectrumDisplayed}>
+                {spectrumDisplayed && (
+                  <>
+                    <Spectrum
+                      data={fft}
+                      candidates={findCandidates}
+                      sampleRate={inputRate}
+                      settings={displaySettings}
+                      source={source}
+                      floor={floor}
+                      frozen={frozen}
+                      peakHold={peakHold}
+                      onChannel={selectChannel}
+                      onFreeze={() => setFrozen(!frozen)}
+                      onReset={() => setFrozen(false)}
+                    />
+                    <div className="plot-footer">
+                      <span>
+                        <span className="trace-dot" />
+                        {frozen
+                          ? "View frozen · reception continues"
+                          : active
+                            ? source === "replay"
+                              ? `Recorded I/Q · ${(inputRate / 1e6).toFixed(4)} MSPS`
+                              : source === "test"
+                                ? settings.decoder === "adsb"
+                                  ? "Generated ADS-B IQ · synthetic aircraft"
+                                  : settings.decoder === "meteor"
+                                    ? "Generated noise · acquisition test, no satellite imagery"
+                                    : settings.decoder === "wwv"
+                                      ? `Synthetic WWV IQ · ${testSpeed}×`
+                                      : settings.decoder === "rtl433"
+                                        ? "Generated rtl_433 IQ · OOK + FSK devices"
+                                        : settings.decoder === "ook"
+                                          ? "Generated OOK / ASK IQ · PWM test payload A6"
+                                          : settings.decoder === "nfm"
+                                            ? "Generated NFM IQ · scheduled FRS test calls"
+                                            : settings.decoder === "armer"
+                                              ? "Generated P25 IQ · test vocoder data"
+                                              : settings.decoder === "am"
+                                                ? "Synthetic AM IQ · 1 kHz tone + adjacent station"
+                                                : "Synthetic IQ · L 1 kHz / R 2 kHz"
+                                : "Live IQ stream"
+                            : metrics.samples
+                              ? "Stopped · last received spectrum"
+                              : "Waiting for receiver"}
+                      </span>
+                      <span>
+                        {FFT_SIZE.toLocaleString()} FFT <b>·</b>{" "}
+                        {Math.round(inputRate / FFT_SIZE)} Hz / bin
+                      </span>
+                    </div>
+                    <div className="display-options">
+                      <label className="checkbox-label">
+                        <input
+                          type="checkbox"
+                          checked={peakHold}
+                          onChange={(e) => setPeakHold(e.target.checked)}
+                        />{" "}
+                        Peak hold
+                      </label>
+                      <label className="floor-control">
+                        Display floor{" "}
+                        <input
+                          aria-label="Display floor"
+                          type="range"
+                          min="-120"
+                          max="-60"
+                          step="5"
+                          value={floor}
+                          onChange={(e) => setFloor(Number(e.target.value))}
+                        />
+                        <span>{floor} dBFS</span>
+                      </label>
+                      <span className="spectrum-hint">
+                        Click spectrum to tune decoder
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </CollapsibleSection>
             {settings.decoder === "adsb" && (
               <Suspense
                 fallback={<p className="caption">Loading aircraft tracker…</p>}
@@ -1422,11 +1520,13 @@ export default function App() {
                 }}
               />
             </Suspense>
-            {multiplexEnabled && (
+            {multiplexSelected && (
               <MultiplexSpectrumView
                 data={multiplex}
                 active={active}
                 test={source === "test"}
+                expanded={multiplexSectionOpen}
+                onExpandedChange={setMultiplexSectionOpen}
               />
             )}
             {settings.decoder === "wfm" && (
@@ -1497,118 +1597,24 @@ export default function App() {
                 }
               />
             )}
-          </section>
+          </div>
 
           <aside className="sidebar">
-            <section className="panel receiver-panel">
-              <div className="panel-title">
-                <h2>
-                  <Usb size={17} /> Receiver
-                </h2>
-                <span className="chip">{receiver.transport.toUpperCase()}</span>
-              </div>
-              <div className="receiver-details">
-                <div className="device-icon">
-                  <Radio size={24} />
-                </div>
-                <div>
-                  <strong>{receiver.name}</strong>
-                  <span>
-                    {(receiver.minHz / 1e6).toFixed(2)}–
-                    {(receiver.maxHz / 1e6).toFixed(2)} MHz
-                  </span>
-                </div>
-              </div>
-              <ReceiverSource
-                rate={settings.sampleRate}
-                onRateChange={chooseCaptureRate}
-                known={
-                  (!!receiverInfo &&
-                    receiverInfo.sampleRate === settings.sampleRate) ||
-                  sourceOptions.kind === "rtl"
-                }
-                options={sourceOptions}
-                info={receiver}
-                disabled={active || busy}
-                onChange={chooseSource}
-              />
-              <div className="capture-row">
-                <span>Stream rate</span>
-                <strong>
-                  {(inputRate / 1e6).toFixed(inputRate === SAMPLE_RATE ? 1 : 4)}{" "}
-                  <small>MSPS</small>
-                </strong>
-              </div>
-              <p className="caption">
-                {replayView
-                  ? "Recorded sample rate."
-                  : "Actual stream rate; device rate is shown above."}{" "}
-                Display span and decoder bandwidth are independent.
-              </p>
-              {active ? (
-                <button
-                  className="button stop-button"
-                  disabled={busy}
-                  onClick={() => void stop()}
-                >
-                  <Square size={15} fill="currentColor" /> Stop{" "}
-                  {source === "replay"
-                    ? "replay"
-                    : source === "test"
-                      ? "test signal"
-                      : "receiver"}
-                </button>
-              ) : (
-                <>
-                  <button
-                    className="button primary"
-                    disabled={busy}
-                    onClick={() => void start("live")}
-                  >
-                    <Power size={17} />
-                    {busy
-                      ? "Connecting…"
-                      : sourceOptions.kind === "rtl"
-                        ? "Connect RTL-SDR"
-                        : sourceOptions.kind === "hackrf"
-                          ? "Connect HackRF"
-                          : "Connect SDR bridge"}
-                  </button>
-                  <button
-                    className="button test-button"
-                    disabled={busy || settings.sampleRate !== SAMPLE_RATE}
-                    onClick={() => void start("test")}
-                  >
-                    <FlaskConical size={15} />{" "}
-                    {settings.decoder === "adsb"
-                      ? "Try ADS-B test signal"
-                      : settings.decoder === "meteor"
-                        ? "Try Meteor noise test signal"
-                        : settings.decoder === "rtl433"
-                          ? "Try rtl_433 test signal"
-                          : settings.decoder === "ook"
-                            ? "Try OOK / ASK test signal"
-                            : settings.decoder === "nfm"
-                              ? "Try NFM test signal"
-                              : settings.decoder === "armer"
-                                ? "Try ARMER test signal"
-                                : settings.decoder === "wwv"
-                                  ? "Try WWV test signal"
-                                  : settings.decoder === "am"
-                                    ? "Try AM test signal"
-                                    : "Try FM test signal"}
-                  </button>
-                </>
-              )}
-            </section>
+            {!phoneLayout && receiverPanel}
 
-            <section className="panel decoder-panel">
-              <div className="panel-title">
-                <h2>
-                  <AudioLines size={18} /> Decode as…
-                </h2>
-                <span className="chip wasm-chip">WASM</span>
-              </div>
+            <CollapsibleSection
+              className="panel decoder-panel"
+              title="Decode as…"
+              aria-label="Decode as…"
+              header={
+                <div className="panel-title">
+                  <h2>
+                    <AudioLines size={18} /> Decode as…
+                  </h2>
+                  <span className="chip wasm-chip">WASM</span>
+                </div>
+              }
+            >
               <label className="field-label" htmlFor="decoder">
                 Decoder
               </label>
@@ -2129,14 +2135,20 @@ export default function App() {
                               : "Audio starts only when you press play"}
                 </span>
               </div>
-            </section>
+            </CollapsibleSection>
 
-            <section className="panel rf-panel">
-              <div className="panel-title">
-                <h2>
-                  <SlidersHorizontal size={17} /> RF settings
-                </h2>
-              </div>
+            <CollapsibleSection
+              className="panel rf-panel"
+              title="RF settings"
+              aria-label="RF settings"
+              header={
+                <div className="panel-title">
+                  <h2>
+                    <SlidersHorizontal size={17} /> RF settings
+                  </h2>
+                </div>
+              }
+            >
               <div className="gain-heading">
                 <label htmlFor="gain">Tuner gain</label>
                 <strong>
@@ -2219,7 +2231,7 @@ export default function App() {
                   ? "Gain follows the native driver. Antenna power is not controlled by the bridge."
                   : "Bias tee off. Gain rounds to a supported hardware step."}
               </p>
-            </section>
+            </CollapsibleSection>
 
             <IqRecordingPanel
               sampleRate={settings.sampleRate}
@@ -2290,21 +2302,24 @@ export default function App() {
             }}
           />
 
-          <section
+          <CollapsibleSection
+            title="Signal monitor"
+            header={
+              <div className="signal-strip-heading">
+                <Activity size={18} />
+                <span>Signal monitor</span>
+                <small>
+                  {active
+                    ? source === "test"
+                      ? "TEST SOURCE"
+                      : "RECEIVING"
+                    : "IDLE"}
+                </small>
+              </div>
+            }
             className="signal-strip panel"
             aria-label="Signal measurements"
           >
-            <div className="signal-strip-heading">
-              <Activity size={18} />
-              <span>Signal monitor</span>
-              <small>
-                {active
-                  ? source === "test"
-                    ? "TEST SOURCE"
-                    : "RECEIVING"
-                  : "IDLE"}
-              </small>
-            </div>
             <div className="measurement">
               <span>Input power</span>
               <strong>
@@ -2338,8 +2353,46 @@ export default function App() {
                 {active ? metrics.backlog : "—"} <small>blocks</small>
               </strong>
             </div>
-          </section>
+          </CollapsibleSection>
         </div>
+        <FindFrequency
+          settings={settings}
+          receiver={receiver}
+          live={source === "live"}
+          disabled={
+            receiverBusy || recordLocked || (active && source !== "live")
+          }
+          onAcquire={acquireFrequencySearch}
+          onCandidates={setFindCandidates}
+          onTune={async (c) => {
+            // Return to spectrum-only exploration; decoding remains a separate choice.
+            const limit = (
+              receiver.frequencyRanges ?? [[receiver.minHz, receiver.maxHz]]
+            ).find(([lo, hi]) => c.frequency >= lo && c.frequency <= hi)!;
+            const center = Math.round(
+              Math.max(
+                limit[0],
+                Math.min(
+                  limit[1],
+                  c.frequency -
+                    Math.min(settings.sampleRate, receiver.nativeRate) * 0.2,
+                ),
+              ),
+            );
+            if (
+              !(await apply({
+                ...settingsRef.current,
+                decoder: "none",
+                center,
+                channel: Math.round(c.frequency),
+                span: settings.sampleRate,
+              }))
+            )
+              throw Error(
+                "Could not tune the candidate. Check the receiver connection and try again.",
+              );
+          }}
+        />
         <footer className="app-footer">
           <span>
             <Cpu size={14} /> SDR + WebAssembly + Web Audio

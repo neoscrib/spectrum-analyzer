@@ -52,7 +52,8 @@
     "test:bridge": "python3 -m unittest discover -s bridge -v",
     "test:browser:high-rate": "node scripts/browser-high-rate-check.mjs",
     "test:browser:find-frequency": "node scripts/browser-find-frequency-check.mjs",
-    "test:browser:server": "node scripts/browser-server-check.mjs"
+    "test:browser:server": "node scripts/browser-server-check.mjs",
+    "test:browser:mobile-layout": "node scripts/browser-mobile-layout-check.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "5.3.0",

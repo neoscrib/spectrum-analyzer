@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import { useEffect, useState } from "react";
 import type {
   Rtl433Message,
@@ -51,13 +52,19 @@ export function Rtl433Panel({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <section className="rtl433-panel" aria-label="rtl_433 reception">
-      <div className="nfm-heading">
-        <h2>
-          rtl_433 <small>25.12 · WASM</small>
-        </h2>
-        <span className="chip">{active ? "Listening" : "Stopped"}</span>
-      </div>
+    <CollapsibleSection
+      className="rtl433-panel"
+      aria-label="rtl_433 reception"
+      title="rtl_433"
+      header={
+        <div className="nfm-heading">
+          <h2>
+            rtl_433 <small>25.12 · WASM</small>
+          </h2>
+          <span className="chip">{active ? "Listening" : "Stopped"}</span>
+        </div>
+      }
+    >
       {test && (
         <p className="armer-test-note">
           GENERATED TEST · Nexus temperature/humidity OOK and a fabricated Gen3
@@ -242,6 +249,6 @@ export function Rtl433Panel({
           License &amp; source
         </a>
       </p>
-    </section>
+    </CollapsibleSection>
   );
 }

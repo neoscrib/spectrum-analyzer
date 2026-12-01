@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { MultiplexSpectrum } from "../types";
 import { MULTIPLEX_MAX_HZ } from "../dsp/multiplex-spectrum";
@@ -7,10 +8,14 @@ export function MultiplexSpectrumView({
   data,
   active,
   test,
+  expanded,
+  onExpandedChange,
 }: {
   data: RefObject<MultiplexSpectrum | null>;
   active: boolean;
   test: boolean;
+  expanded: boolean;
+  onExpandedChange: (open: boolean) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [range, setRange] = useState(80);
@@ -165,15 +170,20 @@ export function MultiplexSpectrumView({
   }, [data]);
 
   return (
-    <section
+    <CollapsibleSection
       className="multiplex-panel"
       id="multiplex-spectrum"
       aria-label="FM multiplex spectrum"
+      title="Multiplex spectrum"
+      expanded={expanded}
+      onExpandedChange={onExpandedChange}
+      header={
+        <div className="multiplex-heading">
+          <h2>Multiplex spectrum</h2>
+          <span className="caption">0–65 kHz · averaged power</span>
+        </div>
+      }
     >
-      <div className="multiplex-heading">
-        <h2>Multiplex spectrum</h2>
-        <span className="caption">0–65 kHz · averaged power</span>
-      </div>
       <div className="plot-toolbar multiplex-toolbar">
         <label>
           Vertical zoom
@@ -240,6 +250,6 @@ export function MultiplexSpectrumView({
           kHz. Station information appears in the RDS/RBDS panel.
         </p>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }

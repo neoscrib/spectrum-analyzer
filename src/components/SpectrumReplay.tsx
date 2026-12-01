@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import { useState } from "react";
 import type { Settings } from "../model";
 import type { ReplayState } from "../radio";
@@ -21,8 +22,12 @@ export function SpectrumReplay({
     [metadata, setMetadata] = useState<File>();
   const [error, setError] = useState("");
   return (
-    <section className="panel receiver-source" aria-label="Spectrum IQ replay">
-      <h2>Spectrum IQ replay</h2>
+    <CollapsibleSection
+      className="panel receiver-source"
+      aria-label="Spectrum IQ replay"
+      title="Spectrum IQ replay"
+      header={<h2>Spectrum IQ replay</h2>}
+    >
       <p className="caption">
         Inspect full-band CU8 captures up to 20 MSPS. SigMF supplies the
         original center frequency and sample rate; raw files use the current
@@ -83,6 +88,6 @@ export function SpectrumReplay({
         </button>
       )}
       {error && <p role="alert">{error}</p>}
-    </section>
+    </CollapsibleSection>
   );
 }

@@ -1242,7 +1242,7 @@ h1 {
   min-height: 32px;
   padding: 7px;
 }
-.rf-panel > .caption {
+.rf-panel > .collapsible-body > .caption {
   font-size: 10px;
   margin-top: 12px;
 }
@@ -2666,7 +2666,7 @@ h1 {
   padding: 24px;
   min-width: 0;
 }
-.ook-panel > .caption {
+.ook-panel > .collapsible-body > .caption {
   margin: 10px 0 18px;
 }
 .ook-readings {
@@ -2968,7 +2968,7 @@ h1 {
 }
 
 /* Full-rate IQ recording. */
-.iq-panel > .caption:first-of-type {
+.iq-panel > .collapsible-body > .caption:first-of-type {
   margin-bottom: 16px;
 }
 .iq-panel select {
@@ -3252,7 +3252,7 @@ h1 {
   align-items: center;
   margin: 16px 0;
 }
-.same-panel > details {
+.same-panel > .collapsible-body > details {
   margin-top: 18px;
 }
 .same-panel summary {
@@ -3620,7 +3620,106 @@ h1 {
 .find-panel .button { width:auto; }
 .find-heading > .button { flex-shrink:0; }
 .find-status { position:sticky; top:12px; z-index:3; }
-.analyzer:has(.find-panel) { overflow:clip; }
-.analyzer:has(.find-panel) { min-width:0; }
 .find-table { min-width:660px; }
 .find-table-wrap { max-width:100%; }
+
+/* Disclosure content stays mounted so folding a view preserves receiver and decoder state. */
+.collapsible-heading,
+.collapsible-body {
+  display: contents;
+}
+.collapsible-body[hidden] {
+  display: none;
+}
+.can-collapse > .collapsible-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.can-collapse.is-collapsed > .collapsible-heading {
+  margin-bottom: 0;
+}
+.can-collapse > .collapsible-heading > :first-child {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.section-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: #a8b9c4;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+}
+.section-toggle:hover {
+  color: var(--green);
+  background: #91e5c00a;
+}
+.is-expanded > .collapsible-heading > .section-toggle svg {
+  transform: rotate(180deg);
+}
+.find-frequency-section {
+  margin-top: 20px;
+  min-width: 0;
+  overflow: clip;
+}
+.find-frequency-section .find-panel {
+  margin-top: 0;
+}
+.find-frequency-section > .collapsible-heading > .panel-title {
+  margin-bottom: 0;
+}
+@media (max-width: 580px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  .workspace > .receiver-panel {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 18px;
+  }
+  .analyzer {
+    grid-row: 2;
+    min-width: 0;
+  }
+  .signal-strip {
+    grid-row: 3;
+  }
+  .sidebar {
+    grid-row: 4;
+  }
+  .preset-panel {
+    grid-row: 5;
+  }
+  .signal-strip > .collapsible-heading {
+    width: 100%;
+    margin-bottom: 0;
+  }
+  .spectrum-section > .collapsible-heading {
+    padding: 10px 13px;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .spectrum-section.is-collapsed > .collapsible-heading {
+    border-bottom: 0;
+  }
+  .spectrum-section > .collapsible-heading > h2 {
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .is-collapsed > .collapsible-heading .preset-actions,
+  .is-collapsed > .collapsible-heading p {
+    display: none;
+  }
+  .find-frequency-section {
+    margin-top: 13px;
+  }
+}

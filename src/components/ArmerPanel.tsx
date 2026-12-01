@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "./CollapsibleSection";
 import {
   useEffect,
   useMemo,
@@ -310,27 +311,33 @@ export function ArmerPanel({
       : [],
   );
   return (
-    <section className="armer-panel" aria-label="ARMER decoder">
-      <div className="armer-heading">
-        <div>
-          <div className="eyebrow">ARMER · P25 PHASE I</div>
-          <h2>
-            <Radio size={18} /> Talkgroups & calls
-          </h2>
+    <CollapsibleSection
+      className="armer-panel"
+      aria-label="ARMER decoder"
+      title="Talkgroups & calls"
+      header={
+        <div className="armer-heading">
+          <div>
+            <div className="eyebrow">ARMER · P25 PHASE I</div>
+            <h2>
+              <Radio size={18} /> Talkgroups & calls
+            </h2>
+          </div>
+          <span
+            className={`chip ${fresh && status?.controlLocked ? "armer-lock" : ""}`}
+            role="status"
+          >
+            {!active
+              ? "Stopped"
+              : !fresh
+                ? "Waiting for receiver data"
+                : status?.controlLocked
+                  ? "Control locked"
+                  : "Searching for control"}
+          </span>
         </div>
-        <span
-          className={`chip ${fresh && status?.controlLocked ? "armer-lock" : ""}`}
-          role="status"
-        >
-          {!active
-            ? "Stopped"
-            : !fresh
-              ? "Waiting for receiver data"
-              : status?.controlLocked
-                ? "Control locked"
-                : "Searching for control"}
-        </span>
-      </div>
+      }
+    >
       {test && (
         <div className="armer-test-note">
           GENERATED P25 IQ · Test IDs and vocoder data, not received radio
@@ -734,6 +741,6 @@ export function ArmerPanel({
           ))}
         </ol>
       </details>
-    </section>
+    </CollapsibleSection>
   );
 }

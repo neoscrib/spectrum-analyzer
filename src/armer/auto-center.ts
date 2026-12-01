@@ -31,7 +31,7 @@ export function chooseArmerCenter(
       c.frequency >= receiverCapabilities.minHz &&
       c.frequency <= receiverCapabilities.maxHz &&
       c.age < 1.5 &&
-      !c.phase2 &&
+      !c.unsupported &&
       c.encrypted !== true &&
       (resolve(c.talkgroup)?.listen ?? policy.defaultListen),
   );

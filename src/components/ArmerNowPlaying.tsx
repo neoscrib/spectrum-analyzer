@@ -117,6 +117,11 @@ export function ArmerNowPlaying({
                     {call.frequency
                       ? (call.frequency / 1e6).toFixed(6)
                       : "Unresolved"}
+                    <small className="armer-call-mode">
+                      {call.phase2
+                        ? `Phase II · slot ${call.slot ?? (call.channel & 1) + 1}`
+                        : "Phase I"}
+                    </small>
                   </td>
                   <td>{call.talkgroup}</td>
                   <td className="armer-now-alias">

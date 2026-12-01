@@ -10,6 +10,7 @@ export type CallState =
   | "encrypted"
   | "outside"
   | "unresolved"
+  | "network"
   | "unsupported"
   | "unknown";
 export const callLabels: Record<CallState, string> = {
@@ -21,8 +22,9 @@ export const callLabels: Record<CallState, string> = {
   encrypted: "Encrypted",
   outside: "Outside capture",
   unresolved: "Band plan pending",
-  unsupported: "Phase II · unsupported",
-  unknown: "Encryption unknown",
+  unsupported: "Unsupported channel mode",
+  network: "Waiting for network identity",
+  unknown: "Encryption pending",
 };
 export function callState(
   call: ActiveCall,
@@ -34,7 +36,8 @@ export function callState(
   if (call.encrypted === true) return "encrypted";
   if (!listening || !audibleTalkgroup(call.talkgroup, mix)) return "muted";
   if (!call.frequency) return "unresolved";
-  if (call.phase2) return "unsupported";
+  if (call.unsupported) return "unsupported";
+  if (call.waitingForNetwork) return "network";
   if (!call.inCapture) return "outside";
   if (call.encrypted === null) return "unknown";
   const hasAudio =

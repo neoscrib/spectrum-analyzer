@@ -1898,7 +1898,7 @@ h1 {
 }
 .armer-call-state[data-state="unknown"],
 .armer-call-state[data-state="unresolved"],
-.armer-call-state[data-state="unsupported"] {
+.armer-call-state[data-state="network"] {
   color: #d2b8f0;
   background: #382b46;
 }
@@ -2222,23 +2222,15 @@ h1 {
   color: var(--green);
   font-size: 12px;
 }
-.armer-history ol {
-  list-style: none;
-  padding: 0;
-  max-height: 310px;
-  overflow: auto;
-}
-.armer-history li {
-  border-bottom: 1px solid var(--border);
-  padding: 10px 0;
-  font-size: 11px;
-}
-.armer-history li span,
-.armer-history li small {
-  display: block;
-  color: var(--muted);
-  margin-top: 5px;
-}
+.armer-history { margin: 12px 0 18px; min-width: 0; }
+.armer-history h3 { font-size: 13px; margin: 0 0 8px; }
+.armer-history h3 span { color: var(--muted); font-size: 11px; font-weight: normal; }
+.armer-history .armer-table-scroll { max-height: 220px; }
+.armer-history table { width: 100%; border-collapse: collapse; font: 11px/1.4 var(--mono); }
+.armer-history th, .armer-history td { padding: 5px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.armer-history th { position: sticky; top: 0; background: #151c23; color: var(--muted); font: 10px "DM Sans", sans-serif; }
+.armer-history .armer-history-alias { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.armer-call-mode { display: block; color: var(--muted); font-size: 9px; }
 @media (max-width: 600px) {
   .armer-panel {
     padding: 16px 12px;

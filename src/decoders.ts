@@ -121,8 +121,8 @@ export const decoders: DecoderManifest[] = [
   },
   {
     id: "armer",
-    name: "ARMER · P25 Phase I",
-    description: "P25 C4FM trunk tracking · IMBE audio + talkgroups",
+    name: "ARMER · P25 Phase I / II",
+    description: "P25 trunk tracking · IMBE / AMBE+2 audio + talkgroups",
     requirements: {
       minSampleRate: 2400000,
       bandwidthHz: 12500,

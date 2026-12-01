@@ -10,6 +10,10 @@ import {
 import { Download, Upload, Radio } from "lucide-react";
 import { ArmerInformation } from "./ArmerInformation";
 import { ArmerNowPlaying } from "./ArmerNowPlaying";
+import {
+  encryptionLabel,
+  resolveRecentCallEncryption,
+} from "../armer/encryption";
 import { audibleTalkgroup, type ArmerMix } from "../armer/audio";
 import { useArmerReception } from "../armer/reception";
 import {
@@ -302,6 +306,10 @@ export function ArmerPanel({
     }
   }
   const status = feed.status;
+  const recentCalls = useMemo(
+    () => resolveRecentCallEncryption(history, status?.calls ?? []),
+    [history, status?.calls],
+  );
   const fresh = useArmerReception(active, status);
   const audioGroups = new Set(
     fresh && playing
@@ -318,7 +326,7 @@ export function ArmerPanel({
       header={
         <div className="armer-heading">
           <div>
-            <div className="eyebrow">ARMER · P25 PHASE I</div>
+            <div className="eyebrow">ARMER · P25 PHASE I / II</div>
             <h2>
               <Radio size={18} /> Talkgroups & calls
             </h2>
@@ -386,16 +394,67 @@ export function ArmerPanel({
         active={active}
         playing={playing}
       />
+      <section className="armer-history" aria-label="Recent calls">
+        <h3>
+          Recent calls{" "}
+          <span>
+            · {history.length} events{!active ? " · stopped" : ""}
+          </span>
+        </h3>
+        <div className="armer-table-scroll">
+          <table aria-label="Recent ARMER calls">
+            <thead>
+              <tr>
+                <th>Time (session)</th>
+                <th>Talkgroup</th>
+                <th>Alias</th>
+                <th>Frequency (MHz)</th>
+                <th>Radio ID</th>
+                <th>Event</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentCalls.map((e, i) => (
+                <tr
+                  key={`${generation}:${e.time}:${i}`}
+                  title={e.message || undefined}
+                >
+                  <td>{e.time.toFixed(1)} s</td>
+                  <td>{e.talkgroup}</td>
+                  <td className="armer-history-alias">
+                    {resolve(e.talkgroup)?.name || "Unlisted"}
+                  </td>
+                  <td>{mhz(e.frequency)}</td>
+                  <td>{e.source || "—"}</td>
+                  <td>{e.kind}</td>
+                  <td>
+                    {encryptionLabel(e.encrypted)}
+                    {!(resolve(e.talkgroup)?.listen ?? config.defaultListen)
+                      ? " · muted"
+                      : ""}
+                  </td>
+                </tr>
+              ))}
+              {!history.length && (
+                <tr>
+                  <td colSpan={7}>Waiting for call activity…</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
       <p className="caption">
         Rejections are CRC-failed decode candidates, not measured bit errors or
         total lost messages. Compare recent valid blocks/s when adjusting
         reception.
       </p>
       <p className="caption">
-        Clear Phase I C4FM calls share the 2.4 MHz capture. Other grants stay
-        visible. Auto-centering waits until playing calls are idle before
-        retuning. CQPSK/LSM simulcast and Phase II voice are not supported;
-        encrypted audio is muted.
+        Clear Phase I C4FM and Phase II TDMA calls share the 2.4 MHz capture.
+        Other grants stay visible. Auto-centering waits until playing calls are
+        idle before retuning. Phase is selected automatically. Phase I CQPSK/LSM
+        simulcast is not supported; encrypted audio is muted.
       </p>
       <ArmerInformation
         information={feed.status?.information}
@@ -583,11 +642,7 @@ export function ArmerPanel({
                       <>
                         <span>{mhz(s.frequency)} MHz</span>
                         <small>
-                          {s.encrypted === true
-                            ? "Encrypted"
-                            : s.encrypted === null
-                              ? "Encryption unknown"
-                              : "Clear grant"}
+                          {encryptionLabel(s.encrypted)}
                           {s.source ? ` · radio ${s.source}` : ""}
                         </small>
                         <small>{s.message}</small>
@@ -715,32 +770,6 @@ export function ArmerPanel({
           {notice}
         </p>
       )}
-      <details className="armer-history">
-        <summary>
-          Recent calls · {history.length} events{!active ? " · stopped" : ""}
-        </summary>
-        <ol>
-          {history.map((e, i) => (
-            <li key={`${generation}:${e.time}:${i}`}>
-              <strong>
-                {e.talkgroup} · {resolve(e.talkgroup)?.name || "Unlisted"}
-              </strong>
-              <span>
-                {mhz(e.frequency)} MHz · {e.kind}
-                {e.encrypted === true
-                  ? " · encrypted"
-                  : e.encrypted === null
-                    ? " · encryption unknown"
-                    : " · clear"}
-                {!(resolve(e.talkgroup)?.listen ?? config.defaultListen)
-                  ? " · muted"
-                  : ""}
-              </span>
-              {e.message && <small>{e.message}</small>}
-            </li>
-          ))}
-        </ol>
-      </details>
     </CollapsibleSection>
   );
 }

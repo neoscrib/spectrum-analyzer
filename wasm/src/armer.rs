@@ -1,5 +1,5 @@
 //! Adapted from ~/code/armer/web/wasm/src/lib.rs (user-provided reference).
-//! Receive-only P25 Phase I pipeline. The upstream p25 crate owns FEC and IMBE.
+//! Receive-only P25 Phase I/II pipeline. The upstream p25 crate owns FEC and vocoders.
 //! Our DSP performs digital downconversion, channel filtering and C4FM slicing.
 use p25::{
     fec,
@@ -12,6 +12,7 @@ use std::f64::consts::PI;
 use wasm_bindgen::prelude::*;
 mod activity;
 mod information;
+mod phase2;
 
 const FS: u64 = 0x5575F5FF77FF;
 const SIGN_SYNC: u32 = 0x04CF5F;
@@ -34,6 +35,8 @@ pub struct ControlInformation {
 }
 #[derive(Serialize, Clone, Default, Debug)]
 pub struct Event {
+    #[serde(rename = "callId", skip_serializing_if = "Option::is_none")]
+    pub call_id: Option<u32>,
     pub kind: String,
     pub frequency: u32,
     pub talkgroup: u16,
@@ -304,6 +307,8 @@ fn channel_taps(n: usize, cutoff: f64, rate: f64) -> Vec<f64> {
 /// A three-stage CIC rejects wideband aliases before a windowed FIR at 96 kHz.
 struct ChannelDsp {
     hz: u32,
+    slot: Option<u8>,
+    phase2: Option<phase2::Decoder>,
     re: f64,
     im: f64,
     step_re: f64,
@@ -337,6 +342,8 @@ impl ChannelDsp {
         let taps = channel_taps(n, 6250., 96000.);
         Self {
             hz,
+            slot: None,
+            phase2: None,
             re: 1.,
             im: 0.,
             step_re: angle.cos(),
@@ -408,7 +415,12 @@ impl ChannelDsp {
                 z[0] += self.history[p][0] * tap;
                 z[1] += self.history[p][1] * tap;
             }
-            let frame = self.symbols.push(z, self.clock, nid);
+            let frame = if let Some(p2) = &mut self.phase2 {
+                p2.push(z);
+                None
+            } else {
+                self.symbols.push(z, self.clock, nid)
+            };
             if let Some(f) = frame {
                 if let Some(old) = self
                     .pending
@@ -471,6 +483,8 @@ pub struct Receiver {
     voices: Vec<ChannelDsp>,
     nid: NidDecoder,
     plan: IdenTable,
+    phase2_seed: Option<u64>,
+    tdma_types: [Option<u8>; 16],
     information: information::SystemState,
     activity: activity::Activity,
     ranks: Vec<usize>,
@@ -508,6 +522,8 @@ impl Receiver {
             voices: vec![],
             nid: NidDecoder::new(),
             plan: IdenTable::new(),
+            phase2_seed: None,
+            tdma_types: [None; 16],
             information: information::SystemState::default(),
             activity: activity::Activity::default(),
             ranks: vec![usize::MAX; 65536],
@@ -585,13 +601,20 @@ impl Receiver {
             self.handle_control(f);
         }
         let mut decoded = vec![];
+        let mut tdma = vec![];
         for (i, v) in self.voices.iter_mut().enumerate() {
             for f in v.process(iq, self.rate, &self.nid) {
                 decoded.push((i, f));
             }
+            if let Some(p2) = &mut v.phase2 {
+                tdma.extend(p2.take_output().into_iter().map(|o| (i, o)));
+            }
         }
         for (i, f) in decoded {
             self.handle_voice(i, f);
+        }
+        for (i, output) in tdma {
+            self.handle_phase2(i, output);
         }
         self.voices.retain(|v| {
             !v.ended && self.samples.saturating_sub(v.last_grant) < self.rate as u64 * 4
@@ -643,6 +666,20 @@ impl Receiver {
                 && voice.hz.abs_diff(center) < self.rate / 2 - 24000
             {
                 let mut next = ChannelDsp::new(voice.hz, center, self.rate);
+                next.slot = voice.slot;
+                next.phase2 = voice.slot.map(|s| {
+                    phase2::Decoder::new(
+                        s,
+                        voice.tg,
+                        voice.source,
+                        if voice.crypto_known {
+                            Some(!voice.clear)
+                        } else {
+                            None
+                        },
+                        self.phase2_seed,
+                    )
+                });
                 next.tg = voice.tg;
                 next.source = voice.source;
                 next.clear = voice.clear;
@@ -1009,6 +1046,8 @@ impl Receiver {
             }
             TsbkKind::IdenUp(slot) | TsbkKind::IdenUpVu(slot) | TsbkKind::IdenUpTdma(slot) => {
                 self.plan.learn(slot);
+                self.tdma_types[slot.iden as usize] =
+                    matches!(t.parse(), TsbkKind::IdenUpTdma(_)).then_some(t.args[0] & 15);
                 let mut e = event("bandplan", self.control_hz);
                 e.message = format!(
                     "Band {}: {:.6} MHz + {} Hz × channel · {} slot(s)",
@@ -1020,6 +1059,13 @@ impl Receiver {
                 self.emit(e);
             }
             TsbkKind::NetStatus { wacn, sysid, .. } => {
+                let seed = p25::phase2::scramble_seed(wacn, sysid, f.nac);
+                self.phase2_seed = Some(seed);
+                for voice in &mut self.voices {
+                    if let Some(p2) = &mut voice.phase2 {
+                        p2.set_seed(Some(seed));
+                    }
+                }
                 let mut e = event("network", self.control_hz);
                 e.wacn = wacn;
                 e.system = sysid;
@@ -1069,21 +1115,43 @@ impl Receiver {
         });
         self.emit(e);
     }
+    fn unsupported_channel(&self, channel: u16) -> bool {
+        self.plan
+            .slots()
+            .find(|b| b.iden == (channel >> 12) as u8)
+            .is_some_and(|b| {
+                b.slots > 1
+                    && (b.slots != 2 || self.tdma_types[b.iden as usize].is_some_and(|t| t != 3))
+            })
+    }
     fn grant(&mut self, channel: u16, tg: u16, source: u32, encrypted: Option<bool>) {
         if tg == 0 {
             return;
         }
-        self.activity
-            .grant(channel, tg, source, encrypted, self.samples);
+        let (call_id, known_encryption) =
+            self.activity
+                .grant(channel, tg, source, encrypted, self.samples);
+        let slot = self
+            .plan
+            .timeslot(channel)
+            .and_then(|(slot, tdma)| tdma.then_some(slot));
         let resolved = self.plan.resolve(channel);
         let hz = resolved.map_or(0, |c| c.rx_hz as u32);
         let mut e = event("grant", hz);
         e.channel = channel;
         e.talkgroup = tg;
         e.source = source;
-        e.encrypted = encrypted;
+        // Grant updates can omit service options. Keep the current assignment's
+        // confirmed state in the event log without changing the audio gate.
+        e.encrypted = known_encryption;
+        e.call_id = Some(call_id);
         if hz == 0 {
             e.message = "Waiting for broadcast band plan".into();
+            self.emit(e);
+            return;
+        }
+        if self.unsupported_channel(channel) {
+            e.message = "Unsupported TDMA modulation or slot count".into();
             self.emit(e);
             return;
         }
@@ -1093,15 +1161,22 @@ impl Receiver {
         }
         self.emit(e);
         if encrypted == Some(true) {
-            self.voices.retain(|v| v.hz != hz);
+            self.voices.retain(|v| v.hz != hz || v.slot != slot);
             return;
         }
         if !inside || !self.listening(tg) {
             return;
         }
-        if let Some(v) = self.voices.iter_mut().find(|v| v.hz == hz) {
+        if let Some(v) = self
+            .voices
+            .iter_mut()
+            .find(|v| v.hz == hz && v.slot == slot)
+        {
             if v.tg != tg {
                 *v = ChannelDsp::new(hz, self.center, self.rate);
+                v.slot = slot;
+                v.phase2 =
+                    slot.map(|s| phase2::Decoder::new(s, tg, source, encrypted, self.phase2_seed));
                 v.origin = self.block_start;
                 v.stream_id = self.next_stream;
                 self.next_stream += 1;
@@ -1116,6 +1191,9 @@ impl Receiver {
             if let Some(enc) = encrypted {
                 v.clear = !enc;
                 v.crypto_known = true;
+            }
+            if let Some(p2) = &mut v.phase2 {
+                p2.grant(source, encrypted);
             }
             v.last_grant = self.samples;
             return;
@@ -1134,6 +1212,8 @@ impl Receiver {
             }
         }
         let mut v = ChannelDsp::new(hz, self.center, self.rate);
+        v.slot = slot;
+        v.phase2 = slot.map(|s| phase2::Decoder::new(s, tg, source, encrypted, self.phase2_seed));
         v.origin = self.block_start;
         v.stream_id = self.next_stream;
         self.next_stream += 1;
@@ -1144,10 +1224,64 @@ impl Receiver {
         v.last_grant = self.samples;
         self.voices.push(v);
     }
+    fn handle_phase2(&mut self, index: usize, output: phase2::Output) {
+        let v = &mut self.voices[index];
+        v.source = output.source;
+        v.crypto_known = output.encrypted.is_some();
+        v.clear = output.encrypted == Some(false);
+        v.ended = output.ended;
+        if v.ended {
+            self.activity.finish(v.hz, v.slot, v.tg, &self.plan);
+            return;
+        }
+        v.last_grant = self.samples;
+        self.activity.voice(
+            v.hz,
+            v.slot,
+            v.tg,
+            v.source,
+            output.encrypted,
+            self.samples,
+            &self.plan,
+        );
+        if output.pcm.is_empty() {
+            return;
+        }
+        let length = output.pcm.len();
+        let offset = self.pcm.len();
+        self.pcm.extend(output.pcm);
+        let mut start = v.origin / (self.rate as u64 / 8000) + output.at / 3;
+        if let Some(next) = v.audio_next {
+            if start.abs_diff(next) <= 24 {
+                start = next;
+            }
+        }
+        v.audio_next = Some(start + length as u64);
+        self.audio_chunks.push(AudioChunk {
+            id: v.stream_id,
+            talkgroup: v.tg,
+            frequency: v.hz,
+            start,
+            offset,
+            length,
+        });
+        self.voice_frames += (length / 160) as u32;
+        self.audio_tg = v.tg;
+        let mut e = event("voice", v.hz);
+        e.call_id = self.activity.identity(v.hz, v.slot, v.tg, &self.plan);
+        e.talkgroup = v.tg;
+        e.source = v.source;
+        e.encrypted = output.encrypted;
+        e.message = format!(
+            "AMBE+2 audio decoded · Phase II slot {}",
+            v.slot.unwrap_or(0) + 1
+        );
+        self.emit(e);
+    }
     fn handle_voice(&mut self, index: usize, f: Frame) {
         let v = &mut self.voices[index];
         if f.duid == Duid::Tdu {
-            self.activity.finish(v.hz, v.tg, &self.plan);
+            self.activity.finish(v.hz, v.slot, v.tg, &self.plan);
             v.ended = true;
             v.clear = false;
             v.voice.reset();
@@ -1165,6 +1299,7 @@ impl Receiver {
                 }
                 self.activity.voice(
                     v.hz,
+                    v.slot,
                     v.tg,
                     v.source,
                     if v.crypto_known { Some(!v.clear) } else { None },
@@ -1206,6 +1341,7 @@ impl Receiver {
         let known = v.crypto_known;
         self.activity.voice(
             hz,
+            v.slot,
             tg,
             source,
             if known { Some(!clear) } else { None },
@@ -1242,6 +1378,7 @@ impl Receiver {
             self.audio_tg = tg;
         }
         let mut e = event("voice", hz);
+        e.call_id = self.activity.identity(hz, v.slot, tg, &self.plan);
         e.talkgroup = tg;
         e.source = source;
         e.encrypted = if known { Some(!clear) } else { None };
@@ -1259,6 +1396,150 @@ impl Receiver {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn phase2_control_and_two_slots_decode_from_chunked_wideband_iq() {
+        let sync: Vec<_> = (0..24).map(|i| ((FS >> (46 - i * 2)) & 3) as u8).collect();
+        let plan = fixture_block(
+            0x33,
+            ((1u64 << 60) | (3u64 << 56) | (100u64 << 32) | 170200000).to_be_bytes(),
+        );
+        let network = fixture_block(0x3b, [0, 0xbe, 0xe0, 0x74, 0x0f, 0x01, 0x4b, 0]);
+        let mut control = vec![];
+        for slot in 0..2 {
+            let ch = 0x1118u16 + slot;
+            let tg = 6620u16 + slot * 20;
+            let grant = fixture_block(
+                0,
+                [
+                    4,
+                    (ch >> 8) as u8,
+                    ch as u8,
+                    (tg >> 8) as u8,
+                    tg as u8,
+                    0,
+                    0,
+                    42 + slot as u8,
+                ],
+            );
+            let blocks: Vec<_> = [plan, network, grant]
+                .iter()
+                .map(|b| trellis::interleave(&trellis::trellis_encode(b)))
+                .collect();
+            control.extend(frame::tsdu_frame_dibits(&sync, 0x40c, &blocks));
+        }
+        let voice = phase2::tests::waveform(&phase2::tests::air(false), 2.5, 0.3, 25., 80.);
+        let count = voice.len() * 100 - 100;
+        let mut iq = Vec::with_capacity(count * 2);
+        let mut cphase = 0f64;
+        for n in 0..count {
+            let d = control[n / 500 % control.len()];
+            cphase += 2. * PI * (675000. + [600., 1800., -600., -1800.][d as usize]) / 2400000.;
+            let f = (n % 100) as f64 / 100.;
+            let z: [f64; 2] =
+                std::array::from_fn(|i| voice[n / 100][i] * (1. - f) + voice[n / 100 + 1][i] * f);
+            let a = 2. * PI * 350000. * n as f64 / 2400000.;
+            let re = 127.5 + 26. * cphase.cos() + 32. * (z[0] * a.cos() - z[1] * a.sin());
+            let im = 127.5 + 26. * cphase.sin() + 32. * (z[0] * a.sin() + z[1] * a.cos());
+            iq.extend([re.clamp(0., 255.) as u8, im.clamp(0., 255.) as u8]);
+        }
+        let mut r = Receiver::new(852400000, 853075000, 2400000).unwrap();
+        r.set_enabled(&vec![1; 65536]);
+        let mut chunks = vec![];
+        let mut pcm = vec![];
+        for block in iq.chunks(65534) {
+            r.process(block);
+            let desc: Vec<serde_json::Value> =
+                serde_json::from_str(&r.take_audio_chunks()).unwrap();
+            let audio = r.take_audio();
+            for mut c in desc {
+                c["offset"] = serde_json::json!(c["offset"].as_u64().unwrap() + pcm.len() as u64);
+                chunks.push(c);
+            }
+            pcm.extend(audio);
+        }
+        assert!(r.valid > 20);
+        assert_eq!(r.phase2_seed, Some(phase2::tests::seed()));
+        assert_eq!(r.voices.len(), 2);
+        assert_eq!(r.voices[0].hz, r.voices[1].hz);
+        assert_ne!(r.voices[0].stream_id, r.voices[1].stream_id);
+        let calls: Vec<serde_json::Value> = serde_json::from_str(&r.activity()).unwrap();
+        assert_eq!(calls[0]["slot"], 1);
+        assert_eq!(calls[1]["slot"], 2);
+        for tg in [6620, 6640] {
+            let frames: Vec<_> = chunks.iter().filter(|c| c["talkgroup"] == tg).collect();
+            assert!(frames.len() > 15, "TG {tg}: {} bursts", frames.len());
+            assert!(frames.windows(2).all(|w| w[0]["start"].as_u64().unwrap()
+                + w[0]["length"].as_u64().unwrap()
+                == w[1]["start"].as_u64().unwrap()));
+        }
+        assert!(pcm.iter().any(|v| v.abs() > 0.01));
+        // Optional fixture for the Node/browser harness: generated, not radio traffic.
+        if let Ok(path) = std::env::var("ARMER_PHASE2_FIXTURE") {
+            std::fs::write(path, iq).unwrap();
+        }
+        // Encrypting or ending slot 1 must leave slot 2 alive, even on the same RF carrier.
+        let id = r.voices[1].stream_id;
+        r.grant(0x1118, 6620, 42, Some(true));
+        assert_eq!(r.voices.len(), 1);
+        assert_eq!(r.voices[0].stream_id, id);
+        r.grant(0x1118, 6620, 42, Some(false));
+        r.handle_phase2(
+            1,
+            phase2::Output {
+                at: 0,
+                pcm: vec![],
+                source: 42,
+                encrypted: Some(false),
+                ended: true,
+            },
+        );
+        assert_eq!(
+            serde_json::from_str::<Vec<serde_json::Value>>(&r.activity())
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(r.voices[0].stream_id, id);
+    }
+    #[test]
+    fn automatic_voice_modes_mix_and_survive_recentering() {
+        let mut r = with_plan();
+        r.set_voice_limit(4);
+        r.set_enabled(&vec![1; 65536]);
+        r.plan.learn(frame::IdenSlot {
+            iden: 1,
+            base_hz: 851000000,
+            spacing_hz: 12500,
+            tx_offset_hz: -45000000,
+            bw_hz: 12500,
+            slots: 2,
+        });
+        r.phase2_seed = Some(phase2::tests::seed());
+        r.grant(279, 6620, 42, Some(false));
+        r.grant(0x1118, 6640, 43, Some(false));
+        r.grant(0x1119, 6660, 44, Some(false));
+        assert_eq!(
+            r.voices.iter().map(|v| v.slot).collect::<Vec<_>>(),
+            vec![None, Some(0), Some(1)]
+        );
+        assert!(r.recenter(853850000));
+        assert_eq!(
+            r.voices.iter().map(|v| v.slot).collect::<Vec<_>>(),
+            vec![None, Some(0), Some(1)]
+        );
+        assert!(r.voices[1].phase2.is_some());
+        assert!(r.voices[2].phase2.is_some());
+        r.tdma_types[1] = Some(5); // H-D8PSK is not the outbound H-DQPSK decoder.
+        r.voices.clear();
+        r.grant(0x1118, 6640, 43, Some(false));
+        assert!(r.voices.is_empty());
+        let calls: Vec<serde_json::Value> = serde_json::from_str(&r.activity()).unwrap();
+        assert!(
+            calls.iter().find(|c| c["channel"] == 0x1118).unwrap()["unsupported"]
+                .as_bool()
+                .unwrap()
+        );
+    }
     #[test]
     fn voice_pool_is_bounded_and_policy_edits_preserve_unaffected_calls() {
         let mut r = with_plan();
@@ -1666,7 +1947,7 @@ mod tests {
         r.grant(279, 6620, 42, Some(false));
         r.samples = r.rate as u64 * 3;
         r.activity
-            .voice(852750000, 6620, 999, Some(true), r.samples, &r.plan);
+            .voice(852750000, None, 6620, 999, Some(true), r.samples, &r.plan);
         r.set_enabled(&vec![0; 65536]);
         r.samples = r.rate as u64 * 5;
         r.process(&[]);
@@ -1772,6 +2053,59 @@ mod tests {
         );
         assert!(r.pcm.is_empty());
         assert_eq!(r.events.last().unwrap().encrypted, None);
+    }
+    #[test]
+    fn grant_updates_preserve_confirmed_voice_encryption_only_for_the_same_call() {
+        let mut r = with_plan();
+        r.grant(279, 6620, 42, None);
+        let first = r.events.last().unwrap().call_id.unwrap();
+        assert_eq!(r.events.last().unwrap().encrypted, None);
+        let mut extra = [0; 12];
+        extra[9] = 0x80; // Valid clear encryption sync in LDU2.
+        r.handle_voice(
+            0,
+            Frame {
+                duid: Duid::Ldu2,
+                nac: 0x40c,
+                correction: 0,
+                data: fec::ldu_body_encode(&[[0; 8]; 9], &extra, false, 0),
+                soft: vec![],
+                end: 100,
+                score: 0.,
+            },
+        );
+        assert_eq!(r.events.last().unwrap().encrypted, Some(false));
+        assert_eq!(r.events.last().unwrap().call_id, Some(first));
+        assert!(!r.pcm.is_empty());
+        r.grant(279, 6620, 0, None);
+        assert_eq!(r.events.last().unwrap().encrypted, Some(false));
+        assert_eq!(r.events.last().unwrap().call_id, Some(first));
+        r.handle_voice(
+            0,
+            Frame {
+                duid: Duid::Tdu,
+                nac: 0x40c,
+                correction: 0,
+                data: vec![],
+                soft: vec![],
+                end: 200,
+                score: 0.,
+            },
+        );
+        r.process(&[]);
+        r.grant(279, 6620, 42, None);
+        let next = r.events.last().unwrap().call_id.unwrap();
+        assert_ne!(
+            first, next,
+            "A later call on the same talkgroup must start fresh"
+        );
+        assert_eq!(r.events.last().unwrap().encrypted, None);
+        r.grant(279, 6620, 42, Some(true));
+        r.grant(279, 6620, 0, None);
+        assert_eq!(r.events.last().unwrap().encrypted, Some(true));
+        r.grant(279, 6640, 0, None);
+        assert_eq!(r.events.last().unwrap().encrypted, None);
+        assert_ne!(r.events.last().unwrap().call_id, Some(next));
     }
     #[test]
     fn complete_iq_pipeline_recovers_crc_valid_trunking_across_usb_chunks() {

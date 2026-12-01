@@ -11,7 +11,7 @@ export interface TalkgroupRule {
 export interface ArmerPolicy {
   defaultListen: boolean;
   rules: TalkgroupRule[];
-  /** Number of simultaneous physical voice receivers; absent in older saves. */
+  /** Number of simultaneous voice calls; absent in older saves. */
   maxVoices?: number;
 }
 export const DEFAULT_VOICE_LIMIT = 4;
@@ -36,6 +36,8 @@ export interface ArmerConfig extends ArmerPolicy {
   controls: number[];
 }
 export interface P25Event {
+  /** Receiver-session assignment ID, distinct across calls and TDMA slots. */
+  callId?: number;
   kind: string;
   frequency: number;
   talkgroup: number;
@@ -81,6 +83,7 @@ export interface ArmerStatus extends P25Stats {
   calls?: ActiveCall[];
 }
 export interface ActiveCall {
+  callId?: number;
   channel: number;
   talkgroup: number;
   source: number;
@@ -90,6 +93,10 @@ export interface ActiveCall {
   streamId?: number | null;
   inCapture: boolean;
   phase2: boolean;
+  /** Human-facing TDMA slot number (1 or 2); absent for Phase I. */
+  slot?: number | null;
+  waitingForNetwork?: boolean;
+  unsupported?: boolean;
   age: number;
 }
 export interface ControlChannel {

@@ -58,7 +58,7 @@ describe("ARMER capture-window optimization", () => {
     expect(Math.abs(plan.center - 854223000)).toBeLessThan(25000);
     expect(Math.abs(plan.center - control)).toBeLessThanOrEqual(AUTO_HALF_BAND);
   });
-  it("counts unique enabled groups and ignores stale, encrypted, and unsupported assignments", () => {
+  it("counts unique enabled groups and ignores stale and encrypted assignments, including Phase II in coverage", () => {
     const calls = [
       call(854000000),
       call(853900000),
@@ -75,7 +75,7 @@ describe("ARMER capture-window optimization", () => {
     };
     expect(
       chooseArmerCenter(852400000, control, calls, filtered),
-    ).toMatchObject({ covered: 1, groups: [1] });
+    ).toMatchObject({ covered: 2, groups: [1, 3] });
   });
   it("protects a currently playing call even when another cluster has more groups", () => {
     const calls = [call(852750000), call(855200000, 2), call(855300000, 3)];

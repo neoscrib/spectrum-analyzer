@@ -71,8 +71,19 @@ describe("Now Playing status", () => {
       "outside",
     );
     expect(callState({ ...call, phase2: true }, 6620, true, true)).toBe(
-      "unsupported",
+      "playing",
     );
+    expect(
+      callState({ ...call, phase2: true, unsupported: true }, 6620, true, true),
+    ).toBe("unsupported");
+    expect(
+      callState(
+        { ...call, phase2: true, waitingForNetwork: true },
+        6620,
+        true,
+        true,
+      ),
+    ).toBe("network");
     expect(callState({ ...call, frequency: 0 }, 6620, true, true)).toBe(
       "unresolved",
     );

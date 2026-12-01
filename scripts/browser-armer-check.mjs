@@ -115,6 +115,73 @@ try {
   await expect(broadcasts).toBeVisible();
   await expect(broadcasts).toContainText("NET_STS");
   await expect(broadcasts.locator("tbody tr")).toHaveCount(7);
+  const broadcastOrder = await broadcasts
+    .locator("tbody tr")
+    .evaluateAll((rows) =>
+      rows.map((row) => [Number(row.dataset.opcode), Number(row.dataset.mfid)]),
+    );
+  assert.deepEqual(
+    broadcastOrder,
+    [...broadcastOrder].sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+  );
+  await expect(
+    broadcasts
+      .locator('.armer-broadcast-heartbeat[data-active="true"]')
+      .first(),
+  ).toBeVisible();
+  const firstCount = Number(
+    await broadcasts
+      .locator("tbody tr")
+      .first()
+      .locator("td")
+      .nth(3)
+      .innerText(),
+  );
+  await broadcasts.evaluate((table) => {
+    window.__broadcastRows = [...table.querySelectorAll("tbody tr")];
+  });
+  await expect
+    .poll(async () =>
+      Number(
+        await broadcasts
+          .locator("tbody tr")
+          .first()
+          .locator("td")
+          .nth(3)
+          .innerText(),
+      ),
+    )
+    .toBeGreaterThan(firstCount);
+  assert(
+    await broadcasts.evaluate((table) =>
+      window.__broadcastRows.every(
+        (row, i) => row === table.querySelectorAll("tbody tr")[i],
+      ),
+    ),
+    "Repeated messages must not reorder or remount rows",
+  );
+  await page.evaluate(() => {
+    window.__armerQuietSamples = true;
+  });
+  await expect(
+    broadcasts.locator('.armer-broadcast-heartbeat[data-active="true"]'),
+  ).toHaveCount(0);
+  await page.getByText("System broadcasts", { exact: true }).click();
+  await page.getByText("System broadcasts", { exact: true }).click();
+  await expect(
+    broadcasts.locator('.armer-broadcast-heartbeat[data-active="true"]'),
+  ).toHaveCount(0);
+  await page.evaluate(() => {
+    window.__armerQuietSamples = false;
+  });
+  await expect(
+    broadcasts
+      .locator('.armer-broadcast-heartbeat[data-active="true"]')
+      .first(),
+  ).toBeVisible();
+  await broadcasts.screenshot({
+    path: "artifacts/armer-broadcast-heartbeats.png",
+  });
   await page.getByText("System broadcasts", { exact: true }).click();
   await expect(broadcasts).toBeHidden();
   await expect(
@@ -219,9 +286,18 @@ try {
   await expect(controlRow).toBeVisible({ timeout: 5000 });
   // Simulate a stalled sample transport after exercising the actual worker.
   // A stale Control/Playing row must not survive without fresh telemetry.
+  await page.getByText("System broadcasts", { exact: true }).click();
+  await expect(
+    broadcasts
+      .locator('.armer-broadcast-heartbeat[data-active="true"]')
+      .first(),
+  ).toBeVisible();
   await page.evaluate(() => {
     window.__armerPauseSamples = true;
   });
+  await expect(
+    broadcasts.locator('.armer-broadcast-heartbeat[data-active="true"]'),
+  ).toHaveCount(0);
   await expect(controlRow).toHaveCount(0, { timeout: 5000 });
   await expect(nowPlaying.locator("tr[data-talkgroup]")).toHaveCount(0);
   await page

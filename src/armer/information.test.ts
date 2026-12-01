@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { emptyInformation, updateInformation } from "./information";
+import {
+  emptyInformation,
+  opcodeKey,
+  sortAnnouncements,
+  updateInformation,
+} from "./information";
 import type { P25Event } from "./model";
 
 function broadcast(
@@ -63,5 +68,51 @@ describe("ARMER control-channel information", () => {
     expect(
       updateInformation(state, [broadcast(0x3b, "other vendor", 200, 0xa4)]),
     ).toEqual(state);
+  });
+  it("sorts numerically by opcode and keeps payload variants stable when they repeat", () => {
+    const state = updateInformation(emptyInformation(), [
+      broadcast(0x3c, "neighbor B"),
+      broadcast(0x3a, "site"),
+      broadcast(0x0b, "station", 1, 0x90),
+      broadcast(0x3c, "neighbor A"),
+    ]);
+    const sorted = sortAnnouncements(state.announcements);
+    expect(sorted.map((a) => a.event.control!.opcode)).toEqual([
+      0x0b, 0x3a, 0x3c, 0x3c,
+    ]);
+    expect(sorted.map((a) => a.event.message)).toEqual([
+      "station",
+      "site",
+      "neighbor A",
+      "neighbor B",
+    ]);
+    const repeated = updateInformation(state, [
+      broadcast(0x3c, "neighbor B", 5),
+    ]);
+    expect(sortAnnouncements(repeated.announcements).map((a) => a.key)).toEqual(
+      sorted.map((a) => a.key),
+    );
+    expect(sortAnnouncements(repeated.announcements)[3].count).toBe(2);
+  });
+  it("tracks heartbeat receipt times per opcode, including different payloads", () => {
+    const first = updateInformation(
+      emptyInformation(),
+      [broadcast(0x3c, "neighbor A"), broadcast(0x3a, "site")],
+      1000,
+    );
+    const next = updateInformation(
+      first,
+      [broadcast(0x3c, "neighbor B", 99)],
+      1500,
+    );
+    expect(next.lastSeenByOpcode).toEqual({ "0:60": 1500, "0:58": 1000 });
+    expect(first.lastSeenByOpcode[opcodeKey({ opcode: 0x3c, mfid: 0 })]).toBe(
+      1000,
+    );
+    expect(
+      updateInformation(next, [broadcast(0, "voice grant")], 2000)
+        .lastSeenByOpcode,
+    ).toEqual(next.lastSeenByOpcode);
+    expect(emptyInformation().lastSeenByOpcode).toEqual({});
   });
 });

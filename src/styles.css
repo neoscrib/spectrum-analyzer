@@ -2055,6 +2055,25 @@ h1 {
   position: sticky;
   top: 0;
 }
+.armer-information .armer-heartbeat-cell {
+  width: 1%;
+  padding-right: 2px;
+}
+.armer-broadcast-heartbeat {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #34453e;
+  transition: background-color 120ms, box-shadow 180ms;
+}
+.armer-broadcast-heartbeat[data-active="true"] {
+  background: var(--green);
+  box-shadow: 0 0 7px #78dca580;
+}
+@media (prefers-reduced-motion: reduce) {
+  .armer-broadcast-heartbeat { transition: none; }
+}
 .armer-panel .armer-raw-block {
   padding: 0;
   border: 0;

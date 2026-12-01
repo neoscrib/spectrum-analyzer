@@ -2250,6 +2250,50 @@ h1 {
 .armer-history th { position: sticky; top: 0; background: #151c23; color: var(--muted); font: 10px "DM Sans", sans-serif; }
 .armer-history .armer-history-alias { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
 .armer-call-mode { display: block; color: var(--muted); font-size: 9px; }
+.armer-panel button.armer-radio-id {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 220px;
+  padding: 1px 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--green);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.armer-radio-id .armer-radio-name { overflow-wrap: anywhere; white-space: normal; }
+.armer-radio-id .armer-radio-number { color: var(--muted); font-size: .9em; }
+.armer-panel button.armer-radio-id:hover { color: #c0f3dd; background: #254035; }
+.armer-radio-id:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.armer-radio-dialog label { display: block; margin-top: 14px; margin-bottom: 5px; }
+.armer-radio-dialog input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #3a4853;
+  border-radius: 5px;
+  background: #151b21;
+  color: #e2e8ee;
+  font: inherit;
+}
+.armer-radio-dialog .caption { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
+.armer-radio-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.armer-radio-dialog-actions button {
+  min-height: 44px;
+  padding: 9px 13px;
+  border: 1px solid #3a4853;
+  border-radius: 5px;
+  background: #25313a;
+  color: #e2e8ee;
+  cursor: pointer;
+}
+.armer-radio-dialog .armer-radio-dialog-actions button.primary { margin-top: 0; color: #10251e; background: var(--green); }
 @media (max-width: 600px) {
   .armer-panel {
     padding: 16px 12px;

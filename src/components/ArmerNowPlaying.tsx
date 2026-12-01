@@ -3,6 +3,7 @@ import { resolver, type ArmerConfig, type ArmerStatus } from "../armer/model";
 import { callLabels, callState } from "../armer/now-playing";
 import { voiceLimit } from "../armer/model";
 import { DEFAULT_ARMER_MIX, type ArmerMix } from "../armer/audio";
+import { ArmerRadioId } from "./ArmerRadioAlias";
 
 export function ArmerNowPlaying({
   status,
@@ -127,7 +128,9 @@ export function ArmerNowPlaying({
                   <td className="armer-now-alias">
                     {rule?.name || "Unlisted talkgroup"}
                   </td>
-                  <td>{call.source || "—"}</td>
+                  <td>
+                    <ArmerRadioId id={call.source} />
+                  </td>
                   <td>
                     <span className="armer-call-state" data-state={state}>
                       {callLabels[state]}

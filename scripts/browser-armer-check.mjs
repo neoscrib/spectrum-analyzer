@@ -13,6 +13,9 @@ await page.addInitScript(() => {
   const NativeWorker = window.Worker;
   window.Worker = class extends NativeWorker {
     postMessage(message, ...rest) {
+      if (["start", "configure", "armer-policy"].includes(message.type))
+        window.__armerConfigurationMessages =
+          (window.__armerConfigurationMessages ?? 0) + 1;
       if (window.__armerPauseSamples && message.type === "test") return;
       if (window.__armerQuietSamples && message.type === "test") {
         const data = new Uint8Array(65536 * 2).fill(128).buffer;
@@ -211,6 +214,72 @@ try {
   await expect.poll(rms, { timeout: 10000 }).toBeGreaterThan(0.00001);
   const audioRms = await rms();
   await expect(nowPlaying.getByText("Playing", { exact: true })).toBeVisible();
+  const radioLink = page
+    .getByRole("button", { name: "Edit alias for radio 42", exact: true })
+    .first();
+  await expect(radioLink).toBeVisible();
+  const configurationMessages = await page.evaluate(
+    () => window.__armerConfigurationMessages,
+  );
+  await radioLink.click();
+  const radioEditor = page.getByRole("dialog", {
+    name: "Edit radio alias",
+    exact: true,
+  });
+  await expect(
+    radioEditor.getByLabel("Radio alias", { exact: true }),
+  ).toBeFocused();
+  await radioEditor
+    .getByLabel("Radio alias", { exact: true })
+    .fill('Deputy & "42"');
+  await radioEditor.getByLabel("Radio group (optional)").fill("Patrol");
+  await radioEditor.screenshot({
+    path: "artifacts/armer-radio-alias-dialog.png",
+  });
+  await page.setViewportSize({ width: 390, height: 851 });
+  assert(
+    await radioEditor.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth;
+    }),
+  );
+  await radioEditor.screenshot({
+    path: "artifacts/armer-radio-alias-dialog-mobile.png",
+  });
+  await page.setViewportSize({ width: 1440, height: 1120 });
+  await radioEditor
+    .getByRole("button", { name: "Save alias", exact: true })
+    .click();
+  await expect(radioEditor).toHaveCount(0);
+  await expect(
+    nowPlaying
+      .getByRole("button", { name: "Edit alias for radio 42", exact: true })
+      .first(),
+  ).toContainText('Deputy & "42"', { timeout: 12000 });
+  await expect(
+    page
+      .getByRole("region", { name: "Recent calls", exact: true })
+      .getByRole("button", { name: "Edit alias for radio 42", exact: true })
+      .first(),
+  ).toContainText('Deputy & "42"');
+  assert.equal(
+    await page.evaluate(() => window.__armerConfigurationMessages),
+    configurationMessages,
+    "Radio alias edits must not reset DSP or update listen policy",
+  );
+  await expect.poll(rms, { timeout: 10000 }).toBeGreaterThan(0.00001);
+  const stableRadioLink = page
+    .locator("tr")
+    .filter({ has: page.getByLabel("Alias for 6620", { exact: true }) })
+    .getByRole("button", { name: "Edit alias for radio 42", exact: true });
+  await stableRadioLink.click();
+  await radioEditor
+    .getByLabel("Radio alias", { exact: true })
+    .fill("Discard this edit");
+  await page.keyboard.press("Escape");
+  await expect(radioEditor).toHaveCount(0);
+  await expect(radioLink).toContainText('Deputy & "42"');
+  await expect(stableRadioLink).toBeFocused();
   await page.getByRole("button", { name: "Pause audio", exact: true }).click();
   await expect(nowPlaying.getByText("Playing", { exact: true })).toHaveCount(0);
   await expect(controlRow).toBeVisible();
@@ -257,6 +326,13 @@ try {
   assert(xml.includes("My Dispatch &amp; &quot;Ops&quot;"));
   assert(xml.includes('priority="-1"'));
   assert(xml.includes('value="65535"'));
+  assert(xml.includes('type="radio" protocol="APCO25" value="42"'));
+  assert(xml.includes("Deputy &amp; &quot;42&quot;"));
+  await radioLink.click();
+  await radioEditor
+    .getByRole("button", { name: "Remove alias", exact: true })
+    .click();
+  await expect(page.locator(".armer-radio-name")).toHaveCount(0);
   await page.getByRole("button", { name: "Listen all", exact: true }).click();
   await page
     .getByLabel("Import SDRTrunk XML", { exact: true })
@@ -264,6 +340,7 @@ try {
   await page
     .getByRole("button", { name: "Use imported site & aliases" })
     .click();
+  await expect(radioLink).toContainText('Deputy & "42"', { timeout: 12000 });
   await expect(
     page.getByLabel("Listen to 6640", { exact: true }),
   ).not.toBeChecked();
@@ -311,6 +388,12 @@ try {
     "Synthetic observations must not persist as RF traffic",
   );
   await page.reload();
+  const savedRadios = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("spectrum-armer-v1")).radioAliases,
+  );
+  assert.deepEqual(savedRadios, [
+    { id: 42, name: 'Deputy & "42"', group: "Patrol" },
+  ]);
   await expect(page.getByLabel("Alias for 6620", { exact: true })).toHaveValue(
     'My Dispatch & "Ops"',
   );

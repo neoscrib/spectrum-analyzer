@@ -10,6 +10,8 @@ import {
 import { Download, Upload, Radio } from "lucide-react";
 import { ArmerInformation } from "./ArmerInformation";
 import { ArmerNowPlaying } from "./ArmerNowPlaying";
+import { ArmerRadioAliasProvider, ArmerRadioId } from "./ArmerRadioAlias";
+import { mergeRadioAliases } from "../armer/radio-aliases";
 import {
   encryptionLabel,
   resolveRecentCallEncryption,
@@ -67,7 +69,19 @@ function loadSeen(): SeenTalkgroup[] {
     return [];
   }
 }
-export function ArmerPanel({
+export function ArmerPanel(props: Props) {
+  return (
+    <ArmerRadioAliasProvider
+      aliases={props.config.radioAliases ?? []}
+      onChange={(radioAliases) =>
+        props.onChange((c) => ({ ...c, radioAliases }))
+      }
+    >
+      <ArmerPanelContents {...props} />
+    </ArmerRadioAliasProvider>
+  );
+}
+function ArmerPanelContents({
   mix,
   onMix,
   config,
@@ -246,7 +260,7 @@ export function ArmerPanel({
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setNotice(
-        "Exported SDRTrunk playlist with aliases, listen settings, and control frequencies.",
+        "Exported SDRTrunk playlist with talkgroup and radio aliases, listen settings, and control frequencies.",
       );
       setError("");
     } catch (e) {
@@ -261,11 +275,16 @@ export function ArmerPanel({
         config.rules,
         imported!.lists[site.aliasList] ?? [],
       );
+      const radioAliases = mergeRadioAliases(
+        config.radioAliases ?? [],
+        imported!.radioLists[site.aliasList] ?? [],
+      );
       onChange((c) => ({
         ...c,
         siteName: site.name,
         controls: site.frequencies,
         rules,
+        radioAliases,
       }));
       onTune(site.frequencies[0]);
       setImported(null);
@@ -426,7 +445,9 @@ export function ArmerPanel({
                     {resolve(e.talkgroup)?.name || "Unlisted"}
                   </td>
                   <td>{mhz(e.frequency)}</td>
-                  <td>{e.source || "—"}</td>
+                  <td>
+                    <ArmerRadioId id={e.source} />
+                  </td>
                   <td>{e.kind}</td>
                   <td>
                     {encryptionLabel(e.encrypted)}
@@ -572,7 +593,8 @@ export function ArmerPanel({
           }}
         />
         <span>
-          {rows.length} entries · {seen.length} observed{test ? " in test" : ""}
+          {rows.length} entries · {seen.length} observed
+          {test ? " in test" : ""}
         </span>
       </div>
       <div className="armer-table-scroll">
@@ -643,7 +665,12 @@ export function ArmerPanel({
                         <span>{mhz(s.frequency)} MHz</span>
                         <small>
                           {encryptionLabel(s.encrypted)}
-                          {s.source ? ` · radio ${s.source}` : ""}
+                          {s.source ? (
+                            <>
+                              {" "}
+                              · radio <ArmerRadioId id={s.source} />
+                            </>
+                          ) : null}
                         </small>
                         <small>{s.message}</small>
                       </>

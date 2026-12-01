@@ -1,4 +1,5 @@
 import type { ControlQuality } from "./quality";
+import { validateRadioAliases, type RadioAlias } from "./radio-aliases";
 export interface TalkgroupRule {
   id: number;
   max?: number;
@@ -32,6 +33,7 @@ export interface ArmerAudioChunk extends ArmerAudioStream {
   startFrame: number;
 }
 export interface ArmerConfig extends ArmerPolicy {
+  radioAliases?: RadioAlias[];
   siteName: string;
   controls: number[];
 }
@@ -232,6 +234,7 @@ export function mergeAliases(
   return result;
 }
 export const STARTER_CONFIG: ArmerConfig = {
+  radioAliases: [],
   defaultListen: true,
   siteName: "Ogilvie 5-75",
   controls: [853075000, 853875000],
@@ -244,6 +247,7 @@ export function loadArmerConfig(starter: TalkgroupRule[]): ArmerConfig {
     );
     if (!data) return { ...STARTER_CONFIG, rules: starter };
     validateRules(data.rules);
+    validateRadioAliases(data.radioAliases ?? []);
     if (
       typeof data.defaultListen !== "boolean" ||
       typeof data.siteName !== "string" ||
@@ -256,7 +260,11 @@ export function loadArmerConfig(starter: TalkgroupRule[]): ArmerConfig {
       )
     )
       throw Error("Invalid saved ARMER settings.");
-    return { ...data, maxVoices: voiceLimit(data) };
+    return {
+      ...data,
+      radioAliases: data.radioAliases ?? [],
+      maxVoices: voiceLimit(data),
+    };
   } catch {
     return { ...STARTER_CONFIG, rules: starter };
   }

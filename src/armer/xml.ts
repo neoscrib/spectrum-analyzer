@@ -4,6 +4,11 @@ import {
   type ArmerConfig,
   type TalkgroupRule,
 } from "./model";
+import {
+  exportRadioAliases,
+  validateRadioAliases,
+  type RadioAlias,
+} from "./radio-aliases";
 const xml = (text: string) =>
   text
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
@@ -22,6 +27,7 @@ export interface PlaylistSite {
 export interface ImportedPlaylist {
   sites: PlaylistSite[];
   lists: Record<string, TalkgroupRule[]>;
+  radioLists: Record<string, RadioAlias[]>;
 }
 const children = (element: Element, name: string) =>
   Array.from(element.childNodes).filter(
@@ -47,6 +53,7 @@ export function parseSdrtrunk(xmlText: string): ImportedPlaylist {
   )
     throw Error("Choose a valid SDRTrunk version 3 or 4 playlist XML.");
   const lists: Record<string, TalkgroupRule[]> = Object.create(null);
+  const radioLists: Record<string, RadioAlias[]> = Object.create(null);
   for (const alias of children(root, "alias")) {
     const list = alias.getAttribute("list") ?? "",
       ids = children(alias, "id");
@@ -56,6 +63,20 @@ export function parseSdrtrunk(xmlText: string): ImportedPlaylist {
       throw Error("Invalid SDRTrunk audio priority.");
     for (const id of ids) {
       const t = type(id);
+      if (
+        ["radio", "radioRange"].includes(t) &&
+        id.getAttribute("protocol") === "APCO25"
+      ) {
+        (radioLists[list] ??= []).push({
+          id: Number(id.getAttribute(t === "radio" ? "value" : "min")),
+          ...(t === "radioRange"
+            ? { max: Number(id.getAttribute("max")) }
+            : {}),
+          name: alias.getAttribute("name") ?? "",
+          group: alias.getAttribute("group") ?? "",
+        });
+        continue;
+      }
       if (
         !["talkgroup", "talkgroupRange"].includes(t) ||
         id.getAttribute("protocol") !== "APCO25"
@@ -74,6 +95,7 @@ export function parseSdrtrunk(xmlText: string): ImportedPlaylist {
     }
   }
   Object.values(lists).forEach(validateRules);
+  Object.values(radioLists).forEach(validateRadioAliases);
   const sites = children(root, "channel").map((channel) => {
     const source = children(channel, "source_configuration")[0],
       decode = children(channel, "decode_configuration")[0];
@@ -107,7 +129,7 @@ export function parseSdrtrunk(xmlText: string): ImportedPlaylist {
         ),
     };
   });
-  return { sites, lists };
+  return { sites, lists, radioLists };
 }
 /** Non-overlapping identifiers preserve mute exceptions in native SDRTrunk,
  * including imported overlapping ranges with exact-ID precedence. */
@@ -161,5 +183,10 @@ export function exportSdrtrunk(
   const frequencies = [...new Set([control, ...config.controls])].filter(
     (n) => Number.isInteger(n) && n >= 24e6 && n <= 1766e6,
   );
+  for (const alias of exportRadioAliases(config.radioAliases ?? [])) {
+    aliases.push(
+      `  <alias color="0" group="${xml(alias.group)}" list="${list}" name="${xml(alias.name)}">\n    <id type="${alias.max === undefined ? "radio" : "radioRange"}" protocol="APCO25" ${alias.max === undefined ? `value="${alias.id}"` : `min="${alias.id}" max="${alias.max}"`}/>\n  </alias>`,
+    );
+  }
   return `<?xml version="1.0" encoding="UTF-8"?>\n<playlist version="4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n${aliases.join("\n")}\n  <channel system="ARMER" enabled="true" site="${xml(config.siteName)}" order="1" name="${xml(config.siteName || "ARMER")}">\n    <event_log_configuration><logger>CALL_EVENT</logger></event_log_configuration>\n    <source_configuration type="sourceConfigTunerMultipleFrequency" frequency_rotation_delay="1000" source_type="TUNER_MULTIPLE_FREQUENCIES">\n${frequencies.map((n) => `      <frequency>${n}</frequency>`).join("\n")}\n    </source_configuration>\n    <alias_list_name>${list}</alias_list_name>\n    <aux_decode_configuration/>\n    <decode_configuration type="decodeConfigP25Phase1" modulation="C4FM" ignore_data_calls="true" traffic_channel_pool_size="6"/>\n    <record_configuration/>\n  </channel>\n</playlist>\n`;
 }

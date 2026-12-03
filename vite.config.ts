@@ -60,14 +60,26 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     port: 5176,
-    proxy: { "/api": { target: "http://127.0.0.1:8081", changeOrigin: false } },
+    proxy: {
+      "/api": {
+        target: "http://127.0.0.1:8081",
+        changeOrigin: false,
+        ws: true,
+      },
+    },
     strictPort: true,
     headers: { "Permissions-Policy": "usb=(self)" },
   },
   preview: {
     host: "127.0.0.1",
     port: 5177,
-    proxy: { "/api": { target: "http://127.0.0.1:8081", changeOrigin: false } },
+    proxy: {
+      "/api": {
+        target: "http://127.0.0.1:8081",
+        changeOrigin: false,
+        ws: true,
+      },
+    },
     strictPort: true,
     headers: { "Permissions-Policy": "usb=(self)" },
   },

@@ -35,12 +35,22 @@ export function ReceiverSource({
             onChange({
               ...options,
               kind: e.target.value as SourceOptions["kind"],
+              url:
+                e.target.value === "spyserver"
+                  ? options.url.startsWith("sdr://")
+                    ? options.url
+                    : "sdr://"
+                  : e.target.value === "soapy" &&
+                      options.url.startsWith("sdr://")
+                    ? "ws://127.0.0.1:8092"
+                    : options.url,
             });
           }}
         >
           <option value="rtl">RTL-SDR · USB</option>
           <option value="hackrf">HackRF One / Pro · USB</option>
           <option value="soapy">SoapySDR · bridge</option>
+          <option value="spyserver">SpyServer · network</option>
         </select>
       </label>
       <label>
@@ -173,6 +183,60 @@ export function ReceiverSource({
           </details>
         </>
       )}
+      {options.kind === "spyserver" && (
+        <>
+          <label>
+            Network IQ bandwidth
+            <select
+              aria-label="SpyServer IQ bandwidth"
+              value={options.spyBandwidth ?? 0}
+              disabled={disabled || finding || rate > 2400000}
+              onChange={(e) =>
+                onChange({ ...options, spyBandwidth: Number(e.target.value) })
+              }
+            >
+              <option value={0}>Automatic · selected decoder</option>
+              {[
+                125000, 250000, 500000, 1000000, 2000000, 4000000, 8000000,
+                20000000,
+              ].map((rate) => (
+                <option key={rate} value={rate}>
+                  {rate >= 1e6 ? `${rate / 1e6} MHz` : `${rate / 1000} kHz`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            SpyServer address
+            <input
+              aria-label="SpyServer address"
+              placeholder="sdr://hostname:5555"
+              value={options.url}
+              disabled={disabled || finding}
+              onChange={(e) => onChange({ ...options, url: e.target.value })}
+            />
+          </label>
+          <p className="caption">
+            Automatic bandwidth requests the smallest slice covering the decoder
+            and its frequency offset. Stop and reconnect to change network
+            bandwidth. Streams remote IQ through Spectrum’s server. Available
+            tuning, bandwidth and gain follow the remote receiver. Gain is a
+            server index. Network reception requires an online connection.
+            {rate > 2400000 &&
+              " Wideband capture requires at least the selected capture rate from the server."}
+          </p>
+          {known && (
+            <p className="caption">
+              {info.canControl
+                ? "Remote device control available."
+                : "Shared receiver: device gain is fixed; tuning is limited to the available slice."}{" "}
+              Usable bandwidth:{" "}
+              {((info.usableBandwidthHz ?? info.nativeRate) / 1e6).toFixed(3)}{" "}
+              MHz.
+            </p>
+          )}
+        </>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -182,11 +246,13 @@ export function ReceiverSource({
         {known
           ? `${info.nativeFormat.toUpperCase()} · ${(info.nativeRate / 1e6).toFixed(3)} MSPS device → CU8 · ${rate / 1e6} MSPS capture.`
           : `Device capabilities are read when you connect. Selected capture: CU8 at ${rate / 1e6} MSPS.`}
-        {options.kind === "soapy"
-          ? " Bridge conversion includes streaming resampling when needed and 8-bit quantization."
-          : options.kind === "hackrf"
-            ? " Signed IQ is converted losslessly to unsigned IQ. The RX filter follows capture rate; RF amplifier off."
-            : " Native IQ passes through unchanged."}
+        {options.kind === "spyserver"
+          ? " SpyServer IQ is converted to CU8 and resampled when needed; conversion does not add RF bandwidth."
+          : options.kind === "soapy"
+            ? " Bridge conversion includes streaming resampling when needed and 8-bit quantization."
+            : options.kind === "hackrf"
+              ? " Signed IQ is converted losslessly to unsigned IQ. The RX filter follows capture rate; RF amplifier off."
+              : " Native IQ passes through unchanged."}
       </p>
     </div>
   );

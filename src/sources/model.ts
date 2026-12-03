@@ -1,6 +1,6 @@
 import type { Settings } from "../model";
 import { compatibility, decoders } from "../decoders";
-export type SourceKind = "rtl" | "hackrf" | "soapy";
+export type SourceKind = "rtl" | "hackrf" | "soapy" | "spyserver";
 export const CAPTURE_RATES = [
   2400000, 4000000, 6000000, 8000000, 10000000, 12000000, 16000000, 20000000,
 ];
@@ -9,6 +9,7 @@ export interface SourceOptions {
   url: string;
   args: string;
   token?: string;
+  spyBandwidth?: number;
 }
 export interface ReceiverInfo {
   name: string;
@@ -16,7 +17,16 @@ export interface ReceiverInfo {
   minHz: number;
   maxHz: number;
   frequencyRanges?: [number, number][];
-  gain: { min: number; max: number; step: number; auto: boolean };
+  gain: {
+    min: number;
+    max: number;
+    step: number;
+    auto: boolean;
+    unit?: "index";
+  };
+  usableBandwidthHz?: number;
+  canControl?: boolean;
+  center?: number;
   ppm: boolean;
   nativeRate: number;
   nativeFormat: string;
@@ -36,6 +46,8 @@ export interface ReceiverSettings {
  * Decoder compatibility is checked separately; wideband IQ is never silently narrowed. */
 export interface RadioSource {
   info: ReceiverInfo;
+  /** Network receivers can change tuning limits or control permissions live. */
+  onInfo?: (info: ReceiverInfo) => void;
   configure(settings: ReceiverSettings): Promise<void>;
   readSamples(count: number): Promise<{ data: ArrayBuffer }>;
   close(): Promise<void>;
@@ -49,11 +61,19 @@ export function readSourceOptions(): SourceOptions {
   try {
     const saved = JSON.parse(localStorage.getItem("spectrum-source") ?? "{}");
     return {
-      kind: ["rtl", "hackrf", "soapy"].includes(saved.kind)
+      kind: ["rtl", "hackrf", "soapy", "spyserver"].includes(saved.kind)
         ? saved.kind
         : "rtl",
       url: typeof saved.url === "string" ? saved.url : defaultSource.url,
       args: typeof saved.args === "string" ? saved.args : "",
+      spyBandwidth:
+        typeof saved.spyBandwidth === "number" &&
+        [
+          0, 125000, 250000, 500000, 1000000, 2000000, 4000000, 8000000,
+          20000000,
+        ].includes(saved.spyBandwidth)
+          ? saved.spyBandwidth
+          : 0,
     };
   } catch {
     return { ...defaultSource };
@@ -66,20 +86,26 @@ export function sourceDefaults(kind: SourceKind): ReceiverInfo {
         ? "RTL-SDR"
         : kind === "hackrf"
           ? "HackRF One"
-          : "SoapySDR receiver",
-    transport: kind === "soapy" ? "WebSocket" : "WebUSB",
+          : kind === "spyserver"
+            ? "SpyServer"
+            : "SoapySDR receiver",
+    transport: ["soapy", "spyserver"].includes(kind) ? "WebSocket" : "WebUSB",
     minHz: kind === "rtl" ? 24e6 : kind === "hackrf" ? 1e6 : 1,
     maxHz: kind === "rtl" ? 1766e6 : 6e9,
     gain:
       kind === "rtl"
         ? { min: 0, max: 49.6, step: 0.1, auto: true }
-        : { min: 0, max: 102, step: 2, auto: kind === "soapy" },
-    ppm: kind !== "hackrf",
+        : kind === "spyserver"
+          ? { min: 0, max: 29, step: 1, auto: false, unit: "index" }
+          : { min: 0, max: 102, step: 2, auto: kind === "soapy" },
+    ppm: !["hackrf", "spyserver"].includes(kind),
     nativeRate: 2400000,
     nativeFormat: kind === "hackrf" ? "cs8" : kind === "rtl" ? "cu8" : "cf32",
     sampleRate: 2400000,
     format: "cu8",
-    sampleRates: kind === "rtl" ? [2400000] : [...CAPTURE_RATES],
+    sampleRates: ["rtl", "spyserver"].includes(kind)
+      ? [2400000]
+      : [...CAPTURE_RATES],
     maxNativeRate: kind === "rtl" ? 2400000 : 20000000,
   };
 }
@@ -104,7 +130,7 @@ export function validateReceiver(s: ReceiverSettings, info: ReceiverInfo) {
         s.gain > info.gain.max
   )
     throw Error(
-      `Choose a supported gain for ${info.name} (${info.gain.min}–${info.gain.max} dB${info.gain.auto ? " or auto" : ""}).`,
+      `Choose a supported gain for ${info.name} (${info.gain.min}–${info.gain.max} ${info.gain.unit ?? "dB"}${info.gain.auto ? " or auto" : ""}).`,
     );
   if (!info.ppm && s.ppm !== 0)
     throw Error(`${info.name} does not offer PPM correction; set it to zero.`);
@@ -118,6 +144,7 @@ export function validateSourceDecoder(s: Settings, info: ReceiverInfo) {
   // Resampling does not create capture bandwidth. Restrict the selected channel
   // to the native sampled band even when it is upsampled for a fixed-rate decoder.
   const available = Math.min(info.nativeRate, info.sampleRate);
+  const usable = Math.min(available, info.usableBandwidthHz ?? available);
   const manifest = decoders.find((d) => d.id === s.decoder);
   const problem =
     manifest &&
@@ -125,9 +152,9 @@ export function validateSourceDecoder(s: Settings, info: ReceiverInfo) {
   if (problem) throw Error(`${manifest!.name}: ${problem}`);
   if (
     s.decoder !== "none" &&
-    Math.abs(s.channel - s.center) + s.bandwidth / 2 > available / 2
+    Math.abs(s.channel - s.center) + s.bandwidth / 2 > usable / 2
   )
     throw Error(
-      `Keep the decoder channel inside ${info.name}'s ${(available / 1e6).toFixed(3)} MHz capture.`,
+      `Keep the decoder channel inside ${info.name}'s ${(usable / 1e6).toFixed(3)} MHz usable capture.`,
     );
 }

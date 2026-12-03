@@ -82,7 +82,7 @@ export function captureMetadata(
                 ? `Live ${info.receiver.name} ${info.receiver.transport} IQ; native ${info.receiver.nativeFormat} at ${info.receiver.nativeRate} samples/s.`
                 : "Live RTL-SDR WebUSB IQ.",
             `${info.receiver?.transport === "WebSocket" ? "Bridge output after streaming sample-rate conversion when needed and 8-bit quantization" : "Full capture before decoder channel filtering"}; I then Q, unsigned 8-bit, zero near 127.5. ${bytes} bytes; ${samples} complex samples; ${(samples / recordingRate(info)).toFixed(6)} seconds.`,
-            `Requested tuner gain: ${s.gain === null ? "auto" : s.gain + " dB"}; PPM correction: ${s.ppm}. ${info.receiver?.transport === "WebSocket" ? "Antenna power follows the native driver's settings; not controlled by the bridge." : "Bias tee off."}`,
+            `Requested tuner gain: ${s.gain === null ? "auto" : s.gain + " " + (info.receiver?.gain.unit ?? "dB")}; PPM correction: ${s.ppm}. ${info.receiver?.transport === "WebSocket" ? "Antenna power follows the native driver's settings; not controlled by the bridge." : "Bias tee off."}`,
             `Selected decoder: ${s.decoder}; channel: ${s.channel} Hz; decoder bandwidth: ${s.bandwidth} Hz (not applied to recorded IQ).`,
             `Capture ended: ${reason}. Timestamp is approximate host receipt time of the first recorded block, not a hardware clock. Sample continuity is not hardware timestamp-verified.`,
           ].join(" "),

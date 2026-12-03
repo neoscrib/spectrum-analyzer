@@ -329,7 +329,8 @@ export default function App() {
     if (
       next.kind !== sourceOptions.kind ||
       next.url !== sourceOptions.url ||
-      next.args !== sourceOptions.args
+      next.args !== sourceOptions.args ||
+      next.spyBandwidth !== sourceOptions.spyBandwidth
     )
       setReceiverInfo(null);
     if (next.kind !== sourceOptions.kind) {
@@ -1034,6 +1035,12 @@ export default function App() {
     (p) => p.id === nfmFeed.status?.selectedId,
   );
   const inputRate = replayView?.sampleRate ?? settings.sampleRate;
+  // A disconnected SpyServer's last shared slice is not a limit on the next
+  // connection. Read and validate its current limits when connecting again.
+  const centerLimits =
+    sourceOptions.kind === "spyserver" && source !== "live"
+      ? { minHz: 0, maxHz: sourceDefaults("spyserver").maxHz }
+      : receiver;
   const displaySettings = replayView
     ? { ...replayView.settings, span: Math.min(settings.span, inputRate) }
     : monitoredPreset
@@ -1124,7 +1131,9 @@ export default function App() {
                 ? "Connect RTL-SDR"
                 : sourceOptions.kind === "hackrf"
                   ? "Connect HackRF"
-                  : "Connect SDR bridge"}
+                  : sourceOptions.kind === "spyserver"
+                    ? "Connect SpyServer"
+                    : "Connect SDR bridge"}
           </button>
           <button
             className="button test-button"
@@ -1271,8 +1280,8 @@ export default function App() {
                     <input
                       id="center"
                       type="number"
-                      min={receiver.minHz / 1e6}
-                      max={receiver.maxHz / 1e6}
+                      min={centerLimits.minHz / 1e6}
+                      max={centerLimits.maxHz / 1e6}
                       step="0.0001"
                       value={
                         source === "replay" && replayView
@@ -2150,9 +2159,13 @@ export default function App() {
               }
             >
               <div className="gain-heading">
-                <label htmlFor="gain">Tuner gain</label>
+                <label htmlFor="gain">
+                  {receiver.gain.unit === "index" ? "Gain index" : "Tuner gain"}
+                </label>
                 <strong>
-                  {rfDraft.auto ? "Auto" : `${rfDraft.gain.toFixed(1)} dB`}
+                  {rfDraft.auto
+                    ? "Auto"
+                    : `${rfDraft.gain.toFixed(receiver.gain.unit ? 0 : 1)} ${receiver.gain.unit ?? "dB"}`}
                 </strong>
               </div>
               <input
@@ -2169,7 +2182,9 @@ export default function App() {
                 }
               />
               <div className="gain-ends">
-                <span>{receiver.gain.min} dB</span>
+                <span>
+                  {receiver.gain.min} {receiver.gain.unit ?? "dB"}
+                </span>
                 <label className="checkbox-label">
                   <input
                     type="checkbox"
@@ -2181,7 +2196,9 @@ export default function App() {
                   />{" "}
                   Auto gain
                 </label>
-                <span>{receiver.gain.max} dB</span>
+                <span>
+                  {receiver.gain.max} {receiver.gain.unit ?? "dB"}
+                </span>
               </div>
               <div className="ppm-row">
                 <label htmlFor="ppm">Frequency correction</label>
@@ -2223,13 +2240,15 @@ export default function App() {
                 {source === "live" ? "Applied" : "Saved"}:{" "}
                 {settings.gain === null
                   ? "Auto gain"
-                  : `${settings.gain.toFixed(1)} dB`}{" "}
+                  : `${settings.gain.toFixed(receiver.gain.unit ? 0 : 1)} ${receiver.gain.unit ?? "dB"}`}{" "}
                 · {settings.ppm} ppm{rfPending ? " · Pending RF changes" : ""}
               </p>
               <p className="caption">
-                {sourceOptions.kind === "soapy"
-                  ? "Gain follows the native driver. Antenna power is not controlled by the bridge."
-                  : "Bias tee off. Gain rounds to a supported hardware step."}
+                {sourceOptions.kind === "spyserver"
+                  ? "Gain is a server index. Device gain may be fixed when sharing a receiver."
+                  : sourceOptions.kind === "soapy"
+                    ? "Gain follows the native driver. Antenna power is not controlled by the bridge."
+                    : "Bias tee off. Gain rounds to a supported hardware step."}
               </p>
             </CollapsibleSection>
 

@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,6 +29,7 @@ type aliasRule struct {
 
 func newHandler(key string, client *http.Client) http.Handler {
 	mux := http.NewServeMux()
+	mux.Handle("/api/spyserver", newSpyRelay(os.Getenv("SPYSERVER_ALLOWED_TARGETS")))
 	mux.HandleFunc("/api/tle", tleHandler(client))
 	mux.HandleFunc("/api/armer/aliases", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

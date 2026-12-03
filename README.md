@@ -1,6 +1,6 @@
 # Spectrum
 
-A browser-based SDR spectrum analyzer with a WebUSB receiver and WebAssembly ADS-B / Mode S aircraft tracking, WFM stereo, NFM, AM, optional EAS/SAME audio, OOK/ASK, rtl_433, WWV time-code, ARMER P25 Phase I/II, and Meteor-M LRPT decoders. React, TypeScript, and Vite; reception and decoding run locally. RadioReference alias lookup and TLE refresh are optional network services.
+A browser-based SDR spectrum analyzer with a WebUSB receiver and WebAssembly ADS-B / Mode S aircraft tracking, WFM stereo, NFM, AM, optional EAS/SAME audio, OOK/ASK, rtl_433, WWV time-code, ARMER P25 Phase I/II, and Meteor-M LRPT decoders. React, TypeScript, and Vite; decoding runs locally. Receive IQ from WebUSB, the local SoapySDR bridge or a network SpyServer. RadioReference alias lookup and TLE refresh are optional network services.
 
 ```sh
 npm ci
@@ -8,6 +8,18 @@ npm run dev
 ```
 
 Open **http://localhost:5176** in Chrome or Edge on the computer with your RTL-SDR. Development uses port 5176; the installable production app uses port 5177. Both servers bind to loopback and avoid the reference apps. Generated WASM is included; normal frontend development requires Node/npm, not Rust; optional alias lookup also uses Go 1.26+. The verification scripts import TypeScript fixtures directly and need Node 22.18+ (Node 26 is used here).
+
+## SpyServer network receivers
+
+Select **Receiver → Radio source → SpyServer · network**, enter an `sdr://hostname:port` address (default port 5555), then **Connect SpyServer**. IQ travels through Spectrum’s Go server over a same-origin WebSocket; no local driver or WebUSB support is required for this source. The radio, relay and browser must be online. Existing WASM decoders and IQ recording use the resulting CU8 capture.
+
+**Network IQ bandwidth** defaults to **Automatic · selected decoder**. It requests the smallest server decimation that covers the decoder’s frequency offset, bandwidth and minimum native sample rate. Manual bandwidths are available; stop and reconnect to change them. The server may offer a smaller usable RF bandwidth than its sample rate, and those limits are displayed and checked. Narrower slices are band-limited and resampled to the app’s selected capture rate without adding RF bandwidth. A decoder that needs more native samples is rejected. Wideband capture rates above 2.4 MSPS require enough native bandwidth; they are never created by upsampling.
+
+SpyServer advertises hardware gain **indexes**, not dB, so the RF controls and SigMF metadata use index units. Shared receivers can lock device gain and constrain tuning to a fixed slice; local PPM and automatic hardware gain are unavailable. Tuning limits and control permissions update live when the server changes them. A disconnected server’s previous slice does not restrict the frequency you can prepare for the next connection; its current limits are checked when reconnecting. Retuning stops the stream, drains it through protocol acknowledgements, then starts a new IQ generation after settling. Sequence gaps, remote frequency changes, stalled connections and queue overflow stop reception instead of silently discarding IQ.
+
+The Go relay uses the existing `/api` route at `/api/spyserver`; Vite development and preview proxy WebSockets to the API. No Kubernetes routing changes are needed. Public SpyServer targets are accepted by default; private, loopback, link-local and reserved destinations are blocked. To use a LAN receiver or restrict the relay to particular servers, set `SPYSERVER_ALLOWED_TARGETS` to comma-separated `host:port` entries in the server environment (also supported by Docker Compose). An explicit allowlist permits only its entries, including private addresses. DNS results are validated and the connection uses the validated IP. Connections, command sizes, message sizes and buffering are bounded. Radio samples now traverse the hosted server **for SpyServer**; direct USB and the optional SoapySDR bridge retain their existing paths.
+
+`npm run test:api` includes simulated SpyServer negotiation, restricted control, retuning, continuity, destination policy and streaming resampler tests. `npm run test:browser:spyserver` starts a generated NFM SpyServer and the real Go relay, checks the 1 kHz tone through actual WASM/audio playback, retuning, gain indexes, SigMF provenance and mobile layout. An optional short live check is `cd backend && SPYSERVER_LIVE_TARGET=sdr://host:port go test -run TestSpyServerLive -v`. The supplied server at `209.99.148.102:5556` was reachable on December 1, 2026: a 300 kSPS slice worked, while a full 2.4 MSPS stream showed remote sequence gaps. A later attempt closed during the handshake, so availability was intermittent. This does not establish reception quality for a particular station.
 
 ## Radio sources
 

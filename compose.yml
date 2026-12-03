@@ -9,3 +9,4 @@ services:
     security_opt: [no-new-privileges:true]
     environment:
       RR_APP_KEY: ${RR_APP_KEY:-}
+      SPYSERVER_ALLOWED_TARGETS: ${SPYSERVER_ALLOWED_TARGETS:-}

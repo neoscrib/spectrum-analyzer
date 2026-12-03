@@ -10,6 +10,7 @@ export interface BridgeReceiver {
   args: string;
 }
 export class BridgeConnection {
+  onInfo?: (info: ReceiverInfo) => void;
   private socket: WebSocket;
   private id = 0;
   private requests = new Map<
@@ -70,6 +71,10 @@ export class BridgeConnection {
           const message = JSON.parse(data);
           if (message.type === "error")
             throw Error(String(message.error).slice(0, 500));
+          if (message.type === "info") {
+            this.onInfo?.(checkedInfo(message.info));
+            return;
+          }
           const request = this.requests.get(message.id);
           if (!request) return;
           clearTimeout(request.timer);
@@ -221,7 +226,12 @@ function checkedInfo(info: ReceiverInfo): ReceiverInfo {
             range[0] <= range[1],
         ))) ||
     typeof info.gain.auto !== "boolean" ||
-    typeof info.ppm !== "boolean"
+    typeof info.ppm !== "boolean" ||
+    (info.usableBandwidthHz !== undefined &&
+      (!Number.isFinite(info.usableBandwidthHz) ||
+        info.usableBandwidthHz <= 0 ||
+        info.usableBandwidthHz > info.nativeRate)) ||
+    (info.gain.unit !== undefined && info.gain.unit !== "index")
   )
     throw Error("SDR bridge returned incompatible receiver capabilities.");
   return { ...info, transport: "WebSocket" };
@@ -229,6 +239,7 @@ function checkedInfo(info: ReceiverInfo): ReceiverInfo {
 export async function openBridge(
   options: SourceOptions,
   sampleRate = 2400000,
+  extra: Record<string, number> = {},
 ): Promise<RadioSource> {
   const connection = new BridgeConnection(options);
   try {
@@ -238,6 +249,7 @@ export async function openBridge(
           args: options.args,
           token: options.token ?? "",
           sampleRate,
+          ...extra,
         }),
       ),
       async configure(s) {
@@ -246,6 +258,10 @@ export async function openBridge(
       },
       readSamples: () => connection.readSamples(),
       close: () => connection.close(),
+    };
+    connection.onInfo = (info) => {
+      source.info = info;
+      source.onInfo?.(info);
     };
     return source;
   } catch (error) {

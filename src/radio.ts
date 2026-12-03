@@ -16,6 +16,7 @@ import { SAMPLE_RATE, validateSettings, type Settings } from "./model";
 import type { Frame, WorkerIn, WorkerOut } from "./types";
 import type { ArmerPolicy } from "./armer/model";
 import type { NfmMonitorConfig } from "./presets/model";
+import { decoders } from "./decoders";
 import type { SearchDwell } from "./find-frequency/model";
 
 import { IqRecorder } from "./recording/recorder";
@@ -378,14 +379,29 @@ export class RadioSession {
       throw Error(
         "WebUSB requires localhost or HTTPS. Open Spectrum on a secure origin in Chrome or Edge.",
       );
-    if (options.kind !== "soapy" && !navigator.usb)
+    if (["rtl", "hackrf"].includes(options.kind) && !navigator.usb)
       throw Error(
         "WebUSB is unavailable. Use Chrome or Edge, or connect through the SoapySDR bridge.",
       );
     // Keep the chooser in the original user gesture, before initializing WASM/audio.
-    const opening = openSource(options, settings.sampleRate);
+    const manifest = decoders.find((d) => d.id === settings.decoder);
+    const opening =
+      options.kind === "spyserver"
+        ? openSource(options, settings.sampleRate, {
+            bandwidthHz:
+              settings.decoder === "none"
+                ? 0
+                : settings.bandwidth +
+                  2 * Math.abs(settings.channel - settings.center),
+            minSampleRate: manifest?.requirements.minSampleRate ?? 0,
+          })
+        : openSource(options, settings.sampleRate);
     try {
       this.device = await opening;
+      const device = this.device;
+      device.onInfo = (info) => {
+        if (this.device === device) this.onReceiver(info);
+      };
       this.onReceiver(this.device.info);
       const caps = this.device.info;
       const gain = Math.max(

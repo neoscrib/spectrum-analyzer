@@ -449,6 +449,7 @@ export default function App() {
             frequency: settingsRef.current.channel,
             bandwidth: settingsRef.current.bandwidth,
             data: event.data,
+            raw: event.raw,
           });
           if (rtlPending.current.length > 300) rtlPending.current.shift();
         }

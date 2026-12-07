@@ -2408,6 +2408,58 @@ h1 {
 .rtl433-panel .caption {
   line-height: 1.6;
 }
+.rtl433-inspector {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 22px;
+  margin-top: 16px;
+}
+.rtl433-inspector > section { min-width: 0; }
+.rtl433-inspector h3 { margin: 0; font-size: 12px; font-weight: 500; }
+.rtl433-inspector .caption { margin: 8px 0; font-size: 10px; }
+.rtl433-field {
+  display: inline;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-decoration: underline dotted #647e73;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.rtl433-field.is-highlighted { color: var(--green); background: #203b30; }
+.rtl433-field:focus-visible, .rtl433-byte:focus-visible, .rtl433-clear-selection:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.rtl433-raw-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.rtl433-raw-heading label { font-size: 10px; }
+.rtl433-clear-selection { border: 0; background: transparent; color: var(--green); padding: 0; font-size: 10px; cursor: pointer; }
+.rtl433-raw-row { margin-top: 12px; }
+.rtl433-raw-row-heading { color: var(--muted); font: 10px/1.6 var(--mono); margin-bottom: 5px; }
+.rtl433-hex-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+.rtl433-byte {
+  margin: 0;
+  padding: 4px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #10181d;
+  color: var(--muted);
+  font: 12px/1.4 var(--mono);
+  cursor: pointer;
+  min-width: 3.2ch;
+}
+.rtl433-byte.is-highlighted { border-color: #577c69; background: #1b3028; }
+.rtl433-hex-value .is-highlighted, .rtl433-byte-bits .is-highlighted { color: var(--green); background: #294a3a; }
+.rtl433-byte-bits { display: block; font-size: 10px; letter-spacing: 1px; margin-top: 4px; }
+.rtl433-byte-bits .is-padding { color: #4b5660; }
+.rtl433-field-help { color: var(--green); font-size: 10px; line-height: 1.6; min-height: 3.2em; margin: 12px 0 0; overflow-wrap: anywhere; }
+.rtl433-raw-warning { color: #e9be82; font-size: 11px; }
+@media (max-width: 900px) { .rtl433-inspector { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
 @media (max-width: 600px) {
   .rtl433-panel {
     padding: 18px;

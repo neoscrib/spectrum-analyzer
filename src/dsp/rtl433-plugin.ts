@@ -5,6 +5,7 @@ import wasmUrl from "../wasm-rtl433/rtl433.wasm?url";
 import type { Settings } from "../model";
 import type { DecoderEvent } from "../types";
 import type { Rtl433Status } from "../rtl433/model";
+import { readRaw } from "../rtl433/packet";
 import type { DecoderPlugin } from "./plugins";
 
 // One engine per worker; configurations are serialized by decoder.worker.ts.
@@ -37,7 +38,7 @@ export async function rtl433Plugin(s: Settings): Promise<DecoderPlugin> {
     firstStatus = true,
     dropped = 0;
   const protocols = JSON.parse(native.UTF8ToString(native._rtl_protocols()));
-  native.onDecoded = (json) => {
+  native.onDecoded = (json, raw) => {
     if (pending.length >= 64) {
       dropped++;
       return;
@@ -46,6 +47,7 @@ export async function rtl433Plugin(s: Settings): Promise<DecoderPlugin> {
       type: "message",
       protocol: "rtl433",
       data: JSON.parse(json),
+      raw: raw ? readRaw(JSON.parse(raw)) : undefined,
     });
   };
   return {

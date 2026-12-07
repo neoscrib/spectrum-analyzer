@@ -15,10 +15,13 @@ Build recipe, flags, and the scratch-buffer-size modification: rtl_433-build.sh
 These files are available in this same /licenses/ directory. Rebuild from the
 application repository using npm run build:rtl433 with Emscripten on PATH.
 The adapter includes rtl_433.c to reuse its streaming acquisition callback.
+It wraps protocol callbacks to retain their original demodulated input rows
+alongside each output, before protocol-specific bit transformations.
 Hardware acquisition, network outputs, and command-line main are not exposed.
 
 Other integration source is in src/dsp/rtl433-plugin.ts, src/rtl433/,
-src/components/Rtl433Panel.tsx, src/dsp/decoder.worker.ts, and the shared Rust
+src/components/Rtl433Panel.tsx, src/components/Rtl433Message.tsx,
+src/dsp/decoder.worker.ts, and the shared Rust
 IQ channelizer wasm/src/channelizer.rs in this application's source repository.
 Distributors must preserve the applicable GPL notices and provide corresponding
 source for covered work. A separate WASM file does not waive GPL obligations.

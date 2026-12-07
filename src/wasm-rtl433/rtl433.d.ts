@@ -1,6 +1,6 @@
 export interface Rtl433Module {
   HEAPU8: Uint8Array;
-  onDecoded?: (json: string) => void;
+  onDecoded?: (json: string, raw?: string) => void;
   _rtl_init(selection: number, frequency: number, level: number): number;
   _rtl_process(pointer: number, bytes: number): number;
   _rtl_free(): void;
@@ -13,6 +13,6 @@ export interface Rtl433Module {
 export default function createRtl433(options?: {
   locateFile?: (path: string) => string;
   wasmBinary?: Uint8Array;
-  onDecoded?: (json: string) => void;
+  onDecoded?: (json: string, raw?: string) => void;
   printErr?: (text: string) => void;
 }): Promise<Rtl433Module>;

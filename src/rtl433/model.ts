@@ -44,4 +44,21 @@ export interface Rtl433Message {
   frequency: number;
   bandwidth: number;
   data: Record<string, unknown>;
+  raw?: Rtl433Raw;
+}
+/** MSB-first demodulator input, captured before protocol transformations.
+ * A decoder invocation can include several packets/repetitions, so these are
+ * source rows, not an assertion that every byte belongs to this one message. */
+export interface Rtl433Raw {
+  version: 1;
+  protocol: number;
+  totalRows: number;
+  truncated: boolean;
+  rows: Rtl433RawRow[];
+}
+export interface Rtl433RawRow {
+  index: number;
+  bits: number;
+  sourceBits: number;
+  hex: string;
 }

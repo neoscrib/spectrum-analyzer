@@ -1,5 +1,6 @@
 import { CollapsibleSection } from "./CollapsibleSection";
 import { useEffect, useState } from "react";
+import { Rtl433Message as MessageCard } from "./Rtl433Message";
 import type {
   Rtl433Message,
   Rtl433Options,
@@ -211,28 +212,15 @@ export function Rtl433Panel({
       </p>
       <div className="rtl433-messages" data-testid="rtl433-messages">
         {filtered.length ? (
-          [...filtered].reverse().map((m) => (
-            <details
-              key={m.id}
-              className="rtl433-message"
-              open={filtered.length < 4}
-            >
-              <summary>
-                <strong>{String(m.data.model ?? "Unknown device")}</strong>
-                <span>
-                  {m.data.id !== undefined
-                    ? `ID ${m.data.id}`
-                    : `Protocol ${m.data.protocol ?? "?"}`}
-                </span>
-                <span>
-                  {(m.frequency / 1e6).toFixed(4)} MHz ·{" "}
-                  {m.source === "test" ? "GENERATED TEST" : "LIVE"} ·{" "}
-                  {String(m.data.time ?? "—")}
-                </span>
-              </summary>
-              <pre>{JSON.stringify(m.data, null, 2)}</pre>
-            </details>
-          ))
+          [...filtered]
+            .reverse()
+            .map((m) => (
+              <MessageCard
+                key={m.id}
+                message={m}
+                defaultOpen={filtered.length < 4}
+              />
+            ))
         ) : (
           <p className="caption">
             No decoded messages yet. A carrier alone may not contain a supported

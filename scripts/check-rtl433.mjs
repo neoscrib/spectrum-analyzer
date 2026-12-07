@@ -4,13 +4,21 @@ import { receiverModule } from "./wasm-receivers.mjs";
 const { IqChannelizer } = await receiverModule("dsp_core");
 import create from "../src/wasm-rtl433/rtl433.js";
 import { Rtl433TestSignal } from "../src/dsp/rtl433-synthetic.ts";
+import { readRaw, packetFields, byteMask } from "../src/rtl433/packet.ts";
 
 const messages = [];
+const packets = new WeakMap();
 const engine = await create({
   wasmBinary: await readFile(
     new URL("../src/wasm-rtl433/rtl433.wasm", import.meta.url),
   ),
-  onDecoded: (text) => messages.push(JSON.parse(text)),
+  onDecoded: (text, source) => {
+    const data = JSON.parse(text),
+      raw = readRaw(JSON.parse(source));
+    assert(raw, "Decoded message lost its source bitbuffer");
+    messages.push(data);
+    packets.set(data, raw);
+  },
 });
 const pointer = engine._malloc(262144);
 function feed(front, iq) {
@@ -39,15 +47,33 @@ for (const offset of [170000, -475000]) {
   assert.equal(nexus.id, 66);
   assert.equal(nexus.temperature_C, 21.5);
   assert.equal(nexus.humidity, 56);
+  const nexusFields = packetFields(nexus, packets.get(nexus));
+  assert(nexusFields.id.spans.length >= 3);
+  assert.equal(
+    byteMask(
+      nexusFields.temperature_C,
+      nexusFields.temperature_C.spans[0].row,
+      1,
+    ),
+    0x0f,
+  );
   const fsk = messages.find((m) => m.model === "SimpliSafe-Gen3");
   assert(fsk);
   assert.equal(fsk.id, 0x12345678);
   assert.equal(fsk.ctr, 1);
   assert.equal(fsk.mic, "CRC");
+  const fskFields = packetFields(fsk, packets.get(fsk));
+  assert.equal(fskFields.encr.spans[0].length, 80);
+  assert.equal(fskFields.ctr.spans[0].length, 24);
+  assert.equal(fskFields.mic.spans[0].length, 16);
   results.push({
     offset,
     dspMs: Math.round(performance.now() - started),
     models: messages.map((m) => m.model),
+    rawRows: messages.map((m) => packets.get(m).rows.length),
+    fieldMaps: messages.map((m) =>
+      Object.keys(packetFields(m, packets.get(m))),
+    ),
   });
   front.free();
   engine._rtl_free();
@@ -101,6 +127,7 @@ if (process.env.RTL433_CAPTURE) {
   const frames = messages.filter((m) => m.model === "SimpliSafe-Gen3");
   assert.equal(frames.length, 12);
   assert(frames.every((m) => m.id === 0x018842b4));
+  assert(frames.every((m) => Object.keys(packetFields(m, packets.get(m))).length === 6));
   assert.deepEqual(
     [...new Set(frames.map((m) => m.ctr))],
     [45330, 45331, 45332, 45333],

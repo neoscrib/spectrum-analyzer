@@ -5,7 +5,7 @@ import type { SameBatch, SameOptions } from "./same/model";
 import type { DecoderInput, MeteorStatus, ChannelImage } from "./meteor/model";
 import type { Settings } from "./model";
 import type { RdsStatus } from "./rds/model";
-import type { Rtl433Status } from "./rtl433/model";
+import type { Rtl433Status, Rtl433Raw } from "./rtl433/model";
 import type { OokBurst, OokStatus } from "./ook/model";
 import type {
   ArmerPolicy,
@@ -67,7 +67,12 @@ export type DecoderEvent =
     }
   | { type: "image"; protocol: "meteor"; image: ChannelImage }
   | { type: "spectrum"; protocol: "wfm"; multiplex: MultiplexSpectrum }
-  | { type: "message"; protocol: "rtl433"; data: Record<string, unknown> }
+  | {
+      type: "message";
+      protocol: "rtl433";
+      data: Record<string, unknown>;
+      raw?: Rtl433Raw;
+    }
   | { type: "telemetry"; protocol: "rtl433"; status: Rtl433Status }
   | { type: "telemetry"; protocol: "ook"; status: OokStatus }
   | { type: "message"; protocol: "ook"; burst: OokBurst }

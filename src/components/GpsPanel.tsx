@@ -362,7 +362,7 @@ export default function GpsPanel({
             </select>
           </label>
           <label>
-            Acquisition work per block
+            Maximum acquisition work per block
             <select
               aria-label="GPS processing budget"
               value={draft.workBudget}
@@ -397,10 +397,13 @@ export default function GpsPanel({
           </label>
         </div>
         <p className="caption">
-          Carrier offset includes satellite Doppler and receiver oscillator
-          error. Longer integrations improve sensitivity at greater CPU cost; 2
-          ms coherent dwells can straddle navigation-bit transitions. Applying
-          settings restarts acquisition and tracking.
+          Live acquisition automatically uses less work when CPU time is tight;
+          the limit above is a ceiling. Tracking still receives every IQ sample.
+          Replay uses the selected fixed work limit. Carrier offset includes
+          satellite Doppler and receiver oscillator error. Longer integrations
+          improve sensitivity at greater CPU cost; 2 ms coherent dwells can
+          straddle navigation-bit transitions. Applying settings restarts
+          acquisition and tracking.
         </p>
       </details>
       <button
@@ -465,6 +468,17 @@ export default function GpsPanel({
           "Start reception or replay to search the selected GPS PRNs."
         )}
       </div>
+      {batch?.runtime && (
+        <p className="caption" data-testid="gps-runtime">
+          {batch.runtime.engine === "simd"
+            ? "SIMD-accelerated FFT"
+            : "Portable scalar FFT"}
+          {batch.source !== "replay" &&
+            (batch.runtime.acquisitionLimited
+              ? " · acquisition paced to leave CPU time for continuous capture and tracking"
+              : " · acquisition within the live processing budget")}
+        </p>
+      )}
       <div className="nfm-readings">
         <div>
           <span>Tracking confirmed</span>

@@ -8,3 +8,7 @@ for decoder in core wfm am wwv nfm ook armer same gps; do
   cargo build --manifest-path wasm/Cargo.toml --release --target wasm32-unknown-unknown --locked --no-default-features --features "$decoder"
   wasm-bindgen wasm/target/wasm32-unknown-unknown/release/spectrum_dsp.wasm --target web --out-dir src/wasm --out-name "$name"
 done
+# Only GPS's optional accelerated artifact requires SIMD. The portable module
+# remains available for browsers without fixed-width SIMD support.
+RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-feature=+simd128" cargo build --manifest-path wasm/Cargo.toml --release --target wasm32-unknown-unknown --locked --no-default-features --features gps-simd
+wasm-bindgen wasm/target/wasm32-unknown-unknown/release/spectrum_dsp.wasm --target web --out-dir src/wasm --out-name gps_simd

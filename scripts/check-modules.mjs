@@ -11,6 +11,7 @@ const expected = {
   armer: ["ArmerTestSource", "Receiver"],
   same: ["SameDecoder"],
   gps: ["GpsReceiver", "GpsTestSource"],
+  gps_simd: ["GpsReceiver", "GpsTestSource"],
 };
 const sizes = {};
 for (const [name, exports] of Object.entries(expected)) {

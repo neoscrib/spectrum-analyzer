@@ -99,13 +99,31 @@ valid solution adds coordinates, ellipsoidal height, clock bias, DOP, range
 residuals, modelled horizontal sigma and an ephemeris-derived sky plot of the
 satellites actually used. Predictions are never presented as RF detections.
 
-GPS has its own lazy WASM module. Acquisition is sliced into a configurable
-number of Doppler cells per IQ block; status updates are limited to twice per
-second. Latest-window retention is bounded, with at most 16 tracking channels,
-32 search results and 64 raw navigation subframes. Higher sensitivity, wider
-searches, higher sample rates and more channels increase CPU use. Lower the
-work budget or hide the ordinary spectrum on slower hardware. Mobile real-time
-GPS reception has not been validated. This is not a timing/navigation-grade
+GPS has its own lazy WASM engine. Browsers supporting WebAssembly SIMD load
+`gps_simd` (RustFFT SIMD kernels); other browsers use portable `gps`. If the
+accelerated engine cannot load, the receiver falls back to the portable engine.
+The receiver and generated test source share the chosen module. Both binaries
+are cached for offline use, but only the selected engine is initialized.
+
+Live acquisition uses a measured CPU budget: at most 6 ms per incoming block,
+within 35% of that block's RF duration after subtracting ingestion/tracking time.
+An expensive Doppler cell creates time debt, reducing subsequent search work.
+The advanced work setting is an upper limit, not a guaranteed number of cells.
+Tracking processes every input sample; recording and the overload guard are
+unchanged. On slower devices acquisition takes longer, without reducing the
+configured RF integration or sensitivity. Replay uses its configured cell limit
+for reproducible processing, independent of wall time. The panel shows which
+engine is active and whether acquisition is CPU-paced.
+
+Full-rate ingestion bypasses the mixer at the normal L1 center, retains only the
+needed acquisition window, and avoids interpolation when the FFT grid matches
+the input rate. Tracking accumulates the float32 IQ correlations in float32;
+carrier/code loops, sample timing and positioning retain double precision.
+Status updates are limited to twice per second. Latest-window retention is
+bounded, with at most 16 tracking channels, 32 search results and 64 raw navigation
+subframes. Higher sensitivity, wider searches, higher sample rates and more
+channels increase CPU use. Hiding the ordinary spectrum also saves CPU. Mobile
+real-time GPS reception still needs testing on actual hardware. This is not a timing/navigation-grade
 receiver; the uncertainty model excludes unmodelled multipath/interference.
 Velocity, RTK/differential corrections and calibrated hardware timestamps are
 not implemented. No real NESDR/GPS antenna reception has been validated yet.
@@ -115,6 +133,8 @@ not implemented. No real NESDR/GPS antenna reception has been validated yet.
 ```sh
 npm run test:gps                    # Actual WASM, generated noisy CU8 RF
 npm run test:browser:gps            # Requires dev server; generated RF UI
+npm run test:gps-performance        # Acquisition and ingestion benchmark, scalar vs SIMD
+npm run test:browser:gps-performance # Independently paced live 2.4 MSPS; slowed worker calls
 node scripts/fetch-gps-fixture.mjs  # Optional 240 MB real recording, verified MD5
 bash scripts/generate-gps-fixture.sh # Optional independent RF simulator + 575 MB IQ
 
@@ -125,6 +145,25 @@ GPS_SIM_CAPTURE="$PWD/artifacts/gps/generated-position.cs16" npm run test:gps
 GPS_CAPTURE="$PWD/artifacts/gps/zenodo-6394603/GPS-L1-2022-03-27.sigmf-data" \
 GPS_SIM_CAPTURE="$PWD/artifacts/gps/generated-position.cs16" npm run test:browser:gps
 ```
+
+For an acquisition/tracking comparison, preserve the previous `gps.js` and
+`gps_bg.wasm` together in a directory and set `GPS_BASELINE_DIR` when running
+`test:gps-performance`. Add `GPS_SIM_CAPTURE` for the 12-channel tracking case.
+The live performance check injects independently paced virtual USB noise into
+the actual capture and decoder workers, multiplies native call time by 12 by
+default, and verifies continuous processing, acquisition progress and zero gaps.
+It also forces an accelerated-download failure to exercise the scalar fallback.
+For a before/after overload reproduction, supply `GPS_BASELINE_DIR` and
+`GPS_BASELINE_REV` matching those saved artifacts. This simulates CPU pressure;
+it is not a benchmark of a physical phone.
+
+On the development host, compared with revision `18de253` at 2.4 MSPS, identical
+four-cell acquisition batches averaged 2.61 ms before and 1.56 ms with SIMD
+(40% less time). Untracked input ingestion fell from 0.283 to 0.126 ms per
+65,536-sample block. Twelve-channel tracking averaged 5.08 ms before and 4.62 ms
+after. These timings vary by CPU/browser. With the 12× native-cost multiplier,
+the old live pipeline overloaded; both new engines processed 12 seconds of
+continuous 2.4 MSPS input with zero reported gaps and ongoing acquisition.
 
 Native tests (`npm run test:wasm`) verify official first-chip vectors, an
 independent full-code construction, code correlation/uniqueness, independently

@@ -167,6 +167,12 @@ export interface GpsFix {
   utcUnixSeconds: number | null;
 }
 export interface GpsBatch {
+  runtime?: {
+    engine: "simd" | "scalar";
+    acquisitionLimited: boolean;
+    acquisitionCells: number;
+    acquisitionBudgetMs: number;
+  };
   input?: Record<string, unknown>;
   source: "live" | "replay" | "test";
   referenceTime?: string;

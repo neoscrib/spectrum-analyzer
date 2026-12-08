@@ -424,7 +424,7 @@ Every decoder has a separate, lazily instantiated binary; selecting an idle deco
 | ARMER | `armer` | 364 KB |
 | Meteor-M LRPT | `meteor` | 48 KB |
 | rtl_433 | `dsp_core` + `rtl433` | 626 KB |
-| GPS L1 C/A | `gps` | 496 KB |
+| GPS L1 C/A | `gps_simd` (or portable `gps`) | 901 KB (498 KB portable) |
 | AIS maritime | `ais` | 44 KB |
 
 Enabling EAS/SAME additionally loads the separate `same` module (about 1.27 MB uncompressed / 424 KB gzip), shared by compatible audio receivers in that worker. It is disabled by default.
@@ -433,6 +433,9 @@ GPS L1 C/A is a standalone RF receiver with PRN acquisition, multichannel tracki
 parity-validated navigation and an SDR-derived position/clock solution. Its panel
 includes correlation evidence, satellite status, observation export and CU8/CS16/CF32
 SigMF replay. See [GPS setup, architecture, validation and limitations](docs/gps.md).
+The receiver selects SIMD-accelerated FFTs when supported, with a portable fallback;
+only the selected GPS engine is initialized. Live acquisition automatically paces
+its searches to leave CPU time for continuous sample ingestion and tracking.
 Cold-start positioning needs at least four usable satellites and enough continuous
 IQ for complete broadcast ephemeris; an active antenna may need an external bias tee.
 

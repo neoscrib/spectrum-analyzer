@@ -4,7 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { loadWasm } from "./wasm-receivers.mjs";
 
 await mkdir("artifacts/gps", { recursive: true });
-const { GpsReceiver, GpsTestSource } = await loadWasm("gps");
+const { GpsReceiver, GpsTestSource } = await loadWasm(process.env.GPS_WASM_MODULE || "gps");
 const options = {
   prns: [1],
   dopplerMaxHz: 3000,

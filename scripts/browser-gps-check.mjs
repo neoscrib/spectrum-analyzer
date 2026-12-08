@@ -80,12 +80,21 @@ try {
   const generated = await download("generated");
   assert.equal(generated.source, "test");
   assert.equal(generated.fix, null);
+  assert.equal(generated.runtime.engine, "simd");
+  await expect(panel.getByTestId("gps-runtime")).toContainText(
+    "SIMD-accelerated FFT",
+  );
   assert.equal(generated.subframes.length, 0);
   assert(generated.channels.some((c) => c.prn === 1 && c.state === "tracking"));
   assert(Math.abs(generated.channels[0].dopplerHz - 1250) < 50);
   assert(
-    fetched.every((url) => /gps_bg/.test(url)),
+    fetched.every((url) => /gps(?:_simd)?_bg/.test(url)),
     `Unexpected decoder load: ${fetched}`,
+  );
+  assert.equal(
+    fetched.length,
+    1,
+    "GPS test source and receiver must share one WASM engine",
   );
   await panel.screenshot({ path: "artifacts/gps/browser-generated.png" });
   for (const width of [768, 390]) {

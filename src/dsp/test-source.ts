@@ -11,8 +11,7 @@ export async function createTestSource(
     case "ais":
       return new (await import("../ais/fixtures")).AisTestSignal();
     case "gps": {
-      const native = await import("../wasm/gps");
-      await native.default();
+      const { module: native } = await (await import("./gps-wasm")).loadGpsWasm();
       const source = new native.GpsTestSource();
       return {
         process: (center, count = 65536) => source.process(center, count),

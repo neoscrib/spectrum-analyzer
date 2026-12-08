@@ -124,6 +124,7 @@ pub struct GpsReceiver {
     started: bool,
     mixer: Complex,
     mixer_step: Complex,
+    mixing: bool,
     input: Vec<Complex>,
     ring: VecDeque<Complex>,
     acquisition: acquisition::Acquisition,
@@ -172,6 +173,7 @@ impl GpsReceiver {
             started: false,
             mixer: Complex::new(1., 0.),
             mixer_step: Complex::from_polar(1., (-std::f64::consts::TAU * offset / fs) as f32),
+            mixing: offset != 0.,
             input: Vec::with_capacity(65536),
             ring: VecDeque::new(),
             scan: None,
@@ -207,6 +209,15 @@ impl GpsReceiver {
         let duration = (self.config.coherent_ms * self.config.noncoherent) as f64 * 0.001;
         let begin = self.ring.len() as f64 - self.fs * duration;
         let step = self.fs / (self.acquisition.samples_per_ms() as f64 * 1000.);
+        if step == 1. {
+            return Some(
+                self.ring
+                    .iter()
+                    .skip(self.ring.len() - n)
+                    .copied()
+                    .collect(),
+            );
+        }
         Some(
             (0..n)
                 .map(|i| {
@@ -309,10 +320,14 @@ impl GpsReceiver {
             if !value.re.is_finite() || !value.im.is_finite() || value.norm_sqr() > 1e12 {
                 return Err("GPS IQ contains non-finite or unsupported float amplitudes.".into());
             }
-            self.input.push(value * self.mixer);
-            self.mixer *= self.mixer_step;
-            if i & 1023 == 1023 {
-                self.mixer /= self.mixer.norm().max(1e-12);
+            if self.mixing {
+                self.input.push(value * self.mixer);
+                self.mixer *= self.mixer_step;
+                if (first + i as u64) & 1023 == 1023 {
+                    self.mixer /= self.mixer.norm().max(1e-12);
+                }
+            } else {
+                self.input.push(value);
             }
         }
         for channel in &mut self.channels {
@@ -351,9 +366,19 @@ impl GpsReceiver {
         while self.history.len() > 64 {
             self.history.pop_front();
         }
-        self.ring.extend(self.input.iter().copied());
-        let excess = self.ring.len().saturating_sub(self.window_samples());
-        self.ring.drain(..excess);
+        // Retain only the selected acquisition window; all input above has
+        // already gone through every tracking channel. Avoid appending a whole
+        // high-rate buffer only to immediately drain most of it again.
+        let keep = self.window_samples();
+        if self.input.len() >= keep {
+            self.ring.clear();
+            self.ring
+                .extend(self.input[self.input.len() - keep..].iter().copied());
+        } else {
+            let excess = (self.ring.len() + self.input.len()).saturating_sub(keep);
+            self.ring.drain(..excess);
+            self.ring.extend(self.input.iter().copied());
+        }
         self.samples = first + self.input.len() as u64;
         Ok(self.input.len() as u32)
     }

@@ -1,4 +1,5 @@
-import init, { GpsReceiver } from "../wasm/gps";
+import { loadGpsWasm } from "./gps-wasm";
+import { GpsSearchScheduler } from "../gps/scheduler";
 import type { Settings } from "../model";
 import type { DecoderInput } from "../meteor/model";
 import type { DecoderEvent } from "../types";
@@ -9,7 +10,10 @@ export async function gpsPlugin(
   s: Settings,
   input?: DecoderInput,
 ): Promise<DecoderPlugin> {
-  await init();
+  const {
+    module: { GpsReceiver },
+    engine,
+  } = await loadGpsWasm();
   const fs = input?.sampleRate ?? s.sampleRate;
   const format = input?.format ?? "cu8";
   // The date resolves the 1024-week era only. Position, TOW and receiver sample
@@ -29,6 +33,8 @@ export async function gpsPlugin(
   let last = -Infinity,
     processingMs = 0,
     acquisitionMs = 0;
+  const scheduler = new GpsSearchScheduler();
+  let expected: number | undefined;
   function publish(force = false): DecoderEvent[] {
     if (!force && next - last < fs * 0.5) return [];
     const batch: GpsBatch = JSON.parse(native.status());
@@ -43,6 +49,12 @@ export async function gpsPlugin(
     };
     batch.processingMs = processingMs;
     batch.acquisitionMs = acquisitionMs;
+    batch.runtime = {
+      engine,
+      acquisitionLimited: scheduler.limited,
+      acquisitionCells: scheduler.cells,
+      acquisitionBudgetMs: scheduler.budgetMs,
+    };
     last = next;
     return [{ type: "telemetry", protocol: "gps", batch }];
   }
@@ -51,11 +63,20 @@ export async function gpsPlugin(
     process(iq, firstSample) {
       const start = performance.now();
       const count = native.process(iq, firstSample);
+      if (expected !== undefined && expected !== firstSample) scheduler.reset();
       const searching = performance.now();
-      native.search(s.gps.workBudget);
+      if (input?.replay) native.search(s.gps.workBudget);
+      else
+        scheduler.run(
+          (count / fs) * 1000,
+          searching - start,
+          s.gps.workBudget,
+          () => native.search(1),
+        );
       acquisitionMs += performance.now() - searching;
       processingMs += performance.now() - start;
       next = firstSample + count;
+      expected = next;
       return publish();
     },
     finish: () => publish(true),

@@ -133,8 +133,9 @@ try {
       );
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   });
-  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 13);
+  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 14);
   assert(cached.some((path) => /ais[^/]*\.wasm$/.test(path)));
+  assert(cached.some((path) => /gps_simd_bg.*\.wasm$/.test(path)));
   assert(cached.some((path) => /gps_bg.*\.wasm$/.test(path)));
   assert(cached.some((path) => /same_bg.*\.wasm$/.test(path)));
   assert(cached.includes("/audio-worklet.js"));

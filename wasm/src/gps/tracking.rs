@@ -51,9 +51,9 @@ pub struct Channel {
     code_error: f64,
     code_lock_error: f64,
     epoch_start: f64,
-    e: Z,
-    p: Z,
-    l: Z,
+    e: C,
+    p: C,
+    l: C,
     previous: Option<Z>,
     count: usize,
     elapsed: u32,
@@ -96,9 +96,9 @@ impl Channel {
             code_error: 0.,
             code_lock_error: 0.,
             epoch_start: at as f64 - phase / code_rate * fs,
-            e: Z::default(),
-            p: Z::default(),
-            l: Z::default(),
+            e: C::default(),
+            p: C::default(),
+            l: C::default(),
             previous: None,
             count: 0,
             elapsed: 0,
@@ -118,14 +118,14 @@ impl Channel {
     pub fn process(&mut self, iq: &[C], first: u64) {
         for (i, input) in iq.iter().enumerate() {
             let mixed = *input * self.carrier;
-            let v = Z::new(mixed.re as f64, mixed.im as f64);
+            let v = mixed;
             let early = self.phase + 0.5;
             let early = if early >= 1023. { early - 1023. } else { early } as usize;
             let late = self.phase - 0.5;
             let late = if late < 0. { late + 1023. } else { late } as usize;
-            self.e += v * self.chips[early] as f64;
-            self.p += v * self.chips[self.phase as usize] as f64;
-            self.l += v * self.chips[late] as f64;
+            self.e += v * self.chips[early];
+            self.p += v * self.chips[self.phase as usize];
+            self.l += v * self.chips[late];
             self.count += 1;
             self.carrier *= self.carrier_step;
             if i & 1023 == 1023 {
@@ -145,19 +145,21 @@ impl Channel {
     fn finish_epoch(&mut self, end: f64) {
         if self.partial {
             self.partial = false;
-            self.e = Z::default();
-            self.p = Z::default();
-            self.l = Z::default();
+            self.e = C::default();
+            self.p = C::default();
+            self.l = C::default();
             self.count = 0;
             return;
         }
         self.elapsed += 1;
         let dt = ((end - self.epoch_start) / self.fs).clamp(0.0005, 0.002);
         let norm = (self.count as f64).max(1.);
-        let p = self.p / norm;
-        self.early = self.e.norm() / norm;
+        // Correlate F32 IQ in F32; promote once per code epoch for loop filters
+        // and navigation. Code/sample time stays F64 for pseudorange accuracy.
+        let p = Z::new(self.p.re as f64, self.p.im as f64) / norm;
+        self.early = (self.e.re as f64).hypot(self.e.im as f64) / norm;
         self.prompt = p.norm();
-        self.late = self.l.norm() / norm;
+        self.late = (self.l.re as f64).hypot(self.l.im as f64) / norm;
         let power = p.norm_sqr();
         let alpha = 1. / (self.elapsed.min(200) as f64);
         self.m2 += (power - self.m2) * alpha;
@@ -210,9 +212,9 @@ impl Channel {
             self.epoch,
             self.elapsed > 300 && good,
         );
-        self.e = Z::default();
-        self.p = Z::default();
-        self.l = Z::default();
+        self.e = C::default();
+        self.p = C::default();
+        self.l = C::default();
         self.count = 0;
     }
     pub fn status(&self) -> ChannelStatus {

@@ -1,5 +1,6 @@
 import type { Settings } from "./types";
 export interface IqSource {
+  metadata?: Record<string, unknown>;
   referenceTime?: string;
   format: Settings["replayFormat"];
   sampleRate: number;

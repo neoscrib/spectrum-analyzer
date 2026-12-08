@@ -1,5 +1,6 @@
 import type { Settings } from "../model";
 import type { IqSource } from "../meteor/iq";
+import type { IqFormat } from "../meteor/model";
 export interface IqReplayRequest {
   file: File;
   source: IqSource;
@@ -12,11 +13,14 @@ export async function inspectCu8Replay(
   metaFile: File | undefined,
   settings: Settings,
   referenceTime?: string,
+  rawFormat: IqFormat = "cu8",
 ): Promise<IqReplayRequest> {
   if (!file.size || file.size % 2)
     throw Error("CU8 recordings must contain complete I/Q pairs.");
   let center = settings.center;
   let rate = settings.sampleRate ?? 2400000;
+  let format: IqFormat = settings.decoder === "gps" ? rawFormat : "cu8";
+  let metadata: Record<string, unknown> | undefined;
   if (metaFile) {
     if (metaFile.size > 1024 * 1024)
       throw Error("SigMF metadata is too large.");
@@ -27,16 +31,29 @@ export async function inspectCu8Replay(
       "global" in meta && meta.global && typeof meta.global === "object"
         ? (meta.global as Record<string, unknown>)
         : {};
+    const formats: Record<string, IqFormat> = {
+      cu8: "cu8",
+      ci16_le: "cs16",
+      ci16: "cs16",
+      cf32_le: "cf32",
+    };
+    const datatype = String(global["core:datatype"]);
     if (
-      global["core:datatype"] !== "cu8" ||
+      (settings.decoder === "gps"
+        ? !Object.hasOwn(formats, datatype)
+        : global["core:datatype"] !== "cu8") ||
       typeof global["core:sample_rate"] !== "number" ||
       !Number.isFinite(global["core:sample_rate"]) ||
       global["core:sample_rate"] < 48000 ||
       global["core:sample_rate"] > 20000000
     )
       throw Error(
-        "Choose CU8 recordings with a valid rate from 48 kSPS to 20 MSPS.",
+        settings.decoder === "gps"
+          ? "GPS replay accepts CU8, CI16 little-endian and CF32 little-endian SigMF IQ."
+          : "Choose CU8 recordings with a valid rate from 48 kSPS to 20 MSPS.",
       );
+    format = formats[datatype];
+    if (settings.decoder === "gps") metadata = meta as Record<string, unknown>;
     rate = global["core:sample_rate"] as number;
     const captures =
       "captures" in meta && Array.isArray(meta.captures)
@@ -63,23 +80,42 @@ export async function inspectCu8Replay(
       if (capture["core:datetime"] !== undefined) {
         if (typeof capture["core:datetime"] !== "string")
           throw Error("Invalid SigMF capture datetime.");
-        referenceTime = new Date(capture["core:datetime"]).toISOString();
+        const time = capture["core:datetime"];
+        // Preserve fractional precision. Older SigMF files sometimes omit Z;
+        // recording timestamps are UTC, never the browser's local timezone.
+        referenceTime = /(?:z|[+-]\d{2}:\d{2})$/i.test(time)
+          ? time
+          : time + "Z";
+        if (!Number.isFinite(Date.parse(referenceTime)))
+          throw Error("Invalid SigMF capture datetime.");
+        if (settings.decoder !== "gps")
+          referenceTime = new Date(referenceTime).toISOString();
       }
     }
   }
-  if (settings.decoder !== "none" && rate !== 2400000)
+  if (settings.decoder === "gps" && (rate < 2046000 || rate > 8000000))
+    throw Error("GPS replay requires 2.046–8 MSPS complex IQ.");
+  if (
+    settings.decoder !== "none" &&
+    settings.decoder !== "gps" &&
+    rate !== 2400000
+  )
     throw Error(
       "This decoder requires CU8 recordings at 2.4 MSPS. Use spectrum-only replay for wideband IQ.",
     );
+  const stride = format === "cu8" ? 2 : format === "cs16" ? 4 : 8;
+  if (file.size % stride)
+    throw Error("Recording ends with an incomplete complex IQ sample.");
   return {
     file,
     source: {
-      format: "cu8",
+      format,
       sampleRate: rate,
       offset: 0,
       length: file.size,
       center,
       referenceTime,
+      ...(metadata ? { metadata } : {}),
     },
     settings: {
       ...settings,

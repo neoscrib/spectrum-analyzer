@@ -428,6 +428,15 @@ export class RadioSession {
       await this.init(settings, monitor, {
         ...liveInput,
         sampleRate: this.device.info.sampleRate,
+        ...(settings.decoder === "gps"
+          ? {
+              metadata: {
+                receiver: this.device.info,
+                gain: settings.gain,
+                ppm: settings.ppm,
+              },
+            }
+          : {}),
       });
       await this.device.configure(settings);
       this.onReceiver(this.device.info);
@@ -486,14 +495,15 @@ export class RadioSession {
       throw Error("Stop the current source before replaying IQ.");
     if (
       settings.decoder !== "meteor" &&
-      !["none", "am", "nfm", "wfm", "adsb"].includes(settings.decoder)
+      !["none", "am", "nfm", "wfm", "adsb", "gps"].includes(settings.decoder)
     )
       throw Error(
-        "Select Spectrum only, Meteor-M, AM, NFM, WFM or ADS-B for IQ replay.",
+        "Select Spectrum only, Meteor-M, AM, NFM, WFM, ADS-B or GPS for IQ replay.",
       );
     if (
       settings.decoder !== "meteor" &&
       settings.decoder !== "none" &&
+      settings.decoder !== "gps" &&
       (source.format !== "cu8" || source.sampleRate !== SAMPLE_RATE)
     )
       throw Error("This decoder's IQ replay requires CU8 at 2.4 MSPS.");
@@ -504,6 +514,7 @@ export class RadioSession {
         sampleRate: source.sampleRate,
         replay: options,
         referenceTime: source.referenceTime,
+        metadata: source.metadata,
       });
       this.source = "replay";
       this.running = true;

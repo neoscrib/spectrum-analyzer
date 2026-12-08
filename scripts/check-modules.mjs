@@ -10,6 +10,7 @@ const expected = {
   ook: ["OokDecoder"],
   armer: ["ArmerTestSource", "Receiver"],
   same: ["SameDecoder"],
+  gps: ["GpsReceiver", "GpsTestSource"],
 };
 const sizes = {};
 for (const [name, exports] of Object.entries(expected)) {

@@ -133,7 +133,8 @@ try {
       );
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   });
-  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 11);
+  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 12);
+  assert(cached.some((path) => /gps_bg.*\.wasm$/.test(path)));
   assert(cached.some((path) => /same_bg.*\.wasm$/.test(path)));
   assert(cached.includes("/audio-worklet.js"));
   assert(cached.some((path) => path.includes("capture.worker")));
@@ -168,6 +169,7 @@ try {
   assert(await page.evaluate(() => !!navigator.usb));
   const decoded = [];
   for (const decoder of [
+    "gps",
     "adsb",
     "meteor",
     "rtl433",
@@ -184,12 +186,21 @@ try {
       window.__offlineFrame = null;
       window.__offlineEvents = [];
     });
-    await page.getByRole("button", { name: /^Try .*test signal$/ }).click();
+    await page
+      .getByRole("button", { name: /^Try .*test(?: signal)?$/ })
+      .click();
     await expect
       .poll(
         () =>
           page.evaluate((kind) => {
             return window.__offlineEvents?.some((event) => {
+              if (kind === "gps")
+                return (
+                  event.protocol === "gps" &&
+                  event.batch?.channels.some(
+                    (channel) => channel.state === "tracking",
+                  )
+                );
               if (kind === "adsb") return event.batch?.stats.valid > 0;
               if (kind === "am")
                 return event.type === "audio" && event.samples > 0;

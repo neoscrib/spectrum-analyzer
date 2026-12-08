@@ -424,8 +424,16 @@ Every decoder has a separate, lazily instantiated binary; selecting an idle deco
 | ARMER | `armer` | 364 KB |
 | Meteor-M LRPT | `meteor` | 48 KB |
 | rtl_433 | `dsp_core` + `rtl433` | 626 KB |
+| GPS L1 C/A | `gps` | 496 KB |
 
 Enabling EAS/SAME additionally loads the separate `same` module (about 1.27 MB uncompressed / 424 KB gzip), shared by compatible audio receivers in that worker. It is disabled by default.
+
+GPS L1 C/A is a standalone RF receiver with PRN acquisition, multichannel tracking,
+parity-validated navigation and an SDR-derived position/clock solution. Its panel
+includes correlation evidence, satellite status, observation export and CU8/CS16/CF32
+SigMF replay. See [GPS setup, architecture, validation and limitations](docs/gps.md).
+Cold-start positioning needs at least four usable satellites and enough continuous
+IQ for complete broadcast ephemeris; an active antenna may need an external bias tee.
 
 These are download sizes, not total RAM measurements. Each active instance also has linear memory and runtime state. Browser HTTP/compiled-code caches are browser-managed; terminating a worker does not promise immediate physical RAM release.
 
@@ -439,6 +447,8 @@ Composition uses JavaScript's block-level adapter calls: CU8 2.4 MSPS enters the
 npm test                 # Tuning/FFT mapping, USB lifecycle and failures, audio resampling
 npm run test:api         # Go SOAP/HTTP, bounds, origin checks and credential handling
 npm run test:wasm        # Native tests, isolated-module exports and actual WASM decoding
+npm run test:gps         # Actual GPS WASM: noisy RF, tracking, loss/reacquisition, no-fix
+npm run test:browser:gps # GPS controls, generated RF and optional real/position replay
 npm run test:meteor       # Actual Meteor WASM, public real IQ/pixel hashes and synthetic transport
 npm run test:browser:meteor # Meteor replay, images/PNG, restart, mobile and performance
 npm run test:browser:meteor-bias # Manual estimate, automatic bias, noise rejection and live controls

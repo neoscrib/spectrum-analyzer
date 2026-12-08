@@ -7,6 +7,7 @@ const browser = await chromium.launch({
 });
 const url = process.env.APP_URL || "http://127.0.0.1:5176";
 const expected = {
+  gps: ["gps"],
   meteor: ["meteor"],
   none: [],
   wfm: ["dsp_core", "wfm"],
@@ -112,7 +113,9 @@ try {
       await page.evaluate(() => {
         window.__forceSpectrumOnly = true;
       });
-    await page.getByRole("button", { name: /^Try .*test signal$/ }).click();
+    await page
+      .getByRole("button", { name: /^Try .*test(?: signal)?$/ })
+      .click();
     await frame(page, decoder);
     assert.deepEqual(
       [...new Set(fetched)].sort(),
@@ -142,6 +145,7 @@ try {
     .find((worker) => /capture\.worker/.test(worker.url()));
   assert(capture);
   for (const decoder of [
+    "gps",
     "meteor",
     "nfm",
     "ook",

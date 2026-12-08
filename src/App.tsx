@@ -1,5 +1,7 @@
 import { defaultLiveDoppler } from "./meteor/live-doppler";
 import type { AdsbBatch } from "./adsb/model";
+import { GPS_L1, type GpsBatch } from "./gps/model";
+const GpsPanel = lazy(() => import("./components/GpsPanel"));
 const AdsbPanel = lazy(() =>
   import("./components/AdsbPanel").then((m) => ({ default: m.AdsbPanel })),
 );
@@ -135,6 +137,7 @@ export default function App() {
   const [receiverOpen, setReceiverOpen] = useState(true);
   const [spectrumOpen, setSpectrumOpen] = useState(true);
   const [settings, setSettings] = useState(readSettings);
+  const [gps, setGps] = useState<GpsBatch | null>(null);
   const [sourceOptions, setSourceOptions] = useState(readSourceOptions);
   const [receiverInfo, setReceiverInfo] = useState<ReceiverInfo | null>(null);
   const receiver = receiverInfo ?? sourceDefaults(sourceOptions.kind);
@@ -441,6 +444,8 @@ export default function App() {
           rtlLatest.current = event.status;
           if (event.status.protocols) setRtlProtocols(event.status.protocols);
         }
+        if (event.type === "telemetry" && event.protocol === "gps")
+          setGps(event.batch);
         if (event.type === "message" && event.protocol === "rtl433") {
           rtlPending.current.push({
             id: ++rtlId.current,
@@ -726,6 +731,7 @@ export default function App() {
     fft.current = null;
     setMetrics(emptyMetrics);
     setWwv(null);
+    setGps(null);
     lastWwv.current = null;
     setWwvOrigin(kind);
     pendingRds.current = null;
@@ -764,68 +770,75 @@ export default function App() {
     if (current.decoder === "meteor")
       current = { ...current, meteor: defaultLiveDoppler(current.meteor) };
     const testProfile =
-      current.decoder === "adsb"
+      current.decoder === "gps"
         ? {
-            center: 1090000000,
-            channel: 1090000000,
+            center: GPS_L1,
+            channel: GPS_L1,
             span: SAMPLE_RATE,
-            decoder: "adsb" as const,
+            decoder: "gps" as const,
           }
-        : current.decoder === "meteor"
+        : current.decoder === "adsb"
           ? {
-              center: 137750000,
-              channel: 137900000,
-              span: 600000,
-              decoder: "meteor" as const,
+              center: 1090000000,
+              channel: 1090000000,
+              span: SAMPLE_RATE,
+              decoder: "adsb" as const,
             }
-          : current.decoder === "rtl433"
+          : current.decoder === "meteor"
             ? {
-                center: 433750000,
-                channel: 433920000,
+                center: 137750000,
+                channel: 137900000,
                 span: 600000,
-                decoder: "rtl433" as const,
+                decoder: "meteor" as const,
               }
-            : current.decoder === "ook"
+            : current.decoder === "rtl433"
               ? {
                   center: 433750000,
                   channel: 433920000,
                   span: 600000,
-                  decoder: "ook" as const,
+                  decoder: "rtl433" as const,
                 }
-              : current.decoder === "nfm"
+              : current.decoder === "ook"
                 ? {
-                    center: 462400000,
-                    channel: 462562500,
+                    center: 433750000,
+                    channel: 433920000,
                     span: 600000,
-                    decoder: "nfm" as const,
+                    decoder: "ook" as const,
                   }
-                : current.decoder === "armer"
+                : current.decoder === "nfm"
                   ? {
-                      center: 852400000,
-                      channel: 853075000,
-                      span: SAMPLE_RATE,
-                      decoder: "armer" as const,
+                      center: 462400000,
+                      channel: 462562500,
+                      span: 600000,
+                      decoder: "nfm" as const,
                     }
-                  : current.decoder === "wwv"
+                  : current.decoder === "armer"
                     ? {
-                        center: 25050000,
-                        channel: 25000000,
-                        span: 150000,
-                        decoder: "wwv" as const,
+                        center: 852400000,
+                        channel: 853075000,
+                        span: SAMPLE_RATE,
+                        decoder: "armer" as const,
                       }
-                    : current.decoder === "am"
+                    : current.decoder === "wwv"
                       ? {
-                          center: 120000000,
-                          channel: 120100000,
-                          span: 300000,
-                          decoder: "am" as const,
+                          center: 25050000,
+                          channel: 25000000,
+                          span: 150000,
+                          decoder: "wwv" as const,
                         }
-                      : {
-                          center: defaults.center,
-                          channel: defaults.channel,
-                          span: current.span,
-                          decoder: "wfm" as const,
-                        };
+                      : current.decoder === "am"
+                        ? {
+                            center: 120000000,
+                            channel: 120100000,
+                            span: 300000,
+                            decoder: "am" as const,
+                          }
+                        : {
+                            center: defaults.center,
+                            channel: defaults.channel,
+                            span: current.span,
+                            decoder: "wfm" as const,
+                          };
     const testManifest = decoders.find((d) => d.id === testProfile.decoder)!;
     const s =
       kind === "test" && !override
@@ -918,6 +931,7 @@ export default function App() {
     fft.current = null;
     pendingRds.current = null;
     setRds(null);
+    setGps(null);
     adsbQueue.current = [];
     setSameSession((s) => s + 1);
     setReplay(null);
@@ -1030,6 +1044,7 @@ export default function App() {
       ),
     }));
   const selectChannel = (channel: number) => {
+    if (settingsRef.current.decoder === "gps") return;
     if (!busy) void apply({ ...settingsRef.current, channel });
   };
   const monitoredPreset = appliedMonitor?.presets.find(
@@ -1142,23 +1157,25 @@ export default function App() {
             onClick={() => void start("test")}
           >
             <FlaskConical size={15} />{" "}
-            {settings.decoder === "adsb"
-              ? "Try ADS-B test signal"
-              : settings.decoder === "meteor"
-                ? "Try Meteor noise test signal"
-                : settings.decoder === "rtl433"
-                  ? "Try rtl_433 test signal"
-                  : settings.decoder === "ook"
-                    ? "Try OOK / ASK test signal"
-                    : settings.decoder === "nfm"
-                      ? "Try NFM test signal"
-                      : settings.decoder === "armer"
-                        ? "Try ARMER test signal"
-                        : settings.decoder === "wwv"
-                          ? "Try WWV test signal"
-                          : settings.decoder === "am"
-                            ? "Try AM test signal"
-                            : "Try FM test signal"}
+            {settings.decoder === "gps"
+              ? "Try GPS acquisition test"
+              : settings.decoder === "adsb"
+                ? "Try ADS-B test signal"
+                : settings.decoder === "meteor"
+                  ? "Try Meteor noise test signal"
+                  : settings.decoder === "rtl433"
+                    ? "Try rtl_433 test signal"
+                    : settings.decoder === "ook"
+                      ? "Try OOK / ASK test signal"
+                      : settings.decoder === "nfm"
+                        ? "Try NFM test signal"
+                        : settings.decoder === "armer"
+                          ? "Try ARMER test signal"
+                          : settings.decoder === "wwv"
+                            ? "Try WWV test signal"
+                            : settings.decoder === "am"
+                              ? "Try AM test signal"
+                              : "Try FM test signal"}
           </button>
         </>
       )}
@@ -1404,23 +1421,25 @@ export default function App() {
                             ? source === "replay"
                               ? `Recorded I/Q · ${(inputRate / 1e6).toFixed(4)} MSPS`
                               : source === "test"
-                                ? settings.decoder === "adsb"
-                                  ? "Generated ADS-B IQ · synthetic aircraft"
-                                  : settings.decoder === "meteor"
-                                    ? "Generated noise · acquisition test, no satellite imagery"
-                                    : settings.decoder === "wwv"
-                                      ? `Synthetic WWV IQ · ${testSpeed}×`
-                                      : settings.decoder === "rtl433"
-                                        ? "Generated rtl_433 IQ · OOK + FSK devices"
-                                        : settings.decoder === "ook"
-                                          ? "Generated OOK / ASK IQ · PWM test payload A6"
-                                          : settings.decoder === "nfm"
-                                            ? "Generated NFM IQ · scheduled FRS test calls"
-                                            : settings.decoder === "armer"
-                                              ? "Generated P25 IQ · test vocoder data"
-                                              : settings.decoder === "am"
-                                                ? "Synthetic AM IQ · 1 kHz tone + adjacent station"
-                                                : "Synthetic IQ · L 1 kHz / R 2 kHz"
+                                ? settings.decoder === "gps"
+                                  ? "Generated GPS IQ · PRN 1 acquisition test, no position data"
+                                  : settings.decoder === "adsb"
+                                    ? "Generated ADS-B IQ · synthetic aircraft"
+                                    : settings.decoder === "meteor"
+                                      ? "Generated noise · acquisition test, no satellite imagery"
+                                      : settings.decoder === "wwv"
+                                        ? `Synthetic WWV IQ · ${testSpeed}×`
+                                        : settings.decoder === "rtl433"
+                                          ? "Generated rtl_433 IQ · OOK + FSK devices"
+                                          : settings.decoder === "ook"
+                                            ? "Generated OOK / ASK IQ · PWM test payload A6"
+                                            : settings.decoder === "nfm"
+                                              ? "Generated NFM IQ · scheduled FRS test calls"
+                                              : settings.decoder === "armer"
+                                                ? "Generated P25 IQ · test vocoder data"
+                                                : settings.decoder === "am"
+                                                  ? "Synthetic AM IQ · 1 kHz tone + adjacent station"
+                                                  : "Synthetic IQ · L 1 kHz / R 2 kHz"
                                 : "Live IQ stream"
                             : metrics.samples
                               ? "Stopped · last received spectrum"
@@ -1454,13 +1473,35 @@ export default function App() {
                         <span>{floor} dBFS</span>
                       </label>
                       <span className="spectrum-hint">
-                        Click spectrum to tune decoder
+                        {settings.decoder === "gps"
+                          ? "GPS L1 · fixed 1575.420 MHz"
+                          : "Click spectrum to tune decoder"}
                       </span>
                     </div>
                   </>
                 )}
               </div>
             </CollapsibleSection>
+            {settings.decoder === "gps" && (
+              <Suspense
+                fallback={
+                  <p className="caption">Loading GPS receiver panel…</p>
+                }
+              >
+                <GpsPanel
+                  batch={gps}
+                  settings={settings}
+                  active={active}
+                  busy={busy}
+                  replay={replay}
+                  onApply={(options) =>
+                    apply({ ...settingsRef.current, gps: options })
+                  }
+                  onReplay={startIqReplay}
+                  onStop={stop}
+                />
+              </Suspense>
+            )}
             {settings.decoder === "adsb" && (
               <Suspense
                 fallback={<p className="caption">Loading aircraft tracker…</p>}
@@ -1643,31 +1684,37 @@ export default function App() {
                         decoder === "none"
                           ? settings.bandwidth
                           : manifest.requirements.bandwidthHz,
-                      ...(decoder === "adsb"
+                      ...(decoder === "gps"
                         ? {
-                            center: 1090000000,
-                            channel: 1090000000,
-                            span: SAMPLE_RATE,
+                            center: GPS_L1,
+                            channel: GPS_L1,
+                            span: settings.sampleRate,
                           }
-                        : decoder === "meteor"
+                        : decoder === "adsb"
                           ? {
-                              center: 137750000,
-                              channel: 137900000,
-                              span: 600000,
+                              center: 1090000000,
+                              channel: 1090000000,
+                              span: SAMPLE_RATE,
                             }
-                          : decoder === "wwv"
+                          : decoder === "meteor"
                             ? {
-                                center: 25050000,
-                                channel: 25000000,
-                                span: 150000,
+                                center: 137750000,
+                                channel: 137900000,
+                                span: 600000,
                               }
-                            : decoder === "armer"
+                            : decoder === "wwv"
                               ? {
-                                  center: armerConfig.controls[0] - 675000,
-                                  channel: armerConfig.controls[0],
-                                  span: SAMPLE_RATE,
+                                  center: 25050000,
+                                  channel: 25000000,
+                                  span: 150000,
                                 }
-                              : {}),
+                              : decoder === "armer"
+                                ? {
+                                    center: armerConfig.controls[0] - 675000,
+                                    channel: armerConfig.controls[0],
+                                    span: SAMPLE_RATE,
+                                  }
+                                : {}),
                     });
                   }}
                 >
@@ -1716,6 +1763,7 @@ export default function App() {
                 disabled={
                   settings.decoder === "none" ||
                   settings.decoder === "adsb" ||
+                  settings.decoder === "gps" ||
                   busy ||
                   source === "replay"
                 }

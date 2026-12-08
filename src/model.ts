@@ -1,4 +1,5 @@
 export const SAMPLE_RATE = 2_400_000;
+import { gpsDefaults, validateGps, GPS_L1, type GpsOptions } from "./gps/model";
 import { adsbDefaults, validateAdsb, type AdsbOptions } from "./adsb/model";
 import { defaultLiveDoppler } from "./meteor/live-doppler";
 import { sameDefaults, type SameOptions } from "./same/model";
@@ -19,6 +20,7 @@ import {
   type MeteorOptions,
 } from "./meteor/model";
 export interface Settings {
+  gps: GpsOptions;
   sampleRate: number;
   adsb: AdsbOptions;
   same: SameOptions;
@@ -41,6 +43,7 @@ export interface Settings {
   tone: ToneFilter | null;
 }
 export const defaults: Settings = {
+  gps: gpsDefaults,
   sampleRate: SAMPLE_RATE,
   adsb: adsbDefaults,
   same: sameDefaults,
@@ -63,6 +66,7 @@ export const defaults: Settings = {
   tone: null,
 };
 export function validateSettings(s: Settings): void {
+  validateGps(s.gps);
   const rate = s.sampleRate ?? SAMPLE_RATE;
   if (!Number.isFinite(rate) || rate < 48000 || rate > 20000000)
     throw Error("Capture rate must be between 48 kSPS and 20 MSPS.");
@@ -97,6 +101,10 @@ export function validateSettings(s: Settings): void {
   if (s.decoder === "adsb" && s.channel !== 1090000000)
     throw Error(
       "1090ES decodes at 1090 MHz. Adjust the capture center or RF gain instead.",
+    );
+  if (s.decoder === "gps" && s.channel !== GPS_L1)
+    throw Error(
+      "GPS L1 C/A decodes at 1575.420 MHz. Adjust the capture center instead.",
     );
   if (s.decoder !== "none" && !manifest.bandwidths.includes(s.bandwidth))
     throw Error(
@@ -145,7 +153,7 @@ export function moveCenter(s: Settings, center: number): Settings {
     ...s,
     center,
     channel:
-      s.decoder === "armer" || s.decoder === "adsb"
+      s.decoder === "armer" || s.decoder === "adsb" || s.decoder === "gps"
         ? s.channel
         : center + (s.channel - s.center),
   };
@@ -203,6 +211,7 @@ export function readSettings(): Settings {
     saved.meteor = defaultLiveDoppler(meteor);
     saved.same = { ...sameDefaults, ...saved.same };
     saved.adsb = { ...adsbDefaults, ...saved.adsb };
+    saved.gps = { ...gpsDefaults, ...saved.gps };
     validateSettings(saved);
     return saved;
   } catch {

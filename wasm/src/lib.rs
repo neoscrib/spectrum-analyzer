@@ -9,6 +9,10 @@ mod same;
 pub use same::SameDecoder;
 #[allow(unused_imports)]
 use dsp::{AUDIO_RATE, Downconverter, Fir, IF_RATE, INPUT_RATE, lowpass};
+#[cfg(feature = "gps")]
+mod gps;
+#[cfg(feature = "gps")]
+pub use gps::{GpsReceiver,GpsTestSource};
 #[cfg(feature = "core")]
 mod channelizer;
 #[cfg(feature = "core")]

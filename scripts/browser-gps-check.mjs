@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { chromium, expect } from "@playwright/test";
+
+await mkdir("artifacts/gps", { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
+  headless: true,
+});
+const page = await browser.newPage({
+  viewport: { width: 1440, height: 1120 },
+  serviceWorkers: "block",
+});
+const errors = [],
+  fetched = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("request", (r) => {
+  if (/\.wasm(?:\?|$)/.test(r.url())) fetched.push(r.url());
+});
+await page.addInitScript(() => {
+  navigator.geolocation.getCurrentPosition = () => {
+    throw Error("GPS must use RF, not geolocation");
+  };
+  navigator.geolocation.watchPosition = () => {
+    throw Error("GPS must use RF, not geolocation");
+  };
+});
+const panel = page.getByLabel("GPS reception", { exact: true });
+async function download(name) {
+  const ready = page.waitForEvent("download");
+  await panel
+    .getByRole("button", {
+      name: "Export GPS observations & navigation",
+      exact: true,
+    })
+    .click();
+  const path = `artifacts/gps/browser-${name}.json`;
+  await (await ready).saveAs(path);
+  return JSON.parse(await readFile(path, "utf8"));
+}
+async function replay(path, metadata) {
+  await panel.locator(".gps-replay summary").click();
+  await panel
+    .getByLabel("GPS IQ recording", { exact: true })
+    .setInputFiles(path);
+  await panel
+    .getByLabel("GPS replay metadata", { exact: true })
+    .setInputFiles(metadata);
+  await panel
+    .getByRole("button", { name: "Replay GPS IQ", exact: true })
+    .click();
+  await expect(panel.locator(".gps-replay")).toContainText("Replay complete", {
+    timeout: 120000,
+  });
+}
+try {
+  await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
+  await page.getByLabel("Decoder", { exact: true }).selectOption("gps");
+  await expect(panel).toBeVisible();
+  assert.equal(fetched.length, 0, "Idle decoder selection must not load WASM");
+  await panel.getByLabel("GPS PRNs", { exact: true }).fill("1");
+  await panel
+    .getByRole("button", { name: "Save GPS settings", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Try GPS acquisition test", exact: true })
+    .click();
+  await expect(
+    panel.getByTestId("gps-satellites").locator('[data-prn="1"]'),
+  ).toContainText("tracking", { timeout: 15000 });
+  await expect(panel).toContainText("GENERATED RF TEST");
+  await expect(panel.getByTestId("gps-fix-status")).toHaveText(
+    "No position fix",
+  );
+  await panel.locator(".gps-diagnostics summary").first().click();
+  await expect(panel.getByTestId("gps-correlation")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Stop test signal", exact: true })
+    .click();
+  const generated = await download("generated");
+  assert.equal(generated.source, "test");
+  assert.equal(generated.fix, null);
+  assert.equal(generated.subframes.length, 0);
+  assert(generated.channels.some((c) => c.prn === 1 && c.state === "tracking"));
+  assert(Math.abs(generated.channels[0].dopplerHz - 1250) < 50);
+  assert(
+    fetched.every((url) => /gps_bg/.test(url)),
+    `Unexpected decoder load: ${fetched}`,
+  );
+  await panel.screenshot({ path: "artifacts/gps/browser-generated.png" });
+  for (const width of [768, 390]) {
+    await page.setViewportSize({ width, height: 1120 });
+    await expect(panel.getByTestId("gps-correlation")).toBeVisible();
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      `GPS overflow at ${width}`,
+    );
+    await panel.screenshot({ path: `artifacts/gps/browser-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1440, height: 1120 });
+  if (process.env.GPS_CAPTURE) {
+    await panel.getByLabel("GPS PRNs", { exact: true }).fill("all");
+    await panel.locator(".gps-advanced summary").click();
+    await panel
+      .getByLabel("GPS processing budget", { exact: true })
+      .selectOption("16");
+    await panel
+      .getByLabel("GPS maximum channels", { exact: true })
+      .selectOption("12");
+    await panel
+      .getByRole("button", { name: "Save GPS settings", exact: true })
+      .click();
+    await replay(
+      process.env.GPS_CAPTURE,
+      process.env.GPS_CAPTURE.replace(/\.sigmf-data$/, ".sigmf-meta"),
+    );
+    const real = await download("zenodo");
+    assert.equal(real.source, "replay");
+    assert.equal(real.sampleRate, 4000000);
+    assert.equal(real.referenceTime, "2022-03-27T11:32:04.2147593125Z");
+    for (const prn of [2, 11, 12, 22, 25, 31, 32])
+      assert(
+        real.channels.some((c) => c.prn === prn),
+        `Missing real PRN ${prn}`,
+      );
+    assert(real.subframes.length >= 7);
+    assert.equal(real.fix, null);
+    await panel.locator(".gps-diagnostics summary").nth(1).click();
+    await expect(panel.locator(".gps-diagnostics").nth(1)).toContainText(
+      "All 10 word parities passed",
+    );
+    await panel.screenshot({ path: "artifacts/gps/browser-zenodo.png" });
+    // Keep file controls visible for the next replay.
+    await panel.locator(".gps-replay summary").click();
+  }
+  if (process.env.GPS_SIM_CAPTURE) {
+    const metadata = "artifacts/gps/generated-position.sigmf-meta";
+    await writeFile(
+      metadata,
+      JSON.stringify({
+        global: {
+          "core:datatype": "ci16_le",
+          "core:sample_rate": 2400000,
+          "core:description":
+            "Independent GPS-SDR-SIM RF fixture; not live reception",
+        },
+        captures: [
+          {
+            "core:frequency": 1575420000,
+            "core:sample_start": 0,
+            "core:datetime": "2022-01-01T00:00:00Z",
+          },
+        ],
+      }),
+    );
+    await replay(process.env.GPS_SIM_CAPTURE, metadata);
+    const simulated = await download("position");
+    assert(simulated.fix, simulated.reason);
+    assert(Math.abs(simulated.fix.latitude - 45) < 0.001);
+    assert(Math.abs(simulated.fix.longitude + 93) < 0.001);
+    assert(Math.abs(simulated.fix.altitudeM - 300) < 200);
+    await expect(panel.getByTestId("gps-fix-status")).toHaveText(
+      "Last SDR position fix",
+    );
+    await expect(panel.getByRole("img", { name: /Sky plot/ })).toBeVisible();
+    await panel.screenshot({ path: "artifacts/gps/browser-position.png" });
+  }
+  assert.deepEqual(errors, []);
+  console.log(
+    "GPS browser: RF acquisition/tracking, honest no-fix, lazy loading, export, mobile, replay and optional RF position passed",
+  );
+} finally {
+  await browser.close();
+}

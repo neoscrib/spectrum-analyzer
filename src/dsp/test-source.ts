@@ -8,6 +8,14 @@ export async function createTestSource(
   kind: Settings["decoder"],
 ): Promise<TestSource> {
   switch (kind) {
+    case "gps": {
+      const native = await import("../wasm/gps");
+      await native.default();
+      const source = new native.GpsTestSource();
+      return {
+        process: (center, count = 65536) => source.process(center, count),
+      };
+    }
     case "adsb":
       return new (await import("../adsb/fixtures")).AdsbTestSignal();
     case "meteor": {

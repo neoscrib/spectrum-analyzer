@@ -69,6 +69,7 @@ export function captureMetadata(
                 ...(info.receiver
                   ? { "spectrum:receiver": info.receiver }
                   : {}),
+                ...(s.decoder === "gps" ? { "spectrum:gps": s.gps } : {}),
               }
             : {}),
           "core:sample_rate": recordingRate(info),

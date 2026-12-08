@@ -12,3 +12,4 @@ node scripts/check-ook.mjs
 node scripts/check-rtl433.mjs
 node scripts/check-same.mjs
 node scripts/check-adsb.mjs
+node scripts/check-gps.mjs

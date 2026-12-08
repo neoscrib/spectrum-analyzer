@@ -1,5 +1,6 @@
 /** Discoverable decoder manifests. Only implemented modules appear in Decode as. */
 export type DecoderId =
+  | "gps"
   | "adsb"
   | "meteor"
   | "none"
@@ -26,6 +27,19 @@ export interface DecoderManifest {
   bandwidths: number[];
 }
 export const decoders: DecoderManifest[] = [
+  {
+    id: "gps",
+    name: "GPS · L1 C/A GNSS",
+    description:
+      "1575.420 MHz · PRN acquisition, tracking, navigation and standalone position",
+    requirements: {
+      minSampleRate: 2046000,
+      maxSampleRate: 8000000,
+      bandwidthHz: 2046000,
+    },
+    outputs: ["telemetry", "message"],
+    bandwidths: [2046000],
+  },
   {
     id: "adsb",
     name: "ADS-B · 1090 MHz aircraft",

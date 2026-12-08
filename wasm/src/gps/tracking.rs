@@ -1,0 +1,250 @@
+use super::{acquisition::Peak, ca, nav::Navigation};
+use rustfft::num_complex::{Complex32 as C, Complex64 as Z};
+use serde::Serialize;
+use std::f64::consts::TAU;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelStatus {
+    pub sample: u64,
+    pub code_epoch: u64,
+    pub prn: u8,
+    pub state: &'static str,
+    pub cn0: Option<f64>,
+    pub doppler_hz: f64,
+    pub code_phase_chips: f64,
+    pub code_error_chips: f64,
+    pub code_rate_hz: f64,
+    pub carrier_lock: f64,
+    pub lock_seconds: f64,
+    pub bit_sync: bool,
+    pub bit_edge_confidence: f64,
+    pub valid_subframes: u32,
+    pub rejected_candidates: u32,
+    pub tow: Option<f64>,
+    pub gps_week: Option<i32>,
+    pub week_era_resolved: bool,
+    pub ephemeris: bool,
+    pub health: Option<u8>,
+    pub early: f64,
+    pub prompt: f64,
+    pub late: f64,
+    pub raw_bits: String,
+}
+pub struct Channel {
+    pub prn: u8,
+    pub nav: Navigation,
+    pub epoch: u64,
+    pub phase: f64,
+    pub lost: bool,
+    pub good_ms: u32,
+    pub last_sample: u64,
+    pub cn0: Option<f64>,
+    chips: [f32; 1023],
+    fs: f64,
+    carrier: C,
+    carrier_step: C,
+    frequency: f64,
+    doppler: f64,
+    code_step: f64,
+    code_integral: f64,
+    code_error: f64,
+    code_lock_error: f64,
+    epoch_start: f64,
+    e: Z,
+    p: Z,
+    l: Z,
+    previous: Option<Z>,
+    count: usize,
+    elapsed: u32,
+    bad: u32,
+    m2: f64,
+    m4: f64,
+    lock_re: f64,
+    lock_power: f64,
+    carrier_lock: f64,
+    early: f64,
+    prompt: f64,
+    late: f64,
+    partial: bool,
+    reference: Option<i32>,
+}
+fn costas(angle: f64) -> f64 {
+    (2. * angle).sin().atan2((2. * angle).cos()) * 0.5
+}
+impl Channel {
+    pub fn new(peak: &Peak, fs: f64, at: u64, reference: Option<i32>) -> Self {
+        let phase = (-peak.code_delay_chips).rem_euclid(1023.);
+        let code_rate = 1_023_000. * (1. + peak.doppler_hz / 1_575_420_000.);
+        Self {
+            prn: peak.prn,
+            nav: Navigation::new(peak.prn, reference),
+            epoch: 0,
+            phase,
+            lost: false,
+            good_ms: 0,
+            last_sample: at,
+            cn0: None,
+            chips: ca::code(peak.prn),
+            fs,
+            carrier: C::from_polar(1., -peak.carrier_phase as f32),
+            carrier_step: C::from_polar(1., (-TAU * peak.doppler_hz / fs) as f32),
+            frequency: peak.doppler_hz,
+            doppler: peak.doppler_hz,
+            code_step: code_rate / fs,
+            code_integral: 0.,
+            code_error: 0.,
+            code_lock_error: 0.,
+            epoch_start: at as f64 - phase / code_rate * fs,
+            e: Z::default(),
+            p: Z::default(),
+            l: Z::default(),
+            previous: None,
+            count: 0,
+            elapsed: 0,
+            bad: 0,
+            m2: 0.,
+            m4: 0.,
+            lock_re: 0.,
+            lock_power: 0.,
+            carrier_lock: 0.,
+            early: 0.,
+            prompt: 0.,
+            late: 0.,
+            partial: true,
+            reference,
+        }
+    }
+    pub fn process(&mut self, iq: &[C], first: u64) {
+        for (i, input) in iq.iter().enumerate() {
+            let mixed = *input * self.carrier;
+            let v = Z::new(mixed.re as f64, mixed.im as f64);
+            let early = self.phase + 0.5;
+            let early = if early >= 1023. { early - 1023. } else { early } as usize;
+            let late = self.phase - 0.5;
+            let late = if late < 0. { late + 1023. } else { late } as usize;
+            self.e += v * self.chips[early] as f64;
+            self.p += v * self.chips[self.phase as usize] as f64;
+            self.l += v * self.chips[late] as f64;
+            self.count += 1;
+            self.carrier *= self.carrier_step;
+            if i & 1023 == 1023 {
+                self.carrier /= self.carrier.norm().max(1e-12);
+            }
+            self.phase += self.code_step;
+            if self.phase >= 1023. {
+                self.phase -= 1023.;
+                let boundary = (first + i as u64 + 1) as f64 - self.phase / self.code_step;
+                self.finish_epoch(boundary);
+                self.epoch += 1;
+                self.epoch_start = boundary;
+            }
+        }
+        self.last_sample = first + iq.len() as u64;
+    }
+    fn finish_epoch(&mut self, end: f64) {
+        if self.partial {
+            self.partial = false;
+            self.e = Z::default();
+            self.p = Z::default();
+            self.l = Z::default();
+            self.count = 0;
+            return;
+        }
+        self.elapsed += 1;
+        let dt = ((end - self.epoch_start) / self.fs).clamp(0.0005, 0.002);
+        let norm = (self.count as f64).max(1.);
+        let p = self.p / norm;
+        self.early = self.e.norm() / norm;
+        self.prompt = p.norm();
+        self.late = self.l.norm() / norm;
+        let power = p.norm_sqr();
+        let alpha = 1. / (self.elapsed.min(200) as f64);
+        self.m2 += (power - self.m2) * alpha;
+        self.m4 += (power * power - self.m4) * alpha;
+        self.lock_re += ((p * p).re - self.lock_re) * alpha;
+        self.lock_power += (power - self.lock_power) * alpha;
+        self.carrier_lock = (self.lock_re / self.lock_power.max(1e-20)).clamp(-1., 1.);
+        if self.elapsed >= 100 {
+            let signal = (2. * self.m2 * self.m2 - self.m4).max(0.).sqrt();
+            let noise = (self.m2 - signal).max(self.m2 * 1e-6).max(1e-20);
+            self.cn0 = Some((10. * (signal / noise / dt).max(1e-6).log10()).clamp(0., 65.));
+            self.carrier_lock = (self.lock_re / signal.max(1e-20)).clamp(-1., 1.);
+        }
+        let phase = costas(p.arg());
+        if let Some(previous) = self.previous {
+            let cross = p * previous.conj();
+            let error = costas(cross.arg()) / (TAU * dt);
+            let gain = if self.elapsed < 500 { 0.12 } else { 0.003 };
+            self.frequency += gain * error.clamp(-250., 250.);
+        }
+        self.frequency += 720. * phase * dt / TAU;
+        self.doppler = (self.frequency + 40. * phase / TAU).clamp(-200000., 200000.);
+        self.carrier_step = C::from_polar(1., (-TAU * self.doppler / self.fs) as f32);
+        self.previous = Some(p);
+        self.code_error = 0.5 * (self.early - self.late) / (self.early + self.late).max(1e-20);
+        self.code_lock_error += (self.code_error - self.code_lock_error) * 0.02;
+        self.code_integral = (self.code_integral + 8. * self.code_error * dt).clamp(-200., 200.);
+        let code_rate = 1_023_000. * (1. + self.doppler / 1_575_420_000.)
+            + self.code_integral
+            + 6. * self.code_error;
+        self.code_step = code_rate / self.fs;
+        let good = self.cn0.is_some_and(|v| v >= 27.)
+            && self.carrier_lock > 0.55
+            && self.code_lock_error.abs() < 0.3;
+        if good {
+            self.good_ms += 1;
+            self.bad = self.bad.saturating_sub(5);
+        } else {
+            self.good_ms = self.good_ms.saturating_sub(5);
+            if self.elapsed > 1000 {
+                self.bad += 1;
+            }
+        }
+        if self.bad > 700 {
+            self.lost = true;
+        }
+        self.nav.push(
+            p.re,
+            self.epoch_start,
+            self.epoch,
+            self.elapsed > 300 && good,
+        );
+        self.e = Z::default();
+        self.p = Z::default();
+        self.l = Z::default();
+        self.count = 0;
+    }
+    pub fn status(&self) -> ChannelStatus {
+        ChannelStatus {
+            sample: self.last_sample,
+            code_epoch: self.epoch,
+            prn: self.prn,
+            state: if self.good_ms >= 500 {
+                "tracking"
+            } else {
+                "pull-in"
+            },
+            cn0: self.cn0,
+            doppler_hz: self.doppler,
+            code_phase_chips: self.phase,
+            code_error_chips: self.code_error,
+            code_rate_hz: self.code_step * self.fs,
+            carrier_lock: self.carrier_lock,
+            lock_seconds: self.good_ms as f64 * 0.001,
+            bit_sync: self.nav.selected.is_some(),
+            bit_edge_confidence: self.nav.edge_confidence,
+            valid_subframes: self.nav.valid,
+            rejected_candidates: self.nav.rejected,
+            tow: self.nav.transmit_tow(self.epoch, self.phase),
+            gps_week: self.nav.transmit_week(self.epoch, self.phase),
+            week_era_resolved: self.nav.week.is_some() && self.reference.is_some(),
+            ephemeris: self.nav.usable_ephemeris().is_some(),
+            health: self.nav.health(),
+            early: self.early,
+            prompt: self.prompt,
+            late: self.late,
+            raw_bits: self.nav.raw_bits(),
+        }
+    }
+}

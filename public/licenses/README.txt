@@ -1,5 +1,12 @@
 Third-party runtime dependencies
 
+GPS L1 C/A receiver is original Rust code following the public IS-GPS-200N
+interface specification. RustFFT 6.4.1 and its runtime dependencies are MIT OR
+Apache-2.0 (MIT selected); complete license texts: gps-NOTICE.txt.
+Public RF validation fixtures are opt-in downloads, never shipped with the app.
+Daniel Estévez's Zenodo 6394603 capture is CC BY 4.0. GPS-SDR-SIM is an independent
+MIT-licensed test tool only, pinned and described in docs/gps.md.
+
 @jtarrio/webrtlsdr 3.0.7 — Apache-2.0
 https://github.com/jtarrio/webrtlsdr
 License: webrtlsdr.txt

@@ -56,7 +56,9 @@
     "test:browser:mobile-layout": "node scripts/browser-mobile-layout-check.mjs",
     "test:armer-phase2": "node scripts/check-armer-phase2.mjs",
     "test:browser:armer-phase2": "npm run test:armer-phase2 && node scripts/browser-armer-phase2-check.mjs",
-    "test:browser:spyserver": "npm run build && node scripts/browser-spyserver-check.mjs"
+    "test:browser:spyserver": "npm run build && node scripts/browser-spyserver-check.mjs",
+    "test:gps": "node scripts/check-gps.mjs",
+    "test:browser:gps": "node scripts/browser-gps-check.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "5.3.0",

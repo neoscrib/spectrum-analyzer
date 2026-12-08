@@ -28,6 +28,7 @@ export type MeteorOptions = Pick<
 };
 export type IqFormat = "cu8" | "cs16" | "cf32";
 export interface DecoderInput {
+  metadata?: Record<string, unknown>;
   referenceTime?: string;
   sampleRate: number;
   format: IqFormat;

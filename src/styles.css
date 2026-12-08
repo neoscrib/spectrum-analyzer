@@ -3856,3 +3856,34 @@ h1 {
     margin-top: 13px;
   }
 }
+
+.ais-panel { background: #181f26; border: 1px solid var(--border); border-radius: 12px; padding: 24px; min-width: 0; }
+.ais-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin: 16px 0; }
+.ais-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 16px 0; }
+.ais-controls label, .ais-filter label { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 12px; min-width: 0; }
+.ais-controls input, .ais-controls select, .ais-filter input, .ais-filter select { width: 100%; min-width: 0; }
+.ais-controls .checkbox-label { flex-direction: row; align-items: center; }
+.ais-controls .checkbox-label input { width: auto; }
+.ais-filter label:first-child { flex: 1; min-width: 180px; }
+.ais-table-scroll { overflow: auto; max-height: 440px; border-block: 1px solid var(--border); }
+.ais-table { border-collapse: collapse; width: 100%; font: 11px 'IBM Plex Mono', monospace; white-space: nowrap; }
+.ais-table th, .ais-table td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+.ais-table th { position: sticky; top: 0; background: #1b242b; z-index: 1; color: var(--muted); font-weight: normal; }
+.ais-table tbody tr:hover, .ais-table tr.selected { background: #22342f; }
+.ais-sort, .ais-mmsi { background: transparent; border: 0; color: inherit; font: inherit; padding: 0; cursor: pointer; }
+.ais-mmsi { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.ais-no-position { display: block; color: var(--muted); font-size: 9px; margin-top: 4px; }
+.ais-details { border-block-start: 1px solid var(--border); padding: 16px 0; margin-top: 10px; }
+.ais-details summary { cursor: pointer; font-size: 13px; }
+.ais-details pre { font: 11px/1.7 'IBM Plex Mono', monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ais-details h3 { font-size: 12px; margin-block: 16px 8px; }
+.ais-detail-readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-block: 20px; }
+.ais-detail-readings span { display: block; color: var(--muted); font-size: 11px; margin-bottom: 8px; }
+.ais-detail-readings strong { font: 12px 'IBM Plex Mono', monospace; overflow-wrap: anywhere; }
+@media (max-width: 580px) { .ais-panel { padding: 20px; } .ais-toolbar { gap: 12px; } .ais-controls { grid-template-columns: 1fr; } }
+.ais-panel h2 small { color: var(--muted); font: 10px var(--mono); margin-left: 8px; }
+.ais-panel .caption { line-height: 1.7; }
+.ais-controls input, .ais-controls select, .ais-filter input, .ais-filter select { padding: 9px; background: #121a20; border: 1px solid var(--border); border-radius: 5px; color: #dce4eb; }
+.ais-controls .checkbox-label input { padding: 0; }
+.ais-toolbar .button { width: auto; }
+.ais-toolbar .checkbox-label { font-size: 12px; }

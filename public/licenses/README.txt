@@ -1,5 +1,10 @@
 Third-party runtime dependencies
 
+AIS: libaisdemod 1.0.0 (MIT), copyright (c) 2026 Pieter Ibelings.
+Pinned source and instrumentation are in wasm/ais/ in the source repository.
+Provenance: ais-NOTICE.txt. Complete license: libaisdemod-MIT.txt.
+AIS-catcher and pyais are independent validation tools, not runtime dependencies.
+
 GPS L1 C/A receiver is original Rust code following the public IS-GPS-200N
 interface specification. RustFFT 6.4.1 and its runtime dependencies are MIT OR
 Apache-2.0 (MIT selected); complete license texts: gps-NOTICE.txt.

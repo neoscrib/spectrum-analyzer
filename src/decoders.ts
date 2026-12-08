@@ -1,5 +1,6 @@
 /** Discoverable decoder manifests. Only implemented modules appear in Decode as. */
 export type DecoderId =
+  | "ais"
   | "gps"
   | "adsb"
   | "meteor"
@@ -27,6 +28,15 @@ export interface DecoderManifest {
   bandwidths: number[];
 }
 export const decoders: DecoderManifest[] = [
+  {
+    id: "ais",
+    name: "AIS · maritime vessels",
+    description:
+      "AIS 1 / AIS 2 · GMSK · vessel positions, identity and voyage data",
+    requirements: { minSampleRate: 48000, bandwidthHz: 25000 },
+    outputs: ["telemetry", "message"],
+    bandwidths: [75000, 25000],
+  },
   {
     id: "gps",
     name: "GPS · L1 C/A GNSS",

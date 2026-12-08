@@ -133,7 +133,8 @@ try {
       );
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   });
-  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 12);
+  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 13);
+  assert(cached.some((path) => /ais[^/]*\.wasm$/.test(path)));
   assert(cached.some((path) => /gps_bg.*\.wasm$/.test(path)));
   assert(cached.some((path) => /same_bg.*\.wasm$/.test(path)));
   assert(cached.includes("/audio-worklet.js"));
@@ -169,6 +170,7 @@ try {
   assert(await page.evaluate(() => !!navigator.usb));
   const decoded = [];
   for (const decoder of [
+    "ais",
     "gps",
     "adsb",
     "meteor",
@@ -194,6 +196,13 @@ try {
         () =>
           page.evaluate((kind) => {
             return window.__offlineEvents?.some((event) => {
+              if (kind === "ais")
+                return (
+                  event.protocol === "ais" &&
+                  event.batch?.stats.channels.some(
+                    (channel) => channel.valid > 0,
+                  )
+                );
               if (kind === "gps")
                 return (
                   event.protocol === "gps" &&

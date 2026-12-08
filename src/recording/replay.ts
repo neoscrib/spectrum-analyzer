@@ -2,6 +2,7 @@ import type { Settings } from "../model";
 import type { IqSource } from "../meteor/iq";
 import type { IqFormat } from "../meteor/model";
 export interface IqReplayRequest {
+  fast?: boolean;
   file: File;
   source: IqSource;
   settings: Settings;
@@ -15,11 +16,13 @@ export async function inspectCu8Replay(
   referenceTime?: string,
   rawFormat: IqFormat = "cu8",
 ): Promise<IqReplayRequest> {
+  const flexibleFormat =
+    settings.decoder === "gps" || settings.decoder === "ais";
   if (!file.size || file.size % 2)
     throw Error("CU8 recordings must contain complete I/Q pairs.");
   let center = settings.center;
   let rate = settings.sampleRate ?? 2400000;
-  let format: IqFormat = settings.decoder === "gps" ? rawFormat : "cu8";
+  let format: IqFormat = flexibleFormat ? rawFormat : "cu8";
   let metadata: Record<string, unknown> | undefined;
   if (metaFile) {
     if (metaFile.size > 1024 * 1024)
@@ -39,7 +42,7 @@ export async function inspectCu8Replay(
     };
     const datatype = String(global["core:datatype"]);
     if (
-      (settings.decoder === "gps"
+      (flexibleFormat
         ? !Object.hasOwn(formats, datatype)
         : global["core:datatype"] !== "cu8") ||
       typeof global["core:sample_rate"] !== "number" ||
@@ -48,12 +51,12 @@ export async function inspectCu8Replay(
       global["core:sample_rate"] > 20000000
     )
       throw Error(
-        settings.decoder === "gps"
-          ? "GPS replay accepts CU8, CI16 little-endian and CF32 little-endian SigMF IQ."
+        flexibleFormat
+          ? "This replay accepts CU8, CI16 little-endian and CF32 little-endian SigMF IQ."
           : "Choose CU8 recordings with a valid rate from 48 kSPS to 20 MSPS.",
       );
     format = formats[datatype];
-    if (settings.decoder === "gps") metadata = meta as Record<string, unknown>;
+    if (flexibleFormat) metadata = meta as Record<string, unknown>;
     rate = global["core:sample_rate"] as number;
     const captures =
       "captures" in meta && Array.isArray(meta.captures)
@@ -88,7 +91,7 @@ export async function inspectCu8Replay(
           : time + "Z";
         if (!Number.isFinite(Date.parse(referenceTime)))
           throw Error("Invalid SigMF capture datetime.");
-        if (settings.decoder !== "gps")
+        if (!flexibleFormat)
           referenceTime = new Date(referenceTime).toISOString();
       }
     }
@@ -98,6 +101,7 @@ export async function inspectCu8Replay(
   if (
     settings.decoder !== "none" &&
     settings.decoder !== "gps" &&
+    settings.decoder !== "ais" &&
     rate !== 2400000
   )
     throw Error(

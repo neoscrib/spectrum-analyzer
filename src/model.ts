@@ -1,4 +1,11 @@
 export const SAMPLE_RATE = 2_400_000;
+import {
+  aisDefaults,
+  validateAis,
+  AIS_CENTER,
+  AIS_CHANNELS,
+  type AisOptions,
+} from "./ais/model";
 import { gpsDefaults, validateGps, GPS_L1, type GpsOptions } from "./gps/model";
 import { adsbDefaults, validateAdsb, type AdsbOptions } from "./adsb/model";
 import { defaultLiveDoppler } from "./meteor/live-doppler";
@@ -20,6 +27,7 @@ import {
   type MeteorOptions,
 } from "./meteor/model";
 export interface Settings {
+  ais: AisOptions;
   gps: GpsOptions;
   sampleRate: number;
   adsb: AdsbOptions;
@@ -43,6 +51,7 @@ export interface Settings {
   tone: ToneFilter | null;
 }
 export const defaults: Settings = {
+  ais: aisDefaults,
   gps: gpsDefaults,
   sampleRate: SAMPLE_RATE,
   adsb: adsbDefaults,
@@ -66,6 +75,7 @@ export const defaults: Settings = {
   tone: null,
 };
 export function validateSettings(s: Settings): void {
+  validateAis(s.ais);
   validateGps(s.gps);
   const rate = s.sampleRate ?? SAMPLE_RATE;
   if (!Number.isFinite(rate) || rate < 48000 || rate > 20000000)
@@ -90,6 +100,10 @@ export function validateSettings(s: Settings): void {
     throw Error(
       `Displayed bandwidth must be between 25 kHz and ${rate / 1e6} MHz.`,
     );
+  if (s.decoder === "ais" && rate < (s.ais.channels === "both" ? 96000 : 48000))
+    throw Error(
+      "Dual-channel AIS needs at least 96 kSPS; a single AIS channel needs 48 kSPS.",
+    );
   const manifest = decoders.find((d) => d.id === s.decoder);
   if (!manifest) throw Error("Unknown decoder.");
   if (
@@ -106,6 +120,21 @@ export function validateSettings(s: Settings): void {
     throw Error(
       "GPS L1 C/A decodes at 1575.420 MHz. Adjust the capture center instead.",
     );
+  if (s.decoder === "ais") {
+    const channel =
+      s.ais.channels === "both" ? AIS_CENTER : AIS_CHANNELS[s.ais.channels];
+    if (
+      s.channel !== channel ||
+      s.bandwidth !== (s.ais.channels === "both" ? 75000 : 25000)
+    )
+      throw Error(
+        "AIS channel tuning follows the selected AIS 1 / AIS 2 channel plan.",
+      );
+    if (s.sampleRate < (s.ais.channels === "both" ? 96000 : 48000))
+      throw Error(
+        "Dual-channel AIS needs at least 96 kSPS; a single AIS channel needs 48 kSPS.",
+      );
+  }
   if (s.decoder !== "none" && !manifest.bandwidths.includes(s.bandwidth))
     throw Error(
       `Choose a supported ${s.decoder.toUpperCase()} channel bandwidth.`,
@@ -153,7 +182,10 @@ export function moveCenter(s: Settings, center: number): Settings {
     ...s,
     center,
     channel:
-      s.decoder === "armer" || s.decoder === "adsb" || s.decoder === "gps"
+      s.decoder === "armer" ||
+      s.decoder === "adsb" ||
+      s.decoder === "gps" ||
+      s.decoder === "ais"
         ? s.channel
         : center + (s.channel - s.center),
   };
@@ -212,6 +244,7 @@ export function readSettings(): Settings {
     saved.same = { ...sameDefaults, ...saved.same };
     saved.adsb = { ...adsbDefaults, ...saved.adsb };
     saved.gps = { ...gpsDefaults, ...saved.gps };
+    saved.ais = { ...aisDefaults, ...saved.ais };
     validateSettings(saved);
     return saved;
   } catch {

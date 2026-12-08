@@ -1,5 +1,6 @@
 import type { MeteorBiasCommand } from "./meteor/bias";
 import type { GpsBatch } from "./gps/model";
+import type { AisBatch } from "./ais/model";
 import type { SearchCommand, SearchUpdate } from "./find-frequency/model";
 import type { AdsbBatch } from "./adsb/model";
 import type { SameBatch, SameOptions } from "./same/model";
@@ -57,6 +58,7 @@ export interface MultiplexSpectrum {
  * the main thread, which transfers audio onward to its AudioWorklet exactly once.
  * firstSample is the CU8 source sample index within the current revision. */
 export type DecoderEvent =
+  | { type: "telemetry"; protocol: "ais"; batch: AisBatch }
   | { type: "telemetry"; protocol: "gps"; batch: GpsBatch }
   | { type: "telemetry"; protocol: "adsb"; batch: AdsbBatch }
   | { type: "same"; batch: SameBatch }

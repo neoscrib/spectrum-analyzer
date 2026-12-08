@@ -8,6 +8,8 @@ export async function createTestSource(
   kind: Settings["decoder"],
 ): Promise<TestSource> {
   switch (kind) {
+    case "ais":
+      return new (await import("../ais/fixtures")).AisTestSignal();
     case "gps": {
       const native = await import("../wasm/gps");
       await native.default();

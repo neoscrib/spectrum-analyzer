@@ -31,6 +31,8 @@ export async function createDecoder(
   input?: DecoderInput,
 ): Promise<DecoderPlugin | undefined> {
   switch (s.decoder) {
+    case "ais":
+      return (await import("./ais-plugin")).aisPlugin(s, input);
     case "gps":
       return (await import("./gps-plugin")).gpsPlugin(s, input);
     case "adsb":

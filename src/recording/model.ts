@@ -70,6 +70,7 @@ export function captureMetadata(
                   ? { "spectrum:receiver": info.receiver }
                   : {}),
                 ...(s.decoder === "gps" ? { "spectrum:gps": s.gps } : {}),
+                ...(s.decoder === "ais" ? { "spectrum:ais": s.ais } : {}),
               }
             : {}),
           "core:sample_rate": recordingRate(info),

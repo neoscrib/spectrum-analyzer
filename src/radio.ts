@@ -428,7 +428,7 @@ export class RadioSession {
       await this.init(settings, monitor, {
         ...liveInput,
         sampleRate: this.device.info.sampleRate,
-        ...(settings.decoder === "gps"
+        ...(settings.decoder === "gps" || settings.decoder === "ais"
           ? {
               metadata: {
                 receiver: this.device.info,
@@ -495,15 +495,18 @@ export class RadioSession {
       throw Error("Stop the current source before replaying IQ.");
     if (
       settings.decoder !== "meteor" &&
-      !["none", "am", "nfm", "wfm", "adsb", "gps"].includes(settings.decoder)
+      !["none", "am", "nfm", "wfm", "adsb", "gps", "ais"].includes(
+        settings.decoder,
+      )
     )
       throw Error(
-        "Select Spectrum only, Meteor-M, AM, NFM, WFM, ADS-B or GPS for IQ replay.",
+        "Select Spectrum only, Meteor-M, AM, NFM, WFM, ADS-B, GPS or AIS for IQ replay.",
       );
     if (
       settings.decoder !== "meteor" &&
       settings.decoder !== "none" &&
       settings.decoder !== "gps" &&
+      settings.decoder !== "ais" &&
       (source.format !== "cu8" || source.sampleRate !== SAMPLE_RATE)
     )
       throw Error("This decoder's IQ replay requires CU8 at 2.4 MSPS.");
@@ -527,7 +530,7 @@ export class RadioSession {
         sampleRate: source.sampleRate,
       };
       this.onReplay(this.replayState);
-      this.loop = this.replayLoop(file, range);
+      this.loop = this.replayLoop(file, range, options.fast ?? false);
     } catch (error) {
       await this.stop();
       throw error;
@@ -536,6 +539,7 @@ export class RadioSession {
   private async replayLoop(
     file: File,
     range: { offset: number; length: number; stride: number },
+    fast = false,
   ) {
     let lastProgress = performance.now();
     let deadline = performance.now();
@@ -551,7 +555,10 @@ export class RadioSession {
           .arrayBuffer();
         if (!this.running) break;
         await this.replayBlock(data);
-        if (this.settings?.decoder !== "meteor") {
+        if (
+          this.settings?.decoder !== "meteor" &&
+          !(this.settings?.decoder === "ais" && fast)
+        ) {
           deadline +=
             ((end - at) / range.stride / this.replayState!.sampleRate) * 1000;
           const wait = deadline - performance.now();

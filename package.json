@@ -58,7 +58,10 @@
     "test:browser:armer-phase2": "npm run test:armer-phase2 && node scripts/browser-armer-phase2-check.mjs",
     "test:browser:spyserver": "npm run build && node scripts/browser-spyserver-check.mjs",
     "test:gps": "node scripts/check-gps.mjs",
-    "test:browser:gps": "node scripts/browser-gps-check.mjs"
+    "test:browser:gps": "node scripts/browser-gps-check.mjs",
+    "build:ais": "bash scripts/build-ais.sh",
+    "test:ais": "node scripts/check-ais.mjs",
+    "test:browser:ais": "node scripts/browser-ais-check.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "5.3.0",

@@ -425,6 +425,7 @@ Every decoder has a separate, lazily instantiated binary; selecting an idle deco
 | Meteor-M LRPT | `meteor` | 48 KB |
 | rtl_433 | `dsp_core` + `rtl433` | 626 KB |
 | GPS L1 C/A | `gps` | 496 KB |
+| AIS maritime | `ais` | 44 KB |
 
 Enabling EAS/SAME additionally loads the separate `same` module (about 1.27 MB uncompressed / 424 KB gzip), shared by compatible audio receivers in that worker. It is disabled by default.
 
@@ -434,6 +435,13 @@ includes correlation evidence, satellite status, observation export and CU8/CS16
 SigMF replay. See [GPS setup, architecture, validation and limitations](docs/gps.md).
 Cold-start positioning needs at least four usable satellites and enough continuous
 IQ for complete broadcast ephemeris; an active antenna may need an external bias tee.
+
+AIS monitors 161.975 and 162.025 MHz together, with vessel/static/voyage decoding,
+an OSM map, trails, a local MMSI registry, raw inspection, fragmented NMEA export,
+and CU8/CS16/CF32 SigMF replay. Its lazy C/WASM receiver shares the existing worker
+pipeline and the Leaflet map component used by ADS-B. Read [AIS setup, supported
+types, validation and limitations](docs/ais.md). Public recorded IQ is validated;
+local maritime reception and performance on an actual Pixel 5 still need testing.
 
 These are download sizes, not total RAM measurements. Each active instance also has linear memory and runtime state. Browser HTTP/compiled-code caches are browser-managed; terminating a worker does not promise immediate physical RAM release.
 
@@ -449,6 +457,8 @@ npm run test:api         # Go SOAP/HTTP, bounds, origin checks and credential ha
 npm run test:wasm        # Native tests, isolated-module exports and actual WASM decoding
 npm run test:gps         # Actual GPS WASM: noisy RF, tracking, loss/reacquisition, no-fix
 npm run test:browser:gps # GPS controls, generated RF and optional real/position replay
+npm run test:ais         # Actual dual-channel AIS WASM, impairment tests and bounded-memory benchmark
+npm run test:browser:ais # AIS RF → registry/map, offline, exports, mobile, replay and UI CPU stress
 npm run test:meteor       # Actual Meteor WASM, public real IQ/pixel hashes and synthetic transport
 npm run test:browser:meteor # Meteor replay, images/PNG, restart, mobile and performance
 npm run test:browser:meteor-bias # Manual estimate, automatic bias, noise rejection and live controls

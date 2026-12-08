@@ -7,6 +7,7 @@ const browser = await chromium.launch({
 });
 const url = process.env.APP_URL || "http://127.0.0.1:5176";
 const expected = {
+  ais: ["ais"],
   gps: ["gps"],
   meteor: ["meteor"],
   none: [],
@@ -25,7 +26,7 @@ function moduleName(url) {
     ? "rtl433"
     : file.startsWith("meteor")
       ? "meteor"
-      : file.split("_bg")[0];
+      : file.split("_bg")[0].replace(/\.wasm$/, "");
 }
 async function setup() {
   const context = await browser.newContext({ serviceWorkers: "block" }),
@@ -145,6 +146,7 @@ try {
     .find((worker) => /capture\.worker/.test(worker.url()));
   assert(capture);
   for (const decoder of [
+    "ais",
     "gps",
     "meteor",
     "nfm",

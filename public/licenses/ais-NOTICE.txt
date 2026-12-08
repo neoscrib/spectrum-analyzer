@@ -1,0 +1,25 @@
+Spectrum AIS receiver
+
+libaisdemod 1.0.0, MIT, copyright (c) 2026 Pieter Ibelings.
+https://github.com/ibelinp/libaisdemod
+Pinned commit fcb6c0573bb0742fa3f231556d9d75ed91758dc8
+Complete license: libaisdemod-MIT.txt
+
+Vendored unchanged source and tests: wasm/ais/vendor/libaisdemod in Spectrum's
+source repository. wasm/ais/UPSTREAM.md and patch.py document the instrumentation,
+recursive NCO, additional frequency slicers and observation-timestamp changes.
+The Spectrum adapter, message parser, vessel registry, map integration and GMSK
+test waveforms are original project code. Emscripten builds a separate lazy WASM
+module; no native SDR/server dependency is required at runtime.
+
+Format reference: ITU-R M.1371-6 (02/2026).
+https://www.itu.int/rec/R-REC-M.1371
+
+Independent validation tools, not linked or shipped in the production decoder:
+pyais 3.3.1 (MIT), https://github.com/M0r13n/pyais
+AIS-catcher v0.71 (GPL-3.0), https://github.com/jvde-github/AIS-catcher
+
+The authentic SDRangel RF fixture is an optional user download, not redistributed
+or precached with this app. Source and provenance:
+https://www.sdrangel.org/iq-files/
+https://www.sdrangel.org/iq/ais.zip

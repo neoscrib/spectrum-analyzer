@@ -1,5 +1,6 @@
 export type Mode = "oqpsk" | "qpsk";
 export interface ReplayOptions {
+  fast?: boolean;
   startSeconds: number;
   durationSeconds: number | null;
   frequencyOffsetHz: number;

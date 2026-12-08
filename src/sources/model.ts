@@ -145,6 +145,13 @@ export function validateSourceDecoder(s: Settings, info: ReceiverInfo) {
   // to the native sampled band even when it is upsampled for a fixed-rate decoder.
   const available = Math.min(info.nativeRate, info.sampleRate);
   const usable = Math.min(available, info.usableBandwidthHz ?? available);
+  if (
+    s.decoder === "ais" &&
+    available < (s.ais.channels === "both" ? 96000 : 48000)
+  )
+    throw Error(
+      "AIS needs native capture of at least 96 kSPS for both channels, or 48 kSPS for one channel. Upsampling does not add RF bandwidth.",
+    );
   const manifest = decoders.find((d) => d.id === s.decoder);
   const problem =
     manifest &&

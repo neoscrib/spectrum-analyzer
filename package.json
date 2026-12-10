@@ -34,6 +34,7 @@
     "test:rtl433": "node scripts/check-rtl433.mjs",
     "test:browser:rtl433": "node scripts/browser-rtl433-check.mjs",
     "test:browser:armer-auto-center": "node scripts/browser-armer-auto-center-check.mjs",
+    "test:browser:armer-control-search": "node scripts/browser-armer-control-search-check.mjs",
     "test:browser:modules": "node scripts/browser-modules-check.mjs",
     "app": "npm run build && vite preview --port 5177",
     "test:browser:pwa": "node scripts/browser-pwa-check.mjs",

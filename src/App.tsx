@@ -87,6 +87,7 @@ import {
 } from "./armer/model";
 import starterAliases from "./armer/starter.json";
 import { AutoCenterTiming, chooseArmerCenter } from "./armer/auto-center";
+import { ArmerControlSearch } from "./armer/control-search";
 import { listens } from "./armer/model";
 import { audibleTalkgroup, DEFAULT_ARMER_MIX } from "./armer/audio";
 import { compatibility, wwvFrequencies } from "./decoders";
@@ -208,6 +209,8 @@ export default function App() {
   const armerStatus = useRef<ArmerStatus | null>(null);
   const armerReceivedAt = useRef(0);
   const autoCenterTiming = useRef(new AutoCenterTiming());
+  const controlSearch = useRef(new ArmerControlSearch());
+  const [controlSearchMessage, setControlSearchMessage] = useState("");
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [centerInput, setCenterInput] = useState(mhz(settings.center));
@@ -654,11 +657,62 @@ export default function App() {
     setChannelInput(mhz(settings.channel));
   }, [settings.center, settings.channel]);
 
+  useEffect(() => {
+    const now = performance.now();
+    const status = armerFeed.status;
+    const enabled = armerConfig.autoControl === true;
+    const proposal = controlSearch.current.observe({
+      now,
+      enabled,
+      active:
+        active &&
+        settings.decoder === "armer" &&
+        (source === "live" || source === "test"),
+      paused: busy || recordLocked || recordIntent.current || findLock.current,
+      fresh: !!status && now - armerReceivedAt.current < 1200,
+      locked: status?.controlLocked === true,
+      settings,
+      receiver,
+      information: status?.information,
+      saved: armerConfig.controls,
+    });
+    if (!enabled || !active || settings.decoder !== "armer") {
+      setControlSearchMessage("");
+      return;
+    }
+    if (status?.controlLocked && now - armerReceivedAt.current < 1200)
+      setControlSearchMessage(`Control locked on ${mhz(settings.channel)} MHz`);
+    else if (!proposal && !busy && !recordLocked)
+      setControlSearchMessage(
+        "Waiting for valid control data · checking learned and saved controls after the 5-second grace period",
+      );
+    if (!proposal) return;
+    setControlSearchMessage(
+      `Control lock lost · trying ${mhz(proposal.channel)} MHz`,
+    );
+    void apply({ ...settings, ...proposal }, null, true);
+  }, [
+    armerFeed.status,
+    armerConfig.autoControl,
+    armerConfig.controls,
+    active,
+    source,
+    busy,
+    recordLocked,
+    settings,
+    receiver,
+  ]);
+
   async function apply(
     next: Settings,
     monitor: NfmMonitorConfig | null = null,
+    automaticControl = false,
   ): Promise<boolean> {
     if (receiverBusy || findLock.current) return false;
+    if (!automaticControl) {
+      controlSearch.current.reset();
+      setControlSearchMessage("");
+    }
     try {
       if (source === "replay")
         throw Error(
@@ -733,6 +787,8 @@ export default function App() {
     resetMeteor();
     setReplayView(null);
     autoCenterTiming.current.reset();
+    controlSearch.current.reset();
+    setControlSearchMessage("");
     fft.current = null;
     setMetrics(emptyMetrics);
     setWwv(null);
@@ -2114,6 +2170,30 @@ export default function App() {
                       {recordLocked && settings.armerAutoCenter
                         ? "Auto-centering paused while recording IQ."
                         : "Fits more enabled voice channels alongside the control channel. Channels too far apart cannot share the 2.4 MHz capture. Retunes can briefly interrupt audio."}
+                    </p>
+                    <label className="checkbox-label armer-auto-center">
+                      <input
+                        type="checkbox"
+                        aria-label="Automatically find control channel"
+                        checked={armerConfig.autoControl === true}
+                        onChange={(event) =>
+                          setArmerConfig((previous) => ({
+                            ...previous,
+                            autoControl: event.target.checked,
+                          }))
+                        }
+                      />
+                      Automatically find control channel
+                    </label>
+                    <p
+                      className="caption"
+                      role="status"
+                      data-testid="armer-control-search"
+                    >
+                      {recordLocked && armerConfig.autoControl
+                        ? "Control-channel search paused while recording IQ."
+                        : controlSearchMessage ||
+                          "When enabled, loss of control lock for 5 seconds starts a search through learned site controls and saved frequencies. Search pauses during receiver changes or stalled input."}
                     </p>
                     <label className="field-label">
                       Saved control frequencies

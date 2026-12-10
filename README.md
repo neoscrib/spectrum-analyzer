@@ -317,7 +317,22 @@ Keep the newest **100 bursts** in memory, inspect older bursts while acquisition
 
 ## ARMER / P25 Phase I and II
 
-Select **Decode as… → ARMER · P25 Phase I / II**. The C4FM control/Phase I path is adapted from `../armer/web`; Phase II adds a 6 ksymbol/s H-DQPSK path. Both use `sdr-p25` 0.1.0 for framing, FEC and voice codecs, inside the same lazily loaded `armer_bg.wasm` module. The starting site is **Ogilvie 5-75**, control **853.075 MHz**, captured around **852.400 MHz**. The saved alternate **853.875 MHz** can be selected manually; automatic control-channel rotation is not implemented. You can enter another control frequency, adjust the hardware center, and save that frequency. Display span only zooms the FFT; voice following uses the full 2.4 MHz capture.
+Select **Decode as… → ARMER · P25 Phase I / II**. The C4FM control/Phase I path is adapted from `../armer/web`; Phase II adds a 6 ksymbol/s H-DQPSK path. Both use `sdr-p25` 0.1.0 for framing, FEC and voice codecs, inside the same lazily loaded `armer_bg.wasm` module. The starting site is **Ogilvie 5-75**, control **853.075 MHz**, captured around **852.400 MHz**. The saved alternate **853.875 MHz** can be selected manually. You can enter another control frequency, adjust the hardware center, and save that frequency. Display span only zooms the FFT; voice following uses the full 2.4 MHz capture.
+
+Enable **Automatically find control channel** in Decode as to recover after
+control lock is lost for five seconds. It tries learned current-site primary/
+secondary controls before saved frequencies, deduplicates candidates and cycles
+with a fresh five-second acquisition grace period after each attempt. A locked
+channel stays selected. Digital channel changes retain the center where possible;
+other candidates use the connected receiver's tuning ranges and usable bandwidth.
+Radio aliases and talkgroup/listen policies survive a switch. This optional
+preference is off by default and persists locally. Search pauses while recording
+IQ, during other receiver changes or if telemetry stalls, and stops when reception
+ends or the option is disabled. It does not scan arbitrary frequencies or neighbor
+sites. `npm run test:browser:armer-control-search` uses a generated RF carrier
+change through the actual read queue/WASM to verify recovery, recording pause,
+policy preservation, disable/stop and phone layout; actual site failover remains
+an over-the-air validation item.
 
 Connect the receiver and press **Play audio**. The decoder learns broadcast channel plans, reports CRC-validated system/WACN/NAC/RFSS/site data, and follows **four simultaneous clear Phase I/II voice calls** by default. **Simultaneous voice channels** in Now Playing selects **1–8** receivers; choosing one restores single-call listening. The limit persists locally, and older saved configurations default to four. All voices share one loaded ARMER WASM module and the same 2.4 MSPS IQ stream. CPU usage increases with the number of allocated voice receivers. All nonzero talkgroup IDs, including unknown IDs, listen by default with equal priority. An already selected call is not preempted merely because another ID is numerically smaller. Calls outside the current capture remain visible in Now Playing. **Phase I CQPSK/LSM simulcast and encrypted audio are not supported.** Phase I (C4FM/IMBE) versus Phase II (H-DQPSK/AMBE+2) is selected automatically per grant using the broadcast band plan. Phase II also needs the broadcast WACN, system ID and NAC to remove the network scrambling; Now Playing reports when that identity is pending. Two Phase II slots on one RF carrier have independent streams, encryption state and listen/mix controls. Each selected slot counts toward the voice limit. Unknown encryption state is withheld until confirmed clear. Listen toggles apply to the actual transmitted group ID; a patched member does not override a muted group.
 

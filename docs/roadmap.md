@@ -13,7 +13,7 @@ responsive checks before committing. Generated tests do not replace field data.
   replay controls, expose supported format/rate constraints, and preserve input
   provenance. Keep Meteor's specialized timing/Doppler controls.
   See [supported replay formats and controls](replay.md).
-- [ ] Add ARMER control-channel failover using learned/saved alternate control
+- [x] Add ARMER control-channel failover using learned/saved alternate control
   frequencies, without losing the configured listen/alias policy. Validate loss,
   recovery, capture bounds, cancellation and receiver disconnect behavior.
 - [ ] Preserve higher-resolution IQ through compatible SoapySDR capture and

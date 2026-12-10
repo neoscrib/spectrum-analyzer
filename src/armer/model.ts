@@ -33,6 +33,7 @@ export interface ArmerAudioChunk extends ArmerAudioStream {
   startFrame: number;
 }
 export interface ArmerConfig extends ArmerPolicy {
+  autoControl?: boolean;
   radioAliases?: RadioAlias[];
   siteName: string;
   controls: number[];
@@ -262,6 +263,7 @@ export function loadArmerConfig(starter: TalkgroupRule[]): ArmerConfig {
       throw Error("Invalid saved ARMER settings.");
     return {
       ...data,
+      autoControl: data.autoControl === true,
       radioAliases: data.radioAliases ?? [],
       maxVoices: voiceLimit(data),
     };

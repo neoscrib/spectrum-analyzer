@@ -19,11 +19,19 @@ jobs:
     runs-on: ubuntu-latest
     container: node:26-bookworm
     timeout-minutes: 15
+    env:
+      PYTHON: /tmp/spectrum-bridge-venv/bin/python
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: npm ci
+      - name: Install bridge test dependencies
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y python3-venv
+          python3 -m venv /tmp/spectrum-bridge-venv
+          "$PYTHON" -m pip install -r bridge/requirements.txt
       - run: npx playwright install --with-deps chromium
       - run: npm run test:release
 

@@ -8,6 +8,7 @@ import type { NfmMonitorConfig } from "../presets/model";
 import { spectrum } from "./spectrum";
 import { DecoderHost } from "./decoder-host";
 import { SearchSampler } from "../find-frequency/sampler";
+import { generatedReceiver } from "../sources/provenance";
 
 const host = new DecoderHost();
 let settings: Settings;
@@ -67,18 +68,23 @@ async function process(data?: ArrayBuffer) {
         );
   if (!result) throw Error("The decoder did not return its input buffer.");
   const iq = new Uint8Array(result.data);
+  const origin = input.replay
+    ? "replay"
+    : !data || generatedReceiver(input.metadata)
+      ? "test"
+      : "live";
   for (const event of result.events)
     if (event.type === "telemetry" && event.protocol === "ais")
-      event.batch.source = data ? (input.replay ? "replay" : "live") : "test";
+      event.batch.source = origin;
   for (const event of result.events)
     if (event.type === "telemetry" && event.protocol === "gps")
-      event.batch.source = data ? (input.replay ? "replay" : "live") : "test";
+      event.batch.source = origin;
   for (const event of result.events)
     if (event.type === "telemetry" && event.protocol === "adsb")
-      event.batch.source = data ? (input.replay ? "replay" : "live") : "test";
+      event.batch.source = origin;
   for (const event of result.events)
     if (event.type === "same") {
-      event.batch.source = data ? (input.replay ? "replay" : "live") : "test";
+      event.batch.source = origin;
       if (input.referenceTime) event.batch.referenceTime = input.referenceTime;
     }
   const count = iq.byteLength / iqStride(input.format);
@@ -97,6 +103,11 @@ async function process(data?: ArrayBuffer) {
     if (!Number.isFinite(value)) throw Error("IQ contains non-finite samples.");
     power += value * value;
     if (input.format === "cu8" && (iq[n] === 0 || iq[n] === 255)) clipped++;
+    else if (
+      input.format !== "cu8" &&
+      (value <= -1 || value >= (input.format === "cs16" ? 32767 / 32768 : 1))
+    )
+      clipped++;
   }
   const recording = recordingId
     ? { id: recordingId, data: result.data }
@@ -143,13 +154,12 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
       switch (data.type) {
         case "search-measure":
           search =
-            data.command &&
-            data.command.revision === revision &&
-            input.format === "cu8"
+            data.command && data.command.revision === revision
               ? new SearchSampler(
                   data.command,
                   settings.center,
                   input.sampleRate,
+                  input.format,
                 )
               : undefined;
           break;

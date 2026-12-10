@@ -1,4 +1,5 @@
 import type { Settings } from "../model";
+import type { IqFormat } from "../meteor/model";
 import { compatibility, decoders } from "../decoders";
 export type SourceKind = "rtl" | "hackrf" | "soapy" | "spyserver";
 export const CAPTURE_RATES = [
@@ -10,6 +11,7 @@ export interface SourceOptions {
   args: string;
   token?: string;
   spyBandwidth?: number;
+  iqFormat?: IqFormat;
 }
 export interface ReceiverInfo {
   name: string;
@@ -31,7 +33,7 @@ export interface ReceiverInfo {
   nativeRate: number;
   nativeFormat: string;
   sampleRate: number;
-  format: "cu8";
+  format: IqFormat;
   generated?: boolean;
   sampleRates?: number[];
   maxNativeRate?: number;
@@ -42,7 +44,7 @@ export interface ReceiverSettings {
   ppm: number;
   sampleRate?: number;
 }
-/** Sources deliver continuous, ordered CU8 at the selected capture rate.
+/** Sources deliver continuous, ordered IQ in their advertised format/rate.
  * Decoder compatibility is checked separately; wideband IQ is never silently narrowed. */
 export interface RadioSource {
   info: ReceiverInfo;
@@ -66,6 +68,9 @@ export function readSourceOptions(): SourceOptions {
         : "rtl",
       url: typeof saved.url === "string" ? saved.url : defaultSource.url,
       args: typeof saved.args === "string" ? saved.args : "",
+      iqFormat: ["cu8", "cs16", "cf32"].includes(saved.iqFormat)
+        ? saved.iqFormat
+        : "cu8",
       spyBandwidth:
         typeof saved.spyBandwidth === "number" &&
         [
@@ -79,7 +84,10 @@ export function readSourceOptions(): SourceOptions {
     return { ...defaultSource };
   }
 }
-export function sourceDefaults(kind: SourceKind): ReceiverInfo {
+export function sourceDefaults(
+  kind: SourceKind,
+  format: IqFormat = "cu8",
+): ReceiverInfo {
   return {
     name:
       kind === "rtl"
@@ -102,7 +110,7 @@ export function sourceDefaults(kind: SourceKind): ReceiverInfo {
     nativeRate: 2400000,
     nativeFormat: kind === "hackrf" ? "cs8" : kind === "rtl" ? "cu8" : "cf32",
     sampleRate: 2400000,
-    format: "cu8",
+    format: kind === "soapy" ? format : "cu8",
     sampleRates: ["rtl", "spyserver"].includes(kind)
       ? [2400000]
       : [...CAPTURE_RATES],

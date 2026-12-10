@@ -5,10 +5,13 @@ import {
   MEMORY_LIMIT,
   metadataName,
   recordingRate,
+  recordingFormat,
   type RecordingState,
 } from "../recording/model";
 import { canStreamToFolder, downloadBlob } from "../recording/storage";
 import type { ReceiverInfo } from "../sources/model";
+import type { IqFormat } from "../meteor/model";
+import { iqStride } from "../meteor/input";
 const size = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
 export function IqRecordingPanel({
   state,
@@ -20,8 +23,10 @@ export function IqRecordingPanel({
   onClear,
   receiver,
   sampleRate = 2400000,
+  format = "cu8",
 }: {
   sampleRate?: number;
+  format?: IqFormat;
   receiver?: ReceiverInfo;
   state: RecordingState;
   active: boolean;
@@ -40,7 +45,8 @@ export function IqRecordingPanel({
     preparing || state.phase === "recording" || state.phase === "saving";
   const result = state.phase === "complete" || state.phase === "error";
   const rate = state.info ? recordingRate(state.info) : sampleRate;
-  const byteRate = rate * 2;
+  const currentFormat = state.info ? recordingFormat(state.info) : format;
+  const byteRate = rate * iqStride(currentFormat);
   return (
     <CollapsibleSection
       className="panel iq-panel"
@@ -55,15 +61,16 @@ export function IqRecordingPanel({
             />{" "}
             IQ recording
           </h2>
-          <span className="chip">CU8</span>
+          <span className="chip">{currentFormat.toUpperCase()}</span>
         </div>
       }
     >
       <p className="caption">
-        CU8 at {rate / 1e6} MSPS · {size(byteRate)}/s ({size(byteRate * 60)}
+        {currentFormat.toUpperCase()} at {rate / 1e6} MSPS · {size(byteRate)}/s
+        ({size(byteRate * 60)}
         /min).
         {receiver?.transport === "WebSocket" &&
-          " Records bridge output after any resampling and 8-bit conversion; native source details are retained in SigMF metadata."}
+          ` Records bridge output after any resampling${currentFormat === "cu8" ? " and 8-bit conversion" : currentFormat === "cs16" ? " and 16-bit conversion" : ", retaining float32 precision"}; native source details are retained in SigMF metadata.`}
       </p>
       <label className="field-label" htmlFor="iq-storage">
         Save destination
@@ -174,7 +181,7 @@ export function IqRecordingPanel({
                 className="button"
                 onClick={() => downloadBlob(state.info!.filename, state.blob!)}
               >
-                <Download size={14} /> Download IQ (.cu8)
+                <Download size={14} /> Download IQ (.{currentFormat})
               </button>
             )}
             {state.metadata && (

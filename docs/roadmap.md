@@ -16,7 +16,7 @@ responsive checks before committing. Generated tests do not replace field data.
 - [x] Add ARMER control-channel failover using learned/saved alternate control
   frequencies, without losing the configured listen/alias policy. Validate loss,
   recovery, capture bounds, cancellation and receiver disconnect behavior.
-- [ ] Preserve higher-resolution IQ through compatible SoapySDR capture and
+- [x] Preserve higher-resolution IQ through compatible SoapySDR capture and
   recording paths; keep existing decoder and source format limits explicit.
 - [ ] Reconcile stale validation claims and replay descriptions with known tests
   and user-confirmed reception.

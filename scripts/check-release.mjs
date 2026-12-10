@@ -32,6 +32,7 @@ async function run(script) {
 }
 try {
   await run("test");
+  await run("test:bridge");
   await run("test:wasm-artifacts");
   await run("build");
   server = spawn(
@@ -69,6 +70,7 @@ try {
   await run("test:browser:mobile-layout");
   await run("test:browser:replay");
   await run("test:browser:armer-control-search");
+  await run("test:browser:precision");
   await run("test:browser:pwa");
   console.log("\nRelease quality gate passed.");
 } finally {

@@ -92,7 +92,7 @@ silently run these decoders on an incorrectly labeled stream.
 The FFT axis uses that actual rate, display span can cover the full captured
 band, and recording duration, sizes, filenames and SigMF use the same sample
 clock. At 20 MSPS, CU8 produces **40 MB/s (2.4 GB/min)**; folder streaming avoids
-the 64 MiB download-mode limit. **Spectrum IQ replay** accepts CU8/SigMF files
+the 64 MiB download-mode limit. **Spectrum IQ replay** accepts CU8/CS16/CF32 and SigMF files
 at their recorded rate. Data queues remain bounded and an overload stops
 reception instead of silently losing samples.
 
@@ -113,11 +113,25 @@ converts to the **requested rate**, not a fixed 2.4 MSPS. Upsampling narrow
 hardware to the default 2.4 MSPS remains available for the existing decoders;
 requests for higher wideband capture are rejected if the hardware cannot
 supply that bandwidth. Device overruns and non-finite input are errors.
-Output remains quantized to 8 bits; **higher ADC precision is not preserved
-in this initial implementation**. Native format/rate and conversion details
+**IQ sample format** selects CU8 (default), signed CS16 little-endian, or CF32
+little-endian. CF32 preserves the SDK's float32 output without integer quantization;
+CS16 rounds/clips to its signed 16-bit range. Spectrum, GPS, AIS and Meteor accept
+these higher-resolution formats; other decoders require CU8. Unsupported decoder
+choices are explained, and changing to an incompatible format selects Spectrum
+only. Formats are fixed for a connection; stop and reconnect to change them.
+Use an updated bridge: an older bridge returning CU8 for a CS16/CF32 request is
+rejected explicitly. Native format/rate and conversion details
 remain visible and are retained in the optional `spectrum:receiver` SigMF
 extension. Antenna power follows the native driver's settings and is not
 controlled by the bridge.
+
+CS16 needs twice and CF32 four times the CU8 network/disk bandwidth and can use
+more CPU. At 2.4 MSPS they produce 9.6 and 19.2 MB/s respectively; at 20 MSPS,
+40 MB/s CU8 becomes 80 MB/s CS16 or 160 MB/s CF32. The recorder saves original
+post-conversion bytes, before decoder filtering, using `.cu8`, `.cs16` or `.cf32`
+and matching `cu8`, `ci16_le` or `cf32_le` SigMF metadata. Sample counts, durations
+and memory limits use complete complex samples in the negotiated format.
+Physical ADC precision and calibration still depend on the receiver/driver.
 
 This is groundwork for a future wideband decoder such as ATSC 1.0, whose
 [A/53 transmission standard](https://www.atsc.org/atsc-documents/a53-atsc-digital-television-standard/)
@@ -134,6 +148,14 @@ the previous stream, resets conversion state, and starts a new generation.
 Client disconnects release the receiver. USB devices without hardware sample
 counters still cannot prove that every ADC sample reached the host.
 
+The `open` command's optional `format` field defaults to `cu8`. The acknowledged
+receiver info declares the format. The unchanged 16-byte `SIQ1` header contains
+little-endian sequence, complex-sample count and retune generation; payload size
+is sample count × 2/4/8 bytes for CU8/CS16/CF32. Old CU8 clients remain compatible.
+Changing format mid-stream is rejected. Find Frequency measurement and the main
+FFT use the negotiated sample layout; clipping is relative to normalized sample
+range, not a calibrated hardware saturation counter.
+
 ## Development checks
 
 ```sh
@@ -141,6 +163,8 @@ counters still cannot prove that every ADC sample reached the host.
 .venv/bin/python bridge/sdr_bridge.py --test-signal --port 18092
 # In another terminal, with Vite running:
 npm run test:browser:sources
+# Self-hosted CS16/CF32 plus the existing CU8 regression (no physical radio):
+PYTHON=.venv/bin/python npm run test:browser:precision
 ```
 
 `--test-signal` opens no hardware. Its NFM signal (or two widely separated tones at higher rates) is explicitly identified as

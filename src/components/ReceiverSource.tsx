@@ -84,6 +84,31 @@ export function ReceiverSource({
       {options.kind === "soapy" && (
         <>
           <label>
+            IQ sample format
+            <select
+              aria-label="Bridge IQ sample format"
+              value={options.iqFormat ?? "cu8"}
+              disabled={disabled || finding}
+              onChange={(event) =>
+                onChange({
+                  ...options,
+                  iqFormat: event.target.value as SourceOptions["iqFormat"],
+                })
+              }
+            >
+              <option value="cu8">CU8 · lowest bandwidth and CPU use</option>
+              <option value="cs16">CS16 · signed 16-bit little-endian</option>
+              <option value="cf32">CF32 · float32 little-endian</option>
+            </select>
+          </label>
+          <p className="caption">
+            CS16 uses twice and CF32 four times the data of CU8. Higher
+            precision works with Spectrum, GPS, AIS and Meteor; other decoders
+            require CU8. Changing to an incompatible format selects Spectrum
+            only. Update the bridge alongside the app to use higher-resolution
+            output.
+          </p>
+          <label>
             Bridge URL
             <input
               aria-label="SDR bridge URL"
@@ -244,12 +269,12 @@ export function ReceiverSource({
       )}
       <p className="caption" data-testid="receiver-format">
         {known
-          ? `${info.nativeFormat.toUpperCase()} · ${(info.nativeRate / 1e6).toFixed(3)} MSPS device → CU8 · ${rate / 1e6} MSPS capture.`
-          : `Device capabilities are read when you connect. Selected capture: CU8 at ${rate / 1e6} MSPS.`}
+          ? `${info.nativeFormat.toUpperCase()} · ${(info.nativeRate / 1e6).toFixed(3)} MSPS device → ${info.format.toUpperCase()} · ${rate / 1e6} MSPS capture.`
+          : `Device capabilities are read when you connect. Selected capture: ${info.format.toUpperCase()} at ${rate / 1e6} MSPS.`}
         {options.kind === "spyserver"
           ? " SpyServer IQ is converted to CU8 and resampled when needed; conversion does not add RF bandwidth."
           : options.kind === "soapy"
-            ? " Bridge conversion includes streaming resampling when needed and 8-bit quantization."
+            ? ` Bridge conversion includes streaming resampling when needed${info.format === "cu8" ? " and 8-bit quantization" : info.format === "cs16" ? " and signed 16-bit quantization" : "; float32 precision is retained without integer quantization"}.`
             : options.kind === "hackrf"
               ? " Signed IQ is converted losslessly to unsigned IQ. The RX filter follows capture rate; RF amplifier off."
               : " Native IQ passes through unchanged."}

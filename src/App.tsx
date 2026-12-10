@@ -144,7 +144,8 @@ export default function App() {
   const [ais, setAis] = useState<AisBatch | null>(null);
   const [sourceOptions, setSourceOptions] = useState(readSourceOptions);
   const [receiverInfo, setReceiverInfo] = useState<ReceiverInfo | null>(null);
-  const receiver = receiverInfo ?? sourceDefaults(sourceOptions.kind);
+  const receiver =
+    receiverInfo ?? sourceDefaults(sourceOptions.kind, sourceOptions.iqFormat);
   useEffect(() => {
     const { token: _token, ...saved } = sourceOptions;
     localStorage.setItem("spectrum-source", JSON.stringify(saved));
@@ -339,6 +340,7 @@ export default function App() {
       next.kind !== sourceOptions.kind ||
       next.url !== sourceOptions.url ||
       next.args !== sourceOptions.args ||
+      next.iqFormat !== sourceOptions.iqFormat ||
       next.spyBandwidth !== sourceOptions.spyBandwidth
     )
       setReceiverInfo(null);
@@ -363,6 +365,15 @@ export default function App() {
       setRfDraft({ gain: gain ?? 24, auto: gain === null, ppm: String(ppm) });
     }
     setSourceOptions(next);
+    if (next.kind === "soapy") {
+      setSettings((previous) => {
+        const format = next.iqFormat ?? "cu8";
+        const manifest = decoders.find((d) => d.id === previous.decoder)!;
+        return !(manifest.requirements.inputFormats ?? ["cu8"]).includes(format)
+          ? { ...previous, decoder: "none", channel: previous.center }
+          : previous;
+      });
+    }
   }
   function chooseCaptureRate(sampleRate: number) {
     if (active || busy) return;
@@ -1060,6 +1071,8 @@ export default function App() {
     const filename = captureName(
       current,
       originalSource === "test" || receiver.generated ? "test" : "live",
+      new Date(),
+      originalSource === "live" ? receiver.format : "cu8",
     );
     let sink;
     try {
@@ -2454,6 +2467,7 @@ export default function App() {
             </CollapsibleSection>
 
             <IqRecordingPanel
+              format={source === "live" ? receiver.format : "cu8"}
               sampleRate={settings.sampleRate}
               receiver={receiver}
               state={recording}

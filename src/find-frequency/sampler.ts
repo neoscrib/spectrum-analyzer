@@ -1,4 +1,6 @@
 import { fft } from "../dsp/fft";
+import { iqStride, iqValue } from "../meteor/input";
+import type { IqFormat } from "../meteor/model";
 import {
   SEARCH_FFT,
   type SearchCommand,
@@ -30,6 +32,7 @@ export class SearchSampler {
     readonly command: SearchCommand,
     readonly center: number,
     readonly sampleRate: number,
+    readonly format: IqFormat = "cu8",
   ) {
     this.skip = Math.ceil(0.12 * sampleRate);
     this.reaction = Math.ceil(command.reactionSeconds * sampleRate);
@@ -41,7 +44,8 @@ export class SearchSampler {
   push(iq: Uint8Array): SearchUpdate | undefined {
     if (this.done) return;
     let start = 0,
-      count = iq.length / 2;
+      count = iq.length / iqStride(this.format);
+    const view = new DataView(iq.buffer, iq.byteOffset, iq.byteLength);
     if (this.skip) {
       const n = Math.min(count, this.skip);
       start += n;
@@ -58,13 +62,20 @@ export class SearchSampler {
       this.reaction -= n;
     }
     for (let n = start; n < count; n++) {
-      const a = iq[2 * n],
-        b = iq[2 * n + 1];
+      const a =
+          this.format === "cu8"
+            ? (iq[2 * n] - 127.5) / 127.5
+            : iqValue(iq, view, 2 * n, this.format),
+        b =
+          this.format === "cu8"
+            ? (iq[2 * n + 1] - 127.5) / 127.5
+            : iqValue(iq, view, 2 * n + 1, this.format);
       this.clipped +=
-        Number(a === 0 || a === 255) + Number(b === 0 || b === 255);
+        Number(a <= -1 || a >= (this.format === "cs16" ? 32767 / 32768 : 1)) +
+        Number(b <= -1 || b >= (this.format === "cs16" ? 32767 / 32768 : 1));
       const w = this.window[this.position];
-      this.re[this.position] = ((a - 127.5) / 127.5) * w;
-      this.im[this.position] = ((b - 127.5) / 127.5) * w;
+      this.re[this.position] = a * w;
+      this.im[this.position] = b * w;
       if (++this.position !== SEARCH_FFT) continue;
       this.position = 0;
       fft(this.re, this.im);

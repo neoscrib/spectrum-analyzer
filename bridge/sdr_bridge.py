@@ -22,6 +22,12 @@ CAPTURE_RATES = [2400000, 4000000, 6000000, 8000000, 10000000, 12000000, 1600000
 BLOCK = 65536
 
 
+def format_stride(format):
+    if format not in ("cu8", "cs16", "cf32"):
+        raise ValueError("Choose cu8, cs16 or cf32 IQ format.")
+    return {"cu8": 2, "cs16": 4, "cf32": 8}[format]
+
+
 def choose_rate(rates, ranges, target=OUTPUT_RATE):
     candidates = [float(r) for r in rates if 48000 <= r <= 20e6]
     for r in ranges:
@@ -37,20 +43,27 @@ def choose_rate(rates, ranges, target=OUTPUT_RATE):
 
 class Converter:
     """One persistent band-limited resampler; phase/history survive read boundaries."""
-    def __init__(self, rate, output_rate=OUTPUT_RATE):
+    def __init__(self, rate, output_rate=OUTPUT_RATE, format="cu8"):
+        format_stride(format)
+        self.format = format
         self.resampler = None if rate == output_rate else soxr.ResampleStream(rate, output_rate, 2, dtype="float32", quality="HQ")
 
     def process(self, iq):
         if iq.dtype != np.float32 or iq.ndim != 2 or iq.shape[1] != 2 or not np.isfinite(iq).all():
             raise ValueError("Invalid or non-finite IQ samples.")
         output = self.resampler.resample_chunk(iq) if self.resampler else iq
+        if self.format == "cf32":
+            return output.astype("<f4", copy=False).tobytes()
+        if self.format == "cs16":
+            return np.clip(np.rint(output * 32768), -32768, 32767).astype("<i2").tobytes()
         return np.clip(np.rint(output * 128 + 127.5), 0, 255).astype(np.uint8).tobytes()
 
 
-def packet(data, sequence, generation):
-    if not data or len(data) % 2 or len(data) > BLOCK * 2:
+def packet(data, sequence, generation, format="cu8"):
+    stride = format_stride(format)
+    if not data or len(data) % stride or len(data) > BLOCK * stride:
         raise ValueError("Invalid IQ packet size.")
-    return struct.pack("<4sIII", b"SIQ1", sequence, len(data) // 2, generation) + data
+    return struct.pack("<4sIII", b"SIQ1", sequence, len(data) // stride, generation) + data
 
 
 def settings_checked(s, info):
@@ -73,7 +86,8 @@ def settings_checked(s, info):
 
 
 class SoapyReceiver:
-    def __init__(self, args, output_rate=OUTPUT_RATE):
+    def __init__(self, args, output_rate=OUTPUT_RATE, format="cu8"):
+        format_stride(format)
         try:
             import SoapySDR
         except ImportError as error:
@@ -98,7 +112,7 @@ class SoapyReceiver:
             "transport": "WebSocket", "minHz": min(r[0] for r in ranges), "maxHz": max(r[1] for r in ranges), "frequencyRanges": ranges,
             "gain": {"min": gain.minimum(), "max": gain.maximum(), "step": gain.step() or 0.1, "auto": self.radio.hasGainMode(rx, 0)},
             "ppm": bool(getattr(self.radio, "hasFrequencyCorrection", lambda *_: False)(rx, 0)),
-            "nativeRate": self.rate, "nativeFormat": "cf32", "sampleRate": output_rate, "format": "cu8",
+            "nativeRate": self.rate, "nativeFormat": "cf32", "sampleRate": output_rate, "format": format,
             "maxNativeRate": max_rate, "sampleRates": sorted(set([OUTPUT_RATE] + [r for r in CAPTURE_RATES + list(rates) if 48000 <= r <= max_rate])),
         }
 
@@ -155,10 +169,11 @@ class SoapyReceiver:
 
 class TestReceiver:
     """Explicit synthetic source for protocol/browser checks; never claims live RF."""
-    def __init__(self, _args, output_rate=OUTPUT_RATE):
+    def __init__(self, _args, output_rate=OUTPUT_RATE, format="cu8"):
+        format_stride(format)
         self.info = {"name": "GENERATED NFM test source" if output_rate == OUTPUT_RATE else "GENERATED wideband test source", "transport": "WebSocket", "minHz": 1, "maxHz": 6e9,
                      "frequencyRanges": [[1, 6e9]], "gain": {"min": 0, "max": 100, "step": 1, "auto": True}, "ppm": True,
-                     "nativeRate": output_rate, "nativeFormat": "cf32", "sampleRate": output_rate, "format": "cu8", "generated": True,
+                     "nativeRate": output_rate, "nativeFormat": "cf32", "sampleRate": output_rate, "format": format, "generated": True,
                      "maxNativeRate": 20000000, "sampleRates": CAPTURE_RATES}
         self.rate = output_rate
 
@@ -197,7 +212,9 @@ class Session:
             self.task = None
 
     async def produce(self):
-        converter = Converter(self.receiver.rate, self.receiver.info["sampleRate"])
+        format = self.receiver.info["format"]
+        stride = format_stride(format)
+        converter = Converter(self.receiver.rate, self.receiver.info["sampleRate"], format)
         sequence = 0
         pending = bytearray()
         try:
@@ -206,10 +223,10 @@ class Session:
                 if not self.running:
                     break
                 pending.extend(converter.process(iq))
-                while len(pending) >= BLOCK * 2:
-                    data = bytes(pending[:BLOCK * 2])
-                    del pending[:BLOCK * 2]
-                    await asyncio.wait_for(self.socket.send(packet(data, sequence, self.generation)), 2)
+                while len(pending) >= BLOCK * stride:
+                    data = bytes(pending[:BLOCK * stride])
+                    del pending[:BLOCK * stride]
+                    await asyncio.wait_for(self.socket.send(packet(data, sequence, self.generation, format)), 2)
                     sequence = (sequence + 1) & 0xffffffff
         except Exception as error:
             self.running = False
@@ -254,7 +271,9 @@ async def serve_client(socket, *, factory, exclusive, token, synthetic):
                     rate = request.get("sampleRate", OUTPUT_RATE)
                     if not isinstance(rate, (int, float)) or not math.isfinite(rate) or not 48000 <= rate <= 20e6:
                         raise ValueError("Capture rate must be between 48 kSPS and 20 MSPS.")
-                    session.receiver = await asyncio.to_thread(factory, args, rate)
+                    format = request.get("format", "cu8")
+                    format_stride(format)
+                    session.receiver = await asyncio.to_thread(factory, args, rate, format)
                     result = session.receiver.info
                 elif kind == "configure":
                     if not session.receiver:
@@ -308,8 +327,9 @@ async def main(options):
     origins = options.origin or ["http://localhost:5176", "http://127.0.0.1:5176", "http://localhost:5177", "http://127.0.0.1:5177", "https://spectrumsdr.com"]
     async def handler(socket):
         await serve_client(socket, factory=TestReceiver if options.test_signal else SoapyReceiver, exclusive=exclusive, token=options.token, synthetic=options.test_signal)
-    async with serve(handler, options.host, options.port, origins=origins, ssl=tls, max_size=16384, max_queue=4, write_limit=262144, compression=None):
-        print(f"Spectrum RX bridge on {'wss' if tls else 'ws'}://{options.host}:{options.port}" + (" (GENERATED test signal)" if options.test_signal else ""), flush=True)
+    async with serve(handler, options.host, options.port, origins=origins, ssl=tls, max_size=16384, max_queue=4, write_limit=262144, compression=None) as server:
+        port = server.sockets[0].getsockname()[1]
+        print(f"Spectrum RX bridge on {'wss' if tls else 'ws'}://{options.host}:{port}" + (" (GENERATED test signal)" if options.test_signal else ""), flush=True)
         await asyncio.Future()
 
 

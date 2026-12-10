@@ -34,16 +34,20 @@ app ID `spectrum-analyzer` and the exact full-SHA tag exported by the build job;
 that same output supplies the GHCR build tag. A failed publish skips dispatch,
 and manual runs on other branches cannot publish or deploy.
 
-Pull requests and default-branch pushes first run **Verify release** with Node 26
-and Playwright Chromium. `npm run test:release` runs frontend unit tests, the
+Pull requests and default-branch pushes first run **Verify release** with Node 26,
+Python bridge dependencies in an isolated virtual environment, and Playwright
+Chromium. `npm run test:release` runs frontend and bridge unit tests, the
 checked-in WASM regression suite, a production build, lazy-module/worker checks,
-desktop/mobile layout, shared IQ replay and offline PWA checks. The gate launches and stops its own
+desktop/mobile layout, shared IQ replay, ARMER control failover, live generated
+CS16/CF32/CU8 bridge capture/recording and offline PWA checks. The gate launches and stops its own
 ephemeral local Vite server. Set `CHROME_PATH` to use an installed Chrome locally,
 or run `npx playwright install chromium`. A failed gate prevents image publication
 and therefore prevents the GitOps dispatch. Pull requests never publish images.
 The image build additionally runs the Go tests. `npm run test:wasm` retains the
 full native Rust tests; `test:wasm-artifacts` needs no Rust toolchain. Large public
 RF downloads, private recordings and physical radio tests remain explicit checks.
+For local bridge checks, install `bridge/requirements.txt` in a Python virtual
+environment and set `PYTHON` to that environment's interpreter.
 
 The GitOps worker uses its own `GITHUB_TOKEN` to update the mapped Kustomize
 image entry, validates that only the intended workload image changes, and

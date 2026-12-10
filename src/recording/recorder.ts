@@ -1,5 +1,6 @@
 import {
   recordingRate,
+  recordingStride,
   MEMORY_LIMIT,
   QUEUE_LIMIT,
   captureMetadata,
@@ -30,7 +31,7 @@ export class IqRecorder {
         "Recording duration must be 0–3600 seconds (0 means until stopped).",
       );
     this.maxBytes = seconds
-      ? Math.floor(seconds * recordingRate(info)) * 2
+      ? Math.floor(seconds * recordingRate(info)) * recordingStride(info)
       : Infinity;
     this.state = {
       phase: "recording",
@@ -46,7 +47,8 @@ export class IqRecorder {
   }
   push(buffer: ArrayBuffer) {
     if (this.state.phase !== "recording") return;
-    if (buffer.byteLength % 2) {
+    const stride = recordingStride(this.state.info!);
+    if (buffer.byteLength % stride) {
       void this.finish("Invalid incomplete IQ pair");
       return;
     }
@@ -56,7 +58,8 @@ export class IqRecorder {
       0,
       Math.min(this.maxBytes, memory) - this.state.bytes,
     );
-    const count = Math.min(buffer.byteLength, available);
+    const count =
+      Math.floor(Math.min(buffer.byteLength, available) / stride) * stride;
     if (this.state.queued + count > this.limits.queue) {
       void this.finish(
         "Storage could not keep up; saved the contiguous prefix",
@@ -74,7 +77,7 @@ export class IqRecorder {
       this.state.queued += count;
       void this.drain();
     }
-    if (this.state.bytes >= Math.min(this.maxBytes, memory))
+    if (this.state.bytes + stride > Math.min(this.maxBytes, memory))
       void this.finish(
         memory <= this.maxBytes
           ? "Download memory limit reached"

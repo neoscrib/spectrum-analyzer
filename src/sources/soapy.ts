@@ -5,6 +5,7 @@ import type {
   SourceOptions,
 } from "./model";
 import { validateReceiver } from "./model";
+import { iqStride } from "../meteor/input";
 export interface BridgeReceiver {
   label: string;
   args: string;
@@ -30,6 +31,7 @@ export class BridgeConnection {
   private failure?: Error;
   private generation = 0;
   private sequence = 0;
+  private stride = 2;
   readonly ready: Promise<void>;
   constructor(options: SourceOptions) {
     const url = new URL(options.url);
@@ -72,7 +74,12 @@ export class BridgeConnection {
           if (message.type === "error")
             throw Error(String(message.error).slice(0, 500));
           if (message.type === "info") {
-            this.onInfo?.(checkedInfo(message.info));
+            const info = checkedInfo(message.info);
+            if (this.generation && iqStride(info.format) !== this.stride)
+              throw Error(
+                "Bridge IQ format changed during reception; reconnect before changing formats.",
+              );
+            this.onInfo?.(info);
             return;
           }
           const request = this.requests.get(message.id);
@@ -86,13 +93,14 @@ export class BridgeConnection {
           if (
             !(data instanceof ArrayBuffer) ||
             data.byteLength < 18 ||
-            data.byteLength > 131088
+            data.byteLength > 65536 * this.stride + 16
           )
             throw Error("Invalid SDR bridge IQ block.");
           const header = new DataView(data);
           if (
             header.getUint32(0, false) !== 0x53495131 ||
-            header.getUint32(8, true) * 2 !== data.byteLength - 16
+            header.getUint32(8, true) * this.stride !== data.byteLength - 16 ||
+            header.getUint32(8, true) === 0
           )
             throw Error("Invalid SDR bridge IQ header.");
           if (header.getUint32(12, true) !== this.generation) return;
@@ -154,10 +162,19 @@ export class BridgeConnection {
   }
   async configure(settings: ReceiverSettings): Promise<ReceiverInfo> {
     const result = await this.request("configure", { ...settings });
+    const info = checkedInfo(result.info);
+    if (this.generation && iqStride(info.format) !== this.stride) {
+      const error = Error(
+        "Bridge IQ format changed during reception; reconnect before changing formats.",
+      );
+      this.fail(error);
+      throw error;
+    }
     this.generation = result.generation;
     this.sequence = 0;
     this.queue = [];
-    return checkedInfo(result.info);
+    this.stride = iqStride(info.format);
+    return info;
   }
   readSamples(): Promise<{ data: ArrayBuffer }> {
     if (this.failure) return Promise.reject(this.failure);
@@ -187,7 +204,7 @@ function checkedInfo(info: ReceiverInfo): ReceiverInfo {
     !info ||
     typeof info.name !== "string" ||
     info.name.length > 160 ||
-    info.format !== "cu8" ||
+    !["cu8", "cs16", "cf32"].includes(info.format) ||
     !Number.isFinite(info.sampleRate) ||
     info.sampleRate < 48000 ||
     info.sampleRate > 20000000 ||
@@ -249,6 +266,9 @@ export async function openBridge(
           args: options.args,
           token: options.token ?? "",
           sampleRate,
+          ...(options.kind === "soapy"
+            ? { format: options.iqFormat ?? "cu8" }
+            : {}),
           ...extra,
         }),
       ),
@@ -259,6 +279,13 @@ export async function openBridge(
       readSamples: () => connection.readSamples(),
       close: () => connection.close(),
     };
+    if (
+      options.kind === "soapy" &&
+      source.info.format !== (options.iqFormat ?? "cu8")
+    )
+      throw Error(
+        "The bridge did not provide the requested IQ format. Update the bridge or select CU8 output.",
+      );
     connection.onInfo = (info) => {
       source.info = info;
       source.onInfo?.(info);

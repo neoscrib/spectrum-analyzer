@@ -1,4 +1,5 @@
 /** Discoverable decoder manifests. Only implemented modules appear in Decode as. */
+import type { IqFormat } from "./meteor/model";
 export type DecoderId =
   | "ais"
   | "gps"
@@ -21,6 +22,7 @@ export interface DecoderManifest {
     bandwidthHz: number;
     inputSampleRate?: number;
     maxSampleRate?: number;
+    inputFormats?: IqFormat[];
   };
   outputs: (
     "audio" | "telemetry" | "timecode" | "sync" | "message" | "image"
@@ -33,7 +35,11 @@ export const decoders: DecoderManifest[] = [
     name: "AIS · maritime vessels",
     description:
       "AIS 1 / AIS 2 · GMSK · vessel positions, identity and voyage data",
-    requirements: { minSampleRate: 48000, bandwidthHz: 25000 },
+    requirements: {
+      minSampleRate: 48000,
+      bandwidthHz: 25000,
+      inputFormats: ["cu8", "cs16", "cf32"],
+    },
     outputs: ["telemetry", "message"],
     bandwidths: [75000, 25000],
   },
@@ -45,6 +51,7 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 2046000,
       maxSampleRate: 8000000,
+      inputFormats: ["cu8", "cs16", "cf32"],
       bandwidthHz: 2046000,
     },
     outputs: ["telemetry", "message"],
@@ -67,7 +74,11 @@ export const decoders: DecoderManifest[] = [
     id: "none",
     name: "None · spectrum only",
     description: "Inspect the spectrum without decoding audio.",
-    requirements: { minSampleRate: 0, bandwidthHz: 0 },
+    requirements: {
+      minSampleRate: 0,
+      bandwidthHz: 0,
+      inputFormats: ["cu8", "cs16", "cf32"],
+    },
     outputs: [],
     bandwidths: [],
   },
@@ -137,6 +148,7 @@ export const decoders: DecoderManifest[] = [
     description: "QPSK / OQPSK · LRPT frames + six image channels",
     requirements: {
       minSampleRate: 180000,
+      inputFormats: ["cu8", "cs16", "cf32"],
       maxSampleRate: 2400000,
       bandwidthHz: 180000,
     },
@@ -177,9 +189,16 @@ export function compatibility(
   manifest: DecoderManifest,
   receiver: typeof receiverCapabilities & {
     availableSampleRate?: number;
+    format?: IqFormat;
   } = receiverCapabilities,
 ): string | null {
   const available = receiver.availableSampleRate ?? receiver.sampleRate;
+  if (
+    !(manifest.requirements.inputFormats ?? ["cu8"]).includes(
+      receiver.format ?? "cu8",
+    )
+  )
+    return "This decoder requires CU8 IQ. Stop reception and choose CU8 bridge output to use it.";
   if (
     manifest.requirements.maxSampleRate &&
     receiver.sampleRate > manifest.requirements.maxSampleRate

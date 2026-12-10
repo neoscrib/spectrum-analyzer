@@ -15,6 +15,7 @@ import {
 } from "../ais/model";
 import { aisField, aisPosition } from "../ais/tracker";
 import { aisNmea } from "../ais/parse";
+import { generatedReceiver } from "../sources/provenance";
 import { download } from "../meteor/iq";
 import type { IqReplayRequest } from "../recording/replay";
 import { IqReplayControls } from "./IqReplayControls";
@@ -205,9 +206,16 @@ export default function AisPanel(p: Props) {
     >
       {b?.source === "test" && (
         <p className="armer-test-note">
-          GENERATED RF TEST · demonstration ships, base station, navigation aid
-          and SAR aircraft. These are synthetic AIS transmissions decoded from
-          IQ, not nearby vessels.
+          GENERATED RF TEST ·{" "}
+          {generatedReceiver(b.input.metadata) ? (
+            `${generatedReceiver(b.input.metadata)}; not received vessel RF.`
+          ) : (
+            <>
+              demonstration ships, base station, navigation aid and SAR
+              aircraft. These are synthetic AIS transmissions decoded from IQ,
+              not nearby vessels.
+            </>
+          )}
         </p>
       )}
       <p className="caption">

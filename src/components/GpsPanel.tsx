@@ -12,6 +12,7 @@ import type { Settings } from "../model";
 import type { IqReplayRequest } from "../recording/replay";
 import { IqReplayControls } from "./IqReplayControls";
 import type { ReplayState } from "../radio";
+import { generatedReceiver } from "../sources/provenance";
 
 function Correlation({ peak }: { peak: GpsPeak }) {
   const top = Math.max(peak.threshold * 1.2, ...peak.correlation, 1);
@@ -172,6 +173,7 @@ export default function GpsPanel({
     frames.find((f) => `${f.prn}:${f.startSample}` === frameKey) ?? frames[0];
   const fix = batch?.fix;
   const generated = batch?.source === "test";
+  const generator = generatedReceiver(batch?.input?.metadata);
   const seconds = batch ? batch.sample / batch.sampleRate : 0;
   const readOnly = busy || (active && batch?.source === "replay");
   function exportData() {
@@ -228,9 +230,16 @@ export default function GpsPanel({
       </p>
       {generated && (
         <p className="armer-test-note">
-          GENERATED RF TEST · PRN 1 at +1,250 Hz, with noise and a 2-second
-          outage every 10 seconds. This acquisition/tracking fixture contains no
-          valid navigation message or position.
+          GENERATED RF TEST ·{" "}
+          {generator ? (
+            `${generator}; not received satellite RF.`
+          ) : (
+            <>
+              PRN 1 at +1,250 Hz, with noise and a 2-second outage every 10
+              seconds. This acquisition/tracking fixture contains no valid
+              navigation message or position.
+            </>
+          )}
         </p>
       )}
       <div className="gps-controls">

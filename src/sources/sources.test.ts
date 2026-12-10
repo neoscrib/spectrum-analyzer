@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { openHackrf } from "./hackrf";
-import { BridgeConnection } from "./soapy";
+import { BridgeConnection, openBridge } from "./soapy";
 import {
   defaultSource,
   sourceDefaults,
@@ -9,7 +9,10 @@ import {
 } from "./model";
 import { defaults } from "../model";
 import { captureMetadata } from "../recording/model";
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  FakeSocket.format = "cu8";
+});
 function hackrf() {
   const commands: {
     direction: string;
@@ -224,6 +227,7 @@ it("records source identity, original format/rate and conversion without claimin
 });
 
 class FakeSocket {
+  static format: "cu8" | "cs16" | "cf32" = "cu8";
   static last: FakeSocket;
   onopen?: () => void;
   onerror?: () => void;
@@ -240,8 +244,13 @@ class FakeSocket {
           type: "result",
           result:
             type === "configure"
-              ? { generation: 1, info: sourceDefaults("soapy") }
-              : {},
+              ? {
+                  generation: 1,
+                  info: sourceDefaults("soapy", FakeSocket.format),
+                }
+              : type === "open"
+                ? sourceDefaults("soapy", FakeSocket.format)
+                : {},
         }),
       }),
     );
@@ -250,14 +259,18 @@ class FakeSocket {
     FakeSocket.last = this;
     queueMicrotask(() => this.onopen?.());
   }
-  iq(sequence: number, generation = 1) {
-    const data = new ArrayBuffer(20),
+  iq(sequence: number, generation = 1, payload = new Uint8Array([1, 2, 3, 4])) {
+    const data = new ArrayBuffer(16 + payload.length),
       h = new DataView(data);
     h.setUint32(0, 0x53495131, false);
     h.setUint32(4, sequence, true);
-    h.setUint32(8, 2, true);
+    h.setUint32(
+      8,
+      payload.length / { cu8: 2, cs16: 4, cf32: 8 }[FakeSocket.format],
+      true,
+    );
     h.setUint32(12, generation, true);
-    new Uint8Array(data, 16).set([1, 2, 3, 4]);
+    new Uint8Array(data, 16).set(payload);
     this.onmessage?.({ data });
   }
 }
@@ -283,3 +296,41 @@ it("stops a bounded bridge queue instead of silently dropping IQ", async () => {
   for (let i = 0; i < 9; i++) FakeSocket.last.iq(i);
   await expect(connection.readSamples()).rejects.toThrow(/overflow/);
 });
+it("rejects an older bridge that silently returns CU8 for a requested higher-resolution stream", async () => {
+  vi.stubGlobal("WebSocket", FakeSocket);
+  await expect(
+    openBridge({ ...defaultSource, kind: "soapy", iqFormat: "cf32" }),
+  ).rejects.toThrow(/requested IQ format/);
+  expect(FakeSocket.last.close).toHaveBeenCalled();
+});
+it.each(["cs16", "cf32"] as const)(
+  "passes %s bridge bytes unchanged and rejects format changes during reception",
+  async (format) => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    FakeSocket.format = format;
+    const connection = new BridgeConnection({
+      ...defaultSource,
+      kind: "soapy",
+    });
+    await connection.configure({ center: 100e6, gain: 20, ppm: 0 });
+    const payload = new Uint8Array(
+      format === "cs16"
+        ? new Int16Array([-1, 2345, -32768, 32767]).buffer
+        : new Float32Array([0.001, -0.0007, 0.5, -0.25]).buffer,
+    );
+    const read = connection.readSamples();
+    FakeSocket.last.iq(0, 1, payload);
+    expect(new Uint8Array((await read).data)).toEqual(payload);
+    const pending = expect(connection.readSamples()).rejects.toThrow(
+      /format changed/,
+    );
+    FakeSocket.last.onmessage?.({
+      data: JSON.stringify({
+        type: "info",
+        info: sourceDefaults("soapy", "cu8"),
+      }),
+    });
+    await pending;
+    expect(FakeSocket.last.close).toHaveBeenCalled();
+  },
+);

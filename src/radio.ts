@@ -427,16 +427,13 @@ export class RadioSession {
       validateSourceDecoder(settings, this.device.info);
       await this.init(settings, monitor, {
         ...liveInput,
+        format: this.device.info.format,
         sampleRate: this.device.info.sampleRate,
-        ...(settings.decoder === "gps" || settings.decoder === "ais"
-          ? {
-              metadata: {
-                receiver: this.device.info,
-                gain: settings.gain,
-                ppm: settings.ppm,
-              },
-            }
-          : {}),
+        metadata: {
+          receiver: this.device.info,
+          gain: settings.gain,
+          ppm: settings.ppm,
+        },
       });
       await this.device.configure(settings);
       this.onReceiver(this.device.info);

@@ -64,6 +64,21 @@ class BridgeTests(unittest.TestCase):
         for bad in (b"", b"123", bytes(BLOCK*2+2)):
             with self.assertRaises(ValueError): packet(bad, 0, 1)
 
+    def test_high_resolution_conversion_preserves_float_precision_and_signed_range(self):
+        iq = np.array([[-1, 1], [0.001, 0.00101], [-0.25, 0.5]], dtype=np.float32)
+        floats = Converter(OUTPUT_RATE, format="cf32").process(iq)
+        self.assertEqual(floats, iq.astype("<f4").tobytes())
+        integers = Converter(OUTPUT_RATE, format="cs16").process(iq)
+        np.testing.assert_array_equal(np.frombuffer(integers, "<i2")[:2], [-32768, 32767])
+        for format, stride in (("cs16", 4), ("cf32", 8)):
+            data = Converter(OUTPUT_RATE, format=format).process(iq)
+            frame = packet(data, 17, 4, format)
+            self.assertEqual(struct.unpack("<4sIII", frame[:16]), (b"SIQ1", 17, 3, 4))
+            self.assertEqual(frame[16:], data)
+            self.assertEqual(len(packet(bytes(BLOCK * stride), 0, 1, format)), 16 + BLOCK * stride)
+            with self.assertRaises(ValueError): packet(bytes(stride + 1), 0, 1, format)
+        with self.assertRaises(ValueError): Converter(OUTPUT_RATE, format="ci16_be")
+
     def test_soapy_lifecycle_uses_receive_channel_and_reports_actual_rate(self):
         class Radio:
             def __init__(self): self.calls = []
@@ -142,6 +157,20 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             await socket.recv()
             frame = await asyncio.wait_for(socket.recv(), 2)
             self.assertEqual(struct.unpack("<4sIII", frame[:16]), (b"SIQ1", 0, BLOCK, 1))
+
+    async def test_high_resolution_format_is_negotiated_and_framed_in_complex_samples(self):
+        from websockets.asyncio.client import connect
+        for format, stride in (("cs16", 4), ("cf32", 8)):
+            async with connect(self.url, origin="http://localhost:5176") as socket:
+                await socket.send(json.dumps({"id": 1, "type": "open", "token": "test-token", "format": format}))
+                self.assertEqual(json.loads(await socket.recv())["result"]["format"], format)
+                await socket.send(json.dumps({"id": 2, "type": "configure", "center": 462400000, "gain": 20, "ppm": 0}))
+                await socket.recv()
+                frame = await asyncio.wait_for(socket.recv(), 2)
+                self.assertEqual(struct.unpack("<4sIII", frame[:16]), (b"SIQ1", 0, BLOCK, 1))
+                self.assertEqual(len(frame), 16 + BLOCK * stride)
+                await socket.send(json.dumps({"id": 3, "type": "close"}))
+                while isinstance(await socket.recv(), bytes): pass
 
     async def test_auth_exclusive_use_retuning_and_cleanup(self):
         from websockets.asyncio.client import connect

@@ -9,8 +9,8 @@ import {
   type GpsPeak,
 } from "../gps/model";
 import type { Settings } from "../model";
-import { inspectCu8Replay, type IqReplayRequest } from "../recording/replay";
-import type { IqFormat } from "../meteor/model";
+import type { IqReplayRequest } from "../recording/replay";
+import { IqReplayControls } from "./IqReplayControls";
 import type { ReplayState } from "../radio";
 
 function Correlation({ peak }: { peak: GpsPeak }) {
@@ -145,10 +145,6 @@ export default function GpsPanel({
     settings.gps.prns.length === 32 ? "all" : settings.gps.prns.join(", "),
   );
   const [error, setError] = useState("");
-  const [file, setFile] = useState<File>(),
-    [meta, setMeta] = useState<File>();
-  const [rate, setRate] = useState("2400000"),
-    [format, setFormat] = useState<IqFormat>("cu8");
   const [inspectPrn, setInspectPrn] = useState<number>(),
     [frameKey, setFrameKey] = useState("");
   useEffect(() => {
@@ -715,101 +711,24 @@ export default function GpsPanel({
       <details className="gps-replay">
         <summary>Replay GPS IQ</summary>
         <p className="caption">
-          Choose a SigMF data/metadata pair or interleaved raw IQ. Supports CU8,
-          signed 16-bit little-endian and float32 little-endian at 2.046–8 MSPS.
-          Legacy SigMF “ci16” is interpreted as little-endian. Metadata supplies
-          the center, nominal rate, original timestamp and format.
+          CU8, signed 16-bit little-endian and float32 little-endian at 2.046–8
+          MSPS. Legacy SigMF “ci16” is interpreted as little-endian.
         </p>
-        <div className="gps-controls">
-          <label>
-            IQ recording
-            <input
-              type="file"
-              aria-label="GPS IQ recording"
-              accept=".cu8,.cs16,.cf32,.sigmf-data,.bin"
-              disabled={active || busy}
-              onChange={(e) => setFile(e.target.files?.[0])}
-            />
-          </label>
-          <label>
-            SigMF metadata
-            <input
-              type="file"
-              aria-label="GPS replay metadata"
-              accept=".sigmf-meta,.json"
-              disabled={active || busy}
-              onChange={(e) => setMeta(e.target.files?.[0])}
-            />
-          </label>
-          <label>
-            Raw nominal sample rate
-            <input
-              aria-label="GPS replay sample rate"
-              type="number"
-              min={2046000}
-              max={8000000}
-              value={rate}
-              disabled={active || busy || !!meta}
-              onChange={(e) => setRate(e.target.value)}
-            />
-          </label>
-          <label>
-            Raw format
-            <select
-              aria-label="GPS replay format"
-              value={format}
-              disabled={active || busy || !!meta}
-              onChange={(e) => setFormat(e.target.value as IqFormat)}
-            >
-              <option value="cu8">CU8</option>
-              <option value="cs16">CS16 little-endian</option>
-              <option value="cf32">CF32 little-endian</option>
-            </select>
-          </label>
-        </div>
-        <button
-          className="button"
-          disabled={!file || active || busy}
-          onClick={async () => {
-            setError("");
-            try {
-              await onReplay(
-                await inspectCu8Replay(
-                  file!,
-                  meta,
-                  {
-                    ...settings,
-                    decoder: "gps",
-                    channel: GPS_L1,
-                    bandwidth: GPS_BANDWIDTH,
-                    sampleRate: Number(rate),
-                  },
-                  undefined,
-                  format,
-                ),
-              );
-            } catch (e) {
-              setError(e instanceof Error ? e.message : String(e));
-            }
+        <IqReplayControls
+          label="GPS"
+          className="gps-controls"
+          settings={{
+            ...settings,
+            decoder: "gps",
+            channel: GPS_L1,
+            bandwidth: GPS_BANDWIDTH,
           }}
-        >
-          Replay GPS IQ
-        </button>
-        {replay && (
-          <p className="caption" role="status">
-            {replay.phase === "playing"
-              ? "Replaying"
-              : replay.phase === "complete"
-                ? "Replay complete"
-                : "Replay stopped"}{" "}
-            · {replay.seconds.toFixed(3)} s
-          </p>
-        )}
-        {active && batch?.source === "replay" && (
-          <button className="button" onClick={() => void onStop()}>
-            Stop GPS replay
-          </button>
-        )}
+          active={active}
+          busy={busy}
+          replay={replay}
+          onReplay={onReplay}
+          onStop={onStop}
+        />
       </details>
     </CollapsibleSection>
   );

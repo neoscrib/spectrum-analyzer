@@ -11,7 +11,9 @@ import type { Settings } from "../model";
 import type { SameBatch, SameOptions, SameRecord } from "../same/model";
 import { SameHistory, matchesFilters } from "../same/history";
 import { download } from "../meteor/iq";
-import { inspectCu8Replay, type IqReplayRequest } from "../recording/replay";
+import type { IqReplayRequest } from "../recording/replay";
+import type { ReplayState } from "../radio";
+import { IqReplayControls } from "./IqReplayControls";
 
 const verified = (r: SameRecord) =>
   ({
@@ -189,6 +191,8 @@ export function SamePanel({
   busy,
   onOptions,
   onReplay,
+  replay,
+  onStop,
 }: {
   settings: Settings;
   queue: RefObject<SameBatch[]>;
@@ -196,7 +200,9 @@ export function SamePanel({
   active: boolean;
   busy: boolean;
   onOptions: (options: SameOptions) => void;
-  onReplay: (request: IqReplayRequest) => void;
+  onReplay: (request: IqReplayRequest) => Promise<void>;
+  replay: ReplayState | null;
+  onStop: () => Promise<void>;
 }) {
   const supported = ["am", "nfm", "wfm"].includes(settings.decoder);
   const history = useRef(new SameHistory());
@@ -211,8 +217,6 @@ export function SamePanel({
   const [reference, setReference] = useState(() =>
     new Date().toISOString().slice(0, 16),
   );
-  const [iqFile, setIqFile] = useState<File | null>(null);
-  const [metaFile, setMetaFile] = useState<File | null>(null);
   const fileWorker = useRef<Worker | null>(null);
   const imported = useRef<SameBatch[]>([]);
   useEffect(() => {
@@ -333,26 +337,6 @@ export function SamePanel({
       attention: settings.same.attention,
       reference: date.toISOString(),
     });
-  }
-  async function replayIq() {
-    if (!iqFile) return;
-    try {
-      const request = await inspectCu8Replay(
-        iqFile,
-        metaFile ?? undefined,
-        settings,
-        new Date(reference + "Z").toISOString(),
-      );
-      onReplay({
-        ...request,
-        settings: {
-          ...request.settings,
-          same: { ...settings.same, enabled: true },
-        },
-      });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
   }
   if (!supported && !records.length) return null;
   return (
@@ -587,35 +571,18 @@ export function SamePanel({
           leaves radio playback running. Generated audio is a labeled
           weekly-test fixture, not a received broadcast.
         </p>
-        <div className="same-filters">
-          <label>
-            Raw IQ · CU8, 2.4 MSPS
-            <input
-              type="file"
-              aria-label="SAME IQ recording"
-              accept=".cu8,.sigmf-data"
-              disabled={active || busy}
-              onChange={(e) => setIqFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
-          <label>
-            Optional SigMF metadata
-            <input
-              type="file"
-              aria-label="SAME IQ metadata"
-              accept=".sigmf-meta,.json"
-              disabled={active || busy}
-              onChange={(e) => setMetaFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
-        </div>
-        <button
-          className="button secondary"
-          disabled={!supported || !iqFile || active || busy}
-          onClick={() => void replayIq()}
-        >
-          Replay IQ through {settings.decoder.toUpperCase()} + SAME
-        </button>
+        <IqReplayControls
+          label="SAME"
+          className="same-filters"
+          settings={{ ...settings, same: { ...settings.same, enabled: true } }}
+          active={active}
+          busy={busy || !supported}
+          replay={replay}
+          onReplay={onReplay}
+          onStop={onStop}
+          referenceTime={() => new Date(reference + "Z").toISOString()}
+          startLabel={`Replay IQ through ${settings.decoder.toUpperCase()} + SAME`}
+        />
         <p className="caption">
           Set the decoder frequency to the recorded station before replay. SigMF
           sets the capture center and reference date; raw IQ without metadata

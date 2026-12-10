@@ -29,6 +29,7 @@
     "test:browser:ook": "node scripts/browser-ook-check.mjs",
     "test:browser:ook-inspection": "node scripts/browser-ook-inspection-check.mjs",
     "test:browser:recording": "node scripts/browser-recording-check.mjs",
+    "test:browser:replay": "node scripts/browser-replay-controls-check.mjs",
     "build:rtl433": "bash scripts/build-rtl433.sh",
     "test:rtl433": "node scripts/check-rtl433.mjs",
     "test:browser:rtl433": "node scripts/browser-rtl433-check.mjs",

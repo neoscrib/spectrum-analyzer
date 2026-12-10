@@ -230,7 +230,7 @@ try {
       },
     ],
   };
-  await panel.getByLabel("SAME IQ metadata").setInputFiles({
+  await panel.getByLabel("SAME replay metadata").setInputFiles({
     name: "GENERATED-same.sigmf-meta",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(meta)),

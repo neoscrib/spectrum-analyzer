@@ -7,29 +7,39 @@ export interface IqReplayRequest {
   source: IqSource;
   settings: Settings;
 }
-/** Shared bounded CU8/SigMF import for fixed-rate decoders. Multi-capture
+export function replayLimits(decoder: Settings["decoder"]) {
+  const flexible = ["none", "gps", "ais"].includes(decoder);
+  return {
+    formats: (flexible ? ["cu8", "cs16", "cf32"] : ["cu8"]) as IqFormat[],
+    minRate: decoder === "gps" ? 2046000 : flexible ? 48000 : 2400000,
+    maxRate: decoder === "gps" ? 8000000 : flexible ? 20000000 : 2400000,
+  };
+}
+/** Shared bounded raw/SigMF import. Multi-capture
  * retunes must be implemented explicitly, never silently treated as one band. */
-export async function inspectCu8Replay(
+export async function inspectIqReplay(
   file: File,
   metaFile: File | undefined,
   settings: Settings,
   referenceTime?: string,
   rawFormat: IqFormat = "cu8",
 ): Promise<IqReplayRequest> {
-  const flexibleFormat =
-    settings.decoder === "gps" || settings.decoder === "ais";
+  const limits = replayLimits(settings.decoder);
+  const flexibleFormat = limits.formats.length > 1;
   if (!file.size || file.size % 2)
-    throw Error("CU8 recordings must contain complete I/Q pairs.");
+    throw Error("Recordings must contain complete interleaved I/Q samples.");
   let center = settings.center;
   let rate = settings.sampleRate ?? 2400000;
-  let format: IqFormat = flexibleFormat ? rawFormat : "cu8";
+  let format: IqFormat = rawFormat;
   let metadata: Record<string, unknown> | undefined;
   if (metaFile) {
     if (metaFile.size > 1024 * 1024)
       throw Error("SigMF metadata is too large.");
     const meta: unknown = JSON.parse(await metaFile.text());
-    if (!meta || typeof meta !== "object")
+    if (!meta || typeof meta !== "object" || Array.isArray(meta))
       throw Error("Invalid SigMF metadata.");
+    if ("captures" in meta && !Array.isArray(meta.captures))
+      throw Error("SigMF captures must be an array.");
     const global =
       "global" in meta && meta.global && typeof meta.global === "object"
         ? (meta.global as Record<string, unknown>)
@@ -56,7 +66,7 @@ export async function inspectCu8Replay(
           : "Choose CU8 recordings with a valid rate from 48 kSPS to 20 MSPS.",
       );
     format = formats[datatype];
-    if (flexibleFormat) metadata = meta as Record<string, unknown>;
+    metadata = meta as Record<string, unknown>;
     rate = global["core:sample_rate"] as number;
     const captures =
       "captures" in meta && Array.isArray(meta.captures)
@@ -65,6 +75,8 @@ export async function inspectCu8Replay(
     if (captures.length > 1)
       throw Error("Replay supports one fixed-frequency SigMF capture.");
     const c = captures[0];
+    if (c !== undefined && (!c || typeof c !== "object" || Array.isArray(c)))
+      throw Error("Invalid SigMF capture entry.");
     if (c && typeof c === "object") {
       const capture = c as Record<string, unknown>;
       if (
@@ -91,8 +103,6 @@ export async function inspectCu8Replay(
           : time + "Z";
         if (!Number.isFinite(Date.parse(referenceTime)))
           throw Error("Invalid SigMF capture datetime.");
-        if (!flexibleFormat)
-          referenceTime = new Date(referenceTime).toISOString();
       }
     }
   }
@@ -107,6 +117,12 @@ export async function inspectCu8Replay(
     throw Error(
       "This decoder requires CU8 recordings at 2.4 MSPS. Use spectrum-only replay for wideband IQ.",
     );
+  if (!Number.isFinite(rate) || rate < limits.minRate || rate > limits.maxRate)
+    throw Error(
+      `Choose a replay sample rate from ${limits.minRate} to ${limits.maxRate} samples/second.`,
+    );
+  if (!limits.formats.includes(format))
+    throw Error("This decoder's IQ replay requires CU8 at 2.4 MSPS.");
   const stride = format === "cu8" ? 2 : format === "cs16" ? 4 : 8;
   if (file.size % stride)
     throw Error("Recording ends with an incomplete complex IQ sample.");
@@ -130,3 +146,6 @@ export async function inspectCu8Replay(
     },
   };
 }
+// Retain the existing import for external callers; new controls support all
+// declared formats through inspectIqReplay rather than assuming unsigned bytes.
+export const inspectCu8Replay = inspectIqReplay;

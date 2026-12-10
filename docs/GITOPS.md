@@ -37,7 +37,7 @@ and manual runs on other branches cannot publish or deploy.
 Pull requests and default-branch pushes first run **Verify release** with Node 26
 and Playwright Chromium. `npm run test:release` runs frontend unit tests, the
 checked-in WASM regression suite, a production build, lazy-module/worker checks,
-desktop/mobile layout and offline PWA checks. The gate launches and stops its own
+desktop/mobile layout, shared IQ replay and offline PWA checks. The gate launches and stops its own
 ephemeral local Vite server. Set `CHROME_PATH` to use an installed Chrome locally,
 or run `npx playwright install chromium`. A failed gate prevents image publication
 and therefore prevents the GitOps dispatch. Pull requests never publish images.

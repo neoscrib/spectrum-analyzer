@@ -156,7 +156,11 @@ WFM channel filtering runs in two stages: **2.4 MSPS → 480 kSPS → 240 kSPS**
 
 Generated test sources wait for DSP and can slow down. Live USB must sustain the full 2.4 MSPS input, so a successful demo alone does not establish live throughput. `npm run test:browser:live-dsp` uses the Vite development server, a virtual RTL-SDR provider delivering continuously paced CU8, the actual capture/read queue and decoder workers, and audible AudioWorklet output. It tests WFM, AM and NFM including WFM and open-squelch NFM static under Chrome CPU throttling (`CPU_THROTTLE`, default 4; `LIVE_DSP_SECONDS`, default 12). Use `LIVE_DSP_DECODERS=wfm LIVE_DSP_SECONDS=90 CPU_THROTTLE=4 npm run test:browser:live-dsp` for longer WFM-only tone and static checks. It never opens physical USB hardware and refuses to run if provider interception fails. This stress test is not an emulation or validation of a Pixel 5. The bounded live-input overload guard still stops reception instead of silently dropping samples.
 
-Settings persist in browser-local storage. IQ/audio are processed locally and are not uploaded. In-app IQ replay, other modulation modes, and arbitrary-rate tuners remain future extensions.
+Settings persist in browser-local storage. IQ/audio are processed locally and are
+not uploaded. [IQ replay](docs/replay.md) shares file selection and controls across
+Spectrum, GPS, AIS, ADS-B and the analog EAS/SAME panel. Metadata keeps its original
+timestamp precision and source fields; each decoder retains explicit format/rate
+limits. Spectrum replay accepts CU8, CS16 and CF32 through 20 MSPS.
 
 ## RDS / RBDS station information
 

@@ -68,12 +68,12 @@ try {
     .getByRole("button", { name: "Save receiver location", exact: true })
     .click();
   await panel.getByText("Recorded IQ & SigMF replay", { exact: true }).click();
-  await panel.getByLabel("ADS-B IQ file").setInputFiles({
+  await panel.getByLabel("ADS-B IQ recording").setInputFiles({
     name: "fixture.cu8",
     mimeType: "application/octet-stream",
     buffer: await readFile("artifacts/adsb-fixture.cu8"),
   });
-  await panel.getByLabel("ADS-B SigMF metadata").setInputFiles({
+  await panel.getByLabel("ADS-B replay metadata").setInputFiles({
     name: "fixture.sigmf-meta",
     mimeType: "application/json",
     buffer: Buffer.from(
@@ -95,7 +95,7 @@ try {
   await expect(panel.getByTestId("adsb-aircraft")).toHaveCount(6, {
     timeout: 15000,
   });
-  await expect(panel.getByText(/fixture.cu8 · complete/)).toBeVisible();
+  await expect(panel.getByRole("status").filter({ hasText: "Replay complete" })).toBeVisible();
   await expect(panel).toContainText("Recorded IQ replay");
   await expect(panel.getByTestId("adsb-aircraft")).toHaveCount(6);
   await page.waitForTimeout(1000);

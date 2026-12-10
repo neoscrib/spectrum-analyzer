@@ -16,10 +16,10 @@ import {
 import { aisField, aisPosition } from "../ais/tracker";
 import { aisNmea } from "../ais/parse";
 import { download } from "../meteor/iq";
-import { inspectCu8Replay, type IqReplayRequest } from "../recording/replay";
+import type { IqReplayRequest } from "../recording/replay";
+import { IqReplayControls } from "./IqReplayControls";
 import type { Settings } from "../model";
 import type { ReplayState } from "../radio";
-import type { IqFormat } from "../meteor/model";
 
 interface Props {
   batch: AisBatch | null;
@@ -71,11 +71,6 @@ export default function AisPanel(p: Props) {
     [rings, setRings] = useState(true),
     [follow, setFollow] = useState(false),
     [fit, setFit] = useState(0);
-  const [file, setFile] = useState<File>(),
-    [meta, setMeta] = useState<File>(),
-    [rate, setRate] = useState("2400000"),
-    [format, setFormat] = useState<IqFormat>("cu8"),
-    [fast, setFast] = useState(false);
   const [error, setError] = useState(""),
     [message, setMessage] = useState<AisMessage | null>(null);
   useEffect(() => {
@@ -752,103 +747,21 @@ export default function AisPanel(p: Props) {
       <details className="ais-details ais-replay">
         <summary>Replay AIS IQ</summary>
         <p className="caption">
-          Use raw interleaved IQ or a SigMF data/metadata pair. CU8, signed
-          16-bit LE and float32 LE are supported. Dual-channel reception needs
-          both channels in band and at least 96 kSPS. Single-channel recordings
-          need at least 48 kSPS and the appropriate AIS channel selected.
+          CU8, signed 16-bit LE and float32 LE are supported. Dual-channel
+          reception needs both channels in band and at least 96 kSPS;
+          single-channel recordings need at least 48 kSPS and the appropriate
+          AIS channel selected.
         </p>
-        <div className="ais-controls">
-          <label>
-            IQ recording
-            <input
-              type="file"
-              aria-label="AIS IQ recording"
-              accept=".cu8,.cs16,.cf32,.sigmf-data,.bin"
-              disabled={p.active || p.busy}
-              onChange={(e) => setFile(e.target.files?.[0])}
-            />
-          </label>
-          <label>
-            SigMF metadata
-            <input
-              type="file"
-              aria-label="AIS replay metadata"
-              accept=".sigmf-meta,.json"
-              disabled={p.active || p.busy}
-              onChange={(e) => setMeta(e.target.files?.[0])}
-            />
-          </label>
-          <label>
-            Raw sample rate
-            <input
-              aria-label="AIS replay sample rate"
-              type="number"
-              min={48000}
-              max={20000000}
-              value={rate}
-              disabled={p.active || p.busy || !!meta}
-              onChange={(e) => setRate(e.target.value)}
-            />
-          </label>
-          <label>
-            Raw format
-            <select
-              aria-label="AIS replay format"
-              value={format}
-              disabled={p.active || p.busy || !!meta}
-              onChange={(e) => setFormat(e.target.value as IqFormat)}
-            >
-              <option value="cu8">CU8</option>
-              <option value="cs16">CS16 LE</option>
-              <option value="cf32">CF32 LE</option>
-            </select>
-          </label>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={fast}
-              onChange={(e) => setFast(e.target.checked)}
-              disabled={p.active || p.busy}
-            />
-            Process as fast as possible
-          </label>
-        </div>
-        <button
-          className="button"
-          disabled={!file || p.active || p.busy}
-          onClick={async () => {
-            setError("");
-            try {
-              const request = await inspectCu8Replay(
-                file!,
-                meta,
-                { ...p.settings, sampleRate: Number(rate) },
-                undefined,
-                format,
-              );
-              await p.onReplay({ ...request, fast });
-            } catch (e) {
-              setError(e instanceof Error ? e.message : String(e));
-            }
-          }}
-        >
-          Replay AIS IQ
-        </button>
-        {p.replay && (
-          <p className="caption">
-            {p.replay.phase === "complete"
-              ? "Replay complete"
-              : p.replay.phase === "playing"
-                ? "Replaying"
-                : "Replay stopped"}{" "}
-            · {p.replay.seconds.toFixed(3)} s
-          </p>
-        )}
-        {p.active && b?.source === "replay" && (
-          <button className="button" onClick={() => void p.onStop()}>
-            Stop AIS replay
-          </button>
-        )}
+        <IqReplayControls
+          label="AIS"
+          className="ais-controls"
+          settings={p.settings}
+          active={p.active}
+          busy={p.busy}
+          replay={p.replay}
+          onReplay={p.onReplay}
+          onStop={p.onStop}
+        />
       </details>
       {error && (
         <p className="error" role="alert">

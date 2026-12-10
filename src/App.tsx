@@ -1568,11 +1568,8 @@ export default function App() {
                   backlog={metrics.backlog}
                   onSettings={(s) => void apply(s)}
                   onReplay={startIqReplay}
-                  replay={
-                    replayView && replay
-                      ? `${replay.name} · ${replay.phase} · ${replay.seconds.toFixed(1)} s`
-                      : null
-                  }
+                  replay={replay}
+                  onStop={stop}
                 />
               </Suspense>
             )}
@@ -1617,7 +1614,9 @@ export default function App() {
                 sessionKey={sameSession}
                 active={active}
                 busy={busy}
-                onReplay={(request) => void startIqReplay(request)}
+                onReplay={startIqReplay}
+                replay={replay}
+                onStop={stop}
                 onOptions={(same) => {
                   radio.current!.setSameOptions(same);
                   setSettings((s) => ({ ...s, same }));

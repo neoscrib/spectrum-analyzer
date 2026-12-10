@@ -277,7 +277,7 @@ describe("shared IQ replay and settings", () => {
         "capture.sigmf-meta",
       );
     const r = await inspectCu8Replay(iq, meta, defaults);
-    expect(r.source.referenceTime).toBe("2020-01-02T03:04:05.000Z");
+    expect(r.source.referenceTime).toBe("2020-01-02T03:04:05Z");
     expect(r.source.center).toBe(1090000000);
   });
   it("rejects mismatched rate, multiple captures and malformed IQ", async () => {

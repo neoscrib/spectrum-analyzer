@@ -9,9 +9,10 @@ responsive checks before committing. Generated tests do not replace field data.
 - [x] Gate image publication on frontend tests, shipped WASM regression checks,
   decoder loading/disposal, mobile layout and offline app checks. Keep Go tests
   in the container build; do not require radio hardware or private RF fixtures.
-- [ ] Improve replay consistency: share fixed-frequency SigMF inspection and
+- [x] Improve replay consistency: share fixed-frequency SigMF inspection and
   replay controls, expose supported format/rate constraints, and preserve input
   provenance. Keep Meteor's specialized timing/Doppler controls.
+  See [supported replay formats and controls](replay.md).
 - [ ] Add ARMER control-channel failover using learned/saved alternate control
   frequencies, without losing the configured listen/alias policy. Validate loss,
   recovery, capture bounds, cancellation and receiver disconnect behavior.

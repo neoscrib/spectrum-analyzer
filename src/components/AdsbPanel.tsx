@@ -9,7 +9,9 @@ import {
 } from "../adsb/model";
 import type { Settings } from "../model";
 import { download } from "../meteor/iq";
-import { inspectCu8Replay, type IqReplayRequest } from "../recording/replay";
+import type { IqReplayRequest } from "../recording/replay";
+import type { ReplayState } from "../radio";
+import { IqReplayControls } from "./IqReplayControls";
 interface Props {
   queue: RefObject<AdsbBatch[]>;
   session: number;
@@ -18,8 +20,9 @@ interface Props {
   active: boolean;
   backlog: number;
   onSettings: (s: Settings) => void;
-  onReplay: (r: IqReplayRequest) => void;
-  replay: string | null;
+  onReplay: (r: IqReplayRequest) => Promise<void>;
+  onStop: () => Promise<void>;
+  replay: ReplayState | null;
 }
 const methods = {
   global: "Global even/odd CPR",
@@ -54,9 +57,7 @@ export function AdsbPanel(p: Props) {
     [descending, setDescending] = useState(true),
     [lat, setLat] = useState(p.settings.adsb.receiver?.lat.toString() ?? ""),
     [lon, setLon] = useState(p.settings.adsb.receiver?.lon.toString() ?? "");
-  const [iqFile, setIqFile] = useState<File>(),
-    [metaFile, setMetaFile] = useState<File>(),
-    [error, setError] = useState("");
+  const [error, setError] = useState("");
   const latest = useRef<AdsbBatch | null>(null),
     received = useRef(0),
     active = useRef(p.active);
@@ -137,15 +138,6 @@ export function AdsbPanel(p: Props) {
     stats = batch?.stats;
   function select(id: string) {
     setSelected(id);
-  }
-  async function replay() {
-    if (!iqFile) return;
-    try {
-      setError("");
-      p.onReplay(await inspectCu8Replay(iqFile, metaFile, p.settings));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
   }
   const sortButton = (id: string, label: string) => (
     <button
@@ -546,37 +538,19 @@ export function AdsbPanel(p: Props) {
         <summary>Recorded IQ & SigMF replay</summary>
         <p className="caption">
           CU8 at 2.4 MSPS · one fixed-frequency capture. Optional SigMF metadata
-          supplies center frequency and capture UTC. Replay is paced at 1× and
-          uses the same decoder.
+          supplies center frequency and capture UTC. Replay uses the same
+          decoder at 1× or as fast as processing allows.
         </p>
-        <div className="adsb-form">
-          <label>
-            IQ file
-            <input
-              type="file"
-              accept=".cu8,.sigmf-data"
-              aria-label="ADS-B IQ file"
-              onChange={(e) => setIqFile(e.target.files?.[0])}
-            />
-          </label>
-          <label>
-            SigMF metadata
-            <input
-              type="file"
-              accept=".sigmf-meta,.json"
-              aria-label="ADS-B SigMF metadata"
-              onChange={(e) => setMetaFile(e.target.files?.[0])}
-            />
-          </label>
-          <button
-            className="button secondary"
-            disabled={!iqFile || p.active || p.busy}
-            onClick={() => void replay()}
-          >
-            Replay ADS-B IQ
-          </button>
-        </div>
-        {p.replay && <p role="status">{p.replay}</p>}
+        <IqReplayControls
+          label="ADS-B"
+          className="adsb-form"
+          settings={p.settings}
+          active={p.active}
+          busy={p.busy}
+          replay={p.replay}
+          onReplay={p.onReplay}
+          onStop={p.onStop}
+        />
       </details>
       {error && <p role="alert">{error}</p>}
       <details>

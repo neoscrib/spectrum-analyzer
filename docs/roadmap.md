@@ -18,8 +18,9 @@ responsive checks before committing. Generated tests do not replace field data.
   recovery, capture bounds, cancellation and receiver disconnect behavior.
 - [x] Preserve higher-resolution IQ through compatible SoapySDR capture and
   recording paths; keep existing decoder and source format limits explicit.
-- [ ] Reconcile stale validation claims and replay descriptions with known tests
+- [x] Reconcile stale validation claims and replay descriptions with known tests
   and user-confirmed reception.
+  See the [validation matrix and next field inputs](validation.md).
 
 ## Field validation
 

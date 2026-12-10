@@ -18,7 +18,7 @@ path. Desktop CPU throttling does not reproduce Pixel 5 hardware or thermals.
 | WWV | NIST vectors and generated AM/100 Hz time code with confirmed frame dates | Suitable antenna and over-the-air time-code reception |
 | EAS/SAME | Generated RF/audio, WAV input vectors, alert/EOM/tone and browser regression | Over-the-air SAME alert or weekly test; NOAA voice reception alone does not confirm SAME |
 | Meteor-M | Public and user-supplied real recordings recover imagery; reference pixel comparisons and generated live-rate transport tests | Fresh live pass with Doppler/bias enabled; interleaved 80k remains experimental |
-| GPS | Public real IQ acquisition/LNAV; independent RF simulator position; scalar/SIMD and paced-input CPU-pressure checks | Sustained Pixel 5 acquisition/tracking and an antenna-derived position fix |
+| GPS | Public real IQ acquisition/LNAV; independent RF simulator position; scalar/SIMD and paced-input CPU-pressure checks; initial user-reported Pixel 5 run without disconnect, zero satellites with passive antenna | Powered active-antenna/LNA test after bias tee arrives; sustained tracking, thermals and an antenna-derived position fix |
 | AIS | Public real IQ plus independent message vectors, generated dual-channel GMSK, map/replay and sustained processing | Local maritime RF and actual mobile hardware |
 | ADS-B | Generated RF/independent message vectors, position/message logic, maps and continuously paced 2.4 MSPS software input | Local aircraft RF, antenna and actual phone thermals |
 | SoapySDR bridge | Mocked native RX lifecycle, real local WebSocket sessions, CU8 NFM audio and CS16/CF32 capture/recording checks | Individual physical receivers/drivers and high-rate USB/network throughput |
@@ -52,6 +52,12 @@ representative recording. For GPS on Pixel 5, capture the decoder's observation
 export and note the source/rate, selected engine, acquisition progress, tracking
 count, processing percentage, backlog, spectrum visibility and whether the phone
 was warm. A successful desktop replay cannot answer those device-specific points.
+
+The initial Pixel 5 report establishes only that no disconnect was observed in
+that run. Its duration was not supplied and there was no satellite acquisition.
+The passive-antenna result does not isolate RF sensitivity, configuration or
+decoder behavior. The user is awaiting a bias tee; that supplies DC power to an
+active antenna or LNA and adds no gain to a passive antenna by itself.
 
 For P25 simulcast/Phase II or a fresh Meteor pass, retain raw IQ with SigMF and
 the tuning/antenna context. New larger decoder projects should be selected with

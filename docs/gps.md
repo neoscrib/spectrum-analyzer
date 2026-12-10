@@ -122,8 +122,13 @@ carrier/code loops, sample timing and positioning retain double precision.
 Status updates are limited to twice per second. Latest-window retention is
 bounded, with at most 16 tracking channels, 32 search results and 64 raw navigation
 subframes. Higher sensitivity, wider searches, higher sample rates and more
-channels increase CPU use. Hiding the ordinary spectrum also saves CPU. Mobile
-real-time GPS reception still needs testing on actual hardware. This is not a timing/navigation-grade
+channels increase CPU use. Hiding the ordinary spectrum also saves CPU. The user
+reported an initial Pixel 5 run without a disconnect after the performance update,
+but no satellites were acquired with a passive antenna. Test duration and detailed
+diagnostics were not supplied. A bias tee has been ordered; powered active-antenna
+or LNA reception and sustained tracking remain unverified. A bias tee supplies DC
+power and does not amplify a passive antenna by itself. This result does not
+isolate the cause of acquisition failure. This is not a timing/navigation-grade
 receiver; the uncertainty model excludes unmodelled multipath/interference.
 Velocity, RTK/differential corrections and calibrated hardware timestamps are
 not implemented. No real NESDR/GPS antenna reception has been validated yet.

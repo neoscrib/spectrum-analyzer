@@ -25,8 +25,10 @@ responsive checks before committing. Generated tests do not replace field data.
 ## Field validation
 
 - GPS: sustained Pixel 5 acquisition/tracking and an antenna-derived position fix.
-  Desktop CPU-pressure simulations and public RF replay already pass; actual
-  phone thermals/USB behavior require device access or diagnostic captures.
+  The initial user-reported Pixel 5 run did not disconnect, but acquired no
+  satellites with a passive antenna. A bias tee is on order. Desktop CPU-pressure
+  simulations and public RF replay already pass; sustained phone tracking,
+  thermals/USB behavior and powered-antenna reception still need field evidence.
 - ARMER Phase II: confirm real two-slot voice reception. Phase I reception is
   user-confirmed; generated Phase II RF/audio passes.
 - AIS/ADS-B and WWV/SAME: confirm local over-the-air operation with suitable

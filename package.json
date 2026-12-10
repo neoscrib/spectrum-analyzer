@@ -10,6 +10,8 @@
     "test": "vitest run",
     "build:wasm": "bash scripts/build-wasm.sh",
     "test:wasm": "bash scripts/test-wasm.sh",
+    "test:wasm-artifacts": "bash scripts/test-wasm-artifacts.sh",
+    "test:release": "node scripts/check-release.mjs",
     "test:browser": "node scripts/browser-check.mjs",
     "test:browser:multiplex": "node scripts/browser-multiplex-check.mjs",
     "test:browser:rds": "node scripts/browser-multiplex-check.mjs",

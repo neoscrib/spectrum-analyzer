@@ -3,6 +3,7 @@ name: Publish image
 on:
   push:
     branches: [master]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -13,8 +14,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    name: Verify release
+    runs-on: ubuntu-latest
+    container: node:26-bookworm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:release
+
   publish:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

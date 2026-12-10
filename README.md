@@ -454,6 +454,12 @@ Composition uses JavaScript's block-level adapter calls: CU8 2.4 MSPS enters the
 
 ## Verification
 
+`npm run test:release` runs the same frontend/WASM, build, desktop/mobile and
+offline browser gate that must pass before publishing. It starts its own local
+server; install Chromium with `npx playwright install chromium`, or set
+`CHROME_PATH` to an installed Chrome executable. Go tests also run during the
+image build. See the [improvement roadmap](docs/roadmap.md) for follow-on work.
+
 ```sh
 npm test                 # Tuning/FFT mapping, USB lifecycle and failures, audio resampling
 npm run test:api         # Go SOAP/HTTP, bounds, origin checks and credential handling

@@ -1,3 +1,5 @@
+import type { SpeechAudio } from "./transcription/types";
+import { generatedReceiver } from "./sources/provenance";
 import type { MeteorBiasCommand } from "./meteor/bias";
 import { liveInput, type DecoderInput } from "./meteor/model";
 import type { ReplayOptions } from "./meteor/types";
@@ -125,6 +127,70 @@ export class RadioSession {
   onReplay: (state: ReplayState) => void = () => {};
   private replayState?: ReplayState;
   onFrame: (frame: Frame, backlog: number) => void = () => {};
+  onSpeech: (audio: SpeechAudio) => void = () => {};
+  onSpeechEnd: (reason: string) => void = () => {};
+  private speechEnabled = false;
+  private speechEpoch = "";
+  private speechGeneration = 0;
+  private speechInput: DecoderInput = liveInput;
+  private speechReference?: number;
+  setSpeechEnabled(enabled: boolean) {
+    if (this.speechEnabled === enabled) return;
+    this.speechEnabled = enabled;
+    if (this.worker) this.post({ type: "speech-options", enabled });
+    if (!enabled) this.onSpeechEnd("Transcription disabled");
+  }
+  private speechFrame(frame: Frame) {
+    if (!this.speechEnabled || !this.settings) return;
+    const s = this.settings;
+    for (const event of frame.events) {
+      if (
+        event.type !== "speech-audio" &&
+        !(event.type === "audio" && ["am", "wfm", "wwv"].includes(s.decoder))
+      )
+        continue;
+      const packet =
+        event.type === "speech-audio"
+          ? event
+          : {
+              samples: event.samples.slice(),
+              sampleRate: event.sampleRate,
+              channels: event.channels,
+              startSeconds: event.firstSample / this.speechInput.sampleRate,
+              streamId: s.decoder,
+              receiver: {
+                id: s.decoder,
+                label: s.decoder.toUpperCase(),
+                frequencyHz: s.channel,
+                modulation: s.decoder.toUpperCase(),
+                source: "live" as const,
+                bandwidthHz: s.bandwidth,
+              },
+            };
+      this.speechReference ??= Date.now() - packet.startSeconds * 1000;
+      this.onSpeech({
+        ...packet,
+        epoch: this.speechEpoch,
+        referenceMs: this.speechReference,
+        receiver: {
+          ...packet.receiver,
+          source:
+            this.source === "replay"
+              ? "replay"
+              : this.source === "test" ||
+                  generatedReceiver(this.speechInput.metadata)
+                ? "test"
+                : "live",
+          recordingFilename:
+            this.recorder?.state.phase === "recording"
+              ? this.recorder.state.info?.filename
+              : this.replayState?.phase === "playing"
+                ? this.replayState.name
+                : undefined,
+        },
+      });
+    }
+  }
   onError: (message: string) => void = () => {};
   onRecording: (state: RecordingState) => void = () => {};
   private recorder?: IqRecorder;
@@ -282,6 +348,11 @@ export class RadioSession {
     monitor: NfmMonitorConfig | null = null,
     input: DecoderInput = liveInput,
   ) {
+    this.onSpeechEnd("Input changed");
+    this.speechEpoch = String(++this.speechGeneration);
+    this.speechInput = input;
+    const reference = Date.parse(input.referenceTime ?? "");
+    this.speechReference = Number.isFinite(reference) ? reference : undefined;
     this.settings = settings;
     this.meteorAppliedBias = undefined;
     this.worker = new Worker(
@@ -329,8 +400,10 @@ export class RadioSession {
             this.meteorAppliedBias = event.status.bias.appliedHz;
         if (data.recording?.id === this.recordingId)
           this.recorder?.push(data.recording.data);
-        if (data.revision === this.revision)
+        if (data.revision === this.revision) {
+          this.speechFrame(data);
           this.onFrame(data, this.queue.length);
+        }
         this.pump();
         const resume = this.resumeTest;
         this.resumeTest = undefined;
@@ -353,6 +426,7 @@ export class RadioSession {
       armerPolicy: this.armerPolicy,
       spectrum: this.spectrumEnabled,
       multiplex: this.multiplexEnabled,
+      speech: this.speechEnabled,
       input,
       monitor,
     });
@@ -577,6 +651,7 @@ export class RadioSession {
         await this.replayBlock(new ArrayBuffer(0)); // Publish the last image tail and statistics.
         if (!this.running) return;
         this.running = false;
+        this.onSpeechEnd("Replay complete");
         this.worker?.terminate();
         this.worker = undefined;
         this.replayState = { ...this.replayState!, phase: "complete" };
@@ -655,6 +730,9 @@ export class RadioSession {
     monitor: NfmMonitorConfig | null = null,
     recenter = false,
   ) {
+    this.onSpeechEnd("Receiver retuned");
+    this.speechEpoch = String(++this.speechGeneration);
+    if (!recenter) this.speechReference = undefined;
     this.queue = [];
     this.meteorAppliedBias = undefined;
     this.settings = settings;
@@ -742,6 +820,7 @@ export class RadioSession {
   }
   stop(reason = "Receiver stopped"): Promise<void> {
     if (this.stopping) return this.stopping;
+    this.onSpeechEnd(reason);
     this.searchMeasurement?.reject(Error(reason));
     const recording = this.stopRecording(reason);
     this.running = false;

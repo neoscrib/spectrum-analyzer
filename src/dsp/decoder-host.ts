@@ -27,6 +27,7 @@ export class DecoderHost {
     monitor: NfmMonitorConfig | null,
     multiplex = false,
     input?: DecoderInput,
+    speech = false,
   ) {
     if (this.kind !== settings.decoder) this.dispose();
     const generation = ++this.generation;
@@ -56,6 +57,7 @@ export class DecoderHost {
       policy,
       monitor,
       multiplex,
+      speech,
       input,
     });
     if (generation === this.generation) this.ready = true;

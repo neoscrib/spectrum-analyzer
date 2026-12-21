@@ -65,6 +65,9 @@ func TestFrontendRoutesAndCaching(t *testing.T) {
 			if w.Code != tc.status || !strings.HasPrefix(w.Header().Get("Content-Type"), tc.contentType) || w.Header().Get("Cache-Control") != tc.cache {
 				t.Fatalf("status=%d content-type=%q cache=%q body=%q", w.Code, w.Header().Get("Content-Type"), w.Header().Get("Cache-Control"), w.Body.String())
 			}
+			if w.Header().Get("Cross-Origin-Opener-Policy") != "same-origin" || w.Header().Get("Cross-Origin-Embedder-Policy") != "credentialless" {
+				t.Fatal(w.Header())
+			}
 			if w.Header().Get("Permissions-Policy") != "usb=(self)" || w.Header().Get("X-Content-Type-Options") != "nosniff" {
 				t.Fatal(w.Header())
 			}

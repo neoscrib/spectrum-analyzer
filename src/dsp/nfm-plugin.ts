@@ -50,13 +50,15 @@ export async function nfmPlugin(
     same: new SameAudio(24000, `nfm:${preset.id}`, preset.frequency),
   }));
   let sameEnabled = false;
+  let speechEnabled = false;
   let disposed = false;
   const setSameOptions = async (options: Settings["same"]) => {
     sameEnabled = options.enabled;
     await Promise.all(
       receivers.map(async (r) => {
         await r.same.configure(options);
-        if (!disposed) r.native.set_audio_tap_enabled(r.same.active);
+        if (!disposed)
+          r.native.set_audio_tap_enabled(r.same.active || speechEnabled);
       }),
     );
   };
@@ -65,6 +67,11 @@ export async function nfmPlugin(
     holdId = monitor?.holdId ?? null;
   return {
     setSameOptions,
+    setSpeechEnabled(enabled) {
+      speechEnabled = enabled;
+      for (const r of receivers)
+        r.native.set_audio_tap_enabled(r.same.active || enabled);
+    },
     finish: () => receivers.flatMap((r) => r.same.finish()),
     setHold(id) {
       holdId = id;
@@ -76,13 +83,10 @@ export async function nfmPlugin(
       for (const receiver of receivers) {
         const { preset, native } = receiver;
         const samples = native.process(iq);
-        if (sameEnabled)
-          events.push(
-            ...receiver.same.process(
-              native.take_audio_tap(),
-              firstSample / 2400000,
-            ),
-          );
+        const tap =
+          sameEnabled || speechEnabled ? native.take_audio_tap() : undefined;
+        if (sameEnabled && tap)
+          events.push(...receiver.same.process(tap, firstSample / 2400000));
         const measured = JSON.parse(native.status()) as Omit<
           NfmChannelStatus,
           "id" | "frequency"
@@ -93,6 +97,25 @@ export async function nfmPlugin(
           frequency: preset.frequency,
           open: measured.open && matchesTone(preset.tone, measured),
         };
+        if (speechEnabled && tap?.length)
+          events.push({
+            type: "speech-audio",
+            samples: tap,
+            sampleRate: 24000,
+            channels: 1,
+            startSeconds: firstSample / 2400000,
+            streamId: preset.id,
+            gate: status.open,
+            receiver: {
+              id: `nfm:${preset.id}`,
+              label: preset.name,
+              frequencyHz: preset.frequency,
+              modulation: "NFM",
+              source: "live",
+              signalLevelDbfs: measured.level,
+              bandwidthHz: preset.bandwidth,
+            },
+          });
         // A tone filter is optional. Detection never implies encryption/privacy.
         for (let n = 0; n < samples.length; n += 2) {
           receiver.fade += Math.max(

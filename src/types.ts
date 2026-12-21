@@ -57,7 +57,9 @@ export interface MultiplexSpectrum {
 /** Audio buffers are interleaved L/R at 48 kHz. Worker transfers ownership to
  * the main thread, which transfers audio onward to its AudioWorklet exactly once.
  * firstSample is the CU8 source sample index within the current revision. */
+import type { SpeechAudio } from "./transcription/types";
 export type DecoderEvent =
+  | ({ type: "speech-audio" } & Omit<SpeechAudio, "epoch" | "referenceMs">)
   | { type: "telemetry"; protocol: "ais"; batch: AisBatch }
   | { type: "telemetry"; protocol: "gps"; batch: GpsBatch }
   | { type: "telemetry"; protocol: "adsb"; batch: AdsbBatch }
@@ -108,6 +110,7 @@ export type DecoderEvent =
       state: "searching" | "minute" | "confirmed";
     };
 export type WorkerIn =
+  | { type: "speech-options"; enabled: boolean }
   | { type: "search-measure"; command: SearchCommand | null }
   | { type: "same-options"; options: SameOptions }
   | { type: "spectrum-visibility"; enabled: boolean }
@@ -123,6 +126,7 @@ export type WorkerIn =
       armerPolicy?: ArmerPolicy;
       monitor?: NfmMonitorConfig | null;
       multiplex?: boolean;
+      speech?: boolean;
       spectrum?: boolean;
       input?: DecoderInput;
     }

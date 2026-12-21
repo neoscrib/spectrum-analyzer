@@ -1,4 +1,8 @@
 import { defaultLiveDoppler } from "./meteor/live-doppler";
+import { TranscriptionController } from "./transcription/controller";
+const TranscriptionPanel = lazy(
+  () => import("./components/TranscriptionPanel"),
+);
 import type { AdsbBatch } from "./adsb/model";
 import { GPS_L1, type GpsBatch } from "./gps/model";
 import { AIS_CENTER, AIS_CHANNELS, type AisBatch } from "./ais/model";
@@ -276,6 +280,36 @@ export default function App() {
   if (!radio.current) radio.current = new RadioSession();
   radio.current.onReceiver = setReceiverInfo;
   if (!audio.current) audio.current = new BrowserAudio();
+  const transcription = useRef<TranscriptionController | null>(null);
+  if (!transcription.current)
+    transcription.current = new TranscriptionController();
+  const speechAliases = useRef(armerConfig);
+  speechAliases.current = armerConfig;
+  useEffect(() => {
+    const controller = transcription.current!,
+      session = radio.current!;
+    session.onSpeech = (packet) => {
+      const tg = packet.receiver.talkgroup;
+      const alias = tg
+        ? speechAliases.current.rules.find(
+            (r) => tg >= r.id && tg <= (r.max ?? r.id),
+          )?.name
+        : undefined;
+      if (alias) packet.receiver.label = alias;
+      controller.pushAudio(packet);
+    };
+    session.onSpeechEnd = controller.endInput;
+    const unsubscribe = controller.subscribe(() => {
+      const state = controller.getSnapshot();
+      session.setSpeechEnabled(state.enabled && state.phase === "ready");
+    });
+    void controller.restoreHistory();
+    return () => {
+      unsubscribe();
+      session.setSpeechEnabled(false);
+      void controller.dispose();
+    };
+  }, []);
   const active = source !== "idle";
   function acquireFrequencySearch(gain: number): SearchPort {
     if (
@@ -2589,6 +2623,11 @@ export default function App() {
             </div>
           </CollapsibleSection>
         </div>
+        <Suspense
+          fallback={<p className="caption">Loading transcription controls…</p>}
+        >
+          <TranscriptionPanel controller={transcription.current!} />
+        </Suspense>
         <FindFrequency
           settings={settings}
           receiver={receiver}

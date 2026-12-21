@@ -97,3 +97,8 @@ See dump1090-NOTICE.txt, dump1090-fa-source.tar.gz, dump1090-bridge.c and
 its complete build recipe dump1090-build.sh for provenance and corresponding
 source. Leaflet's BSD-2-Clause notice is included. OSM attribution is shown on
 its tile layer; external tiles are not included in the offline app cache.
+
+Local speech recognition: whisper.cpp v1.9.6, bundled ggml, optional OpenAI
+Whisper weights and Silero VAD (MIT). Emscripten 7.0.0 runtime support (MIT).
+Pinned revisions and complete licenses: whisper/NOTICE.txt. Model weights
+are user-triggered downloads, never part of the application bundle.

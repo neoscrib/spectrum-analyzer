@@ -1,0 +1,32 @@
+whisper.cpp v1.9.6 and its bundled ggml — MIT
+Copyright (c) 2023-2026 The ggml authors
+https://github.com/ggml-org/whisper.cpp
+Pinned source: 96ec4d9823e9d0211944172da35f9f29134af990
+License: whisper-LICENSE.txt
+
+OpenAI Whisper English model weights — MIT
+Copyright (c) 2022 OpenAI
+https://github.com/openai/whisper
+License: OpenAI-Whisper-LICENSE.txt
+Converted official ggml artifacts are downloaded only on user request from:
+https://huggingface.co/ggerganov/whisper.cpp
+Pinned revision: 5359861c739e955e79d9a303bcbc70fb988958b1
+Sizes and publisher LFS SHA-256 identifiers: src/transcription/models.ts
+Weights are not included in the application distribution.
+
+Silero VAD v6.2 — MIT
+Copyright (c) 2020-present Silero Team
+https://github.com/snakers4/silero-vad
+License: Silero-VAD-LICENSE.txt
+Converted model: https://huggingface.co/ggml-org/whisper-vad
+Pinned revision: 9ffd54a1e1ee413ddf265af9913beaf518d1639b
+Optional weights are downloaded only on user request.
+
+Emscripten-generated runtime support — MIT OR University of Illinois/NCSA;
+MIT selected. See Emscripten-LICENSE.txt.
+Build compiler: Emscripten 7.0.0. Complete build and local bridge source:
+scripts/build-whisper.sh, wasm/whisper/CMakeLists.txt, wasm/whisper/bridge.cpp
+Artifact/source integrity manifest: /whisper/build.json
+
+C++ standard library, ABI support and compiler builtins: LLVM, Apache 2.0
+with LLVM exceptions (LLVM-*-LICENSE.txt). C library: musl MIT (musl-LICENSE.txt).

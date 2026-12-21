@@ -10,6 +10,7 @@ import type { SameOptions } from "../same/model";
  * CU8 inputs remain worker-owned. Output buffers transfer ownership to consumers.
  * Metadata never aliases WASM memory. dispose() releases all native state. */
 export interface DecoderPlugin {
+  setSpeechEnabled?(enabled: boolean): void;
   process(iq: Uint8Array, firstSample: number): DecoderEvent[];
   dispose(): void;
   setMeteorBias?(command: MeteorBiasCommand): void;

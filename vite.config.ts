@@ -68,7 +68,11 @@ export default defineConfig({
       },
     },
     strictPort: true,
-    headers: { "Permissions-Policy": "usb=(self)" },
+    headers: {
+      "Permissions-Policy": "usb=(self)",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "credentialless",
+    },
   },
   preview: {
     host: "127.0.0.1",
@@ -81,6 +85,10 @@ export default defineConfig({
       },
     },
     strictPort: true,
-    headers: { "Permissions-Policy": "usb=(self)" },
+    headers: {
+      "Permissions-Policy": "usb=(self)",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "credentialless",
+    },
   },
 });

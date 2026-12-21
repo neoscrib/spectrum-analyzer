@@ -8,6 +8,7 @@ path. Desktop CPU throttling does not reproduce Pixel 5 hardware or thermals.
 | Area | Established evidence | Remaining field work |
 | --- | --- | --- |
 | WFM / AM audio | User-confirmed live audio; native/WASM and browser audio regression fixtures | Sustained WFM performance and thermals on the actual Pixel 5 |
+| Local speech transcription | Actual browser Whisper inference with all six English model variants; public human speech, weak/noisy PCM, generated NFM IQ through the real demodulator, muted playback, shared workers, offline cold start/history, desktop/mobile controls | Actual over-the-air/ARMER speech accuracy, sustained multi-receiver throughput, and Pixel 5 CPU/memory/thermals |
 | RDS/RBDS | Generated 57 kHz RF, station text/clock and mono/stereo browser regression | Confirm station metadata from live RF |
 | NFM | User-confirmed reception and improved Pixel 5 operation; generated multichannel scanning, squelch, CTCSS/DCS and audible output | Additional devices, interference and long-running scanning |
 | ARMER Phase I | User-confirmed live control and voice, including Fieldglass parity recovery | Other sites/receivers; Phase I CQPSK/LSM requires a separate implementation |

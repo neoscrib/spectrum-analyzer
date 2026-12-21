@@ -68,7 +68,12 @@
     "test:browser:gps": "node scripts/browser-gps-check.mjs",
     "build:ais": "bash scripts/build-ais.sh",
     "test:ais": "node scripts/check-ais.mjs",
-    "test:browser:ais": "node scripts/browser-ais-check.mjs"
+    "test:browser:ais": "node scripts/browser-ais-check.mjs",
+    "build:whisper": "bash scripts/build-whisper.sh",
+    "test:whisper-artifacts": "node scripts/check-whisper-artifacts.mjs",
+    "fetch:whisper-models": "node scripts/fetch-whisper-models.mjs",
+    "test:browser:transcription": "node scripts/fetch-whisper-models.mjs && node scripts/browser-transcription-check.mjs",
+    "test:browser:transcription-offline": "node scripts/fetch-whisper-models.mjs tiny.en-q5_1 silero-v6.2.0 && node scripts/browser-transcription-offline-check.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "5.3.0",

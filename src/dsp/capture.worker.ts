@@ -19,6 +19,7 @@ let revision = 0;
 let lastSpectrum = -Infinity;
 let recordingId = 0;
 let multiplexEnabled = false;
+let speechEnabled = false;
 let policy: ArmerPolicy = { defaultListen: true, rules: [] };
 let loading = Promise.resolve();
 let configuring = Promise.resolve();
@@ -41,7 +42,14 @@ function configure(
   samplesProcessed = 0;
   lastSpectrum = -Infinity;
   const current = ++configuration;
-  configuring = host.configure(s, policy, monitor, multiplexEnabled, input);
+  configuring = host.configure(
+    s,
+    policy,
+    monitor,
+    multiplexEnabled,
+    input,
+    speechEnabled,
+  );
   // A slow first download must not back up USB/FFT/recording. During loading,
   // live buffers still flow through capture, with decoding starting when ready.
   if (reportErrors)
@@ -168,6 +176,7 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
           input = data.input ?? liveInput;
           policy = data.armerPolicy ?? { defaultListen: true, rules: [] };
           multiplexEnabled = data.multiplex ?? false;
+          speechEnabled = data.speech ?? false;
           await configure(data.settings, data.revision, data.monitor);
           send({ type: "ready" });
           break;
@@ -185,6 +194,10 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
         case "wfm-stereo":
           settings = { ...settings, stereo: data.enabled };
           await host.request({ type: "wfm-stereo", enabled: data.enabled });
+          break;
+        case "speech-options":
+          speechEnabled = data.enabled;
+          await host.request(data);
           break;
         case "same-options":
           settings = { ...settings, same: data.options };

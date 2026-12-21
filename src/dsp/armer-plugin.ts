@@ -29,12 +29,16 @@ export async function armerPlugin(
     if (!native.set_enabled(policyBitmap(p)))
       throw Error("Invalid ARMER listen policy.");
   };
+  let speechEnabled = false;
   let valid = 0,
     lastValidSeconds = -Infinity;
   let information: SystemInformation | undefined,
     lastInformation = -Infinity;
   setPolicy(policy);
   return {
+    setSpeechEnabled(enabled) {
+      speechEnabled = enabled;
+    },
     process(iq, firstSample) {
       native.process(iq);
       const events: DecoderEvent[] = JSON.parse(native.take_events()).map(
@@ -46,7 +50,29 @@ export async function armerPlugin(
         length: number;
       })[] = JSON.parse(native.take_audio_chunks());
       const pcm = native.take_audio();
+      const calls: ActiveCall[] = JSON.parse(native.activity());
       for (const chunk of chunks) {
+        const call = calls.find((c) => c.streamId === chunk.id);
+        if (speechEnabled && call?.encrypted === false)
+          events.push({
+            type: "speech-audio",
+            samples: pcm.slice(chunk.offset, chunk.offset + chunk.length),
+            sampleRate: 8000,
+            channels: 1,
+            startSeconds: chunk.start / 8000,
+            streamId: String(chunk.id),
+            gate: true,
+            receiver: {
+              id: `armer:${chunk.talkgroup}`,
+              label: `Talkgroup ${chunk.talkgroup}`,
+              frequencyHz: chunk.frequency,
+              modulation: call.slot ? "P25 Phase II" : "P25 Phase I",
+              source: "live",
+              talkgroup: chunk.talkgroup,
+              sourceRadioId: call.source,
+              slot: call.slot ?? undefined,
+            },
+          });
         const old = streams.get(chunk.id);
         let previous = old?.next === chunk.start ? old.previous : undefined;
         const samples = new Float32Array(chunk.length * 12);
@@ -88,7 +114,6 @@ export async function armerPlugin(
         });
       }
       const stats: P25Stats = JSON.parse(native.stats());
-      const calls: ActiveCall[] = JSON.parse(native.activity());
       const active = new Set(
         calls
           .filter((c) => c.selected && c.encrypted === false)

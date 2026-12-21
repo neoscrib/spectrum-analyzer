@@ -7,6 +7,7 @@ import type { DecoderEvent } from "../types";
 import type { SameOptions } from "../same/model";
 
 export type DecoderRequest =
+  | { type: "speech-options"; enabled: boolean }
   | { type: "same-options"; options: SameOptions }
   | { type: "meteor-bias"; command: MeteorBiasCommand }
   | {
@@ -15,6 +16,7 @@ export type DecoderRequest =
       policy: ArmerPolicy;
       monitor: NfmMonitorConfig | null;
       multiplex: boolean;
+      speech?: boolean;
       input?: DecoderInput;
     }
   | { type: "process"; data: ArrayBuffer; firstSample: number }
@@ -27,5 +29,6 @@ export type DecoderRequest =
   | { type: "nfm-hold"; holdId: string | null };
 export type DecodedBlock = { data: ArrayBuffer; events: DecoderEvent[] };
 export type DecoderReply = { id: number } & (
-  { type: "done"; block?: DecodedBlock } | { type: "error"; message: string }
+  | { type: "done"; block?: DecodedBlock }
+  | { type: "error"; message: string }
 );

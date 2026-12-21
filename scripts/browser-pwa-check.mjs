@@ -25,6 +25,8 @@ const mime = {
 };
 const server = createServer(async (req, res) => {
   requests++;
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Embedder-Policy", "credentialless");
   try {
     const path = decodeURIComponent(
       new URL(req.url, "http://localhost").pathname,
@@ -133,7 +135,13 @@ try {
       );
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   });
-  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 14);
+  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 16);
+  assert(cached.some((path) => path.includes("whisper-single.wasm")));
+  assert(cached.some((path) => path.includes("whisper-threads.wasm")));
+  assert(
+    !cached.some((path) => path.endsWith(".bin")),
+    "Model weights must not enter the app precache",
+  );
   assert(cached.some((path) => /ais[^/]*\.wasm$/.test(path)));
   assert(cached.some((path) => /gps_simd_bg.*\.wasm$/.test(path)));
   assert(cached.some((path) => /gps_bg.*\.wasm$/.test(path)));

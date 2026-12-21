@@ -16,6 +16,9 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
   loading = loading
     .then(async () => {
       switch (data.type) {
+        case "speech-options":
+          decoder?.setSpeechEnabled?.(data.enabled);
+          break;
         case "same-options":
           // Optional WASM download must not block the live IQ request queue.
           // Adapter epochs cancel stale loads when disabled or disposed.
@@ -36,6 +39,7 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
           );
           settings = data.settings;
           decoder?.setMultiplexEnabled?.(data.multiplex);
+          decoder?.setSpeechEnabled?.(data.speech ?? false);
           break;
         case "meteor-bias":
           decoder?.setMeteorBias?.(data.command);

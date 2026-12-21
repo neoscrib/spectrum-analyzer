@@ -3889,3 +3889,35 @@ h1 {
 .ais-controls .checkbox-label input { padding: 0; }
 .ais-toolbar .button { width: auto; }
 .ais-toolbar .checkbox-label { font-size: 12px; }
+
+.transcription-panel { padding: 24px; margin-top: 24px; min-width: 0; }
+.transcription-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.transcription-heading h2 { margin: 0; font-size: 17px; }
+.transcription-panel .collapsible-body > * + * { margin-top: 16px; }
+.transcription-panel details { border-top: 1px solid var(--border); padding-top: 12px; }
+.transcription-panel summary { cursor: pointer; color: #b9cbd8; margin-bottom: 12px; }
+.transcription-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; margin: 14px 0; }
+.transcription-panel label:not(.check):not(.file-button) { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.transcription-panel :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 5px; color: #dce4eb; background: #151b21; padding: 9px; font: inherit; }
+.transcription-panel textarea { resize: vertical; }
+.transcription-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; }
+.transcription-panel button:not(.section-toggle), .transcription-panel .file-button { padding: 8px 12px; background: #25313b; color: #dce4eb; border: 1px solid #35444e; border-radius: 5px; font-size: 13px; }
+.transcription-panel .check { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.transcription-models { list-style: none; padding: 0; }
+.transcription-models li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0; font-size: 13px; }
+.transcription-receiver { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0; }
+.transcription-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 12px; font-size: 12px; color: var(--muted); }
+.transcription-metrics strong { display: block; color: #dce4eb; margin-top: 4px; font-family: var(--mono); font-weight: 400; }
+.transcription-history { max-height: 500px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; border-top: 1px solid var(--border); }
+.transcript-row { padding: 15px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.transcript-row header { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; font-size: 12px; }
+.transcript-row time, .transcript-row footer { color: var(--muted); font-size: 11px; }
+.transcript-row p { margin: 10px 0; line-height: 1.55; white-space: pre-wrap; }
+.transcript-row details { margin-top: 8px; font-size: 12px; }
+.transcript-completed { color: var(--green); }
+.transcript-failed, .transcript-dropped { color: #f0b36c; }
+@media(max-width:580px) {
+  .transcription-panel { padding: 16px; }
+  .transcription-receiver { grid-template-columns: 1fr; }
+  .transcription-history { max-height: 400px; }
+}

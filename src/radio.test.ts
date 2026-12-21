@@ -71,6 +71,14 @@ async function stop(session: RadioSession) {
   await stopping;
 }
 
+it("keeps ordinary reception available without the optional speech crypto APIs", async () => {
+  vi.stubGlobal("crypto", {});
+  const session = new RadioSession();
+  await session.test(defaults);
+  expect(workers[0].messages.some((m) => m.type === "init")).toBe(true);
+  await session.stop();
+});
+
 it("resumes a late synthetic block immediately without skipping a whole audio interval or queueing IQ", async () => {
   vi.useFakeTimers();
   const session = new RadioSession();

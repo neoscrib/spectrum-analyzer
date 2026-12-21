@@ -531,6 +531,22 @@ Choose the receiver in its USB picker. On Linux the test launches Chrome with X1
 
 Verified on the connected **Nooelec NESDR SMArt v5-C**: more than 11 million live IQ samples, no observed ADC clipping, successful retune/PPM/audio start, and stop/reconnect. This verifies the hardware/data/audio path; intelligibility depends on the selected station and received signal. The stereo path is separately verified with generated multiplex IQ through the actual WASM and browser audio output: left approximately 1002 Hz and right approximately 1998 Hz (FFT bin resolution), with over 25 dB channel separation. Native tests also cover arbitrary pilot phase, ±2 Hz pilot error, absent/lost pilots, noise rejection, and mono fallback. Live-station stereo separation has not been measured.
 
+## Local transcription
+
+Local voice transcription uses an additional, lazy whisper.cpp SIMD WASM engine
+with a separate inference worker, real single-thread fallback, optional Silero
+VAD, user-managed offline models, and bounded per-receiver transmission history.
+It is disabled by default and continues when playback is muted. See
+[transcription setup, build, privacy and validation](docs/transcription.md).
+Model weights are downloaded only when requested and are not bundled.
+
+`npm run build:whisper` rebuilds the two versioned Emscripten artifacts;
+`npm run test:whisper-artifacts` checks artifact/source hashes.
+`npm run test:browser:transcription` explicitly downloads real validation models
+and tests the browser inference/radio path. After `npm run build`,
+`npm run test:browser:transcription-offline` tests cold offline inference in the
+production app. Set `SPEECH_BENCHMARK=1` for model/thread/duration comparisons.
+
 ## Rebuild WASM
 
 Install Rust, the `wasm32-unknown-unknown` target, and `wasm-bindgen-cli` **0.2.130**, then:

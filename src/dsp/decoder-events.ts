@@ -2,7 +2,7 @@ import type { DecoderEvent } from "../types";
 /** Only owned outputs cross realms; input buffers return to capture unchanged. */
 export function decoderTransfers(events: DecoderEvent[]): ArrayBuffer[] {
   return events.flatMap((e): ArrayBuffer[] =>
-    e.type === "audio"
+    e.type === "audio" || e.type === "speech-audio"
       ? [e.samples.buffer as ArrayBuffer]
       : e.type === "spectrum"
         ? [e.multiplex.bins.buffer as ArrayBuffer]

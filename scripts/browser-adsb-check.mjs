@@ -95,12 +95,22 @@ try {
   await expect(panel.getByTestId("adsb-aircraft")).toHaveCount(6, {
     timeout: 15000,
   });
-  await expect(panel.getByRole("status").filter({ hasText: "Replay complete" })).toBeVisible();
+  await expect(
+    panel.getByRole("status").filter({ hasText: "Replay complete" }),
+  ).toBeVisible();
   await expect(panel).toContainText("Recorded IQ replay");
   await expect(panel.getByTestId("adsb-aircraft")).toHaveCount(6);
   await page.waitForTimeout(1000);
   await expect(panel.getByTestId("adsb-aircraft")).toHaveCount(6);
   await expect(panel.locator(".adsb-marker")).toHaveCount(6);
+  await expect
+    .poll(() => panel.locator(".leaflet-tile-loaded").count())
+    .toBeGreaterThan(0);
+  assert(
+    await panel
+      .locator(".leaflet-tile-loaded")
+      .evaluateAll((images) => images.every((image) => image.naturalWidth > 0)),
+  );
   await panel.getByLabel("OpenStreetMap tiles").uncheck();
   await expect(panel.locator(".leaflet-tile-pane img")).toHaveCount(0);
   await page.setViewportSize({ width: 393, height: 851 });

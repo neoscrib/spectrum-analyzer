@@ -1,3 +1,5 @@
+import { GpsDiagnostics, stamp, type ReadTiming } from "./gps/diagnostics";
+import { iqStride } from "./meteor/input";
 import type { SpeechAudio } from "./transcription/types";
 import { generatedReceiver } from "./sources/provenance";
 import type { MeteorBiasCommand } from "./meteor/bias";
@@ -275,6 +277,32 @@ export class RadioSession {
   private revision = 0;
   private busy = false;
   private queue: ArrayBuffer[] = [];
+  gpsDiagnostics?: GpsDiagnostics;
+  private timings = new WeakMap<ArrayBuffer, ReadTiming>();
+  private currentRead?: ReadTiming;
+  private dispatched?: number;
+  private rtl = false;
+  private resetGps(s: Settings, revision: number, reason: string) {
+    const previous = this.gpsDiagnostics;
+    previous?.stop(reason, this.queue.length);
+    this.currentRead = undefined;
+    this.dispatched = undefined;
+    this.gpsDiagnostics = undefined;
+    if (s.decoder !== "gps") return;
+    const input = this.speechInput;
+    this.gpsDiagnostics = new GpsDiagnostics({
+      revision,
+      reason,
+      source: input.replay ? "replay" : this.device ? "live" : "test",
+      transport: this.device?.info.transport,
+      sampleRate: input.sampleRate,
+      format: input.format,
+      center: s.center,
+      ...(this.device ? { gain: s.gain, ppm: s.ppm } : {}),
+      options: s.gps,
+    });
+    if (previous) this.gpsDiagnostics.intervalMs = previous.intervalMs;
+  }
   private commands: Command[] = [];
   private loop?: Promise<void>;
   private timer?: ReturnType<typeof setTimeout>;
@@ -359,6 +387,7 @@ export class RadioSession {
       new URL("./dsp/capture.worker.ts", import.meta.url),
       { type: "module" },
     );
+    this.resetGps(settings, this.revision + 1, "Receiver initialized");
     const worker = this.worker;
     const ready = new Promise<void>((resolve, reject) => {
       this.readyReject = reject;
@@ -401,6 +430,26 @@ export class RadioSession {
         if (data.recording?.id === this.recordingId)
           this.recorder?.push(data.recording.data);
         if (data.revision === this.revision) {
+          if (this.gpsDiagnostics && data.samples) {
+            const telemetry = data.events.find(
+              (e) => e.type === "telemetry" && e.protocol === "gps",
+            );
+            if (data.gps)
+              this.gpsDiagnostics.record(
+                data.gps,
+                data.samples,
+                data.rms,
+                data.clipping,
+                data.elapsed,
+                this.queue.length,
+                this.dispatched,
+                this.currentRead,
+                telemetry?.type === "telemetry" && telemetry.protocol === "gps"
+                  ? telemetry.batch
+                  : undefined,
+              );
+            else this.gpsDiagnostics.skipped(data.samples);
+          }
           this.speechFrame(data);
           this.onFrame(data, this.queue.length);
         }
@@ -438,6 +487,14 @@ export class RadioSession {
     }
   }
   private post(message: WorkerIn, transfer: Transferable[] = []) {
+    if (
+      this.gpsDiagnostics &&
+      (message.type === "iq" || message.type === "test")
+    ) {
+      this.dispatched = stamp();
+      this.currentRead =
+        message.type === "iq" ? this.timings.get(message.data) : undefined;
+    }
     this.worker?.postMessage(message, transfer);
   }
 
@@ -471,6 +528,7 @@ export class RadioSession {
           })
         : openSource(options, settings.sampleRate);
     try {
+      this.rtl = options.kind === "rtl";
       this.device = await opening;
       const device = this.device;
       device.onInfo = (info) => {
@@ -628,7 +686,11 @@ export class RadioSession {
         await this.replayBlock(data);
         if (
           this.settings?.decoder !== "meteor" &&
-          !(this.settings?.decoder === "ais" && fast)
+          !(
+            fast &&
+            (this.settings?.decoder === "ais" ||
+              this.settings?.decoder === "gps")
+          )
         ) {
           deadline +=
             ((end - at) / range.stride / this.replayState!.sampleRate) * 1000;
@@ -651,6 +713,7 @@ export class RadioSession {
         await this.replayBlock(new ArrayBuffer(0)); // Publish the last image tail and statistics.
         if (!this.running) return;
         this.running = false;
+        this.gpsDiagnostics?.stop("Replay complete");
         this.onSpeechEnd("Replay complete");
         this.worker?.terminate();
         this.worker = undefined;
@@ -673,12 +736,57 @@ export class RadioSession {
     // Keep transfers queued continuously, as in Fieldglass. Waiting for pairs
     // creates a refill barrier even when the first buffer is already available.
     type ReadResult = { data: ArrayBuffer } | { error: unknown };
-    const read = (): Promise<ReadResult> =>
-      device.readSamples(65536).then(
-        (block) => ({ data: block.data }),
-        (error) => ({ error }),
+    let sequence = 0,
+      outstanding = 0,
+      lastCompletion: number | undefined;
+    const read = (): Promise<ReadResult> => {
+      const gps = this.gpsDiagnostics;
+      const submittedMs = gps ? stamp() : 0;
+      const id = ++sequence,
+        depth = ++outstanding;
+      return device.readSamples(65536).then(
+        ({ data }) => {
+          outstanding--;
+          if (gps) {
+            const completedMs = stamp();
+            this.timings.set(data, {
+              sequence: id,
+              submittedMs,
+              completedMs,
+              latencyMs: completedMs - submittedMs,
+              requestedBytes: 65536 * iqStride(device.info.format),
+              actualBytes: data.byteLength,
+              interCompletionMs:
+                lastCompletion === undefined
+                  ? undefined
+                  : completedMs - lastCompletion,
+              outstandingAfterSubmit: depth,
+              outstandingAtCompletion: outstanding,
+              hidden: globalThis.document?.hidden ?? false,
+            });
+            lastCompletion = completedMs;
+          }
+          return { data };
+        },
+        (error) => {
+          outstanding--;
+          gps?.note(
+            `Read ${id} failed after ${(stamp() - submittedMs).toFixed(2)} ms: ${String(error)}`,
+          );
+          return { error };
+        },
       );
-    let pending: Promise<ReadResult>[] = [read(), read()];
+    };
+    // At 2.4 MSPS one read lasts 27.3 ms. Seven queued successors cover
+    // ~191 ms of callback jitter, independent of the DSP backlog limit.
+    const prime = () => {
+      lastCompletion = undefined;
+      return Array.from(
+        { length: this.rtl && this.gpsDiagnostics ? 8 : 2 },
+        read,
+      );
+    };
+    let pending = prime();
     try {
       while (this.running) {
         const result = await pending.shift()!;
@@ -687,6 +795,10 @@ export class RadioSession {
         // Drain old-frequency reads before hardware writes. Configuration
         // resets the decoder and endpoint, so these old buffers are discarded.
         if (this.commands.length) {
+          this.gpsDiagnostics?.stop(
+            "Retune: draining old-frequency reads",
+            pending.length + 1 + this.queue.length,
+          );
           const drained = await Promise.all(pending);
           pending = [];
           for (const old of drained) if ("error" in old) throw old.error;
@@ -708,7 +820,7 @@ export class RadioSession {
         }
         if (!this.running) break;
         if (!pending.length) {
-          pending = [read(), read()];
+          pending = prime();
         } else {
           // Refill before dispatching IQ/DSP work. Results remain in request
           // order even if promise callbacks finish out of order.
@@ -733,6 +845,11 @@ export class RadioSession {
     this.onSpeechEnd("Receiver retuned");
     this.speechEpoch = String(++this.speechGeneration);
     if (!recenter) this.speechReference = undefined;
+    this.resetGps(
+      settings,
+      this.revision + 1,
+      `Configuration changed from ${this.settings?.center} Hz, gain ${this.settings?.gain ?? "auto"}, ${this.settings?.ppm} ppm`,
+    );
     this.queue = [];
     this.meteorAppliedBias = undefined;
     this.settings = settings;
@@ -799,12 +916,19 @@ export class RadioSession {
     const rate = this.settings?.sampleRate ?? SAMPLE_RATE;
     const limit = Math.min(128, Math.ceil((12 * rate) / SAMPLE_RATE));
     if (this.queue.length >= limit) {
+      this.gpsDiagnostics?.stop(
+        "Worker queue overflow",
+        this.queue.length + 1,
+        true,
+      );
       this.fail(
         `DSP could not keep up with ${rate / 1e6} MSPS. Reception stopped to avoid hidden sample gaps. Close busy tabs and reconnect.`,
       );
       return;
     }
     if (!this.running) return;
+    const timing = this.timings.get(data);
+    if (timing) timing.queueAtEnqueue = this.queue.length + 1;
     this.queue.push(data);
     this.pump();
   }
@@ -820,6 +944,7 @@ export class RadioSession {
   }
   stop(reason = "Receiver stopped"): Promise<void> {
     if (this.stopping) return this.stopping;
+    this.gpsDiagnostics?.stop(reason, this.queue.length + Number(this.busy));
     this.onSpeechEnd(reason);
     this.searchMeasurement?.reject(Error(reason));
     const recording = this.stopRecording(reason);

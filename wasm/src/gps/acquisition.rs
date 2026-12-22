@@ -1,9 +1,9 @@
 use super::ca;
 use rustfft::{Fft, FftPlanner, num_complex::Complex32 as C};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{f32::consts::TAU, sync::Arc};
 
-#[derive(Clone, Serialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Peak {
     pub sample: u64,
@@ -15,7 +15,6 @@ pub struct Peak {
     pub threshold: f64,
     pub accepted: bool,
     pub correlation: Vec<f32>,
-    #[serde(skip)]
     pub carrier_phase: f64,
 }
 pub struct Acquisition {

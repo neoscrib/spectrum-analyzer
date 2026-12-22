@@ -569,3 +569,27 @@ it("waits for an in-flight retune on search cancel, then restores original auto 
   expect(device.setGain).toHaveBeenLastCalledWith(null);
   await stop(session);
 });
+
+it("keeps eight RTL GPS transfers posted even when DSP is busy and drains them before reconfiguration", async () => {
+  const session = new RadioSession();
+  const gps = {
+    ...defaults,
+    decoder: "gps" as const,
+    channel: 1575420000,
+    center: 1575420000,
+    bandwidth: 2046000,
+  };
+  await session.connect(gps);
+  expect(reads).toHaveLength(8);
+  await pair();
+  await pair();
+  expect(reads).toHaveLength(8);
+  expect(workers[0].messages.filter((m) => m.type === "iq")).toHaveLength(1);
+  const request = session.update({ ...gps, gain: 30 });
+  await pair();
+  expect(reads).toHaveLength(6);
+  for (const r of reads.splice(0)) r.resolve({ data: new ArrayBuffer(131072) });
+  await request;
+  expect(reads).toHaveLength(8);
+  await stop(session);
+});

@@ -11,6 +11,24 @@ export class GpsReceiver {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_gpsreceiver_free(ptr, 0);
     }
+    cancel_remote() {
+        wasm.gpsreceiver_cancel_remote(this.__wbg_ptr);
+    }
+    /**
+     * @returns {string}
+     */
+    diagnostics() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.gpsreceiver_diagnostics(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
     /**
      * @param {string} config
      * @param {number} sample_rate
@@ -53,6 +71,43 @@ export class GpsReceiver {
         wasm.gpsreceiver_search(this.__wbg_ptr, budget);
     }
     /**
+     * @returns {number}
+     */
+    search_prn() {
+        const ret = wasm.gpsreceiver_search_prn(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * False ends the job, including a cancelled scan after a loss/reset.
+     * @param {number} cells
+     * @param {string | null} [result]
+     * @returns {boolean}
+     */
+    search_progress(cells, result) {
+        const val2 = +cells;
+        var ptr0 = isLikeNone(result) ? 0 : passStringToWasm0(result, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        var len0 = WASM_VECTOR_LEN;
+        const ret = wasm.gpsreceiver_search_progress(this.__wbg_ptr, val2, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] !== 0;
+    }
+    /**
+     * Called only with no search request outstanding. Each dwell is sent
+     * once, even when it takes many block budgets to finish the scan.
+     * @returns {Float32Array | undefined}
+     */
+    search_window() {
+        const ret = wasm.gpsreceiver_search_window(this.__wbg_ptr);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        }
+        return v1;
+    }
+    /**
      * @returns {string}
      */
     status() {
@@ -67,8 +122,80 @@ export class GpsReceiver {
             wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
         }
     }
+    /**
+     * @returns {number | undefined}
+     */
+    verify_hz() {
+        const ret = wasm.gpsreceiver_verify_hz(this.__wbg_ptr);
+        return ret[0] === 0 ? undefined : ret[1];
+    }
 }
 if (Symbol.dispose) GpsReceiver.prototype[Symbol.dispose] = GpsReceiver.prototype.free;
+
+/**
+ * Owned by the separate worker. No tracking, navigation or live IQ queue.
+ */
+export class GpsSearch {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        GpsSearchFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_gpssearch_free(ptr, 0);
+    }
+    /**
+     * @param {number} prn
+     * @param {number} end
+     * @param {number | null | undefined} check_hz
+     * @param {Float32Array | number[]} data
+     */
+    begin(prn, end, check_hz, data) {
+        const val2 = +prn;
+        const val3 = +end;
+        const val4 = +(isLikeNone(check_hz) ? 0 : check_hz);
+        const ptr0 = passArrayF32ToWasm0(data, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.gpssearch_begin(this.__wbg_ptr, val2, val3, !isLikeNone(check_hz), val4, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @param {string} config
+     * @param {number} sample_rate
+     */
+    constructor(config, sample_rate) {
+        const val2 = +sample_rate;
+        const ptr0 = passStringToWasm0(config, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.gpssearch_new(ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        GpsSearchFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @returns {string | undefined}
+     */
+    step() {
+        const ret = wasm.gpssearch_step(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getStringFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
+}
+if (Symbol.dispose) GpsSearch.prototype[Symbol.dispose] = GpsSearch.prototype.free;
 
 export class GpsTestSource {
     __destroy_into_raw() {
@@ -129,13 +256,29 @@ function __wbg_get_imports() {
 const GpsReceiverFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_gpsreceiver_free(ptr, 1));
+const GpsSearchFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_gpssearch_free(ptr, 1));
 const GpsTestSourceFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_gpstestsource_free(ptr, 1));
 
+function getArrayF32FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getFloat32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
 function getArrayU8FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
+}
+
+let cachedFloat32ArrayMemory0 = null;
+function getFloat32ArrayMemory0() {
+    if (cachedFloat32ArrayMemory0 === null || cachedFloat32ArrayMemory0.byteLength === 0) {
+        cachedFloat32ArrayMemory0 = new Float32Array(wasm.memory.buffer);
+    }
+    return cachedFloat32ArrayMemory0;
 }
 
 function getStringFromWasm0(ptr, len) {
@@ -151,9 +294,20 @@ function getUint8ArrayMemory0() {
     return cachedUint8ArrayMemory0;
 }
 
+function isLikeNone(x) {
+    return x === undefined || x === null;
+}
+
 function passArray8ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 1, 1) >>> 0;
     getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArrayF32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getFloat32ArrayMemory0().set(arg, ptr / 4);
     WASM_VECTOR_LEN = arg.length;
     return ptr;
 }
@@ -235,6 +389,7 @@ function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
     wasmModule = module;
+    cachedFloat32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;

@@ -83,6 +83,15 @@ async function setup() {
 async function select(page, decoder) {
   await page.getByLabel("Decoder", { exact: true }).selectOption(decoder);
 }
+async function checkWorkers(page, decoder) {
+  const acquisition = decoder === "gps" ? 1 : 0;
+  await expect.poll(() => page.workers().length).toBe(2 + acquisition);
+  assert.equal(
+    page.workers().filter((w) => /gps-search\.worker/.test(w.url())).length,
+    acquisition,
+    "Only GPS owns a dedicated acquisition worker",
+  );
+}
 async function frame(page, decoder) {
   await expect
     .poll(
@@ -123,7 +132,7 @@ try {
       modules,
       `Unexpected dependencies for ${decoder}`,
     );
-    assert.equal(page.workers().length, 2);
+    await checkWorkers(page, decoder);
     await page
       .getByRole("button", { name: "Stop test signal", exact: true })
       .click();
@@ -158,8 +167,12 @@ try {
     "none",
     "wfm",
   ]) {
-    const previous = page.workers().find((worker) => worker !== capture);
-    const closed = previous.waitForEvent("close");
+    const closed = Promise.all(
+      page
+        .workers()
+        .filter((w) => w !== capture)
+        .map((w) => w.waitForEvent("close")),
+    );
     await select(page, decoder);
     await frame(page, decoder);
     await closed;
@@ -167,11 +180,7 @@ try {
       page.workers().includes(capture),
       "Capture worker must survive protocol changes",
     );
-    assert.equal(
-      page.workers().length,
-      2,
-      "Old decoder workers must not accumulate",
-    );
+    await checkWorkers(page, decoder);
   }
   await page
     .getByRole("button", { name: "Stop test signal", exact: true })

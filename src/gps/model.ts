@@ -169,6 +169,8 @@ export interface GpsFix {
 export interface GpsBatch {
   runtime?: {
     engine: "simd" | "scalar";
+    acquisitionMode?: "worker" | "fallback" | "replay";
+    acquisitionError?: string;
     acquisitionLimited: boolean;
     acquisitionCells: number;
     acquisitionBudgetMs: number;

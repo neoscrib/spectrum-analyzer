@@ -1,4 +1,6 @@
+import type { GpsProcessing } from "../gps/diagnostics";
 import { loadGpsWasm } from "./gps-wasm";
+import { LiveSearch } from "./gps-search";
 import { GpsSearchScheduler } from "../gps/scheduler";
 import type { Settings } from "../model";
 import type { DecoderInput } from "../meteor/model";
@@ -12,6 +14,8 @@ export async function gpsPlugin(
 ): Promise<DecoderPlugin> {
   const {
     module: { GpsReceiver },
+    memory,
+    compiled,
     engine,
   } = await loadGpsWasm();
   const fs = input?.sampleRate ?? s.sampleRate;
@@ -24,8 +28,9 @@ export async function gpsPlugin(
   const approximateWeek = referenceTime
     ? Math.floor((Date.parse(referenceTime) - Date.UTC(1980, 0, 6)) / 604800000)
     : undefined;
+  const config = JSON.stringify({ ...s.gps, approximateWeek });
   const native = new GpsReceiver(
-    JSON.stringify({ ...s.gps, approximateWeek }),
+    config,
     fs,
     GPS_L1 - s.center,
     { cu8: 0, cs16: 1, cf32: 2 }[format],
@@ -34,6 +39,16 @@ export async function gpsPlugin(
     processingMs = 0,
     acquisitionMs = 0;
   const scheduler = new GpsSearchScheduler();
+  let worker = input?.replay
+    ? undefined
+    : new LiveSearch({
+        type: "init",
+        compiled,
+        engine,
+        config,
+        sampleRate: fs,
+      });
+  let fallback: string | undefined;
   let expected: number | undefined;
   function publish(force = false): DecoderEvent[] {
     if (!force && next - last < fs * 0.5) return [];
@@ -49,37 +64,96 @@ export async function gpsPlugin(
     };
     batch.processingMs = processingMs;
     batch.acquisitionMs = acquisitionMs;
+    const search = worker ?? scheduler;
     batch.runtime = {
+      acquisitionMode: input?.replay
+        ? "replay"
+        : worker
+          ? "worker"
+          : "fallback",
+      acquisitionError: fallback,
       engine,
-      acquisitionLimited: scheduler.limited,
-      acquisitionCells: scheduler.cells,
-      acquisitionBudgetMs: scheduler.budgetMs,
+      acquisitionLimited: search.limited,
+      acquisitionCells: search.cells,
+      acquisitionBudgetMs: search.budgetMs,
     };
     last = next;
     return [{ type: "telemetry", protocol: "gps", batch }];
   }
-  let next = 0;
+  let next = 0,
+    heap = memory.buffer.byteLength;
+  let finished: number | undefined;
+  let block: GpsProcessing | undefined;
   return {
     process(iq, firstSample) {
       const start = performance.now();
       const count = native.process(iq, firstSample);
       if (expected !== undefined && expected !== firstSample) scheduler.reset();
       const searching = performance.now();
+      let remoteMs = 0;
+      let searchStartMs = performance.timeOrigin + searching;
+      if (worker) {
+        try {
+          const reply = worker.tick(
+            native,
+            firstSample + count,
+            (count / fs) * 1000,
+            s.gps.workBudget,
+          );
+          if (reply) {
+            remoteMs = reply.elapsedMs;
+            searchStartMs = reply.startedMs;
+          }
+        } catch (error) {
+          fallback = error instanceof Error ? error.message : String(error);
+          worker.dispose();
+          worker = undefined;
+          native.cancel_remote();
+        }
+      }
       if (input?.replay) native.search(s.gps.workBudget);
-      else
+      else if (!worker)
         scheduler.run(
           (count / fs) * 1000,
           searching - start,
           s.gps.workBudget,
           () => native.search(1),
         );
-      acquisitionMs += performance.now() - searching;
-      processingMs += performance.now() - start;
+      const searched = performance.now();
+      const searchMs = worker ? remoteMs : searched - searching;
+      acquisitionMs += searchMs;
+      processingMs += searched - start + remoteMs;
       next = firstSample + count;
       expected = next;
-      return publish();
+      const events = publish();
+      const trace = native.diagnostics();
+      const heapBytes = memory.buffer.byteLength;
+      const end = performance.now();
+      block = {
+        firstSample,
+        engine,
+        trace,
+        startMs: performance.timeOrigin + start,
+        workerGapMs: finished === undefined ? undefined : start - finished,
+        trackingMs: searching - start,
+        searchStartMs,
+        acquisitionMs: searchMs,
+        acquisitionWorker: !!worker,
+        acquisitionError: fallback,
+        totalMs: end - start,
+        heapBytes,
+        heapGrowthBytes: heapBytes - heap,
+        limited: worker?.limited ?? (!input?.replay && scheduler.limited),
+      };
+      heap = heapBytes;
+      finished = end;
+      return events;
     },
+    gpsDiagnostics: () => block,
     finish: () => publish(true),
-    dispose: () => native.free(),
+    dispose() {
+      worker?.dispose();
+      native.free();
+    },
   };
 }

@@ -4,10 +4,34 @@
 export class GpsReceiver {
     free(): void;
     [Symbol.dispose](): void;
+    cancel_remote(): void;
+    diagnostics(): string;
     constructor(config: string, sample_rate: number, offset: number, format: number);
     process(iq: Uint8Array | number[], first_sample: number): number;
     search(budget: number): void;
+    search_prn(): number;
+    /**
+     * False ends the job, including a cancelled scan after a loss/reset.
+     */
+    search_progress(cells: number, result?: string | null): boolean;
+    /**
+     * Called only with no search request outstanding. Each dwell is sent
+     * once, even when it takes many block budgets to finish the scan.
+     */
+    search_window(): Float32Array | undefined;
     status(): string;
+    verify_hz(): number | undefined;
+}
+
+/**
+ * Owned by the separate worker. No tracking, navigation or live IQ queue.
+ */
+export class GpsSearch {
+    free(): void;
+    [Symbol.dispose](): void;
+    begin(prn: number, end: number, check_hz: number | null | undefined, data: Float32Array | number[]): void;
+    constructor(config: string, sample_rate: number);
+    step(): string | undefined;
 }
 
 export class GpsTestSource {
@@ -22,17 +46,27 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_gpsreceiver_free: (a: number, b: number) => void;
+    readonly __wbg_gpssearch_free: (a: number, b: number) => void;
     readonly __wbg_gpstestsource_free: (a: number, b: number) => void;
+    readonly gpsreceiver_cancel_remote: (a: number) => void;
+    readonly gpsreceiver_diagnostics: (a: number) => [number, number];
     readonly gpsreceiver_new: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly gpsreceiver_process: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly gpsreceiver_search: (a: number, b: number) => void;
+    readonly gpsreceiver_search_prn: (a: number) => number;
+    readonly gpsreceiver_search_progress: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly gpsreceiver_search_window: (a: number) => [number, number];
     readonly gpsreceiver_status: (a: number) => [number, number];
+    readonly gpsreceiver_verify_hz: (a: number) => [number, number];
+    readonly gpssearch_begin: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly gpssearch_new: (a: number, b: number, c: number) => [number, number, number];
+    readonly gpssearch_step: (a: number) => [number, number, number, number];
     readonly gpstestsource_new: () => number;
     readonly gpstestsource_process: (a: number, b: number, c: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_start: () => void;
 }

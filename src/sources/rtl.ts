@@ -1,7 +1,33 @@
 import { RTL2832U_Provider } from "@jtarrio/webrtlsdr/rtlsdr.js";
 import rtlUsbIds from "./rtl-usb-ids.json";
 import { sourceDefaults, validateReceiver, type RadioSource } from "./model";
-/** Keep the library's driver and transfer behavior. Device selection still runs
+// The upstream bulk helper returns the entire backing buffer for a DataView
+// and silently substitutes zeros for a stalled endpoint. Neither is valid IQ.
+// Use its configured/claimed device, preserving only complete delivered pairs.
+export async function rtlTransfer(device: USBDevice, count: number) {
+  const requested = count * 2;
+  const result = await device.transferIn(1, requested);
+  const view = result.data;
+  if (
+    result.status !== "ok" ||
+    !view ||
+    !view.byteLength ||
+    view.byteLength % 2 ||
+    view.byteLength > requested
+  ) {
+    if (result.status === "stall")
+      await device.clearHalt("in", 1).catch(() => {});
+    throw Error(
+      `RTL-SDR USB transfer ${result.status}: ${view?.byteLength ?? 0} of ${requested} bytes. IQ continuity lost.`,
+    );
+  }
+  const data =
+    view.byteOffset === 0 && view.byteLength === view.buffer.byteLength
+      ? view.buffer
+      : view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength);
+  return { data: data as ArrayBuffer };
+}
+/** Keep the library's tuner driver. Device selection still runs
  * synchronously inside the click gesture. Other hardware uses its own driver. */
 export async function openRtl(): Promise<RadioSource> {
   let selected: USBDevice | undefined;
@@ -35,7 +61,8 @@ export async function openRtl(): Promise<RadioSource> {
       throw error;
     });
   let previous:
-    { center: number; gain: number | null; ppm: number } | undefined;
+    | { center: number; gain: number | null; ppm: number }
+    | undefined;
   const info = sourceDefaults("rtl");
   if (
     selected?.manufacturerName === "RTLSDRBlog" &&
@@ -63,7 +90,8 @@ export async function openRtl(): Promise<RadioSource> {
       await device.resetBuffer();
       previous = { ...s };
     },
-    readSamples: (count) => device.readSamples(count),
+    readSamples: (count) =>
+      selected ? rtlTransfer(selected, count) : device.readSamples(count),
     close: () => device.close(),
   };
 }

@@ -150,6 +150,7 @@ export type WorkerOut =
       /** Original CU8 input returned only while recording; ownership transfers
        * worker -> main -> recorder. Never detach or mutate it after enqueue. */
       recording?: { id: number; data: ArrayBuffer };
+      gps?: import("./gps/diagnostics").GpsBlock;
       spectrum?: Float32Array;
       search?: SearchUpdate;
       events: DecoderEvent[];

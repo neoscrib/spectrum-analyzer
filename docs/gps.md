@@ -6,6 +6,11 @@ implemented in Rust/WASM, processing the app's original complex samples in the
 existing decoder worker. It never requests browser geolocation or a remote fix,
 ephemeris, or orbit service.
 
+If several satellites drop together, open **Tracking loss diagnostics** in
+the GPS panel. Leave reception running for reacquisition and **Export latest
+loss JSON** before the next event or receiver restart. See the
+[field investigation and collection guide](gps-tracking-loss.md).
+
 ## Hardware and recordings
 
 The NESDR SMArt V5 can tune L1 and provide the supported 2.4 MSPS stream. Use a
@@ -55,8 +60,9 @@ one for Q; renaming the signed-16 recording to `.cu8` would misinterpret it.
 - **Tracking:** independent carrier NCO, FLL-assisted Costas PLL, carrier-aided
   early/prompt/late DLL, C/N₀ estimation, lock tests and reacquisition. Full
   code epochs and fractional sample-boundary timestamps survive arbitrary
-  IQ block boundaries. Sample discontinuities invalidate tracking, navigation,
-  cached ephemeris, clock origin and any position fix.
+  IQ block boundaries. A sample index mismatch invalidates tracking, navigation,
+  cached ephemeris, clock origin and any position fix. The indices count
+  delivered samples. A gap before delivery can leave stream resets at zero.
 - **Navigation:** measured 20 ms bit-edge synchronization, 50 bps LNAV,
   carrier sign ambiguity, preamble/word inversion, all ten word parity checks,
   consecutive subframe timing, HOW TOW, week/health, issue-matched subframes
@@ -102,41 +108,80 @@ satellites actually used. Predictions are never presented as RF detections.
 GPS has its own lazy WASM engine. Browsers supporting WebAssembly SIMD load
 `gps_simd` (RustFFT SIMD kernels); other browsers use portable `gps`. If the
 accelerated engine cannot load, the receiver falls back to the portable engine.
-The receiver and generated test source share the chosen module. Both binaries
-are cached for offline use, but only the selected engine is initialized.
+The GPS decoder worker compiles the selected binary once. The acquisition
+worker receives the compiled module and creates its own WASM instance and
+memory. Generated RF uses the decoder instance. Both binaries and the worker
+scripts are available offline.
 
-Live acquisition uses a measured CPU budget: at most 6 ms per incoming block,
-within 35% of that block's RF duration after subtracting ingestion/tracking time.
-An expensive Doppler cell creates time debt, reducing subsequent search work.
-The advanced work setting is an upper limit, not a guaranteed number of cells.
-Tracking processes every input sample; recording and the overload guard are
-unchanged. On slower devices acquisition takes longer, without reducing the
-configured RF integration or sensitivity. Replay uses its configured cell limit
-for reproducible processing, independent of wall time. The panel shows which
-engine is active and whether acquisition is CPU-paced.
+### Live acquisition and tracking
 
-Full-rate ingestion bypasses the mixer at the normal L1 center, retains only the
-needed acquisition window, and avoids interpolation when the FFT grid matches
-the input rate. Tracking accumulates the float32 IQ correlations in float32;
-carrier/code loops, sample timing and positioning retain double precision.
-Status updates are limited to twice per second. Latest-window retention is
-bounded, with at most 16 tracking channels, 32 search results and 64 raw navigation
-subframes. Higher sensitivity, wider searches, higher sample rates and more
-channels increase CPU use. Hiding the ordinary spectrum also saves CPU. The user
-reported an initial Pixel 5 run without a disconnect after the performance update,
-but no satellites were acquired with a passive antenna. Test duration and detailed
-diagnostics were not supplied. A bias tee has been ordered; powered active-antenna
-or LNA reception and sustained tracking remain unverified. A bias tee supplies DC
-power and does not amplify a passive antenna by itself. This result does not
-isolate the cause of acquisition failure. This is not a timing/navigation-grade
-receiver; the uncertainty model excludes unmodelled multipath/interference.
-Velocity, RTK/differential corrections and calibrated hardware timestamps are
-not implemented. No real NESDR/GPS antenna reception has been validated yet.
+- **Tracking** stays on the decoder worker. Every delivered input sample goes
+  through the active channels in order. This worker also owns the mixer,
+  PRN selection, eligibility checks, navigation and positioning.
+- **Acquisition** runs in a dedicated worker. At the start of a search, the
+  decoder transfers one mixed, resampled dwell. The acquisition worker keeps
+  it across Doppler steps. The tracker issues at most one outstanding request
+  and never waits for a reply. Each request runs up to the selected cell limit,
+  checking elapsed time between cells against the lesser of 12 ms and half a
+  block. If the worker is busy, the next block goes through tracking as usual.
+- **Verification** uses a fresh, nonoverlapping dwell. Every result is tied to
+  the original RF sample index and PRN. A new channel starts at that boundary
+  and processes the intervening samples from a bounded history of mixed IQ.
+  Results over 131,072 samples late (54.6 ms at 2.4 MSPS) require another
+  verification. A stream reset cancels the pending scan.
+- **Fallback** uses the previous single-worker scheduler if the acquisition
+  worker cannot start, fails or stops replying for five seconds. It budgets
+  up to 6 ms within 35% of each block after ingestion and tracking. The GPS
+  panel identifies the active mode and any fallback reason. Replay keeps
+  its fixed, inline cell count for reproducible RF results.
+
+Combined DSP time adds the work of both workers, which can overlap. Capture
+duration measures the path that must keep up with incoming IQ. When reading a
+diagnostic export, worker acquisition time is attached to the block that
+consumed the reply. Its separate start timestamp may precede that block.
+The worker snapshot is independent of the original recording and spectrum IQ.
+
+Tracking accumulates float32 correlations and uses double precision for the
+loops, sample timing and positioning. The receiver retains the larger of
+the dwell with interpolation margin or two full live blocks. Status updates
+are limited to twice per second. There are at most 16 tracking channels, 32
+search results and 64 raw navigation subframes. Higher sensitivity, wider
+searches, higher rates and more channels increase CPU use.
+
+### Interpreting a low satellite count
+
+For the tested NESDR and powered antenna, try automatic gain, 1 ms coherent
+integration, 32 noncoherent dwells, ±10 kHz at 500 Hz steps and four cells per
+block. Allow several complete search cycles. For weaker signals try 2 ms with
+250 Hz steps, keeping an eye on lock duration and valid subframes. A brief
+detection does not establish that a satellite can contribute to a fix.
+Higher input power alone does not guarantee better correlation. Compare
+receivers on the same IQ and settings to separate software changes from
+changes in RF conditions.
+
+On 22 December the previous and instrumented single-worker decoders both
+reached four confirmed channels on the same 60 s WebUSB recording and seven
+on the first 90 s of the previous day's recording (32 dwells). The separated
+search API with one block of simulated reply latency reached five and seven
+respectively over the first minute. The search schedule changes which noisy
+dwells are examined. Counts can differ without a change in sensitivity.
+
+On the actual NESDR, consecutive one-minute manual 25 dB and automatic gain
+runs each reached four. A later live run with dedicated acquisition and the
+1 ms settings above reached six, decoded 53 valid subframes and reported a
+standalone fix from 92.9 s through the end at 106.4 s. There were three
+channel losses and zero index resets. A separate 2 ms run also reached six
+but produced no fix. These sessions had different reception conditions.
+They do not establish the cause of the day-to-day change or validate phone
+performance. Multipath and interference can affect absolute accuracy.
+Velocity, differential corrections and calibrated hardware timestamps are
+not implemented.
 
 ## Reproducible validation
 
 ```sh
 npm run test:gps                    # Actual WASM, generated noisy CU8 RF
+node scripts/check-gps-search.mjs   # Delayed results, expiry, reset and fallback
 npm run test:browser:gps            # Requires dev server; generated RF UI
 npm run test:gps-performance        # Acquisition and ingestion benchmark, scalar vs SIMD
 npm run test:browser:gps-performance # Independently paced live 2.4 MSPS; slowed worker calls
@@ -157,7 +202,8 @@ For an acquisition/tracking comparison, preserve the previous `gps.js` and
 The live performance check injects independently paced virtual USB noise into
 the actual capture and decoder workers, multiplies native call time by 12 by
 default, and verifies continuous processing, acquisition progress and zero gaps.
-It also forces an accelerated-download failure to exercise the scalar fallback.
+It separately simulates failure of the accelerated download and failure to
+create a nested worker. Both fallbacks must continue to search and track input.
 For a before/after overload reproduction, supply `GPS_BASELINE_DIR` and
 `GPS_BASELINE_REV` matching those saved artifacts. This simulates CPU pressure;
 it is not a benchmark of a physical phone.

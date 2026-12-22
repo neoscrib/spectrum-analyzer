@@ -1646,6 +1646,7 @@ export default function App() {
               >
                 <GpsPanel
                   batch={gps}
+                  diagnostics={radio.current.gpsDiagnostics}
                   settings={settings}
                   active={active}
                   busy={busy}

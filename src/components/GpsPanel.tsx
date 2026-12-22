@@ -12,6 +12,7 @@ import type { Settings } from "../model";
 import type { IqReplayRequest } from "../recording/replay";
 import { IqReplayControls } from "./IqReplayControls";
 import type { ReplayState } from "../radio";
+import type { GpsDiagnostics } from "../gps/diagnostics";
 import { generatedReceiver } from "../sources/provenance";
 
 function Correlation({ peak }: { peak: GpsPeak }) {
@@ -122,7 +123,101 @@ function Sky({ batch }: { batch: GpsBatch }) {
     </svg>
   );
 }
+function LossDiagnostics({ diagnostics }: { diagnostics: GpsDiagnostics }) {
+  const status = diagnostics.status;
+  const [interval, setIntervalMs] = useState(diagnostics.intervalMs);
+  function download(rolling: boolean) {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(diagnostics.report(rolling))], {
+        type: "application/json",
+      }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = rolling ? "gps-rolling.json" : "gps-lock-loss.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  return (
+    <details className="gps-loss">
+      <summary>
+        Tracking loss diagnostics ·{" "}
+        {status.count
+          ? `${status.count} captured · ${status.phase}`
+          : "Waiting for a group loss"}
+      </summary>
+      <p className="caption">
+        Two or more previously confirmed PRNs losing lock within the selected
+        window trigger a capture. Each capture includes 10 seconds before the
+        first failed lock check and 5 seconds after loss when available. A
+        receiver restart clears the capture.
+      </p>
+      <div className="gps-controls">
+        <label>
+          Loss window
+          <select
+            value={interval}
+            onChange={(e) => {
+              const ms = Number(e.target.value);
+              diagnostics.intervalMs = ms;
+              setIntervalMs(ms);
+            }}
+          >
+            {[50, 100, 250, 500, 1000, 2000].map((ms) => (
+              <option key={ms} value={ms}>
+                {ms} ms
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="button"
+          disabled={!status.count}
+          onClick={() => download(false)}
+        >
+          Export latest loss JSON
+        </button>
+        <button
+          className="button"
+          disabled={!status.available}
+          onClick={() => download(true)}
+        >
+          Export rolling log
+        </button>
+      </div>
+      {status.count > 0 && (
+        <p className="caption" role="status">
+          Latest group at {status.triggerSeconds?.toFixed(3)} s ·{" "}
+          {status.prns.map((p) => "G" + p).join(", ")} ·{" "}
+          {status.phase === "collecting"
+            ? `Capturing ${status.remainingSeconds.toFixed(1)} s more`
+            : status.phase === "partial"
+              ? "Stopped before the end of capture"
+              : "Capture ready"}
+          .
+          {status.clockExcessMs !== undefined && (
+            <>
+              {" "}
+              GPS time advanced {Math.abs(status.clockExcessMs).toFixed(
+                2,
+              )} ms {status.clockExcessMs >= 0 ? "more" : "less"} than the
+              sample clock across reacquisition.
+            </>
+          )}
+        </p>
+      )}
+      <p className="caption">
+        Stream resets count sample index mismatches. A device or USB gap can
+        leave those indices continuous. Keep receiving after a loss to compare
+        decoded GPS time after reacquisition. Exports include timing and signal
+        measurements, without raw IQ or position fixes.
+      </p>
+    </details>
+  );
+}
+
 export default function GpsPanel({
+  diagnostics,
   batch,
   settings,
   active,
@@ -133,6 +228,7 @@ export default function GpsPanel({
   onStop,
 }: {
   batch: GpsBatch | null;
+  diagnostics?: GpsDiagnostics;
   settings: Settings;
   active: boolean;
   busy: boolean;
@@ -402,13 +498,13 @@ export default function GpsPanel({
           </label>
         </div>
         <p className="caption">
-          Live acquisition automatically uses less work when CPU time is tight;
-          the limit above is a ceiling. Tracking still receives every IQ sample.
-          Replay uses the selected fixed work limit. Carrier offset includes
-          satellite Doppler and receiver oscillator error. Longer integrations
-          improve sensitivity at greater CPU cost; 2 ms coherent dwells can
-          straddle navigation-bit transitions. Applying settings restarts
-          acquisition and tracking.
+          Live GPS searches a snapshot in a separate worker when available. A
+          busy worker takes fewer search steps. Tracking receives every IQ
+          sample. Replay uses the selected fixed work limit. Carrier offset
+          includes satellite Doppler and receiver oscillator error. Longer
+          integrations improve sensitivity at greater CPU cost; 2 ms coherent
+          dwells can straddle navigation-bit transitions. Applying settings
+          restarts acquisition and tracking.
         </p>
       </details>
       <button
@@ -478,10 +574,14 @@ export default function GpsPanel({
           {batch.runtime.engine === "simd"
             ? "SIMD-accelerated FFT"
             : "Portable scalar FFT"}
-          {batch.source !== "replay" &&
-            (batch.runtime.acquisitionLimited
-              ? " · acquisition paced to leave CPU time for continuous capture and tracking"
-              : " · acquisition within the live processing budget")}
+          {batch.runtime.acquisitionMode === "worker"
+            ? " · Dedicated acquisition worker"
+            : batch.runtime.acquisitionMode === "fallback"
+              ? " · Single-worker fallback"
+              : " · Fixed replay schedule"}
+          {batch.runtime.acquisitionLimited && " · Search paced"}
+          {batch.runtime.acquisitionError &&
+            ` · ${batch.runtime.acquisitionError}`}
         </p>
       )}
       <div className="nfm-readings">
@@ -503,7 +603,7 @@ export default function GpsPanel({
           </strong>
         </div>
         <div>
-          <span>Acquisition / total DSP time</span>
+          <span>Acquisition / combined DSP time</span>
           <strong>
             {batch
               ? `${batch.acquisitionMs.toFixed(0)} / ${batch.processingMs.toFixed(0)} ms`
@@ -511,6 +611,7 @@ export default function GpsPanel({
           </strong>
         </div>
       </div>
+      {diagnostics && <LossDiagnostics diagnostics={diagnostics} />}
       {!fix && (
         <p className="gps-no-fix" data-testid="gps-no-fix-reason">
           {batch?.reason ||

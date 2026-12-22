@@ -2,11 +2,14 @@
 //! no browser geolocation, orbit service or externally supplied fix is used.
 mod acquisition;
 mod ca;
+mod diagnostics;
 mod nav;
 mod pvt;
+mod search;
 mod synthetic;
 mod tracking;
 use rustfft::num_complex::Complex32 as Complex;
+pub use search::GpsSearch;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 pub use synthetic::GpsTestSource;
@@ -43,6 +46,24 @@ impl Default for Config {
     }
 }
 impl Config {
+    fn parse(config: &str) -> Result<Self, JsValue> {
+        serde_json::from_str(config)
+            .map_err(|e| JsValue::from_str(&format!("Invalid GPS settings: {e}")))
+    }
+    fn bins(&self) -> usize {
+        (2. * self.doppler_max_hz / self.doppler_step_hz).floor() as usize + 1
+    }
+    fn threshold(&self, fs: f64) -> Result<f64, String> {
+        self.validate()?;
+        if !(2_046_000. ..=8_000_000.).contains(&fs) {
+            return Err("GPS L1 requires 2.046–8 MSPS complex IQ.".into());
+        }
+        Ok(acquisition::threshold(
+            self.noncoherent,
+            self.bins() * (fs / 1000.).round() as usize * self.prns.len(),
+            self.pfa,
+        ))
+    }
     pub fn validate(&self) -> Result<(), String> {
         if self.prns.is_empty()
             || self.prns.len() > 32
@@ -127,7 +148,8 @@ pub struct GpsReceiver {
     mixing: bool,
     input: Vec<Complex>,
     ring: VecDeque<Complex>,
-    acquisition: acquisition::Acquisition,
+    acquisition: Option<acquisition::Acquisition>,
+    remote: bool,
     scan: Option<Scan>,
     next_prn: usize,
     results: HashMap<u8, acquisition::Peak>,
@@ -143,29 +165,21 @@ pub struct GpsReceiver {
     clock_epoch: Option<(u64, f64)>,
     fix: Option<pvt::Fix>,
     reason: String,
+    trace: diagnostics::Diagnostics,
 }
 impl GpsReceiver {
     fn build(config: Config, fs: f64, offset: f64, format: u8) -> Result<Self, String> {
-        config.validate()?;
-        if !fs.is_finite()
-            || !(2_046_000. ..=8_000_000.).contains(&fs)
-            || !offset.is_finite()
-            || offset.abs() + 1_023_000. > fs / 2.
-            || format > 2
-        {
+        let threshold = config.threshold(fs)?;
+        if !offset.is_finite() || offset.abs() + 1_023_000. > fs / 2. || format > 2 {
             return Err(
                 "GPS L1 requires 2.046–8 MSPS complex IQ with the L1 main lobe inside the capture."
                     .into(),
             );
         }
-        let bins = (2. * config.doppler_max_hz / config.doppler_step_hz).floor() as usize + 1;
-        let threshold = acquisition::threshold(
-            config.noncoherent,
-            bins * (fs / 1000.).round() as usize * config.prns.len(),
-            config.pfa,
-        );
         Ok(Self {
-            acquisition: acquisition::Acquisition::new(fs),
+            trace: diagnostics::Diagnostics::new(),
+            acquisition: None,
+            remote: false,
             config,
             fs,
             format,
@@ -205,10 +219,10 @@ impl GpsReceiver {
             return None;
         }
         let n =
-            self.acquisition.samples_per_ms() * self.config.coherent_ms * self.config.noncoherent;
+            (self.fs / 1000.).round() as usize * self.config.coherent_ms * self.config.noncoherent;
         let duration = (self.config.coherent_ms * self.config.noncoherent) as f64 * 0.001;
         let begin = self.ring.len() as f64 - self.fs * duration;
-        let step = self.fs / (self.acquisition.samples_per_ms() as f64 * 1000.);
+        let step = self.fs / ((self.fs / 1000.).round() * 1000.);
         if step == 1. {
             return Some(
                 self.ring
@@ -281,12 +295,14 @@ impl GpsReceiver {
     }
     fn ingest(&mut self, bytes: &[u8], first: u64) -> Result<u32, String> {
         let stride = [2, 4, 8][self.format as usize];
-        if bytes.len() % stride != 0 || bytes.len() > 65536 * stride {
+        if !bytes.len().is_multiple_of(stride) || bytes.len() > 65536 * stride {
             return Err(
                 "GPS IQ block must contain at most 65,536 complete complex samples.".into(),
             );
         }
+        self.trace.begin();
         if self.started && first != self.samples {
+            self.trace.reset_expected_sample = Some(self.samples);
             self.gaps += 1;
             self.channels.clear();
             self.ring.clear();
@@ -332,7 +348,7 @@ impl GpsReceiver {
         }
         for channel in &mut self.channels {
             let before = channel.nav.valid;
-            channel.process(&self.input, first);
+            channel.process(&self.input, first, &mut self.trace);
             if channel.nav.valid > before {
                 for frame in channel
                     .nav
@@ -359,17 +375,24 @@ impl GpsReceiver {
                     .iter()
                     .position(|p| *p == channel.prn)
                     .unwrap_or(0);
-                self.scan = None;
+                if let Some(scan) = self.scan.take() {
+                    self.trace.search(
+                        first + self.input.len() as u64,
+                        scan.prn,
+                        "cancelled-for-reacquisition",
+                    );
+                }
             }
         }
         self.channels.retain(|c| !c.lost);
         while self.history.len() > 64 {
             self.history.pop_front();
         }
-        // Retain only the selected acquisition window; all input above has
-        // already gone through every tracking channel. Avoid appending a whole
-        // high-rate buffer only to immediately drain most of it again.
-        let keep = self.window_samples();
+        // A live verification may return after the next input block. Keep
+        // two blocks of mixed IQ to catch up just the newly verified PRN.
+        let keep = self
+            .window_samples()
+            .max(if self.remote { 2 * 65536 } else { 0 });
         if self.input.len() >= keep {
             self.ring.clear();
             self.ring
@@ -379,113 +402,10 @@ impl GpsReceiver {
             self.ring.drain(..excess);
             self.ring.extend(self.input.iter().copied());
         }
+        self.trace.ring_samples = self.ring.len();
+        self.trace.ring_limit = keep;
         self.samples = first + self.input.len() as u64;
         Ok(self.input.len() as u32)
-    }
-    fn acquire(&mut self, budget: usize) {
-        let bins =
-            (2. * self.config.doppler_max_hz / self.config.doppler_step_hz).floor() as usize + 1;
-        for _ in 0..budget.clamp(1, 16) {
-            if self.channels.len() >= self.config.max_channels {
-                self.scan = None;
-                return;
-            }
-            if self
-                .config
-                .prns
-                .iter()
-                .all(|p| self.channels.iter().any(|c| c.prn == *p))
-            {
-                self.scan = None;
-                return;
-            }
-            if self.scan.is_none() {
-                let Some(data) = self.window() else {
-                    return;
-                };
-                let mut chosen = None;
-                for _ in 0..self.config.prns.len() {
-                    if self.next_prn == 0 {
-                        self.cycle += 1;
-                    }
-                    let prn = self.config.prns[self.next_prn];
-                    self.next_prn = (self.next_prn + 1) % self.config.prns.len();
-                    if !self.channels.iter().any(|c| c.prn == prn) {
-                        chosen = Some(prn);
-                        break;
-                    }
-                }
-                let Some(prn) = chosen else {
-                    return;
-                };
-                self.scan = Some(Scan {
-                    prn,
-                    data,
-                    end: self.samples,
-                    bin: 0,
-                    best: acquisition::Peak {
-                        prn,
-                        ..Default::default()
-                    },
-                });
-            }
-            let mut scan = self.scan.take().unwrap();
-            if scan.bin >= bins {
-                // The verification noise must be disjoint from the search
-                // dwell, including when offline search is run very quickly.
-                if self.samples < scan.end + self.window_samples() as u64 {
-                    self.scan = Some(scan);
-                    return;
-                }
-                let Some(fresh) = self.window() else {
-                    self.scan = Some(scan);
-                    return;
-                };
-                let mut peak = self.acquisition.evaluate(
-                    scan.prn,
-                    &fresh,
-                    scan.best.doppler_hz,
-                    self.config.coherent_ms,
-                    self.config.noncoherent,
-                    self.threshold,
-                );
-                peak.sample = self.samples;
-                if peak.accepted {
-                    let mut channel = tracking::Channel::new(
-                        &peak,
-                        self.fs,
-                        self.samples,
-                        self.config.approximate_week,
-                    );
-                    channel.nav.ephemeris = self.ephemerides.get(&scan.prn).cloned();
-                    self.channels.push(channel);
-                }
-                self.results.insert(scan.prn, peak);
-                self.searched += 1;
-            } else {
-                let hz = self.config.frequency_bias_hz - self.config.doppler_max_hz
-                    + scan.bin as f64 * self.config.doppler_step_hz;
-                let mut peak = self.acquisition.evaluate(
-                    scan.prn,
-                    &scan.data,
-                    hz,
-                    self.config.coherent_ms,
-                    self.config.noncoherent,
-                    self.threshold,
-                );
-                peak.sample = scan.end;
-                if peak.metric > scan.best.metric {
-                    scan.best = peak;
-                }
-                scan.bin += 1;
-                if scan.bin >= bins && !scan.best.accepted {
-                    self.results.insert(scan.prn, scan.best);
-                    self.searched += 1;
-                } else {
-                    self.scan = Some(scan);
-                }
-            }
-        }
     }
 }
 #[wasm_bindgen]
@@ -497,8 +417,7 @@ impl GpsReceiver {
         offset: f64,
         format: u8,
     ) -> Result<GpsReceiver, JsValue> {
-        let config = serde_json::from_str(config)
-            .map_err(|e| JsValue::from_str(&format!("Invalid GPS settings: {e}")))?;
+        let config = Config::parse(config)?;
         Self::build(config, sample_rate, offset, format).map_err(|e| JsValue::from_str(&e))
     }
     pub fn process(&mut self, iq: &[u8], first_sample: f64) -> Result<u32, JsValue> {
@@ -515,6 +434,9 @@ impl GpsReceiver {
     pub fn search(&mut self, budget: usize) {
         self.acquire(budget);
     }
+    pub fn diagnostics(&self) -> String {
+        serde_json::to_string(&self.trace).unwrap()
+    }
     pub fn status(&mut self) -> String {
         self.update_position();
         let mut results: Vec<_> = self.results.values().collect();
@@ -530,15 +452,14 @@ impl GpsReceiver {
                 cycle: self.cycle,
                 prn: self.scan.as_ref().map(|s| s.prn),
                 bin: self.scan.as_ref().map_or(0, |s| s.bin),
-                bins: (2. * self.config.doppler_max_hz / self.config.doppler_step_hz).floor()
-                    as usize
-                    + 1,
+                bins: self.config.bins(),
                 searched: self.searched,
                 threshold: self.threshold,
                 results,
-                verifying: self.scan.as_ref().is_some_and(|s| {
-                    s.bin as f64 > 2. * self.config.doppler_max_hz / self.config.doppler_step_hz
-                }),
+                verifying: self
+                    .scan
+                    .as_ref()
+                    .is_some_and(|s| s.bin >= self.config.bins()),
                 capacity_reached: self.channels.len() >= self.config.max_channels,
             },
             channels: self.channels.iter().map(|c| c.status()).collect(),
@@ -597,7 +518,11 @@ mod tests {
         assert!((best.doppler_hz + 200.).abs() < 100.);
         let mut channel = tracking::Channel::new(&best, fs, size as u64, Some(2203));
         for (chunk, block) in iq[size..].chunks(65536).enumerate() {
-            channel.process(block, (size + chunk * 65536) as u64);
+            channel.process(
+                block,
+                (size + chunk * 65536) as u64,
+                &mut diagnostics::Diagnostics::new(),
+            );
             if chunk % 61 == 0 {
                 eprintln!(
                     "Tracking {}",

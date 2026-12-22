@@ -49,6 +49,10 @@ async function replay(path, metadata) {
   await panel
     .getByRole("button", { name: "Replay GPS IQ", exact: true })
     .click();
+  // Wait for the new run before matching a previous file’s completion.
+  await expect(panel.locator(".gps-replay")).toContainText("Replaying", {
+    timeout: 15000,
+  });
   await expect(panel.locator(".gps-replay")).toContainText("Replay complete", {
     timeout: 120000,
   });
@@ -72,15 +76,36 @@ try {
   await expect(panel.getByTestId("gps-fix-status")).toHaveText(
     "No position fix",
   );
+  await panel.locator(".gps-loss summary").click();
+  await expect(panel.getByLabel("Loss window")).toHaveValue("250");
+  await panel.getByLabel("Loss window").selectOption("500");
+  await expect(
+    panel.getByRole("button", { name: "Export latest loss JSON" }),
+  ).toBeDisabled();
   await panel.locator(".gps-diagnostics summary").first().click();
   await expect(panel.getByTestId("gps-correlation")).toBeVisible();
   await page
     .getByRole("button", { name: "Stop test signal", exact: true })
     .click();
+  const rollingReady = page.waitForEvent("download");
+  await panel.getByRole("button", { name: "Export rolling log" }).click();
+  const rolling = JSON.parse(
+    await readFile(await (await rollingReady).path(), "utf8"),
+  );
+  assert(rolling.blocks.some((b) => b.trace.promptPower.length));
+  assert(
+    rolling.blocks.some((b) => b.trace.observations.some((o) => o.confirmed)),
+  );
+  assert.equal(rolling.configuration.source, "test");
+  assert.equal(rolling.event, undefined);
   const generated = await download("generated");
   assert.equal(generated.source, "test");
   assert.equal(generated.fix, null);
   assert.equal(generated.runtime.engine, "simd");
+  assert.equal(generated.runtime.acquisitionMode, "worker");
+  assert(
+    rolling.blocks.some((b) => b.acquisitionWorker && b.acquisitionMs > 0),
+  );
   await expect(panel.getByTestId("gps-runtime")).toContainText(
     "SIMD-accelerated FFT",
   );
@@ -109,6 +134,57 @@ try {
     await panel.screenshot({ path: `artifacts/gps/browser-${width}.png` });
   }
   await page.setViewportSize({ width: 1440, height: 1120 });
+  if (process.env.GPS_LOSS_CAPTURE) {
+    // Optional private CU8 fixture containing at least one group loss with
+    // enough history and post-roll. No position or raw IQ in this export.
+    await panel.getByLabel("GPS PRNs", { exact: true }).fill("all");
+    await panel
+      .getByRole("button", { name: "Save GPS settings", exact: true })
+      .click();
+    await panel.locator(".gps-replay summary").click();
+    const file = process.env.GPS_LOSS_CAPTURE;
+    await panel
+      .getByLabel("GPS IQ recording", { exact: true })
+      .setInputFiles(file);
+    await panel
+      .getByLabel("GPS replay metadata", { exact: true })
+      .setInputFiles(file.replace(/\.cu8$/, ".sigmf-meta"));
+    await panel.getByLabel("Process as fast as possible").check();
+    await panel
+      .getByRole("button", { name: "Replay GPS IQ", exact: true })
+      .click();
+    await expect(panel.locator(".gps-replay")).toContainText(
+      "Replay complete",
+      { timeout: 360000 },
+    );
+    const ready = page.waitForEvent("download");
+    await panel
+      .getByRole("button", { name: "Export latest loss JSON" })
+      .click();
+    const report = JSON.parse(
+      await readFile(await (await ready).path(), "utf8"),
+    );
+    assert.equal(report.configuration.source, "replay");
+    assert(
+      report.event.complete &&
+        report.event.preSeconds >= 10 &&
+        report.event.postSeconds >= 5,
+    );
+    assert(report.event.losses.length >= 2);
+    assert(
+      report.event.losses.every(
+        (l) => l.firstAbnormal.sample < l.declaration.sample,
+      ),
+    );
+    assert(report.blocks.every((b) => b.transfer === undefined));
+    console.log(
+      "Replayed group losses",
+      report.counters.triggers,
+      "Latest clock excess (ms)",
+      report.event.clockExcessMs,
+    );
+    await panel.locator(".gps-replay summary").click();
+  }
   if (process.env.GPS_CAPTURE) {
     await panel.getByLabel("GPS PRNs", { exact: true }).fill("all");
     await panel.locator(".gps-advanced summary").click();
@@ -127,6 +203,7 @@ try {
     );
     const real = await download("zenodo");
     assert.equal(real.source, "replay");
+    assert.equal(real.runtime.acquisitionMode, "replay");
     assert.equal(real.sampleRate, 4000000);
     assert.equal(real.referenceTime, "2022-03-27T11:32:04.2147593125Z");
     for (const prn of [2, 11, 12, 22, 25, 31, 32])

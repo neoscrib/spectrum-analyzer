@@ -10,24 +10,48 @@ export function gpsSimdSupported(): boolean {
   );
 }
 let loaded:
-  Promise<{ module: GpsModule; engine: "simd" | "scalar" }> | undefined;
+  | Promise<{
+      module: GpsModule;
+      compiled: WebAssembly.Module;
+      memory: WebAssembly.Memory;
+      engine: "simd" | "scalar";
+    }>
+  | undefined;
 export function loadGpsWasm() {
   return (loaded ??= (async () => {
     if (gpsSimdSupported()) {
       try {
         const module = await import("../wasm/gps_simd");
-        await module.default();
-        return { module, engine: "simd" as const };
+        const compiled = await compile(
+          new URL("../wasm/gps_simd_bg.wasm", import.meta.url),
+        );
+        const { memory } = module.initSync({ module: compiled });
+        return { module, compiled, memory, engine: "simd" as const };
       } catch {
         // A failed/unsupported accelerated download must still allow the
         // portable receiver, including an older offline app cache.
       }
     }
     const module = await import("../wasm/gps");
-    await module.default();
-    return { module, engine: "scalar" as const };
+    const compiled = await compile(
+      new URL("../wasm/gps_bg.wasm", import.meta.url),
+    );
+    const { memory } = module.initSync({ module: compiled });
+    return { module, compiled, memory, engine: "scalar" as const };
   })().catch((error) => {
     loaded = undefined;
     throw error;
   }));
+}
+
+// Structured-clone the compiled code to the acquisition worker. Instances
+// and linear memories remain independent and the binary is fetched once.
+async function compile(url: URL) {
+  const response = await fetch(url);
+  if (!response.ok)
+    throw Error(`GPS WASM download failed (${response.status})`);
+  return response.headers.get("Content-Type") === "application/wasm" &&
+    WebAssembly.compileStreaming
+    ? WebAssembly.compileStreaming(response)
+    : WebAssembly.compile(await response.arrayBuffer());
 }

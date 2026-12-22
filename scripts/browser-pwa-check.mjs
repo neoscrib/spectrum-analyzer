@@ -215,7 +215,8 @@ try {
               if (kind === "gps")
                 return (
                   event.protocol === "gps" &&
-                  event.batch?.channels.some(
+                  event.batch?.runtime?.acquisitionMode === "worker" &&
+                  event.batch.channels.some(
                     (channel) => channel.state === "tracking",
                   )
                 );

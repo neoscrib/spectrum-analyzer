@@ -126,7 +126,11 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
             data.firstSample +
             iq.byteLength /
               (input.format === "cu8" ? 2 : input.format === "cs16" ? 4 : 8);
-          const block = { data: iq.buffer as ArrayBuffer, events };
+          const block = {
+            data: iq.buffer as ArrayBuffer,
+            events,
+            gps: iq.length ? decoder?.gpsDiagnostics?.() : undefined,
+          };
           postMessage(
             { type: "done", id: data.id, block } satisfies DecoderReply,
             [block.data, ...decoderTransfers(events)],

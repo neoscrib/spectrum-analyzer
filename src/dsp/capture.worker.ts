@@ -103,6 +103,8 @@ async function process(data?: ArrayBuffer) {
     fft = spectrum(iq, FFT_SIZE, input.format);
     lastSpectrum = start;
   }
+  let dcI = 0,
+    dcQ = 0;
   let power = 0,
     clipped = 0;
   const view = new DataView(iq.buffer, iq.byteOffset, iq.byteLength);
@@ -110,6 +112,10 @@ async function process(data?: ArrayBuffer) {
     const value = iqValue(iq, view, n, input.format);
     if (!Number.isFinite(value)) throw Error("IQ contains non-finite samples.");
     power += value * value;
+    if (result.gps) {
+      if (n % 2) dcQ += value;
+      else dcI += value;
+    }
     if (input.format === "cu8" && (iq[n] === 0 || iq[n] === 255)) clipped++;
     else if (
       input.format !== "cu8" &&
@@ -123,6 +129,12 @@ async function process(data?: ArrayBuffer) {
   send(
     {
       type: "processed",
+      gps: result.gps && {
+        ...result.gps,
+        captureStartMs: performance.timeOrigin + start,
+        dcI: dcI / count,
+        dcQ: dcQ / count,
+      },
       recording,
       spectrum: fft,
       search: measurement,

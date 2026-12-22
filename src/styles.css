@@ -2416,7 +2416,8 @@ h1 {
 .gps-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 14px; margin: 16px 0; }
 .gps-controls label, .gps-diagnostics label { min-width: 0; display: flex; flex-direction: column; gap: 7px; color: var(--muted); font-size: 11px; }
 .gps-controls input, .gps-controls select, .gps-diagnostics select { width: 100%; min-width: 0; padding: 9px; background: #121a20; border: 1px solid var(--border); border-radius: 5px; color: var(--text); }
-.gps-advanced, .gps-diagnostics, .gps-replay { margin: 18px 0; border-top: 1px solid var(--border); padding-top: 12px; }
+.gps-loss .gps-controls { align-items: end; }
+.gps-advanced, .gps-diagnostics, .gps-replay, .gps-loss { margin: 18px 0; border-top: 1px solid var(--border); padding-top: 12px; }
 .gps-panel summary { cursor: pointer; font-size: 12px; }
 .gps-progress { margin: 18px 0; color: var(--muted); font: 11px/1.8 var(--mono); }
 .gps-progress progress { display: block; width: 100%; height: 5px; margin-top: 10px; accent-color: var(--green); }

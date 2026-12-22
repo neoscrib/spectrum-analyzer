@@ -12,7 +12,12 @@ const slowdown = Number(process.env.GPS_CPU_SLOWDOWN || 12);
 assert(Number.isFinite(slowdown) && slowdown >= 1);
 const seconds = Number(process.env.GPS_LIVE_SECONDS || 12);
 const baseline = process.env.GPS_BASELINE_DIR;
-const variants = [...(baseline ? ["baseline"] : []), "simd", "scalar-fallback"];
+const variants = [
+  ...(baseline ? ["baseline"] : []),
+  "simd",
+  "scalar-fallback",
+  "worker-fallback",
+];
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
   headless: true,
@@ -27,6 +32,23 @@ try {
   for (const variant of variants) {
     const context = await browser.newContext({ serviceWorkers: "block" });
     let intercepted = false;
+    if (variant === "worker-fallback") {
+      // Simulate a browser that cannot start the nested worker.
+      await context.route(
+        /\/src\/dsp\/gps-search\.ts(?:\?|$)/,
+        async (route) => {
+          // Chromium can fetch nested worker entry scripts outside page routes.
+          // Fail construction in the decoder realm instead.
+          const response = await route.fetch();
+          await route.fulfill({
+            response,
+            body:
+              (await response.text()) +
+              '\nglobalThis.Worker = class { constructor() { throw Error("Nested workers disabled for test"); } };',
+          });
+        },
+      );
+    }
     await context.route(
       "**/node_modules/.vite/deps/@jtarrio_webrtlsdr_rtlsdr__js.js*",
       (route) => {
@@ -70,9 +92,11 @@ try {
           body = Buffer.concat([
             body,
             Buffer.from(`
-          for (const method of ["process", "search", "status"]) {
-            const native = GpsReceiver.prototype[method];
-            GpsReceiver.prototype[method] = function(...args) {
+          const methods = ["process", "search", "status"].map(key => [GpsReceiver.prototype, key]);
+          if (typeof GpsSearch !== "undefined") methods.push([GpsSearch.prototype, "step"]);
+          for (const [target, method] of methods) {
+            const native = target[method];
+            target[method] = function(...args) {
               const start = performance.now(), result = native.apply(this, args);
               const cost = performance.now() - start;
               while (performance.now() - start < cost * ${slowdown}) {}
@@ -193,8 +217,15 @@ try {
       assert(result.searched > 0, `${variant}: acquisition starved`);
       assert.equal(live.batch.fix, null);
       assert.equal(
+        result.runtime.acquisitionMode,
+        variant === "worker-fallback" ? "fallback" : "worker",
+      );
+      if (variant === "worker-fallback")
+        assert(result.runtime.acquisitionError);
+      assert(live.batch.acquisitionMs > 0);
+      assert.equal(
         result.runtime.engine,
-        variant === "simd" ? "simd" : "scalar",
+        variant === "scalar-fallback" ? "scalar" : "simd",
       );
       await page
         .getByRole("button", { name: "Stop receiver", exact: true })

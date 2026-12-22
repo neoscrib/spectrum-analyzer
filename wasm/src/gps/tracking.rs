@@ -1,4 +1,9 @@
-use super::{acquisition::Peak, ca, nav::Navigation};
+use super::{
+    acquisition::Peak,
+    ca,
+    diagnostics::{Diagnostics, Loss, Observation},
+    nav::Navigation,
+};
 use rustfft::num_complex::{Complex32 as C, Complex64 as Z};
 use serde::Serialize;
 use std::f64::consts::TAU;
@@ -58,6 +63,10 @@ pub struct Channel {
     count: usize,
     elapsed: u32,
     bad: u32,
+    confirmed: bool,
+    first_abnormal: Option<Observation>,
+    consecutive_bad: u32,
+    prompt_sum: f64,
     m2: f64,
     m4: f64,
     lock_re: f64,
@@ -103,6 +112,10 @@ impl Channel {
             count: 0,
             elapsed: 0,
             bad: 0,
+            confirmed: false,
+            first_abnormal: None,
+            consecutive_bad: 0,
+            prompt_sum: 0.,
             m2: 0.,
             m4: 0.,
             lock_re: 0.,
@@ -115,7 +128,7 @@ impl Channel {
             reference,
         }
     }
-    pub fn process(&mut self, iq: &[C], first: u64) {
+    pub fn process(&mut self, iq: &[C], first: u64, trace: &mut Diagnostics) {
         for (i, input) in iq.iter().enumerate() {
             let mixed = *input * self.carrier;
             let v = mixed;
@@ -128,21 +141,21 @@ impl Channel {
             self.l += v * self.chips[late];
             self.count += 1;
             self.carrier *= self.carrier_step;
-            if i & 1023 == 1023 {
+            if (first + i as u64) & 1023 == 1023 {
                 self.carrier /= self.carrier.norm().max(1e-12);
             }
             self.phase += self.code_step;
             if self.phase >= 1023. {
                 self.phase -= 1023.;
                 let boundary = (first + i as u64 + 1) as f64 - self.phase / self.code_step;
-                self.finish_epoch(boundary);
+                self.finish_epoch(boundary, first + i as u64 + 1, trace);
                 self.epoch += 1;
                 self.epoch_start = boundary;
             }
         }
         self.last_sample = first + iq.len() as u64;
     }
-    fn finish_epoch(&mut self, end: f64) {
+    fn finish_epoch(&mut self, end: f64, sample: u64, trace: &mut Diagnostics) {
         if self.partial {
             self.partial = false;
             self.e = C::default();
@@ -151,7 +164,7 @@ impl Channel {
             self.count = 0;
             return;
         }
-        self.elapsed += 1;
+        self.elapsed = self.elapsed.saturating_add(1);
         let dt = ((end - self.epoch_start) / self.fs).clamp(0.0005, 0.002);
         let norm = (self.count as f64).max(1.);
         // Correlate F32 IQ in F32; promote once per code epoch for loop filters
@@ -161,6 +174,13 @@ impl Channel {
         self.prompt = p.norm();
         self.late = (self.l.re as f64).hypot(self.l.im as f64) / norm;
         let power = p.norm_sqr();
+        self.prompt_sum += power;
+        if self.epoch.is_multiple_of(10) {
+            trace
+                .prompt_power
+                .push((sample, self.prn, self.prompt_sum / 10.));
+            self.prompt_sum = 0.;
+        }
         let alpha = 1. / (self.elapsed.min(200) as f64);
         self.m2 += (power - self.m2) * alpha;
         self.m4 += (power * power - self.m4) * alpha;
@@ -174,9 +194,11 @@ impl Channel {
             self.carrier_lock = (self.lock_re / signal.max(1e-20)).clamp(-1., 1.);
         }
         let phase = costas(p.arg());
+        let mut fll_hz = None;
         if let Some(previous) = self.previous {
             let cross = p * previous.conj();
             let error = costas(cross.arg()) / (TAU * dt);
+            fll_hz = Some(error);
             let gain = if self.elapsed < 500 { 0.12 } else { 0.003 };
             self.frequency += gain * error.clamp(-250., 250.);
         }
@@ -191,11 +213,13 @@ impl Channel {
             + self.code_integral
             + 6. * self.code_error;
         self.code_step = code_rate / self.fs;
-        let good = self.cn0.is_some_and(|v| v >= 27.)
-            && self.carrier_lock > 0.55
-            && self.code_lock_error.abs() < 0.3;
+        let failed_cn0 = !self.cn0.is_some_and(|v| v >= 27.);
+        let failed_carrier = self.carrier_lock <= 0.55;
+        let failed_code = self.code_lock_error.abs() >= 0.3;
+        let good = !failed_cn0 && !failed_carrier && !failed_code;
+        let previously_confirmed = self.confirmed;
         if good {
-            self.good_ms += 1;
+            self.good_ms = self.good_ms.saturating_add(1);
             self.bad = self.bad.saturating_sub(5);
         } else {
             self.good_ms = self.good_ms.saturating_sub(5);
@@ -203,8 +227,76 @@ impl Channel {
                 self.bad += 1;
             }
         }
-        if self.bad > 700 {
-            self.lost = true;
+        // The detector is a leaky score (+1 / -5), not a consecutive
+        // failure count. Preserve the first failed epoch of this episode
+        // independently of the 50 ms trace decimation and UI refresh.
+        self.confirmed |= self.good_ms >= 500;
+        self.consecutive_bad = if good {
+            0
+        } else {
+            self.consecutive_bad.saturating_add(1)
+        };
+        if self.bad == 0 {
+            self.first_abnormal = None;
+        }
+        let first_failure = self.bad > 0 && self.first_abnormal.is_none();
+        let declared = !self.lost && self.bad > 700;
+        if !self.lost
+            && (first_failure
+                || declared
+                || self.elapsed.is_multiple_of(50)
+                || self.confirmed != previously_confirmed)
+        {
+            let observation = Observation {
+                sample,
+                prn: self.prn,
+                state: if declared {
+                    "lost"
+                } else if self.good_ms >= 500 {
+                    "tracking"
+                } else {
+                    "pull-in"
+                },
+                confirmed: self.confirmed,
+                cn0: self.cn0,
+                doppler_hz: self.doppler,
+                carrier_phase_rad: self.carrier.arg(),
+                code_phase_chips: self.phase,
+                code_rate_hz: code_rate,
+                dll_chips: self.code_error,
+                pll_rad: phase,
+                fll_hz,
+                early: self.early,
+                prompt_i: p.re,
+                prompt_q: p.im,
+                late: self.late,
+                carrier_lock: self.carrier_lock,
+                filtered_dll_chips: self.code_lock_error,
+                bad_score: self.bad,
+                consecutive_bad: self.consecutive_bad,
+                good_score: self.good_ms,
+                bit_sync: self.nav.selected.is_some(),
+                edge_confidence: self.nav.edge_confidence,
+                failed_cn0,
+                failed_carrier,
+                failed_code,
+            };
+            if first_failure {
+                self.first_abnormal = Some(observation);
+            }
+            if declared {
+                self.lost = true;
+                trace.losses.push(Loss {
+                    first_abnormal: self.first_abnormal.unwrap_or(observation),
+                    declaration: observation,
+                    reason: "bad score exceeded 700 after pull-in",
+                });
+            }
+            if trace.observations.len() < 96 {
+                trace.observations.push(observation);
+            } else {
+                trace.omitted += 1;
+            }
         }
         self.nav.push(
             p.re,
@@ -248,5 +340,28 @@ impl Channel {
             late: self.late,
             raw_bits: self.nav.raw_bits(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn carrier_normalization_is_independent_of_input_boundaries() {
+        let peak = Peak {
+            prn: 1,
+            doppler_hz: 3510.,
+            ..Default::default()
+        };
+        let mut whole = Channel::new(&peak, 2_400_000., 0, None);
+        let mut tiny = Channel::new(&peak, 2_400_000., 0, None);
+        let block = [C::new(0.11, -0.2); 65536];
+        let mut trace = Diagnostics::new();
+        whole.process(&block, 0, &mut trace);
+        for (i, chunk) in block.chunks(251).enumerate() {
+            tiny.process(chunk, (i * 251) as u64, &mut trace);
+        }
+        assert_eq!(whole.carrier, tiny.carrier);
+        assert_eq!(whole.p, tiny.p);
     }
 }

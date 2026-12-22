@@ -27,7 +27,11 @@ export type DecoderRequest =
   | { type: "wfm-rds"; enabled: boolean }
   | { type: "armer-policy"; policy: ArmerPolicy }
   | { type: "nfm-hold"; holdId: string | null };
-export type DecodedBlock = { data: ArrayBuffer; events: DecoderEvent[] };
+export type DecodedBlock = {
+  data: ArrayBuffer;
+  events: DecoderEvent[];
+  gps?: import("../gps/diagnostics").GpsProcessing;
+};
 export type DecoderReply = { id: number } & (
   | { type: "done"; block?: DecodedBlock }
   | { type: "error"; message: string }

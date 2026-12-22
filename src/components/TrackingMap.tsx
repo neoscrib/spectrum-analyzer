@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import { useLeafletMap } from "./useLeafletMap";
 import { distanceBearing, type ReceiverLocation } from "../adsb/model";
 export interface MapEntity extends ReceiverLocation {
   id: string;
@@ -32,22 +32,18 @@ const shapes = {
 /** Shared local geographic overlay. Tiles are optional; labels use textContent
  * because aircraft/vessel identifiers and names come from untrusted RF data. */
 export function TrackingMap(p: TrackingMapProps) {
-  const root = useRef<HTMLDivElement>(null),
-    map = useRef<L.Map | null>(null);
+  const { root, map } = useLeafletMap(
+    p.receiver ? [p.receiver.lat, p.receiver.lon] : [39, -98],
+    p.receiver ? 7 : 4,
+    p.tiles,
+  );
   const entries = useRef(
     new Map<string, { marker: L.Marker; trail: L.Polyline }>(),
   );
   const select = useRef(p.onSelect);
   select.current = p.onSelect;
   useEffect(() => {
-    const m = L.map(root.current!, {
-      center: p.receiver ? [p.receiver.lat, p.receiver.lon] : [39, -98],
-      zoom: p.receiver ? 7 : 4,
-      worldCopyJump: true,
-      preferCanvas: true,
-    });
-    map.current = m;
-    L.control.scale({ imperial: true }).addTo(m);
+    const m = map.current!;
     const grid = L.layerGroup();
     for (let lat = -80; lat <= 80; lat += 10)
       L.polyline(
@@ -66,31 +62,10 @@ export function TrackingMap(p: TrackingMapProps) {
         { weight: 1, color: "#566570", opacity: 0.22, interactive: false },
       ).addTo(grid);
     grid.addTo(m);
-    const resize = new ResizeObserver(() => m.invalidateSize());
-    resize.observe(root.current!);
     return () => {
-      resize.disconnect();
       entries.current.clear();
-      m.remove();
-      map.current = null;
     };
   }, []);
-  useEffect(() => {
-    if (!map.current || !p.tiles) return;
-    const layer = L.tileLayer(
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      {
-        maxZoom: 19,
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        keepBuffer: 0,
-        updateWhenIdle: true,
-      },
-    ).addTo(map.current);
-    return () => {
-      layer.remove();
-    };
-  }, [p.tiles]);
   const ringKey = p.ringDistances.join(",");
   useEffect(() => {
     if (!map.current || !p.receiver) return;

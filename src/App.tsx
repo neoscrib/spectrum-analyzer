@@ -780,6 +780,7 @@ export default function App() {
       pendingRds.current = null;
       setRds(null);
       setWwv(null);
+      setGps(null);
       lastWwv.current = null;
       setWwvOrigin(active ? source : null);
       armerPending.current = [];

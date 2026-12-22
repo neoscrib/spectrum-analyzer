@@ -8,6 +8,10 @@ export class GpsReceiver {
     diagnostics(): string;
     constructor(config: string, sample_rate: number, offset: number, format: number);
     process(iq: Uint8Array | number[], first_sample: number): number;
+    /**
+     * Called only at live receiver startup, including an empty cold start.
+     */
+    restore_ephemerides(json: string, unix_ms: number): number;
     search(budget: number): void;
     search_prn(): number;
     /**
@@ -52,6 +56,7 @@ export interface InitOutput {
     readonly gpsreceiver_diagnostics: (a: number) => [number, number];
     readonly gpsreceiver_new: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly gpsreceiver_process: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly gpsreceiver_restore_ephemerides: (a: number, b: number, c: number, d: number) => number;
     readonly gpsreceiver_search: (a: number, b: number) => void;
     readonly gpsreceiver_search_prn: (a: number) => number;
     readonly gpsreceiver_search_progress: (a: number, b: number, c: number, d: number) => [number, number, number];

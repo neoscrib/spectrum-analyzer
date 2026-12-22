@@ -2,6 +2,7 @@
 //! no browser geolocation, orbit service or externally supplied fix is used.
 mod acquisition;
 mod ca;
+mod cache;
 mod diagnostics;
 mod nav;
 mod pvt;
@@ -131,6 +132,8 @@ struct Snapshot<'a> {
     channels: Vec<tracking::ChannelStatus>,
     subframes: &'a VecDeque<nav::NavFrame>,
     ephemerides: Vec<&'a nav::Ephemeris>,
+    #[serde(skip_serializing_if = "cache::Updates::is_empty")]
+    cache_updates: cache::Updates,
     iono_utc: &'a Option<nav::IonoUtc>,
     fix: &'a Option<pvt::Fix>,
     reason: &'a str,
@@ -155,6 +158,7 @@ pub struct GpsReceiver {
     results: HashMap<u8, acquisition::Peak>,
     channels: Vec<tracking::Channel>,
     ephemerides: HashMap<u8, nav::Ephemeris>,
+    cache_updates: Option<cache::Updates>,
     iono: Option<nav::IonoUtc>,
     history: VecDeque<nav::NavFrame>,
     gaps: u32,
@@ -195,6 +199,7 @@ impl GpsReceiver {
             results: HashMap::new(),
             channels: vec![],
             ephemerides: HashMap::new(),
+            cache_updates: None,
             iono: None,
             history: VecDeque::new(),
             gaps: 0,
@@ -265,7 +270,18 @@ impl GpsReceiver {
                 Some(pvt::Observation {
                     prn: channel.prn,
                     transmit_tow: tow,
-                    week: channel.nav.transmit_week(channel.epoch, channel.phase),
+                    week: channel
+                        .nav
+                        .transmit_week(channel.epoch, channel.phase)
+                        .or_else(|| {
+                            // A fresh HOW can precede the first live SF1 after
+                            // Saturday rollover. Resolve its week relative to SF1.
+                            eph.cached.then(|| {
+                                eph.week
+                                    + ((eph.sf1_tow + pvt::wrapped(tow - eph.sf1_tow)) / 604800.)
+                                        .floor() as i32
+                            })
+                        }),
                     cn0: channel.cn0?,
                     ephemeris: eph.clone(),
                 })
@@ -360,9 +376,24 @@ impl GpsReceiver {
                 {
                     self.history.push_back(frame.clone());
                 }
-            }
-            if let Some(eph) = channel.nav.usable_ephemeris() {
-                self.ephemerides.insert(channel.prn, eph.clone());
+                let prn = channel.prn;
+                if let Some(eph) = channel.nav.usable_ephemeris() {
+                    let previous = self.ephemerides.insert(prn, eph.clone());
+                    if let Some(updates) = &mut self.cache_updates
+                        && !eph.cached
+                        && previous.is_none_or(|p| {
+                            p.cached || p.sf1_tow != eph.sf1_tow || p.iodc != eph.iodc
+                        })
+                    {
+                        updates.insert(prn, channel.nav.broadcast_bits());
+                    }
+                } else if self.ephemerides.remove(&prn).is_some()
+                    && let Some(updates) = &mut self.cache_updates
+                {
+                    // Fresh conflicting health/issue data also invalidates
+                    // the seed for any later reacquisition.
+                    updates.insert(prn, None);
+                }
             }
             if let Some(iono) = &channel.nav.iono {
                 self.iono = Some(iono.clone());
@@ -465,6 +496,11 @@ impl GpsReceiver {
             channels: self.channels.iter().map(|c| c.status()).collect(),
             subframes: &self.history,
             ephemerides,
+            cache_updates: self
+                .cache_updates
+                .as_mut()
+                .map(std::mem::take)
+                .unwrap_or_default(),
             iono_utc: &self.iono,
             fix: &self.fix,
             reason: &self.reason,

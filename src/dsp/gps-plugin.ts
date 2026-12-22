@@ -20,7 +20,7 @@ export async function gpsPlugin(
   } = await loadGpsWasm();
   const fs = input?.sampleRate ?? s.sampleRate;
   const format = input?.format ?? "cu8";
-  // The date resolves the 1024-week era only. Position, TOW and receiver sample
+  // Date resolves the week era and checks cache freshness. Position, TOW and sample
   // clock are recovered from RF; host time is never a pseudorange measurement.
   const referenceTime =
     input?.referenceTime ??
@@ -35,6 +35,10 @@ export async function gpsPlugin(
     GPS_L1 - s.center,
     { cu8: 0, cs16: 1, cf32: 2 }[format],
   );
+  const restoredEphemerides =
+    !input?.replay && input?.gpsCache !== undefined
+      ? native.restore_ephemerides(input.gpsCache, Date.now())
+      : undefined;
   let last = -Infinity,
     processingMs = 0,
     acquisitionMs = 0;
@@ -66,6 +70,7 @@ export async function gpsPlugin(
     batch.acquisitionMs = acquisitionMs;
     const search = worker ?? scheduler;
     batch.runtime = {
+      restoredEphemerides,
       acquisitionMode: input?.replay
         ? "replay"
         : worker

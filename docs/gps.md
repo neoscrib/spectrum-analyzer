@@ -88,13 +88,34 @@ sample/epoch tags, the clock origin, raw navigation and solution observations
 are exported for reproducibility.
 
 The recording date (or host date for live reception) resolves the **1024-week
-era only**. Without it, GPS week remains modulo 1024 and absolute UTC is withheld.
+era**. Without it, GPS week remains modulo 1024 and absolute UTC is withheld.
 Position and time-of-week still come from RF. UTC is shown only with valid
 broadcast UTC/leap parameters and a resolved era; ambiguous leap transitions
 are withheld. A cold start needs enough continuous reception to collect complete
 ephemeris for four usable satellites, commonly **30 seconds or more**. UTC
 parameters may take much longer. A short recording can acquire and decode NAV
 without being long enough for positioning.
+
+## Faster restarts
+
+Live reception automatically saves the three parity-checked LNAV subframes for
+each healthy satellite with a complete ephemeris. The browser keeps at most
+one set per PRN in `localStorage` under `spectrum-gps-ephemeris-v1`. The cache
+contains no receiver coordinates, clock estimate, IQ or tracking state. Clearing
+that entry resets the next start. Replay and generated receivers bypass it.
+
+At startup the receiver decodes the stored bits again, checking parity, health,
+alert flags, matching issue numbers and orbit validity. It checks the broadcast
+week, subframe times and orbit and clock reference times against the device
+clock with a two-hour age limit. Missing, blocked or invalid storage gives
+a normal cold start. An incorrect device clock can prevent a warm start.
+
+The search tries selected PRNs with recent orbits first. The runtime line shows
+how many orbits were restored. **Cached** in the satellite table means a stored
+orbit is available. Every satellite still needs a verified acquisition, fresh
+tracking and a new parity-valid transmit time before contributing to a fix.
+Conflicting live health or issue data invalidates the stored orbit. A complete
+new set of subframes 1–3 replaces it.
 
 ## UI and processing limits
 
@@ -104,6 +125,16 @@ health and ephemeris availability. **No position fix** includes the reason. A
 valid solution adds coordinates, ellipsoidal height, clock bias, DOP, range
 residuals, modelled horizontal sigma and an ephemeris-derived sky plot of the
 satellites actually used. Predictions are never presented as RF detections.
+
+**Copy coordinates** copies the displayed latitude and longitude in signed
+decimal degrees, separated by a comma. If clipboard access is unavailable,
+the same pair is selectable for manual copying.
+
+**Show map** loads OpenStreetMap tiles for the visible area over the network.
+The marker follows the SDR fix. Dragging pauses following and **Recenter**
+resumes it. Replay shows the position in the recording. If the decoder loses
+its fix, the marker disappears and copying is disabled. A stopped session
+labels its last fix. Decoding and copying work offline.
 
 GPS has its own lazy WASM engine. Browsers supporting WebAssembly SIMD load
 `gps_simd` (RustFFT SIMD kernels); other browsers use portable `gps`. If the
@@ -241,6 +272,11 @@ Results from this implementation:
   the receiver. This simulator includes ionospheric delay but omits troposphere;
   the receiver applies a standard troposphere model. That modelling difference
   contributes to the approximately 20 m height error.
+- With `GPS_SIM_CAPTURE` set, `npm run test:gps` also restarts the same RF file
+  using the saved navigation bits and the fixture date. In this controlled test,
+  the first fix took 36.5 seconds of RF from a cold start and 12.5 seconds
+  after restoring 11 orbits. Actual time depends on the available satellites
+  and reception quality.
 
 RF fixtures and validation reports live in ignored `artifacts/gps/`; they are
 not included in the production app or offline cache. The real dataset is

@@ -8,6 +8,7 @@ export const gpsreceiver_cancel_remote: (a: number) => void;
 export const gpsreceiver_diagnostics: (a: number) => [number, number];
 export const gpsreceiver_new: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
 export const gpsreceiver_process: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const gpsreceiver_restore_ephemerides: (a: number, b: number, c: number, d: number) => number;
 export const gpsreceiver_search: (a: number, b: number) => void;
 export const gpsreceiver_search_prn: (a: number) => number;
 export const gpsreceiver_search_progress: (a: number, b: number, c: number, d: number) => [number, number, number];

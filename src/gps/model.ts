@@ -107,6 +107,8 @@ export interface GpsSubframe {
   alert: boolean;
 }
 export interface GpsEphemeris {
+  cached: boolean;
+  sf1Tow: number;
   prn: number;
   week: number;
   weekEraResolved: boolean;
@@ -167,8 +169,10 @@ export interface GpsFix {
   utcUnixSeconds: number | null;
 }
 export interface GpsBatch {
+  cacheUpdates?: Record<string, [string, string, string] | null>;
   runtime?: {
     engine: "simd" | "scalar";
+    restoredEphemerides?: number;
     acquisitionMode?: "worker" | "fallback" | "replay";
     acquisitionError?: string;
     acquisitionLimited: boolean;

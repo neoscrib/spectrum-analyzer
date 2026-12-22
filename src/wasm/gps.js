@@ -65,6 +65,19 @@ export class GpsReceiver {
         return ret[0] >>> 0;
     }
     /**
+     * Called only at live receiver startup, including an empty cold start.
+     * @param {string} json
+     * @param {number} unix_ms
+     * @returns {number}
+     */
+    restore_ephemerides(json, unix_ms) {
+        const val2 = +unix_ms;
+        const ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.gpsreceiver_restore_ephemerides(this.__wbg_ptr, ptr0, len0, val2);
+        return ret >>> 0;
+    }
+    /**
      * @param {number} budget
      */
     search(budget) {

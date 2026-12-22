@@ -1,0 +1,110 @@
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Check, Copy, Map as MapIcon } from "lucide-react";
+import type { GpsBatch } from "../gps/model";
+
+const GpsPositionMap = lazy(() => import("./GpsPositionMap"));
+
+export function GpsPositionActions({
+  batch,
+  active,
+}: {
+  batch: GpsBatch | null;
+  active: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState("");
+  const fix = batch?.fix;
+  const valid =
+    fix && Math.abs(fix.latitude) <= 90 && Math.abs(fix.longitude) <= 180;
+  const canPlot = valid && Math.abs(fix.latitude) <= 85.05112878;
+  const source =
+    batch?.source === "replay"
+      ? "Replay"
+      : batch?.source === "test"
+        ? "Test"
+        : active
+          ? "Live SDR"
+          : "Last SDR";
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  useEffect(() => {
+    if (!valid) {
+      setManual("");
+      setCopied(false);
+    }
+  }, [valid]);
+
+  async function copy() {
+    if (!valid) return;
+    const text = `${fix.latitude.toFixed(6)}, ${fix.longitude.toFixed(6)}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setManual("");
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setManual(text);
+    }
+  }
+  return (
+    <div className="gps-position-actions">
+      <div className="gps-position-buttons">
+        <button
+          type="button"
+          className="button"
+          onClick={copy}
+          disabled={!valid}
+          aria-live="polite"
+        >
+          {copied ? (
+            <Check size={15} aria-hidden="true" />
+          ) : (
+            <Copy size={15} aria-hidden="true" />
+          )}
+          {copied ? "Copied" : "Copy coordinates"}
+        </button>
+        <button
+          type="button"
+          className="button"
+          disabled={!canPlot}
+          aria-expanded={!!canPlot && open}
+          onClick={() => setOpen(!open)}
+        >
+          <MapIcon size={15} aria-hidden="true" />
+          {open && canPlot ? "Hide map" : "Show map"}
+        </button>
+        <span className="caption">
+          {valid && !canPlot
+            ? "Outside the OpenStreetMap latitude range."
+            : open && canPlot
+              ? `${source} position · Drag to pause following`
+              : "Opening the map requests tiles for this area from OpenStreetMap."}
+        </span>
+      </div>
+      {valid && manual && (
+        <label className="caption">
+          Clipboard unavailable. Select and copy this pair manually.
+          <input
+            aria-label="Coordinates to copy"
+            readOnly
+            value={manual}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </label>
+      )}
+      {open && canPlot && (
+        <Suspense fallback={<p className="caption">Loading map…</p>}>
+          <GpsPositionMap
+            latitude={fix.latitude}
+            longitude={fix.longitude}
+            label={`${source} GPS position map`}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}

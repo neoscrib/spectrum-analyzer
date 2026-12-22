@@ -1,3 +1,4 @@
+import { liveGpsCache, persistGpsCache } from "./gps/cache";
 import { GpsDiagnostics, stamp, type ReadTiming } from "./gps/diagnostics";
 import { iqStride } from "./meteor/input";
 import type { SpeechAudio } from "./transcription/types";
@@ -282,6 +283,10 @@ export class RadioSession {
   private currentRead?: ReadTiming;
   private dispatched?: number;
   private rtl = false;
+  private gpsCache(settings: Settings) {
+    if (settings.decoder === "gps")
+      return liveGpsCache(this.speechInput, !!this.device);
+  }
   private resetGps(s: Settings, revision: number, reason: string) {
     const previous = this.gpsDiagnostics;
     previous?.stop(reason, this.queue.length);
@@ -434,6 +439,14 @@ export class RadioSession {
             const telemetry = data.events.find(
               (e) => e.type === "telemetry" && e.protocol === "gps",
             );
+            if (
+              telemetry?.type === "telemetry" &&
+              telemetry.protocol === "gps" &&
+              telemetry.batch.cacheUpdates
+            ) {
+              persistGpsCache(telemetry.batch);
+              delete telemetry.batch.cacheUpdates;
+            }
             if (data.gps)
               this.gpsDiagnostics.record(
                 data.gps,
@@ -476,7 +489,7 @@ export class RadioSession {
       spectrum: this.spectrumEnabled,
       multiplex: this.multiplexEnabled,
       speech: this.speechEnabled,
-      input,
+      input: { ...input, gpsCache: this.gpsCache(settings) },
       monitor,
     });
     try {
@@ -857,7 +870,13 @@ export class RadioSession {
     this.post(
       recenter
         ? { type: "recenter", settings, revision }
-        : { type: "configure", settings, revision, monitor },
+        : {
+            type: "configure",
+            settings,
+            revision,
+            monitor,
+            gpsCache: this.gpsCache(settings),
+          },
     );
   }
   async update(

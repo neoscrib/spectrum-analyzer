@@ -11,6 +11,18 @@ const page = await browser.newPage({
   viewport: { width: 1440, height: 1120 },
   serviceWorkers: "block",
 });
+const tiles = [];
+// Keep fixture positions and automated tile requests local.
+await page.route("https://tile.openstreetmap.org/**", (r) => {
+  tiles.push(r.request().url());
+  return r.fulfill({
+    contentType: "image/png",
+    body: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  });
+});
 const errors = [],
   fetched = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -18,6 +30,13 @@ page.on("request", (r) => {
   if (/\.wasm(?:\?|$)/.test(r.url())) fetched.push(r.url());
 });
 await page.addInitScript(() => {
+  Object.defineProperty(navigator, "clipboard", {
+    value: {
+      async writeText(text) {
+        window.copiedPair = text;
+      },
+    },
+  });
   navigator.geolocation.getCurrentPosition = () => {
     throw Error("GPS must use RF, not geolocation");
   };
@@ -46,6 +65,7 @@ async function replay(path, metadata) {
   await panel
     .getByLabel("GPS replay metadata", { exact: true })
     .setInputFiles(metadata);
+  await panel.getByLabel("Process as fast as possible").check();
   await panel
     .getByRole("button", { name: "Replay GPS IQ", exact: true })
     .click();
@@ -76,6 +96,10 @@ try {
   await expect(panel.getByTestId("gps-fix-status")).toHaveText(
     "No position fix",
   );
+  const copy = panel.getByRole("button", { name: "Copy coordinates" });
+  const show = panel.getByRole("button", { name: "Show map" });
+  await expect(copy).toBeDisabled();
+  await expect(show).toBeDisabled();
   await panel.locator(".gps-loss summary").click();
   await expect(panel.getByLabel("Loss window")).toHaveValue("250");
   await panel.getByLabel("Loss window").selectOption("500");
@@ -185,7 +209,7 @@ try {
     );
     await panel.locator(".gps-replay summary").click();
   }
-  if (process.env.GPS_CAPTURE) {
+  if (process.env.GPS_CAPTURE || process.env.GPS_SIM_CAPTURE) {
     await panel.getByLabel("GPS PRNs", { exact: true }).fill("all");
     await panel.locator(".gps-advanced summary").click();
     await panel
@@ -197,6 +221,8 @@ try {
     await panel
       .getByRole("button", { name: "Save GPS settings", exact: true })
       .click();
+  }
+  if (process.env.GPS_CAPTURE) {
     await replay(
       process.env.GPS_CAPTURE,
       process.env.GPS_CAPTURE.replace(/\.sigmf-data$/, ".sigmf-meta"),
@@ -251,7 +277,71 @@ try {
       "Last SDR position fix",
     );
     await expect(panel.getByRole("img", { name: /Sky plot/ })).toBeVisible();
+    assert.deepEqual(tiles, []);
+    const pair = `${simulated.fix.latitude.toFixed(6)}, ${simulated.fix.longitude.toFixed(6)}`;
+    await copy.click();
+    await expect(panel.getByRole("button", { name: "Copied" })).toBeVisible();
+    assert.equal(await page.evaluate(() => window.copiedPair), pair);
+    await show.click();
+    const map = panel.getByRole("region", { name: "Replay GPS position map" });
+    const pin = map.locator(".gps-map-pin");
+    await expect(pin).toBeVisible();
+    await expect(map.getByText("OpenStreetMap", { exact: true })).toBeVisible();
+    // Web Mercator tile containing the independent fixture at 45° N, 93° W.
+    await expect
+      .poll(() => tiles)
+      .toContain("https://tile.openstreetmap.org/16/15837/23574.png");
+    const centered = () =>
+      pin.evaluate((el) => {
+        const m = el.closest(".leaflet-container").getBoundingClientRect();
+        const p = el.getBoundingClientRect();
+        return (
+          Math.hypot(
+            p.x + p.width / 2 - m.x - m.width / 2,
+            p.y + p.height / 2 - m.y - m.height / 2,
+          ) < 3
+        );
+      });
+    await expect.poll(centered).toBe(true);
+    await map.scrollIntoViewIfNeeded();
+    const rect = await map.boundingBox();
+    await page.mouse.move(rect.x + 100, rect.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + 200, rect.y + 150, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(centered).toBe(false);
+    await panel.getByRole("button", { name: "Recenter" }).click();
+    await expect.poll(centered).toBe(true);
     await panel.screenshot({ path: "artifacts/gps/browser-position.png" });
+    for (const width of [768, 390]) {
+      await page.setViewportSize({ width, height: 1120 });
+      await expect.poll(centered).toBe(true);
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await panel
+        .locator(".gps-position-actions")
+        .screenshot({ path: `artifacts/gps/browser-map-${width}.png` });
+    }
+    await panel.getByRole("button", { name: "Hide map" }).click();
+    await expect(map).toHaveCount(0);
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(Error("denied"));
+    });
+    await copy.click();
+    await expect(panel.getByLabel("Coordinates to copy")).toHaveValue(pair);
+    assert.equal(simulated.runtime.restoredEphemerides, undefined);
+  }
+  assert.equal(
+    await page.evaluate(() =>
+      localStorage.getItem("spectrum-gps-ephemeris-v1"),
+    ),
+    null,
+  );
+  if (!process.env.GPS_SIM_CAPTURE) {
+    assert.deepEqual(tiles, []);
   }
   assert.deepEqual(errors, []);
   console.log(

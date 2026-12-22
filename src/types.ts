@@ -133,6 +133,7 @@ export type WorkerIn =
   | { type: "armer-policy"; policy: ArmerPolicy; revision: number }
   | {
       type: "configure";
+      gpsCache?: string;
       settings: Settings;
       revision: number;
       monitor?: NfmMonitorConfig | null;

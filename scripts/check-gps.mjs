@@ -4,7 +4,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { loadWasm } from "./wasm-receivers.mjs";
 
 await mkdir("artifacts/gps", { recursive: true });
-const { GpsReceiver, GpsTestSource } = await loadWasm(process.env.GPS_WASM_MODULE || "gps");
+const { GpsReceiver, GpsTestSource } = await loadWasm(
+  process.env.GPS_WASM_MODULE || "gps",
+);
 const options = {
   prns: [1],
   dopplerMaxHz: 3000,
@@ -140,6 +142,63 @@ const results = {
   recordings: [],
 };
 
+async function warmStart(path, rate, config, cache, coldSeconds) {
+  const now = Date.UTC(2022, 0, 1, 0, 1);
+  const json = JSON.stringify(cache);
+  const receiver = () => new GpsReceiver(JSON.stringify(config), rate, 0, 1);
+  const stale = receiver();
+  for (const ms of [-3600000, 3 * 3600000, 7 * 86400000])
+    assert.equal(stale.restore_ephemerides(json, now + ms), 0);
+  const [prn, bits] = Object.entries(cache)[0];
+  const damaged = [...bits];
+  damaged[1] =
+    bits[1].slice(0, 50) +
+    (bits[1][50] === "1" ? "0" : "1") +
+    bits[1].slice(51);
+  assert.equal(
+    stale.restore_ephemerides(JSON.stringify({ [prn]: damaged }), now),
+    0,
+  );
+  stale.free();
+
+  const warm = receiver();
+  const count = warm.restore_ephemerides(json, now);
+  assert(count >= 4);
+  const empty = JSON.parse(warm.status());
+  assert.equal(empty.fix, null);
+  assert.deepEqual(empty.channels, []);
+  assert.deepEqual(empty.subframes, []);
+  assert(empty.ephemerides.every((e) => e.cached));
+  // Restart the identical recording to compare elapsed RF time to first fix.
+  let at = 0;
+  for await (const iq of createReadStream(path, { highWaterMark: 65536 * 4 })) {
+    warm.process(iq, at);
+    warm.search(16);
+    at += iq.length / 4;
+    if (at % (rate / 2) >= 65536) continue;
+    const batch = JSON.parse(warm.status());
+    if (!batch.fix) continue;
+    assert(at / rate < coldSeconds);
+    assert(Math.abs(batch.fix.latitude - 45) < 0.001);
+    assert(Math.abs(batch.fix.longitude + 93) < 0.001);
+    assert(
+      batch.fix.satellites.every(
+        (s) =>
+          batch.subframes.some((f) => f.prn === s.prn && f.parityValid) &&
+          batch.ephemerides.some((e) => e.prn === s.prn && e.cached),
+      ),
+    );
+    console.log("GPS first fix (seconds of RF)", {
+      coldSeconds,
+      warmSeconds: at / rate,
+      count,
+    });
+    warm.free();
+    return;
+  }
+  assert.fail("No warm fix");
+}
+
 async function recorded(path, rate, week, expectedPosition) {
   const config = {
     ...options,
@@ -149,6 +208,9 @@ async function recorded(path, rate, week, expectedPosition) {
     approximateWeek: week,
   };
   const native = new GpsReceiver(JSON.stringify(config), rate, 0, 1);
+  const cache = {};
+  let coldSeconds;
+  if (expectedPosition) native.restore_ephemerides("{}", Date.UTC(2022, 0, 1));
   let at = 0,
     elapsed = 0;
   for await (const iq of createReadStream(path, { highWaterMark: 65536 * 4 })) {
@@ -157,11 +219,19 @@ async function recorded(path, rate, week, expectedPosition) {
     native.search(16);
     elapsed += performance.now() - start;
     at += iq.length / 4;
-    if (at % (rate / 2) < 65536) native.status();
+    if (at % (rate / 2) < 65536) {
+      const report = JSON.parse(native.status());
+      if (report.fix) coldSeconds ??= at / rate;
+      for (const [prn, bits] of Object.entries(report.cacheUpdates ?? {})) {
+        if (bits) cache[prn] = bits;
+        else delete cache[prn];
+      }
+    }
   }
   const batch = JSON.parse(native.status());
   if (expectedPosition) {
     assert(batch.fix, batch.reason);
+    await warmStart(path, rate, config, cache, coldSeconds);
     assert(Math.abs(batch.fix.latitude - 45) < 0.001);
     assert(Math.abs(batch.fix.longitude + 93) < 0.001);
     assert(Math.abs(batch.fix.altitudeM - 300) < 200);

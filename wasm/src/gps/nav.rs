@@ -63,6 +63,8 @@ pub struct NavFrame {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Ephemeris {
+    pub cached: bool,
+    pub sf1_tow: f64,
     pub prn: u8,
     pub week: i32,
     pub week_era_resolved: bool,
@@ -116,6 +118,8 @@ pub fn ephemeris(
         return None;
     }
     let eph = Ephemeris {
+        cached: false,
+        sf1_tow: a.tow,
         prn: a.prn,
         week: week_era(field(x[2], 1, 10) as i32, reference, 1024),
         week_era_resolved: reference.is_some(),
@@ -233,6 +237,20 @@ pub struct Navigation {
     votes: [f64; 20],
     last: Option<f64>,
     parts: [Option<NavFrame>; 3],
+}
+pub(super) fn parse_cached(prn: u8, raw: &str) -> Option<NavFrame> {
+    if raw.len() != 300 || !raw.bytes().all(|b| matches!(b, b'0' | b'1')) {
+        return None;
+    }
+    let bits = raw
+        .bytes()
+        .map(|b| Bit {
+            value: b - b'0',
+            sample: 0.,
+            epoch: 0,
+        })
+        .collect();
+    parse(prn, &bits)
 }
 fn parse(prn: u8, bits: &VecDeque<Bit>) -> Option<NavFrame> {
     if bits.len() != 300 {
@@ -420,6 +438,16 @@ impl Navigation {
             self.frames.pop_front();
         }
     }
+    pub fn broadcast_bits(&self) -> Option<[String; 3]> {
+        let [Some(a), Some(b), Some(c)] = &self.parts else {
+            return None;
+        };
+        let eph = self.usable_ephemeris()?;
+        if eph.health != 0 || eph.cached || !eph.week_era_resolved {
+            return None;
+        }
+        Some([a.bits.clone(), b.bits.clone(), c.bits.clone()])
+    }
     pub fn raw_bits(&self) -> String {
         self.selected.map_or_else(String::new, |phase| {
             self.trials[phase]
@@ -442,6 +470,19 @@ impl Navigation {
     }
     pub fn usable_ephemeris(&self) -> Option<&Ephemeris> {
         let eph = self.ephemeris.as_ref()?;
+        if eph.cached
+            && self.anchor.as_ref().is_some_and(|a| {
+                a.alert
+                    || super::pvt::wrapped(a.tow - eph.sf1_tow).abs() > 7200.
+                    || super::pvt::wrapped(a.tow - eph.toc).abs() > 7200.
+                    || super::pvt::wrapped(a.tow - eph.toe).abs() > 7200.
+                    || self.week.is_some_and(|week| {
+                        ((week - eph.week) as f64 * 604800. + a.tow - eph.sf1_tow).abs() > 7200.
+                    })
+            })
+        {
+            return None;
+        }
         if self.parts[0].as_ref().is_some_and(|f| {
             f.alert
                 || field(f.data[2], 17, 6) != 0

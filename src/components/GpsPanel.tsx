@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GpsPositionActions } from "./GpsPositionActions";
 import { CollapsibleSection } from "./CollapsibleSection";
 import {
   GPS_BANDWIDTH,
@@ -579,6 +580,8 @@ export default function GpsPanel({
             : batch.runtime.acquisitionMode === "fallback"
               ? " · Single-worker fallback"
               : " · Fixed replay schedule"}
+          {batch.runtime.restoredEphemerides !== undefined &&
+            ` · ${batch.runtime.restoredEphemerides} satellite orbits restored at startup`}
           {batch.runtime.acquisitionLimited && " · Search paced"}
           {batch.runtime.acquisitionError &&
             ` · ${batch.runtime.acquisitionError}`}
@@ -669,6 +672,7 @@ export default function GpsPanel({
           </div>
         </dl>
       </div>
+      <GpsPositionActions batch={batch} active={active} />
       <p className="caption">
         Code phase repeats every millisecond; it is not an absolute range. The
         clock bias is relative to an RF-derived sample-clock epoch. Position
@@ -676,8 +680,8 @@ export default function GpsPanel({
         rotation; ionosphere correction{" "}
         {fix?.ionosphereCorrected ? "applied" : "awaits broadcast parameters"}.
         Standard-atmosphere troposphere estimation{" "}
-        {fix ? "applied" : "awaits a solution"}. A recording/host date resolves
-        the GPS week era only.
+        {fix ? "applied" : "awaits a solution"}. The date resolves the GPS week
+        era. Live reception also checks cached orbits against the device clock.
       </p>
       <div className="gps-table-scroll">
         <table className="gps-table" data-testid="gps-satellites">
@@ -729,7 +733,15 @@ export default function GpsPanel({
                       : "—"}
                   </td>
                   <td>
-                    {c?.ephemeris ? "Ready" : c ? "Waiting for SF 1–3" : "—"}
+                    {c?.ephemeris
+                      ? batch?.ephemerides.some(
+                          (e) => e.prn === c.prn && e.cached,
+                        )
+                        ? "Cached"
+                        : "Ready"
+                      : c
+                        ? "Waiting for SF 1–3"
+                        : "—"}
                   </td>
                   <td>
                     {c?.health == null

@@ -220,6 +220,7 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
           await host.request({ type: "wfm-rds", enabled: data.enabled });
           break;
         case "configure":
+          input = { ...input, gpsCache: data.gpsCache };
           void configure(data.settings, data.revision, data.monitor, true);
           break;
         case "recenter":

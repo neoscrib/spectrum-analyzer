@@ -17,7 +17,8 @@ jobs:
   verify:
     name: Verify release
     runs-on: ubuntu-latest
-    container: node:26-bookworm
+    # Playwright 1.58 stalls extracting Chromium under Node 26.
+    container: node:24-bookworm
     timeout-minutes: 15
     env:
       PYTHON: /tmp/spectrum-bridge-venv/bin/python

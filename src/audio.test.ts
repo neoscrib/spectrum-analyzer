@@ -196,6 +196,8 @@ it("limits summed peaks, bounds stream memory and discards accumulated latency",
   expect(p.mixer.streams.size).toBe(0);
   expect(render(p, 128)[0].every((v) => v === 0)).toBe(true);
 });
+
+// Shared CI runners can take over 5 s to simulate 30 s. Measure latency in frames.
 it("runs four concurrent streams for thirty seconds without growing playback latency", () => {
   const p = player(48000);
   const packets = 167; // 30.06 RF seconds, including the shared prebuffer.
@@ -210,7 +212,7 @@ it("runs four concurrent streams for thirty seconds without growing playback lat
   }
   expect(p.mixer.position()).toBe(packets * 8640 - 5760);
   expect(p.mixer.streams.size).toBe(4);
-});
+}, 15000);
 
 // Each source frame has a nonzero marker. Check for both lost and repeated
 // samples on the real worklet timeline, independent of the vocoder waveform.

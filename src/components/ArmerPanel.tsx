@@ -12,10 +12,8 @@ import { ArmerInformation } from "./ArmerInformation";
 import { ArmerNowPlaying } from "./ArmerNowPlaying";
 import { ArmerRadioAliasProvider, ArmerRadioId } from "./ArmerRadioAlias";
 import { mergeRadioAliases } from "../armer/radio-aliases";
-import {
-  encryptionLabel,
-  resolveRecentCallEncryption,
-} from "../armer/encryption";
+import { encryptionLabel } from "../armer/encryption";
+import { mhz, recentCallRows, updateCallHistory } from "../armer/recent-calls";
 import { audibleTalkgroup, type ArmerMix } from "../armer/audio";
 import { useArmerReception } from "../armer/reception";
 import {
@@ -48,7 +46,6 @@ interface Props {
   control: number;
   onTune: (hz: number) => void;
 }
-const mhz = (hz: number) => (hz ? (hz / 1e6).toFixed(5) : "—");
 function loadSeen(): SeenTalkgroup[] {
   try {
     const data = JSON.parse(
@@ -145,14 +142,7 @@ function ArmerPanelContents({
         .sort((a, b) => a.lastSeen - b.lastSeen)
         .slice(-2000);
     });
-    setHistory((old) =>
-      [
-        ...relevant
-          .filter((e) => e.kind === "grant" || e.kind === "voice")
-          .reverse(),
-        ...old,
-      ].slice(0, 60),
-    );
+    setHistory((old) => updateCallHistory(old, relevant));
     setNetwork((old) => {
       const n = { ...old };
       for (const e of feed.events)
@@ -326,7 +316,7 @@ function ArmerPanelContents({
   }
   const status = feed.status;
   const recentCalls = useMemo(
-    () => resolveRecentCallEncryption(history, status?.calls ?? []),
+    () => recentCallRows(history, status?.calls ?? []),
     [history, status?.calls],
   );
   const fresh = useArmerReception(active, status);
@@ -417,7 +407,9 @@ function ArmerPanelContents({
         <h3>
           Recent calls{" "}
           <span>
-            · {history.length} events{!active ? " · stopped" : ""}
+            · {recentCalls.length}{" "}
+            {recentCalls.length === 1 ? "event" : "events"}
+            {!active ? " · stopped" : ""}
           </span>
         </h3>
         <div className="armer-table-scroll">
@@ -457,7 +449,7 @@ function ArmerPanelContents({
                   </td>
                 </tr>
               ))}
-              {!history.length && (
+              {!recentCalls.length && (
                 <tr>
                   <td colSpan={7}>Waiting for call activity…</td>
                 </tr>

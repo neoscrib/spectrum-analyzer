@@ -13,7 +13,7 @@ import { ArmerNowPlaying } from "./ArmerNowPlaying";
 import { ArmerRadioAliasProvider, ArmerRadioId } from "./ArmerRadioAlias";
 import { mergeRadioAliases } from "../armer/radio-aliases";
 import { encryptionLabel } from "../armer/encryption";
-import { mhz, recentCallRows, updateCallHistory } from "../armer/recent-calls";
+import { mhz, updateCallHistory } from "../armer/recent-calls";
 import { audibleTalkgroup, type ArmerMix } from "../armer/audio";
 import { useArmerReception } from "../armer/reception";
 import {
@@ -104,7 +104,7 @@ function ArmerPanelContents({
   const [seen, setSeen] = useState<SeenTalkgroup[]>(loadSeen);
   const seenRef = useRef(seen);
   seenRef.current = seen;
-  const [history, setHistory] = useState<P25Event[]>([]);
+  const [recentCalls, setRecentCalls] = useState<P25Event[]>([]);
   const [network, setNetwork] = useState({
     system: 0,
     wacn: 0,
@@ -126,10 +126,13 @@ function ArmerPanelContents({
     [password, setPassword] = useState("");
   useEffect(() => {
     setSeen(test ? [] : loadSeen());
-    setHistory([]);
+    setRecentCalls([]);
     setNetwork({ system: 0, wacn: 0, nac: 0, rfss: 0, site: 0 });
   }, [generation, test]);
   useEffect(() => {
+    setRecentCalls((old) =>
+      updateCallHistory(old, feed.events, feed.status?.calls),
+    );
     if (!feed.events.length) return;
     const relevant = feed.events.filter((e) => e.talkgroup > 0);
     setSeen((previous) => {
@@ -150,7 +153,6 @@ function ArmerPanelContents({
         .sort((a, b) => a.lastSeen - b.lastSeen)
         .slice(-2000);
     });
-    setHistory((old) => updateCallHistory(old, relevant));
     setNetwork((old) => {
       const n = { ...old };
       for (const e of feed.events)
@@ -324,10 +326,6 @@ function ArmerPanelContents({
   }
   const status = feed.status;
   const timing = feed.timing ?? [];
-  const recentCalls = useMemo(
-    () => recentCallRows(history, status?.calls ?? []),
-    [history, status?.calls],
-  );
   const fresh = useArmerReception(active, status);
   const audioGroups = new Set(
     fresh && playing
@@ -416,8 +414,7 @@ function ArmerPanelContents({
         <h3>
           Recent calls{" "}
           <span>
-            · {recentCalls.length}{" "}
-            {recentCalls.length === 1 ? "event" : "events"}
+            · {recentCalls.length} {recentCalls.length === 1 ? "row" : "rows"}
             {!active ? " · stopped" : ""}
           </span>
         </h3>

@@ -19,21 +19,23 @@ function sameRow(a: P25Event, b: P25Event) {
 export function updateCallHistory(
   history: P25Event[],
   events: readonly P25Event[],
+  calls: readonly ActiveCall[] = [],
 ) {
   const incoming = events.filter(
     (e) => e.talkgroup > 0 && (e.kind === "grant" || e.kind === "voice"),
   );
-  if (!incoming.length) return history;
+  if (
+    !incoming.length &&
+    !history.some((e) => e.kind === "grant" && e.encrypted === null)
+  )
+    return history;
 
-  // The receiver emits in session-time order. Keep the newest event in each
-  // run, including runs spanning batches, before applying the history limit.
-  // Preserve separate assignments until their encryption status is resolved.
-  return [...incoming.reverse(), ...history]
-    .filter(
-      (e, i, rows) =>
-        i === 0 || e.callId !== rows[i - 1].callId || !sameRow(e, rows[i - 1]),
-    )
-    .slice(0, 60);
+  // Assignment IDs identify encryption evidence, but aren't displayed.
+  // Compare the resolved rows newest first, then cap the compact history.
+  return recentCallRows([...incoming.reverse(), ...history], calls).slice(
+    0,
+    60,
+  );
 }
 
 export function recentCallRows(

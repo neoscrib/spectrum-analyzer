@@ -31,6 +31,16 @@ export interface ArmerAudioStream {
 export interface ArmerAudioChunk extends ArmerAudioStream {
   /** Absolute 48 kHz frame index on the capture's sample clock. */
   startFrame: number;
+  /** End of the IQ block that produced this chunk, on the same clock. */
+  captureFrame: number;
+  /** Phase I gate repeats and mutes, excluding intentional silence. */
+  concealedFrames: number;
+}
+export interface ArmerAudioIssue {
+  kind: "late" | "gap" | "backlog" | "concealment";
+  time: number;
+  talkgroup: number;
+  milliseconds: number;
 }
 export interface ArmerConfig extends ArmerPolicy {
   autoControl?: boolean;
@@ -143,6 +153,7 @@ export interface SystemInformation {
 export interface ArmerFeed {
   status: ArmerStatus | null;
   events: P25Event[];
+  timing?: ArmerAudioIssue[];
 }
 export interface SeenTalkgroup {
   id: number;

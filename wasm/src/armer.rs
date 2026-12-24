@@ -473,6 +473,9 @@ struct AudioChunk {
     start: u64,
     offset: usize,
     length: usize,
+    // Number of 20 ms frames concealed by the Phase I gate in this LDU.
+    #[serde(rename = "concealedFrames")]
+    concealed_frames: u8,
 }
 #[wasm_bindgen]
 pub struct Receiver {
@@ -1264,6 +1267,7 @@ impl Receiver {
             start,
             offset,
             length,
+            concealed_frames: 0,
         });
         self.voice_frames += (length / 160) as u32;
         self.audio_tg = v.tg;
@@ -1350,8 +1354,16 @@ impl Receiver {
         );
         if clear {
             let offset = self.pcm.len();
+            let mut concealed_frames = 0;
             for slot in &d.voice {
                 let action = v.voice.decide(slot.as_ref());
+                // The gate also mutes intentional silence/tone codes.
+                // Those aren't damaged speech and should not flag a dropout.
+                if action != fec::VoiceAction::Speak
+                    && slot.as_ref().map(fec::imbe_classify) != Some(fec::ImbeFrame::Silence)
+                {
+                    concealed_frames += 1;
+                }
                 let pcm = v.voice.render(action, slot.as_ref());
                 self.pcm.extend(pcm.iter().map(|s| *s as f32 / 32768.));
                 self.voice_frames += 1;
@@ -1374,6 +1386,7 @@ impl Receiver {
                 start,
                 offset,
                 length,
+                concealed_frames,
             });
             self.audio_tg = tg;
         }
@@ -1590,6 +1603,24 @@ mod tests {
             end,
             score: 0.,
         }
+    }
+    #[test]
+    fn phase_one_concealment_excludes_encoded_silence_and_preserves_pcm_timing() {
+        let mut r = with_plan();
+        r.grant(279, 6620, 42, Some(false));
+        let mut frame = voice_frame(6620, 10000);
+        let mut words = [[0; 8]; 9];
+        words[0][0] = 54 << 6; // b0 = 216, intentional silence
+        for word in &mut words[1..5] {
+            word[0] = 53 << 6; // b0 = 212, invalid. Three repeats then a mute.
+        }
+        frame.data = fec::ldu_body_encode(&words, &[0, 0, 0, 0, 0x19, 0xdc, 0, 0, 42], true, 0);
+        r.handle_voice(0, frame);
+        r.handle_voice(0, voice_frame(6620, 14320));
+        assert_eq!(r.audio_chunks[0].concealed_frames, 4);
+        assert_eq!(r.audio_chunks[1].concealed_frames, 0);
+        assert_eq!(r.audio_chunks[1].start - r.audio_chunks[0].start, 1440);
+        assert_eq!(r.pcm.len(), 2880);
     }
     #[test]
     fn audio_chunks_keep_overlapping_rf_times_separate_and_preserve_missing_ldus() {

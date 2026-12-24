@@ -790,14 +790,15 @@ export class RadioSession {
         },
       );
     };
-    // At 2.4 MSPS one read lasts 27.3 ms. Seven queued successors cover
-    // ~191 ms of callback jitter, independent of the DSP backlog limit.
+    // At 2.4 MSPS one read lasts 27.3 ms. Keep the RTL endpoint supplied
+    // through ~191 ms of callback jitter for GPS tracking and P25 voice.
+    // These are pending USB requests, independent of the DSP backlog limit.
     const prime = () => {
       lastCompletion = undefined;
-      return Array.from(
-        { length: this.rtl && this.gpsDiagnostics ? 8 : 2 },
-        read,
-      );
+      const decoder = this.settings?.decoder;
+      const depth =
+        this.rtl && (decoder === "gps" || decoder === "armer") ? 8 : 2;
+      return Array.from({ length: depth }, read);
     };
     let pending = prime();
     try {

@@ -1,9 +1,17 @@
 // Independent call buffers share an absolute 48 kHz source timeline. Advancing
 // that timeline even through silence/mute prevents queueing one talker after
 // another or replaying old speech when a call is unmuted.
+const FRAMES_PER_MS = 48;
+// Phase I delivers 180 ms at once, plus up to one 27 ms USB block.
+// Phase II bursts have a different cadence. Use the common capture clock
+// for both, leaving at least 110 ms for delivery jitter on normal LDUs.
+const PLAYOUT_DELAY = 320 * FRAMES_PER_MS;
+const REFILL = 60 * FRAMES_PER_MS;
+const MAX_CAPTURE_LAG = 500 * FRAMES_PER_MS;
 class ArmerMixer {
-  constructor(rate) {
+  constructor(rate, report) {
     this.rate = rate;
+    this.report = report;
     this.clock = 0;
     this.capacity = 48000;
     this.streams = new Map();
@@ -14,6 +22,8 @@ class ArmerMixer {
   reset() {
     this.streams.clear();
     this.epoch = null;
+    this.latestEnd = 0;
+    this.latestCapture = -1;
     this.limiter = 1;
   }
   position() {
@@ -22,30 +32,59 @@ class ArmerMixer {
           ((this.clock - this.epoch.output) * 48000) / this.rate
       : 0;
   }
+  issue(kind, data, frames) {
+    this.report({
+      type: "armer-timing",
+      kind,
+      talkgroup: data.talkgroup,
+      time: data.captureFrame / 48000,
+      milliseconds: Math.round(frames / FRAMES_PER_MS),
+    });
+  }
   push(data) {
-    const { id, talkgroup, startFrame: start, samples } = data;
+    const { id, talkgroup, startFrame: start, captureFrame, samples } = data;
     const frames = samples.length / 2,
       end = start + frames;
     if (
       !Number.isInteger(start) ||
       start < 0 ||
+      !Number.isInteger(captureFrame) ||
+      captureFrame < this.latestCapture ||
       !Number.isInteger(frames) ||
+      frames < 1 ||
       frames > this.capacity
     )
       return;
     const read = this.position();
-    // Recover from suspended tabs/backlogs as a group so concurrent channels
-    // retain their relative timing. Never grow a queue of delayed speech.
-    if (
+    const lag = captureFrame - read;
+    // The SDR and sound card have independent clocks. After silence, do
+    // not carry their accumulated drift into the next transmission.
+    const idle =
       !this.epoch ||
-      end - read > 14400 ||
-      (end < read - 12000 &&
-        [...this.streams.values()].every((s) => s.end <= read))
-    ) {
+      (read >= this.latestEnd &&
+        captureFrame - this.latestCapture > 500 * FRAMES_PER_MS &&
+        !this.streams.has(id));
+    if (idle || lag > MAX_CAPTURE_LAG) {
+      if (!idle) this.issue("backlog", data, lag - PLAYOUT_DELAY);
       this.reset();
-      this.epoch = { source: start, output: this.clock + this.rate * 0.06 };
+      this.epoch = { source: captureFrame - PLAYOUT_DELAY, output: this.clock };
+    } else if (start < read && end > (this.streams.get(id)?.end ?? 0)) {
+      this.issue("late", data, read - start);
+      // A sustained delay can put every subsequent LDU in the past.
+      // Refill once, keeping all talkers aligned. Retire consumed frames
+      // first so overlapping calls never replay part of the last packet.
+      if (lag < PLAYOUT_DELAY) {
+        for (const s of this.streams.values())
+          s.start = Math.max(s.start, Math.min(s.end, Math.ceil(read)));
+        this.epoch = {
+          source: Math.max(captureFrame - PLAYOUT_DELAY, start - REFILL),
+          output: this.clock,
+        };
+      }
     }
+    this.latestCapture = captureFrame;
     if (end <= this.position()) return; // Late data must not replay in the future.
+    this.latestEnd = Math.max(this.latestEnd, end);
     let stream = this.streams.get(id);
     if (!stream) {
       if (this.streams.size >= 16)
@@ -60,6 +99,14 @@ class ArmerMixer {
       };
       this.streams.set(id, stream);
     }
+    if (start - stream.end > FRAMES_PER_MS)
+      this.issue("gap", data, start - stream.end);
+    if (data.concealedFrames > 0)
+      this.issue(
+        "concealment",
+        data,
+        data.concealedFrames * 20 * FRAMES_PER_MS,
+      );
     // Clear missing RF intervals, including a lost LDU, rather than closing the gap.
     for (let n = Math.max(stream.end, start - this.capacity); n < start; n++) {
       const at = (n % this.capacity) * 2;
@@ -76,6 +123,10 @@ class ArmerMixer {
     stream.start = Math.max(stream.start, stream.end - this.capacity);
   }
   render(left, right) {
+    if (!this.streams.size) {
+      this.clock += left.length;
+      return;
+    }
     const step = 48000 / this.rate,
       read = this.position();
     const smooth = 1 - Math.exp(-1 / (this.rate * 0.008));
@@ -132,7 +183,9 @@ class ArmerMixer {
 class SpectrumAudio extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.mixer = new ArmerMixer(sampleRate);
+    this.mixer = new ArmerMixer(sampleRate, (issue) =>
+      this.port.postMessage(issue),
+    );
     this.capacity = 48000;
     this.buffer = new Float32Array(this.capacity * 2);
     this.read = 0;

@@ -1,7 +1,12 @@
-import type { ArmerAudioChunk, ArmerPolicy } from "./armer/model";
+import type {
+  ArmerAudioChunk,
+  ArmerAudioIssue,
+  ArmerPolicy,
+} from "./armer/model";
 import { policyBitmap } from "./armer/model";
 import { DEFAULT_ARMER_MIX, type ArmerMix } from "./armer/audio";
 export class BrowserAudio {
+  onArmerTiming?: (issue: ArmerAudioIssue) => void;
   private context?: AudioContext;
   private node?: AudioWorkletNode;
   private gain?: GainNode;
@@ -22,6 +27,10 @@ export class BrowserAudio {
         this.node = new AudioWorkletNode(context, "spectrum-audio", {
           outputChannelCount: [2],
         });
+        this.node.port.onmessage = ({ data }) => {
+          if (this.enabled && data?.type === "armer-timing")
+            this.onArmerTiming?.(data);
+        };
         this.node.port.postMessage({ type: "armer-mix", mix: this.mix });
         if (this.armerEnabled)
           this.node.port.postMessage({

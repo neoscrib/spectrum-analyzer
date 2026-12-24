@@ -21,6 +21,7 @@ import {
   resolver,
   ruleKey,
   validId,
+  type ArmerAudioIssue,
   type ArmerConfig,
   type ArmerFeed,
   type P25Event,
@@ -32,6 +33,13 @@ import {
   parseSdrtrunk,
   type ImportedPlaylist,
 } from "../armer/xml";
+
+const timingLabels: Record<ArmerAudioIssue["kind"], string> = {
+  late: "Late delivery",
+  gap: "Decoded gap",
+  backlog: "Backlog reset",
+  concealment: "Phase I concealment",
+};
 
 interface Props {
   mix: ArmerMix;
@@ -315,6 +323,7 @@ function ArmerPanelContents({
     }
   }
   const status = feed.status;
+  const timing = feed.timing ?? [];
   const recentCalls = useMemo(
     () => recentCallRows(history, status?.calls ?? []),
     [history, status?.calls],
@@ -458,6 +467,40 @@ function ArmerPanelContents({
           </table>
         </div>
       </section>
+      <details className="armer-history">
+        <summary>
+          Audio timing{timing.length ? ` · ${timing.length} recent` : ""}
+        </summary>
+        <p className="caption">
+          {timing.length
+            ? "The last 20 events show late packets, gaps in decoded audio and playback resets. Phase I concealment totals the time repeated or muted within a packet."
+            : "No timing issues logged during playback this session."}
+        </p>
+        {timing.length > 0 && (
+          <div className="armer-table-scroll">
+            <table aria-label="ARMER audio timing">
+              <thead>
+                <tr>
+                  <th>Time (session)</th>
+                  <th>Talkgroup</th>
+                  <th>Observation</th>
+                  <th>Duration</th>
+                </tr>
+              </thead>
+              <tbody>
+                {timing.map((e, i) => (
+                  <tr key={i}>
+                    <td>{e.time.toFixed(2)} s</td>
+                    <td>{e.talkgroup}</td>
+                    <td>{timingLabels[e.kind]}</td>
+                    <td>{e.milliseconds} ms</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </details>
       <p className="caption">
         Rejections are CRC-failed decode candidates, not measured bit errors or
         total lost messages. Compare recent valid blocks/s when adjusting

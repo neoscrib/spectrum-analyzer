@@ -58,12 +58,13 @@ beforeEach(() => {
   vi.stubGlobal("navigator", { usb: {} });
 });
 afterEach(() => vi.unstubAllGlobals());
-async function pair() {
-  const pending = reads.splice(0, 2);
-  expect(pending).toHaveLength(2);
+async function completeReads(count: number) {
+  const pending = reads.splice(0, count);
+  expect(pending).toHaveLength(count);
   for (const read of pending) read.resolve({ data: new ArrayBuffer(131072) });
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
+const pair = () => completeReads(2);
 async function stop(session: RadioSession) {
   const stopping = session.stop();
   for (const read of reads.splice(0))
@@ -277,11 +278,15 @@ it("auto-centers ARMER after draining USB without replacing its decoder or contr
   );
   const pending = session.recenterArmer(853850000);
   await pair();
+  expect(reads).toHaveLength(6);
+  expect(device.setCenterFrequency).not.toHaveBeenCalled();
+  await completeReads(6);
   expect(() => session.startRecording(downloadSink("blocked.cu8"), 2)).toThrow(
     /finish tuning/,
   );
   finishTune();
   await pending;
+  expect(reads).toHaveLength(8);
   expect(device.setCenterFrequency).toHaveBeenCalledWith(853850000);
   expect(device.setGain).not.toHaveBeenCalled();
   expect(workers[0].messages.find((m) => m.type === "recenter")).toMatchObject({
@@ -338,7 +343,9 @@ it("updates ARMER policy without resetting control state and discards old-policy
     channel: 853075000,
     bandwidth: 12500,
   });
+  expect(reads).toHaveLength(8);
   await pair();
+  expect(reads).toHaveLength(8);
   const worker = workers[0];
   const first = worker.messages.find((m) => m.type === "iq")!;
   if (first.type !== "iq") throw Error("Missing IQ block");
@@ -477,8 +484,9 @@ it("records returned IQ even across policy revisions, excludes stale capture IDs
   expect(states.at(-1)?.bytes).toBe(2);
   expect(states.at(-1)?.info?.settings.center).toBe(defaults.center);
   expect(states.at(-1)?.reason).toContain("configuration changed");
-  await pair();
+  await completeReads(8);
   await updating;
+  expect(reads).toHaveLength(2);
   session.startRecording(downloadSink("third.cu8"), 0);
   await stop(session);
   expect(states.at(-1)?.phase).toBe("complete");

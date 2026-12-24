@@ -84,6 +84,7 @@ import {
 } from "./presets/model";
 import {
   loadArmerConfig,
+  type ArmerAudioIssue,
   type ArmerFeed,
   type P25Event,
   type ArmerStatus,
@@ -211,6 +212,7 @@ export default function App() {
   const [nfmTest, setNfmTest] = useState(false);
   const [armerTest, setArmerTest] = useState(false);
   const armerPending = useRef<P25Event[]>([]);
+  const armerTiming = useRef<ArmerAudioIssue[]>([]);
   const armerStatus = useRef<ArmerStatus | null>(null);
   const armerReceivedAt = useRef(0);
   const autoCenterTiming = useRef(new AutoCenterTiming());
@@ -450,6 +452,9 @@ export default function App() {
     const session = radio.current!,
       player = audio.current!;
     session.onRecording = setRecording;
+    player.onArmerTiming = (issue) => {
+      armerTiming.current = [issue, ...armerTiming.current.slice(0, 19)];
+    };
     session.onReplay = (state) => {
       setReplay(state);
       if (state.phase === "complete") setSource("idle");
@@ -568,6 +573,7 @@ export default function App() {
           setArmerFeed({
             status: armerStatus.current,
             events: armerPending.current.splice(0),
+            timing: armerTiming.current,
           });
         if (nfmStatus.current)
           setNfmFeed({
@@ -784,6 +790,7 @@ export default function App() {
       lastWwv.current = null;
       setWwvOrigin(active ? source : null);
       armerPending.current = [];
+      armerTiming.current = [];
       armerStatus.current = null;
       setArmerFeed({ status: null, events: [] });
       setArmerGeneration((n) => n + 1);
@@ -849,6 +856,7 @@ export default function App() {
     setSameSession((s) => s + 1);
     multiplex.current = null;
     armerPending.current = [];
+    armerTiming.current = [];
     armerStatus.current = null;
     setArmerFeed({ status: null, events: [] });
     setArmerGeneration((n) => n + 1);

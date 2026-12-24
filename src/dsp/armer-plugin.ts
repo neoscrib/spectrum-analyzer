@@ -48,9 +48,12 @@ export async function armerPlugin(
         start: number;
         offset: number;
         length: number;
+        concealedFrames: number;
       })[] = JSON.parse(native.take_audio_chunks());
       const pcm = native.take_audio();
       const calls: ActiveCall[] = JSON.parse(native.activity());
+      const stats: P25Stats = JSON.parse(native.stats());
+      const captureFrame = Math.round(stats.seconds * 48000);
       for (const chunk of chunks) {
         const call = calls.find((c) => c.streamId === chunk.id);
         if (speechEnabled && call?.encrypted === false)
@@ -100,6 +103,8 @@ export async function armerPlugin(
             talkgroup: chunk.talkgroup,
             frequency: chunk.frequency,
             startFrame: chunk.start * 6,
+            captureFrame,
+            concealedFrames: chunk.concealedFrames,
           },
         });
         streams.set(chunk.id, {
@@ -113,7 +118,6 @@ export async function armerPlugin(
           },
         });
       }
-      const stats: P25Stats = JSON.parse(native.stats());
       const active = new Set(
         calls
           .filter((c) => c.selected && c.encrypted === false)

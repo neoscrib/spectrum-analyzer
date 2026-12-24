@@ -286,11 +286,26 @@ try {
     const map = panel.getByRole("region", { name: "Replay GPS position map" });
     const pin = map.locator(".gps-map-pin");
     await expect(pin).toBeVisible();
+    const disc = map.locator(".gps-map-uncertainty");
+    await expect(disc).toBeVisible();
+    await expect(panel.locator(".gps-position-actions")).toContainText(
+      `Shaded radius ${simulated.fix.horizontalSigmaM.toFixed(1)} m`,
+    );
+    const diameter = () =>
+      disc.evaluate((el) => el.getBoundingClientRect().width);
+    const metersPerPixel =
+      (2 *
+        Math.PI *
+        6371000 *
+        Math.cos((simulated.fix.latitude * Math.PI) / 180)) /
+      (256 * 2 ** 18);
+    const expected = (2 * simulated.fix.horizontalSigmaM) / metersPerPixel;
+    await expect.poll(diameter).toBeCloseTo(expected, 1);
     await expect(map.getByText("OpenStreetMap", { exact: true })).toBeVisible();
     // Web Mercator tile containing the independent fixture at 45° N, 93° W.
     await expect
       .poll(() => tiles)
-      .toContain("https://tile.openstreetmap.org/16/15837/23574.png");
+      .toContain("https://tile.openstreetmap.org/18/63351/94299.png");
     const centered = () =>
       pin.evaluate((el) => {
         const m = el.closest(".leaflet-container").getBoundingClientRect();
@@ -303,6 +318,10 @@ try {
         );
       });
     await expect.poll(centered).toBe(true);
+    await map.getByRole("button", { name: "Zoom in" }).click();
+    await expect.poll(diameter).toBeCloseTo(expected * 2, 1);
+    await map.getByRole("button", { name: "Zoom out" }).click();
+    await expect.poll(diameter).toBeCloseTo(expected, 1);
     await map.scrollIntoViewIfNeeded();
     const rect = await map.boundingBox();
     await page.mouse.move(rect.x + 100, rect.y + 100);

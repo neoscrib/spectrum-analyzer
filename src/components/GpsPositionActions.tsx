@@ -18,6 +18,10 @@ export function GpsPositionActions({
   const valid =
     fix && Math.abs(fix.latitude) <= 90 && Math.abs(fix.longitude) <= 180;
   const canPlot = valid && Math.abs(fix.latitude) <= 85.05112878;
+  const uncertainty =
+    fix && Number.isFinite(fix.horizontalSigmaM) && fix.horizontalSigmaM > 0
+      ? `Shaded radius ${fix.horizontalSigmaM.toFixed(1)} m (horizontal 1σ)`
+      : "Horizontal uncertainty unavailable";
   const source =
     batch?.source === "replay"
       ? "Replay"
@@ -81,7 +85,7 @@ export function GpsPositionActions({
           {valid && !canPlot
             ? "Outside the OpenStreetMap latitude range."
             : open && canPlot
-              ? `${source} position · Drag to pause following`
+              ? `${source} position · ${uncertainty} · Drag to pause following`
               : "Opening the map requests tiles for this area from OpenStreetMap."}
         </span>
       </div>
@@ -101,6 +105,7 @@ export function GpsPositionActions({
           <GpsPositionMap
             latitude={fix.latitude}
             longitude={fix.longitude}
+            horizontalSigmaM={fix.horizontalSigmaM}
             label={`${source} GPS position map`}
           />
         </Suspense>

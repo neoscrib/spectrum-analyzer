@@ -131,7 +131,12 @@ decimal degrees, separated by a comma. If clipboard access is unavailable,
 the same pair is selectable for manual copying.
 
 **Show map** loads OpenStreetMap tiles for the visible area over the network.
-The marker follows the SDR fix. Dragging pauses following and **Recenter**
+The shaded circle uses the receiver's modelled horizontal σ as its radius in
+metres. This is the square root of the summed east and north variances. It
+doesn't imply a fixed probability that the true position falls inside the circle.
+The pin and circle move together over 450 ms between fixes. Reduced-motion
+mode shows each fix immediately. Readings, copied coordinates and exports
+always use the latest solution. Dragging pauses following and **Recenter**
 resumes it. Replay shows the position in the recording. If the decoder loses
 its fix, the marker disappears and copying is disabled. A stopped session
 labels its last fix. Decoding and copying work offline.

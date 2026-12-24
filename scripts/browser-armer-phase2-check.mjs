@@ -12,6 +12,7 @@ const browser = await chromium.launch({
 try {
   const context = await browser.newContext({
     serviceWorkers: "block",
+    timezoneId: "America/Chicago",
     viewport: { width: 1440, height: 1120 },
   });
   const page = await context.newPage(),
@@ -76,6 +77,7 @@ try {
   });
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
   await page.getByLabel("Decoder", { exact: true }).selectOption("armer");
+  const beforeStart = Date.now();
   await page
     .getByRole("button", { name: "Try ARMER test signal", exact: true })
     .click();
@@ -109,8 +111,32 @@ try {
     exact: true,
   });
   await expect(recent.getByRole("table")).toBeVisible();
-  await expect(recent).toContainText("6620");
-  await expect(recent).toContainText("Unencrypted");
+  await expect(
+    recent.getByRole("columnheader", { name: "Time (UTC)" }),
+  ).toBeVisible();
+  await expect(
+    recent.getByRole("columnheader", { name: "Duration" }),
+  ).toBeVisible();
+  const rows = recent.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  for (const tg of [6620, 6640]) {
+    const row = rows.filter({ hasText: String(tg) });
+    await expect(row).toContainText("voice");
+    await expect(row).toContainText("Unencrypted");
+    const time = row.locator("time");
+    const start = await time.getAttribute("datetime");
+    assert(
+      Date.parse(start) >= beforeStart - 500 && Date.parse(start) <= Date.now(),
+    );
+    await expect(time).toHaveText(start.slice(11, 19) + "Z");
+    const duration = row.getByRole("cell").nth(1);
+    const initial = parseFloat(await duration.innerText());
+    await expect
+      .poll(async () => parseFloat(await duration.innerText()))
+      .toBeGreaterThan(initial);
+    await expect(time).toHaveAttribute("datetime", start);
+  }
+  await expect(rows).toHaveCount(2);
   await expect
     .poll(() => page.evaluate(() => window.__pendingGrants ?? 0))
     .toBeGreaterThanOrEqual(2);

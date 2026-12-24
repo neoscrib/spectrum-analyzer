@@ -13,7 +13,7 @@ import { ArmerNowPlaying } from "./ArmerNowPlaying";
 import { ArmerRadioAliasProvider, ArmerRadioId } from "./ArmerRadioAlias";
 import { mergeRadioAliases } from "../armer/radio-aliases";
 import { encryptionLabel } from "../armer/encryption";
-import { mhz, updateCallHistory } from "../armer/recent-calls";
+import { mhz, updateCallHistory, type RecentCall } from "../armer/recent-calls";
 import { audibleTalkgroup, type ArmerMix } from "../armer/audio";
 import { useArmerReception } from "../armer/reception";
 import {
@@ -24,7 +24,6 @@ import {
   type ArmerAudioIssue,
   type ArmerConfig,
   type ArmerFeed,
-  type P25Event,
   type SeenTalkgroup,
   type TalkgroupRule,
 } from "../armer/model";
@@ -104,7 +103,7 @@ function ArmerPanelContents({
   const [seen, setSeen] = useState<SeenTalkgroup[]>(loadSeen);
   const seenRef = useRef(seen);
   seenRef.current = seen;
-  const [recentCalls, setRecentCalls] = useState<P25Event[]>([]);
+  const [recentCalls, setRecentCalls] = useState<RecentCall[]>([]);
   const [network, setNetwork] = useState({
     system: 0,
     wacn: 0,
@@ -130,8 +129,11 @@ function ArmerPanelContents({
     setNetwork({ system: 0, wacn: 0, nac: 0, rfss: 0, site: 0 });
   }, [generation, test]);
   useEffect(() => {
+    // Events are batched. Anchor their sample times to the most recent
+    // receiver timestamp, and only assign UTC when a transmission starts.
+    const sessionStartMs = Date.now() - (feed.status?.seconds ?? 0) * 1000;
     setRecentCalls((old) =>
-      updateCallHistory(old, feed.events, feed.status?.calls),
+      updateCallHistory(old, feed.events, sessionStartMs, feed.status?.calls),
     );
     if (!feed.events.length) return;
     const relevant = feed.events.filter((e) => e.talkgroup > 0);
@@ -414,7 +416,7 @@ function ArmerPanelContents({
         <h3>
           Recent calls{" "}
           <span>
-            · {recentCalls.length} {recentCalls.length === 1 ? "row" : "rows"}
+            · {recentCalls.length} {recentCalls.length === 1 ? "call" : "calls"}
             {!active ? " · stopped" : ""}
           </span>
         </h3>
@@ -422,7 +424,10 @@ function ArmerPanelContents({
           <table aria-label="Recent ARMER calls">
             <thead>
               <tr>
-                <th>Time (session)</th>
+                <th title="First observed">Time (UTC)</th>
+                <th title="First observation through last voice frame, or last grant for grant-only calls">
+                  Duration
+                </th>
                 <th>Talkgroup</th>
                 <th>Alias</th>
                 <th>Frequency (MHz)</th>
@@ -432,12 +437,17 @@ function ArmerPanelContents({
               </tr>
             </thead>
             <tbody>
-              {recentCalls.map((e, i) => (
+              {recentCalls.map((e) => (
                 <tr
-                  key={`${generation}:${e.time}:${i}`}
+                  key={`${generation}:${e.id}`}
                   title={e.message || undefined}
                 >
-                  <td>{e.time.toFixed(1)} s</td>
+                  <td>
+                    <time dateTime={e.startedUtc} title={e.startedUtc}>
+                      {e.startedUtc.slice(11, 19)}Z
+                    </time>
+                  </td>
+                  <td>{(e.end - e.start).toFixed(1)} s</td>
                   <td>{e.talkgroup}</td>
                   <td className="armer-history-alias">
                     {resolve(e.talkgroup)?.name || "Unlisted"}
@@ -457,7 +467,7 @@ function ArmerPanelContents({
               ))}
               {!recentCalls.length && (
                 <tr>
-                  <td colSpan={7}>Waiting for call activity…</td>
+                  <td colSpan={8}>Waiting for call activity…</td>
                 </tr>
               )}
             </tbody>

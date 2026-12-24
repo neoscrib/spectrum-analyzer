@@ -55,7 +55,7 @@ export function OokPanel({
         <div className="nfm-heading">
           <h2>OOK / ASK pulse analyzer</h2>
           <span
-            className={`chip ${active && status?.high ? "armer-lock" : ""}`}
+            className={`chip ${active && status?.high ? "p25-lock" : ""}`}
           >
             {!active
               ? "Stopped"
@@ -67,7 +67,7 @@ export function OokPanel({
       }
     >
       {test && (
-        <p className="armer-test-note">
+        <p className="p25-test-note">
           GENERATED OOK / ASK IQ · 433.920 MHz · alternating on/off and
           nonzero-low ASK. Test payload A6: PWM 500 / 1000 µs high, 500 µs low,
           once per second. Not received radio traffic.

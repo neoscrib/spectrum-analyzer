@@ -84,7 +84,7 @@ stable 2.4 MSPS setting. HackRF One/Pro offer 2.4, 4, 6, 8, 10, 12, 16 and
 20 MSPS. The SoapySDR bridge advertises rates supported by its driver and
 conversion path. Wideband selection switches an incompatible decoder to
 **None · spectrum only**; the UI explains each decoder's rate requirements.
-The current audio, rtl_433, OOK, ARMER and ADS-B engines use 2.4 MSPS; Meteor
+The current audio, rtl_433, OOK, P25 Trunking and ADS-B engines use 2.4 MSPS; Meteor
 supports its existing replay rates up to 2.4 MSPS. Higher-rate capture does not
 silently run these decoders on an incorrectly labeled stream.
 

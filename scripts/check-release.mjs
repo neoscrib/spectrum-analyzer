@@ -69,7 +69,8 @@ try {
   await run("test:browser:modules");
   await run("test:browser:mobile-layout");
   await run("test:browser:replay");
-  await run("test:browser:armer-control-search");
+  await run("test:browser:p25-profiles");
+  await run("test:browser:p25-control-search");
   await run("test:browser:precision");
   await run("test:browser:pwa");
   console.log("\nRelease quality gate passed.");

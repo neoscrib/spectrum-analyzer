@@ -25,7 +25,7 @@ func reply(body string) *http.Response {
 	return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}
 }
 func post(body string) *http.Request {
-	r := httptest.NewRequest("POST", "http://localhost:8080/api/armer/aliases", strings.NewReader(body))
+	r := httptest.NewRequest("POST", "http://localhost:8080/api/p25/aliases", strings.NewReader(body))
 	r.Header.Set("Origin", "http://localhost:8080")
 	r.Header.Set("Content-Type", "application/json")
 	return r
@@ -36,10 +36,10 @@ func TestSOAPAndAliases(t *testing.T) {
 	if err != nil || len(rules) != 2 || rules[0].ID != 6620 || rules[0].Name != "Kanabec & Test" || rules[1].Name != "City Dispatch Ops" {
 		t.Fatalf("rules=%+v error=%v", rules, err)
 	}
-	if rules[0].Origin != "radioreference" || rules[0].Group != "ARMER" {
+	if rules[0].Origin != "radioreference" || rules[0].Group != "RadioReference" {
 		t.Fatal(rules)
 	}
-	payload := requestXML(`user&name`, `<password&"'>`, `key<&`)
+	payload := requestXML(`user&name`, `<password&"'>`, `key<&`, 1234)
 	decoder := xml.NewDecoder(strings.NewReader(payload))
 	values := map[string]string{}
 	for {
@@ -58,7 +58,7 @@ func TestSOAPAndAliases(t *testing.T) {
 			values[start.Name.Local] = value
 		}
 	}
-	if values["username"] != `user&name` || values["password"] != `<password&"'>` || values["appKey"] != `key<&` || values["sid"] != "3508" {
+	if values["username"] != `user&name` || values["password"] != `<password&"'>` || values["appKey"] != `key<&` || values["sid"] != "1234" {
 		t.Fatal(values)
 	}
 }
@@ -78,19 +78,19 @@ func TestHandlerLookup(t *testing.T) {
 			t.Fatalf("invalid upstream %s", r.URL)
 		}
 		body, _ := io.ReadAll(r.Body)
-		if !strings.Contains(string(body), "<appKey>server-only</appKey>") || !strings.Contains(string(body), "<password>private-password</password>") {
+		if !strings.Contains(string(body), `<sid xsi:type="xsd:int">1234</sid>`) || !strings.Contains(string(body), "<appKey>server-only</appKey>") || !strings.Contains(string(body), "<password>private-password</password>") {
 			t.Fatal("missing SOAP auth")
 		}
 		return reply(soapFixture), nil
 	})
 	handler := newHandler("server-only", client)
 	status := httptest.NewRecorder()
-	handler.ServeHTTP(status, httptest.NewRequest("GET", "http://localhost:8080/api/armer/aliases", nil))
+	handler.ServeHTTP(status, httptest.NewRequest("GET", "http://localhost:8080/api/p25/aliases", nil))
 	if status.Body.String() != "{\"configured\":true}\n" {
 		t.Fatal(status.Body.String())
 	}
 	result := httptest.NewRecorder()
-	handler.ServeHTTP(result, post(`{"username":"user","password":"private-password"}`))
+	handler.ServeHTTP(result, post(`{"system":1234,"username":"user","password":"private-password"}`))
 	if result.Code != 200 || calls != 1 || result.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("%d %s", result.Code, result.Body.String())
 	}
@@ -98,7 +98,7 @@ func TestHandlerLookup(t *testing.T) {
 		Rules  []aliasRule
 		System int
 	}
-	if err := json.Unmarshal(result.Body.Bytes(), &data); err != nil || len(data.Rules) != 2 || data.System != 3508 {
+	if err := json.Unmarshal(result.Body.Bytes(), &data); err != nil || len(data.Rules) != 2 || data.System != 1234 {
 		t.Fatalf("%+v %v", data, err)
 	}
 	if strings.Contains(result.Body.String(), "server-only") || strings.Contains(result.Body.String(), "private-password") {
@@ -123,7 +123,7 @@ func TestRequestGuards(t *testing.T) {
 		{name: "method", key: "key", method: "DELETE", code: 405},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			request := httptest.NewRequest(tc.method, "http://localhost:8080/api/armer/aliases", strings.NewReader(tc.body))
+			request := httptest.NewRequest(tc.method, "http://localhost:8080/api/p25/aliases", strings.NewReader(tc.body))
 			request.Header.Set("Origin", tc.origin)
 			request.Header.Set("Content-Type", tc.contentType)
 			request.Header.Set("Sec-Fetch-Site", tc.fetchSite)
@@ -153,7 +153,7 @@ func TestUpstreamErrorsAreSanitized(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			result := httptest.NewRecorder()
-			newHandler("key", clientWith(transport)).ServeHTTP(result, post(`{"username":"user","password":"private-password"}`))
+			newHandler("key", clientWith(transport)).ServeHTTP(result, post(`{"system":1234,"username":"user","password":"private-password"}`))
 			if result.Code != 502 || strings.Contains(result.Body.String(), "private-password") {
 				t.Fatalf("%d %s", result.Code, result.Body.String())
 			}
@@ -170,8 +170,22 @@ func TestDisconnectCancelsUpstream(t *testing.T) {
 		return nil, r.Context().Err()
 	})
 	result := httptest.NewRecorder()
-	newHandler("key", client).ServeHTTP(result, post(`{"username":"user","password":"secret"}`).WithContext(ctx))
+	newHandler("key", client).ServeHTTP(result, post(`{"system":1234,"username":"user","password":"secret"}`).WithContext(ctx))
 	if result.Code != 502 {
 		t.Fatal(result.Code)
+	}
+}
+
+func TestDirectorySystemRequired(t *testing.T) {
+	handler := newHandler("key", clientWith(func(r *http.Request) (*http.Response, error) {
+		t.Fatal("invalid system must never reach RadioReference")
+		return nil, nil
+	}))
+	for _, id := range []string{"null", "0", "-1", "1.25", "2147483648", `"3508"`} {
+		result := httptest.NewRecorder()
+		handler.ServeHTTP(result, post(`{"username":"test","password":"test","system":`+id+`}`))
+		if result.Code != http.StatusBadRequest {
+			t.Fatalf("system %s returned %d", id, result.Code)
+		}
 	}
 }

@@ -88,7 +88,7 @@ function call(
   );
   p.port.onmessage({
     data: {
-      type: "armer-audio",
+      type: "p25-audio",
       id,
       talkgroup: id,
       startFrame: start,
@@ -135,7 +135,7 @@ it("keeps a missing audio interval silent instead of concatenating the next LDU"
   call(p, 1, 9600, 4800, 1000);
   expect(p.issues).toEqual([
     {
-      type: "armer-timing",
+      type: "p25-timing",
       kind: "gap",
       time: 0.4,
       milliseconds: 100,
@@ -150,7 +150,7 @@ it("applies live mute, solo, gain, pan and listen policy without replaying buffe
   call(p, 1, 0, 8640, 1000);
   call(p, 2, 0, 8640, 2000);
   const mix = { muted: [], solo: 1, gains: { 1: 0.5 }, pans: { 1: -1 } };
-  p.port.onmessage({ data: { type: "armer-mix", mix } });
+  p.port.onmessage({ data: { type: "p25-mix", mix } });
   render(p, 5760 + 480);
   const [l, r] = render(p, 2400);
   expect(amplitude(l, 1000)).toBeCloseTo(0.1, 2);
@@ -159,7 +159,7 @@ it("applies live mute, solo, gain, pan and listen policy without replaying buffe
   const before = p.mixer.position();
   p.port.onmessage({
     data: {
-      type: "armer-mix",
+      type: "p25-mix",
       mix: { muted: [1], solo: null, gains: {}, pans: { 2: 1 } },
     },
   });
@@ -171,7 +171,7 @@ it("applies live mute, solo, gain, pan and listen policy without replaying buffe
   expect(amplitude(audible, 2000)).toBeCloseTo(0.2, 2);
   expect(p.mixer.position()).toBe(before + 4800);
   const enabled = new Uint8Array(65536);
-  p.port.onmessage({ data: { type: "armer-policy", enabled } });
+  p.port.onmessage({ data: { type: "p25-policy", enabled } });
   render(p, 2400);
   expect(amplitude(render(p, 2400)[1], 2000)).toBeLessThan(0.001);
 });
@@ -224,7 +224,7 @@ function packet(
 ) {
   p.port.onmessage({
     data: {
-      type: "armer-audio",
+      type: "p25-audio",
       id,
       talkgroup: id,
       startFrame: start,
@@ -285,7 +285,7 @@ it("recovers once from sustained late delivery without replaying the previous pa
   }
   expect(p.issues).toEqual([
     {
-      type: "armer-timing",
+      type: "p25-timing",
       kind: "late",
       time: 0.38,
       milliseconds: 35,
@@ -317,7 +317,7 @@ it("reports concealed Phase I frames separately from missing packets", () => {
   expect(render(p, 17280)[0].every((v) => v > 0)).toBe(true);
   expect(p.issues).toEqual([
     {
-      type: "armer-timing",
+      type: "p25-timing",
       kind: "concealment",
       time: 0.2,
       milliseconds: 80,

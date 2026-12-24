@@ -257,12 +257,12 @@ it("serializes tuning and gain writes between fully drained USB read pairs", asy
   ).toBe(true);
   await stop(session);
 });
-it("auto-centers ARMER after draining USB without replacing its decoder or control frequency", async () => {
+it("auto-centers P25 Trunking after draining USB without replacing its decoder or control frequency", async () => {
   const { downloadSink } = await import("./recording/storage");
   const session = new RadioSession();
   await session.connect({
     ...defaults,
-    decoder: "armer",
+    decoder: "p25",
     bandwidth: 12500,
     center: 852400000,
     channel: 853075000,
@@ -276,7 +276,7 @@ it("auto-centers ARMER after draining USB without replacing its decoder or contr
         finishTune = resolve;
       }),
   );
-  const pending = session.recenterArmer(853850000);
+  const pending = session.recenterP25(853850000);
   await pair();
   expect(reads).toHaveLength(6);
   expect(device.setCenterFrequency).not.toHaveBeenCalled();
@@ -333,12 +333,12 @@ it("updates the RF center and all NFM virtual receivers in one worker configurat
   await stop(session);
 });
 
-it("updates ARMER policy without resetting control state and discards old-policy audio", async () => {
+it("updates P25 Trunking policy without resetting control state and discards old-policy audio", async () => {
   const session = new RadioSession();
   session.onFrame = vi.fn();
   await session.connect({
     ...defaults,
-    decoder: "armer",
+    decoder: "p25",
     center: 852400000,
     channel: 853075000,
     bandwidth: 12500,
@@ -349,9 +349,9 @@ it("updates ARMER policy without resetting control state and discards old-policy
   const worker = workers[0];
   const first = worker.messages.find((m) => m.type === "iq")!;
   if (first.type !== "iq") throw Error("Missing IQ block");
-  session.setArmerPolicy({ defaultListen: false, rules: [] });
-  const policy = worker.messages.find((m) => m.type === "armer-policy")!;
-  if (policy.type !== "armer-policy") throw Error("Missing policy update");
+  session.setP25Policy({ defaultListen: false, rules: [] });
+  const policy = worker.messages.find((m) => m.type === "p25-policy")!;
+  if (policy.type !== "p25-policy") throw Error("Missing policy update");
   expect(policy.revision).toBeGreaterThan(first.revision);
   expect(worker.messages.filter((m) => m.type === "configure")).toHaveLength(0);
   const frame = {
@@ -428,15 +428,15 @@ it("records returned IQ even across policy revisions, excludes stale capture IDs
   const session = new RadioSession();
   const states: import("./recording/model").RecordingState[] = [];
   session.onRecording = (state) => states.push(state);
-  await session.connect({ ...defaults, decoder: "armer", bandwidth: 12500 });
+  await session.connect({ ...defaults, decoder: "p25", bandwidth: 12500 });
   session.startRecording(downloadSink("test.cu8"), 0);
-  await expect(session.recenterArmer(defaults.center)).rejects.toThrow(
+  await expect(session.recenterP25(defaults.center)).rejects.toThrow(
     /during recording/,
   );
   const worker = workers[0];
   const command = worker.messages.find((m) => m.type === "recording" && m.id)!;
   if (command.type !== "recording") throw Error("Missing capture command");
-  session.setArmerPolicy({ defaultListen: false, rules: [] });
+  session.setP25Policy({ defaultListen: false, rules: [] });
   const frame = {
     type: "processed" as const,
     events: [],

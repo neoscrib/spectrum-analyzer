@@ -91,7 +91,7 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
           decoder.recenter(data.settings);
           settings = data.settings;
           break;
-        case "armer-policy":
+        case "p25-policy":
           decoder?.setPolicy?.(data.policy);
           break;
         case "nfm-hold":

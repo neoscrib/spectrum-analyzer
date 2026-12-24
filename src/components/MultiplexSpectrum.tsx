@@ -245,7 +245,7 @@ export function MultiplexSpectrumView({
         marker is a frequency reference, not RDS detection.
       </p>
       {test && (
-        <p className="armer-test-note">
+        <p className="p25-test-note">
           Generated FM test signal · 19 kHz pilot and encoded test RDS around 57
           kHz. Station information appears in the RDS/RBDS panel.
         </p>

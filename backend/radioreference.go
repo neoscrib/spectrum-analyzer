@@ -31,7 +31,7 @@ func newHandler(key string, client *http.Client) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/api/spyserver", newSpyRelay(os.Getenv("SPYSERVER_ALLOWED_TARGETS")))
 	mux.HandleFunc("/api/tle", tleHandler(client))
-	mux.HandleFunc("/api/armer/aliases", func(w http.ResponseWriter, r *http.Request) {
+	aliases := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		send := func(code int, value any) { w.WriteHeader(code); _ = json.NewEncoder(w).Encode(value) }
@@ -65,6 +65,7 @@ func newHandler(key string, client *http.Client) http.Handler {
 			return
 		}
 		var credentials struct {
+			System   int    `json:"system"`
 			Username string `json:"username"`
 			Password string `json:"password"`
 		}
@@ -72,7 +73,15 @@ func newHandler(key string, client *http.Client) http.Handler {
 			fail(http.StatusBadRequest, "Enter your RadioReference username and password.")
 			return
 		}
-		request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, endpoint, strings.NewReader(requestXML(credentials.Username, credentials.Password, key)))
+		// Old offline clients use this Minnesota ARMER-only endpoint.
+		if r.URL.Path == "/api/armer/aliases" {
+			credentials.System = 3508
+		}
+		if credentials.System < 1 || credentials.System > 2147483647 {
+			fail(http.StatusBadRequest, "Enter a valid RadioReference system ID.")
+			return
+		}
+		request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, endpoint, strings.NewReader(requestXML(credentials.Username, credentials.Password, key, credentials.System)))
 		if err != nil {
 			fail(http.StatusBadGateway, "Alias lookup failed.")
 			return
@@ -102,18 +111,20 @@ func newHandler(key string, client *http.Client) http.Handler {
 		send(http.StatusOK, struct {
 			Rules  []aliasRule `json:"rules"`
 			System int         `json:"system"`
-		}{rules, 3508})
-	})
+		}{rules, credentials.System})
+	}
+	mux.HandleFunc("/api/p25/aliases", aliases)
+	mux.HandleFunc("/api/armer/aliases", aliases)
 	return mux
 }
 
-func requestXML(username, password, key string) string {
+func requestXML(username, password, key string, system int) string {
 	escape := func(s string) string {
 		var buffer bytes.Buffer
 		_ = xml.EscapeText(&buffer, []byte(s))
 		return buffer.String()
 	}
-	return `<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:rr="http://api.radioreference.com/soap2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" soap:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><soap:Body><rr:getTrsTalkgroups><sid xsi:type="xsd:int">3508</sid><tgCid xsi:type="xsd:int">0</tgCid><tgTag xsi:type="xsd:int">0</tgTag><tgDec xsi:type="xsd:int">0</tgDec><authInfo xsi:type="rr:authInfo"><username>` + escape(username) + `</username><password>` + escape(password) + `</password><appKey>` + escape(key) + `</appKey><version>17</version><style>rpc</style></authInfo></rr:getTrsTalkgroups></soap:Body></soap:Envelope>`
+	return `<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:rr="http://api.radioreference.com/soap2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" soap:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><soap:Body><rr:getTrsTalkgroups><sid xsi:type="xsd:int">` + strconv.Itoa(system) + `</sid><tgCid xsi:type="xsd:int">0</tgCid><tgTag xsi:type="xsd:int">0</tgTag><tgDec xsi:type="xsd:int">0</tgDec><authInfo xsi:type="rr:authInfo"><username>` + escape(username) + `</username><password>` + escape(password) + `</password><appKey>` + escape(key) + `</appKey><version>17</version><style>rpc</style></authInfo></rr:getTrsTalkgroups></soap:Body></soap:Envelope>`
 }
 
 type xmlNode struct {
@@ -232,10 +243,10 @@ func parseAliases(data []byte) ([]aliasRule, error) {
 		if len(runes) > 240 {
 			name = string(runes[:240])
 		}
-		groups[id] = aliasRule{ID: id, Name: name, Group: "ARMER", Origin: "radioreference"}
+		groups[id] = aliasRule{ID: id, Name: name, Group: "RadioReference", Origin: "radioreference"}
 	}
 	if len(groups) == 0 || len(groups) > 10000 {
-		return nil, errors.New("RadioReference returned no usable ARMER talkgroups.")
+		return nil, errors.New("RadioReference returned no usable talkgroups.")
 	}
 	rules := make([]aliasRule, 0, len(groups))
 	for _, rule := range groups {

@@ -13,7 +13,7 @@ responsive checks before committing. Generated tests do not replace field data.
   replay controls, expose supported format/rate constraints, and preserve input
   provenance. Keep Meteor's specialized timing/Doppler controls.
   See [supported replay formats and controls](replay.md).
-- [x] Add ARMER control-channel failover using learned/saved alternate control
+- [x] Add P25 Trunking control-channel failover using learned/saved alternate control
   frequencies, without losing the configured listen/alias policy. Validate loss,
   recovery, capture bounds, cancellation and receiver disconnect behavior.
 - [x] Preserve higher-resolution IQ through compatible SoapySDR capture and
@@ -29,7 +29,7 @@ responsive checks before committing. Generated tests do not replace field data.
   satellites with a passive antenna. A bias tee is on order. Desktop CPU-pressure
   simulations and public RF replay already pass; sustained phone tracking,
   thermals/USB behavior and powered-antenna reception still need field evidence.
-- ARMER Phase II: confirm real two-slot voice reception. Phase I reception is
+- P25 Trunking Phase II: confirm real two-slot voice reception. Phase I reception is
   user-confirmed; generated Phase II RF/audio passes.
 - AIS/ADS-B and WWV/SAME: confirm local over-the-air operation with suitable
   antennas/signals; retain the existing generated and public-recording evidence.

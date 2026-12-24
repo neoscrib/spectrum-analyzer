@@ -205,7 +205,7 @@ export default function AisPanel(p: Props) {
       }
     >
       {b?.source === "test" && (
-        <p className="armer-test-note">
+        <p className="p25-test-note">
           GENERATED RF TEST ·{" "}
           {generatedReceiver(b.input.metadata) ? (
             `${generatedReceiver(b.input.metadata)}; not received vessel RF.`

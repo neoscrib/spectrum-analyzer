@@ -379,7 +379,7 @@ export default function TranscriptionPanel({
             <summary>Receiver preferences ({receivers.length})</summary>
             <p className="caption">
               All available voice receivers are included by default. NFM bank
-              channels remain separate; ARMER follows the decoder’s selected
+              channels remain separate; P25 Trunking follows the decoder’s selected
               clear calls and voice limit.
             </p>
             {receivers.map((r) => (
@@ -694,7 +694,7 @@ export default function TranscriptionPanel({
         {!rows.length && (
           <p className="caption">
             No matching transmissions. Enable transcription, then receive AM,
-            FM, or clear ARMER voice.
+            FM, or clear P25 Trunking voice.
           </p>
         )}
         {rows.map((r) => (

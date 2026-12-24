@@ -67,7 +67,7 @@ export function Rtl433Panel({
       }
     >
       {test && (
-        <p className="armer-test-note">
+        <p className="p25-test-note">
           GENERATED TEST · Nexus temperature/humidity OOK and a fabricated Gen3
           FSK frame. These are local fixtures, not received radio traffic.
         </p>

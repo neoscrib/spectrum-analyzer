@@ -184,7 +184,7 @@ try {
     "adsb",
     "meteor",
     "rtl433",
-    "armer",
+    "p25",
     "ook",
     "nfm",
     "am",
@@ -230,7 +230,7 @@ try {
                 );
               if (kind === "rtl433" || kind === "ook")
                 return event.type === "message";
-              if (kind === "armer") return event.status?.valid > 0;
+              if (kind === "p25") return event.status?.valid > 0;
               if (kind === "nfm")
                 return event.status?.channels.some(
                   (channel) => channel.carrier,

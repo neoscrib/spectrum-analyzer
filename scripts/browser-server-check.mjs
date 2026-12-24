@@ -52,7 +52,7 @@ try {
     return Promise.all(
       [
         "/healthz",
-        "/api/armer/aliases",
+        "/api/p25/aliases",
         "/api/unknown",
         "/assets/missing.js",
         "/sw.js",
@@ -63,7 +63,7 @@ try {
   });
   assert(
     http
-      .find((r) => r.path === "/api/armer/aliases")
+      .find((r) => r.path === "/api/p25/aliases")
       .type.startsWith("application/json"),
   );
   assert.equal(http.find((r) => r.path === "/api/unknown").status, 404);

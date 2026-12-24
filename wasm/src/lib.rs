@@ -41,7 +41,7 @@ mod nfm;
 mod squelch;
 #[cfg(feature = "nfm")]
 pub use nfm::NfmDecoder;
-#[cfg(feature = "armer")]
-mod armer;
-#[cfg(feature = "armer")]
-pub use armer::Receiver;
+#[cfg(feature = "p25")]
+mod p25_trunking;
+#[cfg(feature = "p25")]
+pub use p25_trunking::Receiver;

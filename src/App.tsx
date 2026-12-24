@@ -24,7 +24,15 @@ const SamePanel = lazy(() =>
 const MeteorPanel = lazy(() =>
   import("./components/MeteorPanel").then((m) => ({ default: m.MeteorPanel })),
 );
-import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  lazy,
+  Suspense,
+  type SetStateAction,
+} from "react";
 import {
   Activity,
   AudioLines,
@@ -56,7 +64,7 @@ import { MultiplexSpectrumView } from "./components/MultiplexSpectrum";
 import { RdsPanel } from "./components/RdsPanel";
 import type { RdsStatus } from "./rds/model";
 import { WwvPanel } from "./components/WwvPanel";
-import { ArmerPanel } from "./components/ArmerPanel";
+import { P25Panel } from "./components/P25Panel";
 import { PresetPanel } from "./components/PresetPanel";
 import { IqRecordingPanel } from "./components/IqRecordingPanel";
 import {
@@ -83,18 +91,27 @@ import {
   type NfmMonitorConfig,
 } from "./presets/model";
 import {
-  loadArmerConfig,
-  type ArmerAudioIssue,
-  type ArmerFeed,
+  type P25Config,
+  type P25AudioIssue,
+  type P25Feed,
   type P25Event,
-  type ArmerStatus,
-  type TalkgroupRule,
-} from "./armer/model";
-import starterAliases from "./armer/starter.json";
-import { AutoCenterTiming, chooseArmerCenter } from "./armer/auto-center";
-import { ArmerControlSearch } from "./armer/control-search";
-import { listens } from "./armer/model";
-import { audibleTalkgroup, DEFAULT_ARMER_MIX } from "./armer/audio";
+  type P25Status,
+} from "./p25/model";
+import { P25SiteControls } from "./components/P25SiteControls";
+import {
+  controlMHz,
+  PROFILE_KEY,
+  loadProfiles,
+  newSite,
+  saveSite,
+  siteFor,
+  validControl,
+  MAX_CONTROLS,
+} from "./p25/profiles";
+import { AutoCenterTiming, chooseP25Center } from "./p25/auto-center";
+import { P25ControlSearch, controlProposal } from "./p25/control-search";
+import { listens } from "./p25/model";
+import { audibleTalkgroup, DEFAULT_P25_MIX } from "./p25/audio";
 import { compatibility, wwvFrequencies } from "./decoders";
 import type { WwvStatus, MultiplexSpectrum } from "./types";
 import {
@@ -195,14 +212,29 @@ export default function App() {
     ookPending = useRef<OokCapture[]>([]),
     ookId = useRef(0);
   const [ookTest, setOokTest] = useState(false);
-  const [armerConfig, setArmerConfig] = useState(() =>
-    loadArmerConfig(starterAliases as TalkgroupRule[]),
+  const [profiles, setProfiles] = useState(() => loadProfiles(settings));
+  const [profileSaveFailed, setProfileSaveFailed] = useState(false);
+  const profileHz =
+    settings.decoder === "p25"
+      ? settings.channel
+      : (profiles.lastControl ?? settings.channel);
+  const p25Config = useMemo(
+    () => siteFor(profiles.sites, profileHz) ?? newSite(profileHz),
+    [profiles.sites, profileHz],
   );
-  const [armerFeed, setArmerFeed] = useState<ArmerFeed>({
+  const primary = p25Config.controls[0];
+  function setP25Config(change: SetStateAction<P25Config>) {
+    setProfiles((previous) => {
+      const current = siteFor(previous.sites, primary) ?? newSite(primary);
+      const next = typeof change === "function" ? change(current) : change;
+      return saveSite(previous, next);
+    });
+  }
+  const [p25Feed, setP25Feed] = useState<P25Feed>({
     status: null,
     events: [],
   });
-  const [armerGeneration, setArmerGeneration] = useState(0);
+  const [p25Generation, setP25Generation] = useState(0);
   const [nfmFeed, setNfmFeed] = useState<NfmFeed>({ status: null, events: [] });
   const nfmStatus = useRef<NfmTelemetry | null>(null),
     nfmPending = useRef<NfmActivity[]>([]);
@@ -210,13 +242,13 @@ export default function App() {
     null,
   );
   const [nfmTest, setNfmTest] = useState(false);
-  const [armerTest, setArmerTest] = useState(false);
-  const armerPending = useRef<P25Event[]>([]);
-  const armerTiming = useRef<ArmerAudioIssue[]>([]);
-  const armerStatus = useRef<ArmerStatus | null>(null);
-  const armerReceivedAt = useRef(0);
+  const [p25Test, setP25Test] = useState(false);
+  const p25Pending = useRef<P25Event[]>([]);
+  const p25Timing = useRef<P25AudioIssue[]>([]);
+  const p25Status = useRef<P25Status | null>(null);
+  const p25ReceivedAt = useRef(0);
   const autoCenterTiming = useRef(new AutoCenterTiming());
-  const controlSearch = useRef(new ArmerControlSearch());
+  const controlSearch = useRef(new P25ControlSearch());
   const [controlSearchMessage, setControlSearchMessage] = useState("");
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -238,7 +270,8 @@ export default function App() {
   const [audioBusy, setAudioBusy] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(50);
-  const [armerMix, setArmerMix] = useState(DEFAULT_ARMER_MIX);
+  const [p25Mix, setP25Mix] = useState(DEFAULT_P25_MIX);
+  useEffect(() => setP25Mix(DEFAULT_P25_MIX), [primary]);
   const [error, setError] = useState("");
   const [help, setHelp] = useState(false);
   const [frozen, setFrozen] = useState(false);
@@ -285,8 +318,8 @@ export default function App() {
   const transcription = useRef<TranscriptionController | null>(null);
   if (!transcription.current)
     transcription.current = new TranscriptionController();
-  const speechAliases = useRef(armerConfig);
-  speechAliases.current = armerConfig;
+  const speechAliases = useRef(p25Config);
+  speechAliases.current = p25Config;
   useEffect(() => {
     const controller = transcription.current!,
       session = radio.current!;
@@ -452,8 +485,8 @@ export default function App() {
     const session = radio.current!,
       player = audio.current!;
     session.onRecording = setRecording;
-    player.onArmerTiming = (issue) => {
-      armerTiming.current = [issue, ...armerTiming.current.slice(0, 19)];
+    player.onP25Timing = (issue) => {
+      p25Timing.current = [issue, ...p25Timing.current.slice(0, 19)];
     };
     session.onReplay = (state) => {
       setReplay(state);
@@ -491,7 +524,7 @@ export default function App() {
             speedRef.current > 1
           )
         )
-          player.push(event.samples, event.armer);
+          player.push(event.samples, event.p25);
         if (event.type === "telemetry" && event.protocol === "wfm") {
           stereo = event.stereo;
           if (event.rds) pendingRds.current = event.rds;
@@ -531,11 +564,11 @@ export default function App() {
           if (ookPending.current.length > 100) ookPending.current.shift();
         }
         if (event.type === "timecode") lastWwv.current = event.status;
-        if (event.type === "message" && event.protocol === "armer")
-          armerPending.current.push(event.event);
-        if (event.type === "telemetry" && event.protocol === "armer") {
-          armerStatus.current = event.status;
-          armerReceivedAt.current = performance.now();
+        if (event.type === "message" && event.protocol === "p25")
+          p25Pending.current.push(event.event);
+        if (event.type === "telemetry" && event.protocol === "p25") {
+          p25Status.current = event.status;
+          p25ReceivedAt.current = performance.now();
         }
         if (event.type === "telemetry" && event.protocol === "nfm")
           nfmStatus.current = event.status;
@@ -569,11 +602,11 @@ export default function App() {
           const captures = ookPending.current.splice(0);
           setOokCaptures((old) => [...old, ...captures].slice(-100));
         }
-        if (armerStatus.current)
-          setArmerFeed({
-            status: armerStatus.current,
-            events: armerPending.current.splice(0),
-            timing: armerTiming.current,
+        if (p25Status.current)
+          setP25Feed({
+            status: p25Status.current,
+            events: p25Pending.current.splice(0),
+            timing: p25Timing.current,
           });
         if (nfmStatus.current)
           setNfmFeed({
@@ -621,36 +654,37 @@ export default function App() {
   }, [settings]);
   useEffect(() => {
     try {
-      localStorage.setItem("spectrum-armer-v1", JSON.stringify(armerConfig));
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(profiles));
+      setProfileSaveFailed(false);
     } catch {
-      /* Storage optional. */
+      setProfileSaveFailed(true);
     }
-  }, [armerConfig]);
+  }, [profiles]);
   // Alias text edits do not reset control synchronization or flush audio.
-  const armerListenKey = JSON.stringify([
-    armerConfig.defaultListen,
-    armerConfig.maxVoices,
-    armerConfig.rules.map((r) => [r.id, r.max, r.listen]),
+  const p25ListenKey = JSON.stringify([
+    p25Config.defaultListen,
+    p25Config.maxVoices,
+    p25Config.rules.map((r) => [r.id, r.max, r.listen]),
   ]);
   useEffect(() => {
-    radio.current!.setArmerPolicy(armerConfig);
-    audio.current!.setArmerPolicy(armerConfig);
-  }, [armerListenKey]);
+    radio.current!.setP25Policy(p25Config);
+    audio.current!.setP25Policy(p25Config);
+  }, [p25ListenKey]);
   useEffect(() => {
-    audio.current!.setArmerMix(armerMix);
-  }, [armerMix]);
+    audio.current!.setP25Mix(p25Mix);
+  }, [p25Mix]);
   useEffect(() => {
     const now = performance.now(),
-      status = armerFeed.status;
+      status = p25Feed.status;
     if (
       !active ||
       busy ||
       recordLocked ||
       recordIntent.current ||
-      settings.decoder !== "armer" ||
-      !settings.armerAutoCenter ||
+      settings.decoder !== "p25" ||
+      p25Config.autoCenter === false ||
       !status?.controlLocked ||
-      now - armerReceivedAt.current > 1200
+      now - p25ReceivedAt.current > 1200
     ) {
       autoCenterTiming.current.observe(null, now);
       return;
@@ -661,8 +695,8 @@ export default function App() {
             c.selected &&
             c.encrypted === false &&
             status.audioStreams?.some((s) => s.id === c.streamId) &&
-            listens(c.talkgroup, armerConfig) &&
-            audibleTalkgroup(c.talkgroup, armerMix),
+            listens(c.talkgroup, p25Config) &&
+            audibleTalkgroup(c.talkgroup, p25Mix),
         )
       : [];
     // A center change resets every RF demodulator. Wait for audible calls to
@@ -671,18 +705,18 @@ export default function App() {
       autoCenterTiming.current.observe(null, now);
       return;
     }
-    const proposal = chooseArmerCenter(
+    const proposal = chooseP25Center(
       settings.center,
       settings.channel,
       status.calls ?? [],
-      armerConfig,
+      p25Config,
       protectedCalls.map((c) => c.frequency),
     );
     const center = autoCenterTiming.current.observe(proposal, now);
     if (center === null) return;
     setBusy(true);
     void radio
-      .current!.recenterArmer(center)
+      .current!.recenterP25(center)
       .then(() => {
         audio.current!.clear();
         fft.current = null;
@@ -691,61 +725,73 @@ export default function App() {
       .catch((e) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
   }, [
-    armerFeed.status,
+    p25Feed.status,
     active,
     busy,
     recordLocked,
     settings.decoder,
-    settings.armerAutoCenter,
+    p25Config.autoCenter,
     settings.center,
     settings.channel,
-    armerListenKey,
+    p25ListenKey,
     playing,
-    armerMix,
+    p25Mix,
   ]);
   useEffect(() => {
     setCenterInput(mhz(settings.center));
-    setChannelInput(mhz(settings.channel));
-  }, [settings.center, settings.channel]);
+    setChannelInput(
+      settings.decoder === "p25"
+        ? controlMHz(settings.channel)
+        : mhz(settings.channel),
+    );
+  }, [settings.center, settings.channel, settings.decoder]);
 
   useEffect(() => {
     const now = performance.now();
-    const status = armerFeed.status;
-    const enabled = armerConfig.autoControl === true;
+    const status = p25Feed.status;
+    const enabled = p25Config.autoControl === true;
     const proposal = controlSearch.current.observe({
       now,
       enabled,
       active:
         active &&
-        settings.decoder === "armer" &&
+        settings.decoder === "p25" &&
         (source === "live" || source === "test"),
       paused: busy || recordLocked || recordIntent.current || findLock.current,
-      fresh: !!status && now - armerReceivedAt.current < 1200,
+      fresh: !!status && now - p25ReceivedAt.current < 1200,
       locked: status?.controlLocked === true,
       settings,
       receiver,
       information: status?.information,
-      saved: armerConfig.controls,
+      saved: p25Config.controls,
+      allowed: (hz) => {
+        const owner = siteFor(profiles.sites, hz);
+        return owner
+          ? owner.controls[0] === primary
+          : p25Config.controls.length < MAX_CONTROLS;
+      },
     });
-    if (!enabled || !active || settings.decoder !== "armer") {
+    if (!enabled || !active || settings.decoder !== "p25") {
       setControlSearchMessage("");
       return;
     }
-    if (status?.controlLocked && now - armerReceivedAt.current < 1200)
-      setControlSearchMessage(`Control locked on ${mhz(settings.channel)} MHz`);
+    if (status?.controlLocked && now - p25ReceivedAt.current < 1200)
+      setControlSearchMessage(
+        `Control locked on ${controlMHz(settings.channel)} MHz`,
+      );
     else if (!proposal && !busy && !recordLocked)
       setControlSearchMessage(
         "Waiting for valid control data · checking learned and saved controls after the 5-second grace period",
       );
     if (!proposal) return;
     setControlSearchMessage(
-      `Control lock lost · trying ${mhz(proposal.channel)} MHz`,
+      `Control lock lost · trying ${controlMHz(proposal.channel)} MHz`,
     );
     void apply({ ...settings, ...proposal }, null, true);
   }, [
-    armerFeed.status,
-    armerConfig.autoControl,
-    armerConfig.controls,
+    p25Feed.status,
+    p25Config.autoControl,
+    p25Config.controls,
     active,
     source,
     busy,
@@ -754,10 +800,14 @@ export default function App() {
     receiver,
   ]);
 
+  function tuneP25(channel: number, site?: P25Config) {
+    return apply({ ...settings, channel }, null, false, site);
+  }
   async function apply(
     next: Settings,
     monitor: NfmMonitorConfig | null = null,
     automaticControl = false,
+    importedSite?: P25Config,
   ): Promise<boolean> {
     if (receiverBusy || findLock.current) return false;
     if (!automaticControl) {
@@ -769,13 +819,36 @@ export default function App() {
         throw Error(
           "Stop replay before changing receiver or decoder settings.",
         );
+      if (next.decoder === "p25") {
+        const channel = Math.round(next.channel);
+        if (!validControl(channel))
+          throw Error("Enter a P25 control frequency from 24 to 1766 MHz.");
+        next = { ...next, channel };
+        if (
+          !automaticControl &&
+          (channel !== settings.channel || settings.decoder !== "p25")
+        ) {
+          const proposal = controlProposal(
+            {
+              ...next,
+              channel:
+                settings.decoder === "p25" ? settings.channel : next.center,
+            },
+            channel,
+            receiver,
+          );
+          if (proposal) next = { ...next, ...proposal };
+          else if (source !== "live")
+            next.center = Math.max(24e6, channel - 675000);
+        }
+      }
       if (next.decoder === "meteor")
         next = { ...next, meteor: defaultLiveDoppler(next.meteor) };
       validateSettings(next);
       if (source === "live") validateSourceDecoder(next, receiver);
       setReplayView(null);
       resetMeteor();
-      if (active && settingsRef.current.decoder === "armer")
+      if (active && settingsRef.current.decoder === "p25")
         autoCenterTiming.current.defer(performance.now());
       setError("");
       setBusy(true);
@@ -789,12 +862,12 @@ export default function App() {
       setGps(null);
       lastWwv.current = null;
       setWwvOrigin(active ? source : null);
-      armerPending.current = [];
-      armerTiming.current = [];
-      armerStatus.current = null;
-      setArmerFeed({ status: null, events: [] });
-      setArmerGeneration((n) => n + 1);
-      setArmerTest(source === "test");
+      p25Pending.current = [];
+      p25Timing.current = [];
+      p25Status.current = null;
+      setP25Feed({ status: null, events: [] });
+      setP25Generation((n) => n + 1);
+      setP25Test(source === "test");
       nfmPending.current = [];
       nfmStatus.current = null;
       setNfmFeed({ status: null, events: [] });
@@ -819,6 +892,24 @@ export default function App() {
         setPlaying(false);
       }
       if (next.center !== settingsRef.current.center) fft.current = null;
+      if (next.decoder === "p25") {
+        const { channel } = next;
+        // Failover uses the current site's broadcast alternates. A manual
+        // retune to an unfamiliar control starts with an empty profile.
+        const target =
+          importedSite ??
+          siteFor(profiles.sites, channel) ??
+          (automaticControl
+            ? { ...p25Config, controls: [...p25Config.controls, channel] }
+            : newSite(channel));
+        setProfiles((previous) => ({
+          ...(importedSite || automaticControl
+            ? saveSite(previous, target)
+            : previous),
+          lastControl: channel,
+        }));
+        next = { ...next, p25AutoCenter: target.autoCenter !== false };
+      }
       setSettings(next);
       return true;
     } catch (e) {
@@ -855,12 +946,12 @@ export default function App() {
     adsbQueue.current = [];
     setSameSession((s) => s + 1);
     multiplex.current = null;
-    armerPending.current = [];
-    armerTiming.current = [];
-    armerStatus.current = null;
-    setArmerFeed({ status: null, events: [] });
-    setArmerGeneration((n) => n + 1);
-    setArmerTest(kind === "test");
+    p25Pending.current = [];
+    p25Timing.current = [];
+    p25Status.current = null;
+    setP25Feed({ status: null, events: [] });
+    setP25Generation((n) => n + 1);
+    setP25Test(kind === "test");
     nfmPending.current = [];
     nfmStatus.current = null;
     setNfmFeed({ status: null, events: [] });
@@ -938,12 +1029,12 @@ export default function App() {
                         span: 600000,
                         decoder: "nfm" as const,
                       }
-                    : current.decoder === "armer"
+                    : current.decoder === "p25"
                       ? {
                           center: 852400000,
                           channel: 853075000,
                           span: SAMPLE_RATE,
-                          decoder: "armer" as const,
+                          decoder: "p25" as const,
                         }
                       : current.decoder === "wwv"
                         ? {
@@ -1301,8 +1392,8 @@ export default function App() {
                         ? "Try OOK / ASK test signal"
                         : settings.decoder === "nfm"
                           ? "Try NFM test signal"
-                          : settings.decoder === "armer"
-                            ? "Try ARMER test signal"
+                          : settings.decoder === "p25"
+                            ? "Try P25 Trunking test signal"
                             : settings.decoder === "wwv"
                               ? "Try WWV test signal"
                               : settings.decoder === "am"
@@ -1569,7 +1660,7 @@ export default function App() {
                                               ? "Generated OOK / ASK IQ · PWM test payload A6"
                                               : settings.decoder === "nfm"
                                                 ? "Generated NFM IQ · scheduled FRS test calls"
-                                                : settings.decoder === "armer"
+                                                : settings.decoder === "p25"
                                                   ? "Generated P25 IQ · test vocoder data"
                                                   : settings.decoder === "am"
                                                     ? "Synthetic AM IQ · 1 kHz tone + adjacent station"
@@ -1791,26 +1882,22 @@ export default function App() {
                 test={nfmTest}
               />
             )}
-            {settings.decoder === "armer" && (
-              <ArmerPanel
-                mix={armerMix}
-                onMix={setArmerMix}
+            {settings.decoder === "p25" && (
+              <P25Panel
+                key={primary}
+                sites={profiles.sites}
+                legacy={primary === profiles.legacyPrimary}
+                mix={p25Mix}
+                onMix={setP25Mix}
                 playing={playing}
-                config={armerConfig}
-                onChange={setArmerConfig}
-                feed={armerFeed}
-                generation={armerGeneration}
-                test={armerTest}
+                config={p25Config}
+                onChange={setP25Config}
+                feed={p25Feed}
+                generation={p25Generation}
+                test={p25Test}
                 active={active}
                 control={settings.channel}
-                onTune={(hz) =>
-                  void apply({
-                    ...settings,
-                    center: hz - 675000,
-                    channel: hz,
-                    span: SAMPLE_RATE,
-                  })
-                }
+                onTune={tuneP25}
               />
             )}
           </div>
@@ -1884,10 +1971,13 @@ export default function App() {
                                     channel: 25000000,
                                     span: 150000,
                                   }
-                                : decoder === "armer"
+                                : decoder === "p25"
                                   ? {
-                                      center: armerConfig.controls[0] - 675000,
-                                      channel: armerConfig.controls[0],
+                                      channel:
+                                        profiles.lastControl ??
+                                        (validControl(settings.channel)
+                                          ? settings.channel
+                                          : settings.center),
                                       span: SAMPLE_RATE,
                                     }
                                   : {}),
@@ -1960,7 +2050,7 @@ export default function App() {
                       ? monitoredPreset
                         ? "Selected audio frequency"
                         : "Bank reference frequency"
-                      : settings.decoder === "armer"
+                      : settings.decoder === "p25"
                         ? "Control frequency"
                         : "Decoder frequency"}
                   </label>
@@ -1968,7 +2058,7 @@ export default function App() {
                     <input
                       id="channel"
                       type="number"
-                      step="0.0001"
+                      step={settings.decoder === "p25" ? "0.000001" : "0.0001"}
                       value={
                         appliedMonitor
                           ? mhz(displaySettings.channel)
@@ -2207,34 +2297,50 @@ export default function App() {
                     </div>
                   </div>
                 )}
-                {settings.decoder === "armer" && (
+                {settings.decoder === "p25" && (
                   <div className="wwv-controls">
-                    <label className="checkbox-label armer-auto-center">
+                    {profileSaveFailed && (
+                      <p role="alert" className="p25-error">
+                        Browser storage unavailable. Changes to P25 profiles are
+                        temporary.
+                      </p>
+                    )}
+                    <P25SiteControls
+                      key={primary}
+                      sites={profiles.sites}
+                      config={p25Config}
+                      control={settings.channel}
+                      onTune={tuneP25}
+                      onSave={setP25Config}
+                    />
+                    <label className="checkbox-label p25-auto-center">
                       <input
                         type="checkbox"
                         aria-label="Auto-center active talkgroups"
-                        checked={settings.armerAutoCenter}
-                        onChange={(e) =>
+                        checked={p25Config.autoCenter !== false}
+                        onChange={(e) => {
+                          const autoCenter = e.target.checked;
+                          setP25Config((c) => ({ ...c, autoCenter }));
                           setSettings((previous) => ({
                             ...previous,
-                            armerAutoCenter: e.target.checked,
-                          }))
-                        }
+                            p25AutoCenter: autoCenter,
+                          }));
+                        }}
                       />
                       Auto-center active talkgroups
                     </label>
                     <p className="caption">
-                      {recordLocked && settings.armerAutoCenter
+                      {recordLocked && p25Config.autoCenter !== false
                         ? "Auto-centering paused while recording IQ."
                         : "Fits more enabled voice channels alongside the control channel. Channels too far apart cannot share the 2.4 MHz capture. Retunes can briefly interrupt audio."}
                     </p>
-                    <label className="checkbox-label armer-auto-center">
+                    <label className="checkbox-label p25-auto-center">
                       <input
                         type="checkbox"
                         aria-label="Automatically find control channel"
-                        checked={armerConfig.autoControl === true}
+                        checked={p25Config.autoControl === true}
                         onChange={(event) =>
-                          setArmerConfig((previous) => ({
+                          setP25Config((previous) => ({
                             ...previous,
                             autoControl: event.target.checked,
                           }))
@@ -2245,52 +2351,13 @@ export default function App() {
                     <p
                       className="caption"
                       role="status"
-                      data-testid="armer-control-search"
+                      data-testid="p25-control-search"
                     >
-                      {recordLocked && armerConfig.autoControl
+                      {recordLocked && p25Config.autoControl
                         ? "Control-channel search paused while recording IQ."
                         : controlSearchMessage ||
                           "When enabled, loss of control lock for 5 seconds starts a search through learned site controls and saved frequencies. Search pauses during receiver changes or stalled input."}
                     </p>
-                    <label className="field-label">
-                      Saved control frequencies
-                    </label>
-                    <div className="wwv-presets">
-                      {armerConfig.controls.map((hz) => (
-                        <button
-                          key={hz}
-                          onClick={() =>
-                            void apply({
-                              ...settings,
-                              center: hz - 675000,
-                              channel: hz,
-                              span: SAMPLE_RATE,
-                            })
-                          }
-                        >
-                          {(hz / 1e6).toFixed(4)} MHz
-                        </button>
-                      ))}
-                    </div>
-                    <p className="caption">
-                      Tune a site's control channel. Voice grants are followed
-                      inside the hardware capture, independently of display
-                      zoom.
-                    </p>
-                    <button
-                      type="button"
-                      className="button rf-apply"
-                      onClick={() =>
-                        setArmerConfig((c) => ({
-                          ...c,
-                          controls: [
-                            ...new Set([settings.channel, ...c.controls]),
-                          ].slice(0, 32),
-                        }))
-                      }
-                    >
-                      Save current control frequency
-                    </button>
                   </div>
                 )}
               </fieldset>
@@ -2317,8 +2384,8 @@ export default function App() {
                                   ? "Pulse timings + interpreted data"
                                   : settings.decoder === "nfm"
                                     ? "Mono · narrowband FM"
-                                    : settings.decoder === "armer"
-                                      ? "Mono · P25 IMBE"
+                                    : settings.decoder === "p25"
+                                      ? "P25 · IMBE / AMBE+2"
                                       : settings.decoder === "wwv"
                                         ? "Mono · AM voice + time code"
                                         : settings.decoder === "am"
@@ -2540,7 +2607,7 @@ export default function App() {
             busy={busy || recordLocked}
             scanPaused={recordLocked}
             feed={nfmFeed}
-            generation={armerGeneration}
+            generation={p25Generation}
             applied={appliedMonitor}
             onTune={(p) => apply(presetSettings(p, settingsRef.current))}
             onMonitor={(monitor, center) => {

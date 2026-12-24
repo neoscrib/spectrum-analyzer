@@ -887,12 +887,12 @@ export function PresetPanel({
         )}
       </details>
       {error && (
-        <p className="armer-error" role="alert">
+        <p className="p25-error" role="alert">
           {error}
         </p>
       )}
       {notice && (
-        <p className="armer-notice" role="status">
+        <p className="p25-notice" role="status">
           {notice}
         </p>
       )}

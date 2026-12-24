@@ -326,7 +326,7 @@ export default function GpsPanel({
         suitable external power/bias tee; Spectrum leaves antenna power off.
       </p>
       {generated && (
-        <p className="armer-test-note">
+        <p className="p25-test-note">
           GENERATED RF TEST ·{" "}
           {generator ? (
             `${generator}; not received satellite RF.`

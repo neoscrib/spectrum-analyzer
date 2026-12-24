@@ -38,7 +38,7 @@ Pull requests and default-branch pushes first run **Verify release** with Node 2
 Python bridge dependencies in an isolated virtual environment, and Playwright
 Chromium. `npm run test:release` runs frontend and bridge unit tests, the
 checked-in WASM regression suite, a production build, lazy-module/worker checks,
-desktop/mobile layout, shared IQ replay, ARMER control failover, live generated
+desktop/mobile layout, shared IQ replay, P25 Trunking control failover, live generated
 CS16/CF32/CU8 bridge capture/recording and offline PWA checks. The gate launches and stops its own
 ephemeral local Vite server. Set `CHROME_PATH` to use an installed Chrome locally,
 or run `npx playwright install chromium`. A failed gate prevents image publication

@@ -50,12 +50,12 @@ it("declares standalone AM as audio-only with independent channel widths", () =>
   ).toThrow(/AM channel/);
 });
 it("declares P25 trunking and reserves the channelizer capture margin", () => {
-  const armer = decoders.find((d) => d.id === "armer")!;
-  expect(armer.outputs).toEqual(["audio", "telemetry", "message"]);
-  expect(compatibility(armer)).toBeNull();
+  const p25 = decoders.find((d) => d.id === "p25")!;
+  expect(p25.outputs).toEqual(["audio", "telemetry", "message"]);
+  expect(compatibility(p25)).toBeNull();
   const settings = {
     ...defaults,
-    decoder: "armer" as const,
+    decoder: "p25" as const,
     center: 852400000,
     channel: 853075000,
     bandwidth: 12500,

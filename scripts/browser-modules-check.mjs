@@ -16,7 +16,7 @@ const expected = {
   wwv: ["dsp_core", "wwv"],
   ook: ["dsp_core", "ook"],
   nfm: ["nfm"],
-  armer: ["armer"],
+  p25: ["p25"],
   rtl433: ["dsp_core", "rtl433"],
 };
 const results = [];
@@ -160,7 +160,7 @@ try {
     "meteor",
     "nfm",
     "ook",
-    "armer",
+    "p25",
     "rtl433",
     "am",
     "wwv",

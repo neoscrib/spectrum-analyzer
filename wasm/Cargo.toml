@@ -8,7 +8,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = ["core", "wfm", "am", "wwv", "nfm", "ook", "armer", "same", "gps"]
+default = ["core", "wfm", "am", "wwv", "nfm", "ook", "p25", "same", "gps"]
 core = []
 gps = ["dep:rustfft", "dep:serde", "dep:serde_json"]
 gps-simd = ["gps", "rustfft/wasm_simd"]
@@ -18,7 +18,7 @@ am = []
 wwv = ["dep:serde", "dep:serde_json"]
 nfm = ["dep:serde", "dep:serde_json"]
 ook = ["dep:serde", "dep:serde_json"]
-armer = ["dep:p25", "dep:serde", "dep:serde_json"]
+p25 = ["dep:p25", "dep:serde", "dep:serde_json"]
 
 [dependencies]
 rustfft = { version = "=6.4.1", default-features = false, optional = true }

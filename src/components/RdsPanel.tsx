@@ -49,7 +49,7 @@ export function RdsPanel({
         <div className="rds-heading">
           <h2>RDS / RBDS</h2>
           <span
-            className={`chip ${receiving ? "armer-lock" : ""}`}
+            className={`chip ${receiving ? "p25-lock" : ""}`}
             data-testid="rds-state"
           >
             {state}
@@ -60,7 +60,7 @@ export function RdsPanel({
       {enabled ? (
         <>
           {test && (
-            <p className="armer-test-note">
+            <p className="p25-test-note">
               Generated FM/RDS test signal · Synthetic station data, not
               received broadcast information.
             </p>

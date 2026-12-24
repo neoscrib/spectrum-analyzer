@@ -12,10 +12,10 @@ import {
 import { spectrum } from "./dsp/spectrum";
 
 describe("independent tuning and displayed bandwidth", () => {
-  it("keeps the ARMER control frequency fixed when repositioning the capture", () => {
+  it("keeps the P25 Trunking control frequency fixed when repositioning the capture", () => {
     const settings = {
       ...defaults,
-      decoder: "armer" as const,
+      decoder: "p25" as const,
       bandwidth: 12500,
       center: 852400000,
       channel: 853075000,
@@ -99,12 +99,12 @@ it("preserves saved receiver settings from before the OOK decoder was added", ()
     vi.unstubAllGlobals();
   }
 });
-it("enables ARMER auto-centering when migrating existing saved receiver settings", () => {
-  const { armerAutoCenter: _, ...previous } = {
+it("enables P25 Trunking auto-centering when migrating existing saved receiver settings", () => {
+  const { p25AutoCenter: _, ...previous } = {
     ...defaults,
     center: 853850000,
     channel: 853075000,
-    decoder: "armer",
+    decoder: "p25",
     bandwidth: 12500,
     gain: 22.9,
   };
@@ -112,7 +112,7 @@ it("enables ARMER auto-centering when migrating existing saved receiver settings
   try {
     expect(readSettings()).toMatchObject({
       ...previous,
-      armerAutoCenter: true,
+      p25AutoCenter: true,
     });
   } finally {
     vi.unstubAllGlobals();

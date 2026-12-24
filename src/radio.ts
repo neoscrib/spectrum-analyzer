@@ -19,7 +19,7 @@ import {
 } from "./sources/model";
 import { SAMPLE_RATE, validateSettings, type Settings } from "./model";
 import type { Frame, WorkerIn, WorkerOut } from "./types";
-import type { ArmerPolicy } from "./armer/model";
+import type { P25Policy } from "./p25/model";
 import type { NfmMonitorConfig } from "./presets/model";
 import { decoders } from "./decoders";
 import type { SearchDwell } from "./find-frequency/model";
@@ -357,18 +357,18 @@ export class RadioSession {
   }
   private readyReject?: (error: Error) => void;
   private stopping?: Promise<void>;
-  private armerPolicy: ArmerPolicy = { defaultListen: true, rules: [] };
+  private p25Policy: P25Policy = { defaultListen: true, rules: [] };
   private spectrumEnabled = true;
   setSpectrumEnabled(enabled: boolean) {
     if (this.spectrumEnabled === enabled) return;
     this.spectrumEnabled = enabled;
     if (this.worker) this.post({ type: "spectrum-visibility", enabled });
   }
-  setArmerPolicy(policy: ArmerPolicy) {
-    this.armerPolicy = policy;
-    if (this.worker && this.settings?.decoder === "armer") {
+  setP25Policy(policy: P25Policy) {
+    this.p25Policy = policy;
+    if (this.worker && this.settings?.decoder === "p25") {
       // Reject old-policy audio results but retain queued IQ/control state.
-      this.post({ type: "armer-policy", policy, revision: ++this.revision });
+      this.post({ type: "p25-policy", policy, revision: ++this.revision });
     }
   }
 
@@ -485,7 +485,7 @@ export class RadioSession {
       type: "init",
       settings,
       revision: ++this.revision,
-      armerPolicy: this.armerPolicy,
+      p25Policy: this.p25Policy,
       spectrum: this.spectrumEnabled,
       multiplex: this.multiplexEnabled,
       speech: this.speechEnabled,
@@ -797,7 +797,7 @@ export class RadioSession {
       lastCompletion = undefined;
       const decoder = this.settings?.decoder;
       const depth =
-        this.rtl && (decoder === "gps" || decoder === "armer") ? 8 : 2;
+        this.rtl && (decoder === "gps" || decoder === "p25") ? 8 : 2;
       return Array.from({ length: depth }, read);
     };
     let pending = prime();
@@ -899,9 +899,9 @@ export class RadioSession {
       this.commands.push({ settings, monitor, resolve, reject }),
     );
   }
-  async recenterArmer(center: number): Promise<void> {
-    if (!this.running || this.settings?.decoder !== "armer")
-      throw Error("Start ARMER reception before auto-centering.");
+  async recenterP25(center: number): Promise<void> {
+    if (!this.running || this.settings?.decoder !== "p25")
+      throw Error("Start P25 Trunking reception before auto-centering.");
     if (
       this.recentering ||
       this.commands.length ||

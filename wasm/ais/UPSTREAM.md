@@ -22,7 +22,7 @@ fragmented NMEA in TypeScript instead.
   timing hypotheses (0.5 ms); legitimate repeated bursts remain separate.
 
 `bridge.c` adds common frequency translation and a bounded CIC3 moving-average
-decimator before the upstream channels, following the existing ARMER pipeline's
+decimator before the upstream channels, following the existing P25 Trunking pipeline's
 early decimation approach. All working buffers and the output queue are bounded.
 No SDR driver, network service, transmitter or native runtime is required by
 the shipped WASM. Emscripten 7.0.0; 8 MiB fixed linear memory, no SIMD requirement.

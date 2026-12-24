@@ -1,19 +1,15 @@
-import type {
-  ArmerAudioChunk,
-  ArmerAudioIssue,
-  ArmerPolicy,
-} from "./armer/model";
-import { policyBitmap } from "./armer/model";
-import { DEFAULT_ARMER_MIX, type ArmerMix } from "./armer/audio";
+import type { P25AudioChunk, P25AudioIssue, P25Policy } from "./p25/model";
+import { policyBitmap } from "./p25/model";
+import { DEFAULT_P25_MIX, type P25Mix } from "./p25/audio";
 export class BrowserAudio {
-  onArmerTiming?: (issue: ArmerAudioIssue) => void;
+  onP25Timing?: (issue: P25AudioIssue) => void;
   private context?: AudioContext;
   private node?: AudioWorkletNode;
   private gain?: GainNode;
   private volume = 0.5;
   private enabled = false;
-  private mix: ArmerMix = DEFAULT_ARMER_MIX;
-  private armerEnabled?: Uint8Array;
+  private mix: P25Mix = DEFAULT_P25_MIX;
+  private p25Enabled?: Uint8Array;
   async start() {
     if (!this.context) {
       const context = new AudioContext({ latencyHint: "interactive" });
@@ -28,14 +24,14 @@ export class BrowserAudio {
           outputChannelCount: [2],
         });
         this.node.port.onmessage = ({ data }) => {
-          if (this.enabled && data?.type === "armer-timing")
-            this.onArmerTiming?.(data);
+          if (this.enabled && data?.type === "p25-timing")
+            this.onP25Timing?.(data);
         };
-        this.node.port.postMessage({ type: "armer-mix", mix: this.mix });
-        if (this.armerEnabled)
+        this.node.port.postMessage({ type: "p25-mix", mix: this.mix });
+        if (this.p25Enabled)
           this.node.port.postMessage({
-            type: "armer-policy",
-            enabled: this.armerEnabled,
+            type: "p25-policy",
+            enabled: this.p25Enabled,
           });
         this.gain = context.createGain();
         this.gain.gain.value = this.volume;
@@ -48,22 +44,22 @@ export class BrowserAudio {
     } else await this.context.resume();
     this.enabled = true;
   }
-  push(samples: Float32Array, stream?: ArmerAudioChunk) {
+  push(samples: Float32Array, stream?: P25AudioChunk) {
     if (this.enabled && samples.length)
       this.node?.port.postMessage(
-        stream ? { type: "armer-audio", samples, ...stream } : samples,
+        stream ? { type: "p25-audio", samples, ...stream } : samples,
         [samples.buffer],
       );
   }
-  setArmerMix(mix: ArmerMix) {
+  setP25Mix(mix: P25Mix) {
     this.mix = mix;
-    this.node?.port.postMessage({ type: "armer-mix", mix });
+    this.node?.port.postMessage({ type: "p25-mix", mix });
   }
-  setArmerPolicy(policy: ArmerPolicy) {
-    this.armerEnabled = policyBitmap(policy);
+  setP25Policy(policy: P25Policy) {
+    this.p25Enabled = policyBitmap(policy);
     this.node?.port.postMessage({
-      type: "armer-policy",
-      enabled: this.armerEnabled,
+      type: "p25-policy",
+      enabled: this.p25Enabled,
     });
   }
   setVolume(value: number) {

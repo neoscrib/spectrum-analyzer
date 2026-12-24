@@ -2,7 +2,7 @@ import type { MeteorBiasCommand } from "../meteor/bias";
 import type { DecoderInput } from "../meteor/model";
 import type { Settings } from "../model";
 import type { DecoderEvent } from "../types";
-import type { ArmerPolicy } from "../armer/model";
+import type { P25Policy } from "../p25/model";
 import type { NfmMonitorConfig } from "../presets/model";
 import type { SameOptions } from "../same/model";
 
@@ -15,7 +15,7 @@ export interface DecoderPlugin {
   gpsDiagnostics?(): import("../gps/diagnostics").GpsProcessing | undefined;
   dispose(): void;
   setMeteorBias?(command: MeteorBiasCommand): void;
-  setPolicy?(policy: ArmerPolicy): void;
+  setPolicy?(policy: P25Policy): void;
   setHold?(id: string | null): void;
   recenter?(settings: Settings): void;
   setMultiplexEnabled?(enabled: boolean): void;
@@ -28,7 +28,7 @@ export interface DecoderPlugin {
  * native decoder, its glue, or its protocol dependencies. */
 export async function createDecoder(
   s: Settings,
-  policy: ArmerPolicy,
+  policy: P25Policy,
   monitor: NfmMonitorConfig | null,
   input?: DecoderInput,
 ): Promise<DecoderPlugin | undefined> {
@@ -51,8 +51,8 @@ export async function createDecoder(
       return (await import("./nfm-plugin")).nfmPlugin(s, monitor);
     case "ook":
       return (await import("./ook-plugin")).ookPlugin(s);
-    case "armer":
-      return (await import("./armer-plugin")).armerPlugin(s, policy);
+    case "p25":
+      return (await import("./p25-plugin")).p25Plugin(s, policy);
     case "meteor":
       return (await import("./meteor-plugin")).meteorPlugin(s, input);
     case "rtl433":

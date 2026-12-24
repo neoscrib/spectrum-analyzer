@@ -22,7 +22,7 @@ export function NfmPanel({
         <div className="nfm-heading">
           <h2>Narrowband FM</h2>
           <span
-            className={`chip ${active && selected?.open ? "armer-lock" : ""}`}
+            className={`chip ${active && selected?.open ? "p25-lock" : ""}`}
             data-testid="nfm-squelch"
           >
             {!active
@@ -37,7 +37,7 @@ export function NfmPanel({
       }
     >
       {test && (
-        <p className="armer-test-note">
+        <p className="p25-test-note">
           GENERATED NFM IQ · Test tones and codes, not received radio traffic.
           CH 1: 1 kHz + 100 Hz CTCSS; CH 2: 1.5 kHz + DCS 023N; CH 8: 2 kHz +
           88.5 Hz CTCSS.

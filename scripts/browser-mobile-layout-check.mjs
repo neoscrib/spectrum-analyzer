@@ -234,7 +234,7 @@ try {
     fullPage: true,
   });
   for (const [decoder, title] of [
-    ["armer", "Talkgroups & calls"],
+    ["p25", "Talkgroups & calls"],
     ["ook", "OOK / ASK pulse analyzer"],
     ["rtl433", "rtl_433"],
     ["wwv", "WWV digital time code"],

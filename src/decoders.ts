@@ -9,7 +9,7 @@ export type DecoderId =
   | "wfm"
   | "wwv"
   | "am"
-  | "armer"
+  | "p25"
   | "nfm"
   | "ook"
   | "rtl433";
@@ -156,9 +156,9 @@ export const decoders: DecoderManifest[] = [
     bandwidths: [180000],
   },
   {
-    id: "armer",
-    name: "ARMER · P25 Phase I / II",
-    description: "P25 trunk tracking · IMBE / AMBE+2 audio + talkgroups",
+    id: "p25",
+    name: "P25 Trunking",
+    description: "Phase I / II · IMBE / AMBE+2 audio + talkgroups",
     requirements: {
       minSampleRate: 2400000,
       bandwidthHz: 12500,

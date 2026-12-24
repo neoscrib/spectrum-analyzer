@@ -1,7 +1,7 @@
 import type { MeteorBiasCommand } from "../meteor/bias";
 import type { DecoderInput } from "../meteor/model";
 import type { Settings } from "../model";
-import type { ArmerPolicy } from "../armer/model";
+import type { P25Policy } from "../p25/model";
 import type { NfmMonitorConfig } from "../presets/model";
 import type { DecoderEvent } from "../types";
 import type { SameOptions } from "../same/model";
@@ -13,7 +13,7 @@ export type DecoderRequest =
   | {
       type: "configure";
       settings: Settings;
-      policy: ArmerPolicy;
+      policy: P25Policy;
       monitor: NfmMonitorConfig | null;
       multiplex: boolean;
       speech?: boolean;
@@ -25,7 +25,7 @@ export type DecoderRequest =
   | { type: "wfm-multiplex"; enabled: boolean }
   | { type: "wfm-stereo"; enabled: boolean }
   | { type: "wfm-rds"; enabled: boolean }
-  | { type: "armer-policy"; policy: ArmerPolicy }
+  | { type: "p25-policy"; policy: P25Policy }
   | { type: "nfm-hold"; holdId: string | null };
 export type DecodedBlock = {
   data: ArrayBuffer;

@@ -46,7 +46,7 @@ func TestFrontendRoutesAndCaching(t *testing.T) {
 		{"/sw.js", "text/javascript", "no-cache", 200},
 		{"/audio-worklet.js", "text/javascript", "no-cache", 200},
 		{"/healthz", "text/plain", "no-store", 200},
-		{"/api/armer/aliases", "application/json", "no-store", 200},
+		{"/api/p25/aliases", "application/json", "no-store", 200},
 		{"/api/tle?id=0", "text/plain", "no-store", 400},
 		{"/api/unknown", "text/plain", "no-store", 404},
 		{"/api", "text/plain", "no-store", 404},
@@ -134,7 +134,7 @@ func TestFrontendMustExistAndAPIDevelopmentMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/healthz", "/api/armer/aliases"} {
+	for _, path := range []string{"/healthz", "/api/p25/aliases"} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if w.Code != 200 {

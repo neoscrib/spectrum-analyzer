@@ -1,6 +1,6 @@
 import type { DecoderInput } from "../meteor/model";
 import type { Settings } from "../model";
-import type { ArmerPolicy } from "../armer/model";
+import type { P25Policy } from "../p25/model";
 import type { NfmMonitorConfig } from "../presets/model";
 import type {
   DecoderRequest,
@@ -23,7 +23,7 @@ export class DecoderHost {
 
   async configure(
     settings: Settings,
-    policy: ArmerPolicy,
+    policy: P25Policy,
     monitor: NfmMonitorConfig | null,
     multiplex = false,
     input?: DecoderInput,

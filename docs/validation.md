@@ -8,12 +8,12 @@ path. Desktop CPU throttling does not reproduce Pixel 5 hardware or thermals.
 | Area | Established evidence | Remaining field work |
 | --- | --- | --- |
 | WFM / AM audio | User-confirmed live audio; native/WASM and browser audio regression fixtures | Sustained WFM performance and thermals on the actual Pixel 5 |
-| Local speech transcription | Actual browser Whisper inference with all six English model variants; public human speech, weak/noisy PCM, generated NFM IQ through the real demodulator, muted playback, shared workers, offline cold start/history, desktop/mobile controls | Actual over-the-air/ARMER speech accuracy, sustained multi-receiver throughput, and Pixel 5 CPU/memory/thermals |
+| Local speech transcription | Actual browser Whisper inference with all six English model variants; public human speech, weak/noisy PCM, generated NFM IQ through the real demodulator, muted playback, shared workers, offline cold start/history, desktop/mobile controls | Actual over-the-air/P25 Trunking speech accuracy, sustained multi-receiver throughput, and Pixel 5 CPU/memory/thermals |
 | RDS/RBDS | Generated 57 kHz RF, station text/clock and mono/stereo browser regression | Confirm station metadata from live RF |
 | NFM | User-confirmed reception and improved Pixel 5 operation; generated multichannel scanning, squelch, CTCSS/DCS and audible output | Additional devices, interference and long-running scanning |
-| ARMER Phase I | User-confirmed live control and voice, including Fieldglass parity recovery | Other sites/receivers; Phase I CQPSK/LSM requires a separate implementation |
-| ARMER Phase II | Generated two-slot H-DQPSK, FEC/voice and browser audio | Actual two-slot radio speech recording or live reception |
-| ARMER control failover | Generated C4FM carrier change through real read queue/workers; recording pause, recovery, policy retention and disable/stop | Actual site's primary/alternate transition |
+| P25 Trunking Phase I | User-confirmed live Minnesota ARMER control and voice, including Fieldglass parity recovery | Other sites/receivers; Phase I CQPSK/LSM requires a separate implementation |
+| P25 Trunking Phase II | Generated two-slot H-DQPSK, FEC/voice and browser audio | Actual two-slot radio speech recording or live reception |
+| P25 Trunking control failover | Generated C4FM carrier change through real read queue/workers; recording pause, recovery, policy retention and disable/stop | Actual site's primary/alternate transition |
 | OOK/ASK | User-confirmed ceiling-fan remote decoding; pulse/bit inspection and replayed saved fixture checks | Further protocols and weak/noisy captures |
 | rtl_433 | User-confirmed SimpliSafe Gen 3 detection; generated OOK/FSK and known private CRC-valid recording | Other device families; encrypted fields remain opaque and CMAC is not verified |
 | WWV | NIST vectors and generated AM/100 Hz time code with confirmed frame dates | Suitable antenna and over-the-air time-code reception |
@@ -31,7 +31,7 @@ path. Desktop CPU throttling does not reproduce Pixel 5 hardware or thermals.
 
 `npm run test:release` runs frontend tests, bridge protocol/conversion tests,
 shipped WASM regressions, strict TypeScript/production build, decoder loading and
-disposal, responsive layout, shared replay, ARMER failover, CS16/CF32 and legacy
+disposal, responsive layout, shared replay, P25 Trunking failover, CS16/CF32 and legacy
 CU8 bridge/browser checks, and offline installation/update behavior. It launches
 only generated local sources and owns its temporary servers. Install Playwright
 Chromium and `bridge/requirements.txt`; `CHROME_PATH` and `PYTHON` can select

@@ -33,7 +33,7 @@ export interface Settings {
   adsb: AdsbOptions;
   same: SameOptions;
   meteor: MeteorOptions;
-  armerAutoCenter: boolean;
+  p25AutoCenter: boolean;
   rtl433: Rtl433Options;
   ook: OokOptions;
   center: number;
@@ -57,7 +57,7 @@ export const defaults: Settings = {
   adsb: adsbDefaults,
   same: sameDefaults,
   meteor: meteorDefaults,
-  armerAutoCenter: true,
+  p25AutoCenter: true,
   rtl433: rtl433Defaults,
   ook: ookDefaults,
   center: 100_000_000,
@@ -87,8 +87,10 @@ export function validateSettings(s: Settings): void {
     typeof s.same.attention !== "boolean"
   )
     throw Error("Choose whether to decode SAME and attention tones.");
-  if (typeof s.armerAutoCenter !== "boolean")
-    throw Error("Choose whether ARMER should auto-center active talkgroups.");
+  if (typeof s.p25AutoCenter !== "boolean")
+    throw Error(
+      "Choose whether P25 Trunking should auto-center active talkgroups.",
+    );
   validateMeteor(s.meteor);
   validateRtl433(s.rtl433);
   validateOok(s.ook);
@@ -143,7 +145,7 @@ export function validateSettings(s: Settings): void {
     !Number.isFinite(s.channel) ||
     (s.decoder !== "none" &&
       Math.abs(s.channel - s.center) +
-        (s.decoder === "armer" ? 24000 : s.bandwidth / 2) >
+        (s.decoder === "p25" ? 24000 : s.bandwidth / 2) >
         rate / 2)
   )
     throw Error(
@@ -182,7 +184,7 @@ export function moveCenter(s: Settings, center: number): Settings {
     ...s,
     center,
     channel:
-      s.decoder === "armer" ||
+      s.decoder === "p25" ||
       s.decoder === "adsb" ||
       s.decoder === "gps" ||
       s.decoder === "ais"
@@ -230,6 +232,11 @@ export function readSettings(): Settings {
       ...defaults,
       ...JSON.parse(localStorage.getItem("spectrum-settings") || "{}"),
     };
+    // Preserve receiver tuning when upgrading the original Minnesota decoder.
+    if (saved.decoder === "armer") saved.decoder = "p25";
+    if (typeof saved.armerAutoCenter === "boolean")
+      saved.p25AutoCenter = saved.armerAutoCenter;
+    delete saved.armerAutoCenter;
     // Enable the new default once for existing app preferences, then retain
     // subsequent explicit opt-outs. Capture/recovery metadata is not migrated.
     const meteor = { ...meteorDefaults, ...saved.meteor };

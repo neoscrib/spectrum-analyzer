@@ -8,7 +8,7 @@ const FRAMES_PER_MS = 48;
 const PLAYOUT_DELAY = 320 * FRAMES_PER_MS;
 const REFILL = 60 * FRAMES_PER_MS;
 const MAX_CAPTURE_LAG = 500 * FRAMES_PER_MS;
-class ArmerMixer {
+class P25Mixer {
   constructor(rate, report) {
     this.rate = rate;
     this.report = report;
@@ -34,7 +34,7 @@ class ArmerMixer {
   }
   issue(kind, data, frames) {
     this.report({
-      type: "armer-timing",
+      type: "p25-timing",
       kind,
       talkgroup: data.talkgroup,
       time: data.captureFrame / 48000,
@@ -183,7 +183,7 @@ class ArmerMixer {
 class SpectrumAudio extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.mixer = new ArmerMixer(sampleRate, (issue) =>
+    this.mixer = new P25Mixer(sampleRate, (issue) =>
       this.port.postMessage(issue),
     );
     this.capacity = 48000;
@@ -200,15 +200,15 @@ class SpectrumAudio extends AudioWorkletProcessor {
         this.playing = false;
         return;
       }
-      if (data.type === "armer-audio") {
+      if (data.type === "p25-audio") {
         this.mixer.push(data);
         return;
       }
-      if (data.type === "armer-mix") {
+      if (data.type === "p25-mix") {
         this.mixer.mix = data.mix;
         return;
       }
-      if (data.type === "armer-policy") {
+      if (data.type === "p25-policy") {
         this.mixer.enabled = data.enabled;
         return;
       }

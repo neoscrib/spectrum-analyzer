@@ -10,11 +10,11 @@ import type { RdsStatus } from "./rds/model";
 import type { Rtl433Status, Rtl433Raw } from "./rtl433/model";
 import type { OokBurst, OokStatus } from "./ook/model";
 import type {
-  ArmerPolicy,
-  ArmerStatus,
+  P25Policy,
+  P25Status,
   P25Event,
-  ArmerAudioChunk,
-} from "./armer/model";
+  P25AudioChunk,
+} from "./p25/model";
 import type {
   NfmMonitorConfig,
   NfmTelemetry,
@@ -85,15 +85,15 @@ export type DecoderEvent =
   | { type: "telemetry"; protocol: "nfm"; status: NfmTelemetry }
   | { type: "activity"; protocol: "nfm"; event: NfmActivity }
   | { type: "selection"; protocol: "nfm"; id: string | null }
-  | { type: "telemetry"; protocol: "armer"; status: ArmerStatus }
-  | { type: "message"; protocol: "armer"; event: P25Event }
+  | { type: "telemetry"; protocol: "p25"; status: P25Status }
+  | { type: "message"; protocol: "p25"; event: P25Event }
   | {
       type: "audio";
       samples: Float32Array;
       sampleRate: 48000;
       channels: 2;
       firstSample: number;
-      armer?: ArmerAudioChunk;
+      p25?: P25AudioChunk;
     }
   | {
       type: "telemetry";
@@ -123,14 +123,14 @@ export type WorkerIn =
       type: "init";
       settings: Settings;
       revision: number;
-      armerPolicy?: ArmerPolicy;
+      p25Policy?: P25Policy;
       monitor?: NfmMonitorConfig | null;
       multiplex?: boolean;
       speech?: boolean;
       spectrum?: boolean;
       input?: DecoderInput;
     }
-  | { type: "armer-policy"; policy: ArmerPolicy; revision: number }
+  | { type: "p25-policy"; policy: P25Policy; revision: number }
   | {
       type: "configure";
       gpsCache?: string;

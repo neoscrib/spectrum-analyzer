@@ -8,7 +8,7 @@ const expected = {
   wwv: ["WwvDecoder"],
   nfm: ["NfmDecoder"],
   ook: ["OokDecoder"],
-  armer: ["ArmerTestSource", "Receiver"],
+  p25: ["P25TestSource", "Receiver"],
   same: ["SameDecoder"],
   gps: ["GpsReceiver", "GpsSearch", "GpsTestSource"],
   gps_simd: ["GpsReceiver", "GpsSearch", "GpsTestSource"],

@@ -34,10 +34,10 @@ export async function createTestSource(
         },
       };
     }
-    case "armer": {
-      const native = await import("../wasm/armer");
+    case "p25": {
+      const native = await import("../wasm/p25");
       await native.default();
-      const source = new native.ArmerTestSource();
+      const source = new native.P25TestSource();
       return {
         process: (center, count = 65536) => source.process(center, count),
       };

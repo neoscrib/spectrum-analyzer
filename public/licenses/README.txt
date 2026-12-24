@@ -45,7 +45,7 @@ Their MIT license texts are included by package/version in this directory.
 WWV format references: NIST's published WWV/WWVH time-code diagram and broadcast
 description. The decoder is original Rust code; no NTP/GNU Radio code is bundled.
 
-ARMER P25 Phase I decoder adapted from the user-provided armer/web project.
+P25 Trunking Phase I decoder adapted from the user-provided armer/web project.
 sdr-p25 0.1.0, sdr-fec 0.1.0, sdr-stream 1.9.0 — MIT OR Apache-2.0
 libm 0.2.16 — MIT
 MIT texts selected and included by package/version. sdr-p25 provenance included.

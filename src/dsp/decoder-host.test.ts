@@ -41,7 +41,7 @@ it("keeps the worker for tuning/policy changes, but terminates it on every proto
   for (const decoder of [
     "nfm",
     "ook",
-    "armer",
+    "p25",
     "rtl433",
     "am",
     "wwv",
@@ -63,7 +63,7 @@ it("correlates replies and keeps a NFM hold identifier separate from the request
   await host.configure(defaults, policy, null);
   const worker = workers[0];
   const first = host.request({ type: "nfm-hold", holdId: "frs-2" });
-  const second = host.request({ type: "armer-policy", policy });
+  const second = host.request({ type: "p25-policy", policy });
   const a = worker.messages.at(-2)!,
     b = worker.messages.at(-1)!;
   expect(a).toMatchObject({ type: "nfm-hold", holdId: "frs-2" });

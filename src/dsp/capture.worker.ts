@@ -3,7 +3,7 @@ import { liveInput, type DecoderInput } from "../meteor/model";
 import { iqStride, iqValue } from "../meteor/input";
 import { FFT_SIZE, validateSettings, type Settings } from "../model";
 import type { WorkerIn, WorkerOut } from "../types";
-import type { ArmerPolicy } from "../armer/model";
+import type { P25Policy } from "../p25/model";
 import type { NfmMonitorConfig } from "../presets/model";
 import { spectrum } from "./spectrum";
 import { DecoderHost } from "./decoder-host";
@@ -20,7 +20,7 @@ let lastSpectrum = -Infinity;
 let recordingId = 0;
 let multiplexEnabled = false;
 let speechEnabled = false;
-let policy: ArmerPolicy = { defaultListen: true, rules: [] };
+let policy: P25Policy = { defaultListen: true, rules: [] };
 let loading = Promise.resolve();
 let configuring = Promise.resolve();
 let configuration = 0;
@@ -186,7 +186,7 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
         case "init":
           spectrumEnabled = data.spectrum ?? true;
           input = data.input ?? liveInput;
-          policy = data.armerPolicy ?? { defaultListen: true, rules: [] };
+          policy = data.p25Policy ?? { defaultListen: true, rules: [] };
           multiplexEnabled = data.multiplex ?? false;
           speechEnabled = data.speech ?? false;
           await configure(data.settings, data.revision, data.monitor);
@@ -226,14 +226,14 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
         case "recenter":
           validateSettings(data.settings);
           if (
-            settings.decoder !== "armer" ||
-            data.settings.decoder !== "armer" ||
+            settings.decoder !== "p25" ||
+            data.settings.decoder !== "p25" ||
             (["channel", "bandwidth", "gain", "ppm"] as const).some(
               (key) => settings[key] !== data.settings[key],
             )
           )
             throw Error(
-              "Only the ARMER capture center can change without resetting its decoder.",
+              "Only the P25 Trunking capture center can change without resetting its decoder.",
             );
           await host.request({ type: "recenter", settings: data.settings });
           settings = data.settings;
@@ -243,9 +243,9 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
         case "recording":
           recordingId = data.id;
           break;
-        case "armer-policy":
+        case "p25-policy":
           policy = data.policy;
-          await host.request({ type: "armer-policy", policy });
+          await host.request({ type: "p25-policy", policy });
           revision = data.revision;
           break;
         case "nfm-hold":

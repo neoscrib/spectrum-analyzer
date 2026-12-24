@@ -4,7 +4,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { receiverModule } from "./wasm-receivers.mjs";
-const { Receiver, ArmerTestSource } = await receiverModule("armer");
+const { Receiver, P25TestSource } = await receiverModule("p25");
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const referenceDir =
   process.env.FIELDGLASS_WASM_DIR || resolve(root, "../armer/web/src/wasm");
@@ -34,9 +34,12 @@ function compare(name, center, chunks) {
     baseline = JSON.parse(original.stats());
   assert.deepEqual(stats, baseline, `${name}: receiver counters differ`);
   assert.deepEqual(
-    // Local control messages now add a readable description and BSI fields.
-    // Compare every original field to Fieldglass; check enrichment separately.
-    localEvents.map(({ control, ...original }) => original),
+    // Assignment IDs and control summaries are local receiver metadata.
+    localEvents.map(({ control, callId, ...original }) => {
+      if (original.kind === "grant")
+        assert(Number.isInteger(callId) && callId > 0);
+      return original;
+    }),
     referenceEvents,
     `${name}: decoded protocol messages differ`,
   );
@@ -51,7 +54,7 @@ function compare(name, center, chunks) {
   return stats;
 }
 function* generated(center, noise) {
-  const source = new ArmerTestSource();
+  const source = new P25TestSource();
   let samples = 0,
     seed = 42;
   const sizes = [65536, 1240, 96000, 32769];
@@ -87,9 +90,9 @@ for (const center of [852400000, 853850000])
       assert.equal(stats.invalid, 0);
     }
   }
-if (process.env.ARMER_CAPTURE) {
-  const iq = await readFile(process.env.ARMER_CAPTURE),
-    center = Number(process.env.ARMER_CENTER || 852400000);
+if (process.env.P25_CAPTURE) {
+  const iq = await readFile(process.env.P25_CAPTURE),
+    center = Number(process.env.P25_CENTER || 852400000);
   for (const size of [131072, 4802]) {
     function* chunks() {
       for (let at = 0; at < iq.length; at += size)

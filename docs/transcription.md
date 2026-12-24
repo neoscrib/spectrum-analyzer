@@ -53,10 +53,10 @@ Transcription taps PCM before BrowserAudio applies playback enable/mute or gain:
 | Decoder | Speech input | Boundaries / identity |
 | --- | --- | --- |
 | NFM | 24 kHz mono discriminator tap, shared with SAME without taking the buffer twice | Existing RF/code squelch; one receiver per preset, including parallel bank receivers |
-| ARMER | Original 8 kHz mono decoded voice, before playback interpolation/mixing | Selected clear calls only; talkgroup receiver and distinct stream assignment ID / TDMA slot |
+| P25 Trunking | Original 8 kHz mono decoded voice, before playback interpolation/mixing | Selected clear calls only; talkgroup receiver and distinct stream assignment ID / TDMA slot |
 | AM / WFM / WWV | Existing 48 kHz stereo demodulated PCM | Stereo averaged to mono; configurable energy gate plus optional VAD |
 
-Muted or soloed playback does not suppress an allocated ARMER voice stream's
+Muted or soloed playback does not suppress an allocated P25 Trunking voice stream's
 transcription. Listen policies and the native simultaneous-voice limit still
 control which calls exist; unavailable or encrypted audio is not transcribed.
 NFM and SAME can operate together. Receive-only data decoders do not produce
@@ -280,7 +280,7 @@ Independent full-fixture runs with VAD and two threads:
 | base.en | 7.16 s | 0.65 | 882.7 MiB | 110.3 ms |
 
 These results do not establish multi-receiver real-time capacity, phone
-performance, or transcription accuracy on actual ARMER radio speech. Small
+performance, or transcription accuracy on actual P25 Trunking radio speech. Small
 models are offered for quality/latency experiments; this timing comparison
 focuses on tiny/base because those are practical starting points for radio.
 Full machine-readable results are written to ignored

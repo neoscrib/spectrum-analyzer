@@ -194,7 +194,7 @@ it("validates actual hardware ranges independently of normalized decoder sample 
         ...defaults,
         center: 100e6,
         channel: 100e6,
-        decoder: "armer",
+        decoder: "p25",
         bandwidth: 12500,
       },
       hf,

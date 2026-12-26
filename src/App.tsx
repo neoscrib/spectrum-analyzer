@@ -6,6 +6,9 @@ const TranscriptionPanel = lazy(
 import type { AdsbBatch } from "./adsb/model";
 import { GPS_L1, type GpsBatch } from "./gps/model";
 import { AIS_CENTER, AIS_CHANNELS, type AisBatch } from "./ais/model";
+import { GOES_HZ } from "./goes/model";
+import { addBatch, type Archive } from "./goes/archive";
+const GoesPanel = lazy(() => import("./components/GoesPanel"));
 const AisPanel = lazy(() => import("./components/AisPanel"));
 const GpsPanel = lazy(() => import("./components/GpsPanel"));
 const AdsbPanel = lazy(() =>
@@ -163,6 +166,7 @@ export default function App() {
   const [spectrumOpen, setSpectrumOpen] = useState(true);
   const [settings, setSettings] = useState(readSettings);
   const [gps, setGps] = useState<GpsBatch | null>(null);
+  const [goes, setGoes] = useState<Archive | null>(null);
   const [ais, setAis] = useState<AisBatch | null>(null);
   const [sourceOptions, setSourceOptions] = useState(readSourceOptions);
   const [receiverInfo, setReceiverInfo] = useState<ReceiverInfo | null>(null);
@@ -533,6 +537,8 @@ export default function App() {
           rtlLatest.current = event.status;
           if (event.status.protocols) setRtlProtocols(event.status.protocols);
         }
+        if (event.type === "telemetry" && event.protocol === "goes")
+          setGoes((old) => addBatch(old, event.batch));
         if (event.type === "telemetry" && event.protocol === "ais")
           setAis(event.batch);
         if (event.type === "telemetry" && event.protocol === "gps")
@@ -860,6 +866,7 @@ export default function App() {
       setRds(null);
       setWwv(null);
       setGps(null);
+      setGoes(null);
       lastWwv.current = null;
       setWwvOrigin(active ? source : null);
       p25Pending.current = [];
@@ -937,6 +944,7 @@ export default function App() {
     setMetrics(emptyMetrics);
     setWwv(null);
     setGps(null);
+    setGoes(null);
     setAis(null);
     lastWwv.current = null;
     setWwvOrigin(kind);
@@ -1043,19 +1051,26 @@ export default function App() {
                             span: 150000,
                             decoder: "wwv" as const,
                           }
-                        : current.decoder === "am"
+                        : current.decoder === "goes"
                           ? {
-                              center: 120000000,
-                              channel: 120100000,
-                              span: 300000,
-                              decoder: "am" as const,
+                              center: GOES_HZ,
+                              channel: GOES_HZ,
+                              span: SAMPLE_RATE,
+                              decoder: "goes" as const,
                             }
-                          : {
-                              center: defaults.center,
-                              channel: defaults.channel,
-                              span: current.span,
-                              decoder: "wfm" as const,
-                            };
+                          : current.decoder === "am"
+                            ? {
+                                center: 120000000,
+                                channel: 120100000,
+                                span: 300000,
+                                decoder: "am" as const,
+                              }
+                            : {
+                                center: defaults.center,
+                                channel: defaults.channel,
+                                span: current.span,
+                                decoder: "wfm" as const,
+                              };
     const testManifest = decoders.find((d) => d.id === testProfile.decoder)!;
     const s =
       kind === "test" && !override
@@ -1149,6 +1164,7 @@ export default function App() {
     pendingRds.current = null;
     setRds(null);
     setGps(null);
+    setGoes(null);
     setAis(null);
     adsbQueue.current = [];
     setSameSession((s) => s + 1);
@@ -1167,7 +1183,9 @@ export default function App() {
           fast: request.fast ?? false,
         },
       );
-      setSettings(request.settings);
+      // GOES replay can use a different sample rate and RF center from the receiver.
+      // Keep the live settings intact and apply file tuning only to the replay view.
+      if (request.settings.decoder !== "goes") setSettings(request.settings);
       setReplayView({
         settings: request.settings,
         sampleRate: request.source.sampleRate,
@@ -1265,7 +1283,7 @@ export default function App() {
       ),
     }));
   const selectChannel = (channel: number) => {
-    if (["gps", "ais"].includes(settingsRef.current.decoder)) return;
+    if (["gps", "ais", "goes"].includes(settingsRef.current.decoder)) return;
     if (!busy) void apply({ ...settingsRef.current, channel });
   };
   const monitoredPreset = appliedMonitor?.presets.find(
@@ -1398,7 +1416,9 @@ export default function App() {
                               ? "Try WWV test signal"
                               : settings.decoder === "am"
                                 ? "Try AM test signal"
-                                : "Try FM test signal"}
+                                : settings.decoder === "goes"
+                                  ? "Try GOES test signal"
+                                  : "Try FM test signal"}
           </button>
         </>
       )}
@@ -1664,7 +1684,10 @@ export default function App() {
                                                   ? "Generated P25 IQ · test vocoder data"
                                                   : settings.decoder === "am"
                                                     ? "Synthetic AM IQ · 1 kHz tone + adjacent station"
-                                                    : "Synthetic IQ · L 1 kHz / R 2 kHz"
+                                                    : settings.decoder ===
+                                                        "goes"
+                                                      ? "Generated GOES IQ · simulated image and bulletin"
+                                                      : "Synthetic IQ · L 1 kHz / R 2 kHz"
                                 : "Live IQ stream"
                             : metrics.samples
                               ? "Stopped · last received spectrum"
@@ -1702,13 +1725,30 @@ export default function App() {
                           ? "AIS 1 · 161.975 MHz / AIS 2 · 162.025 MHz"
                           : settings.decoder === "gps"
                             ? "GPS L1 · fixed 1575.420 MHz"
-                            : "Click spectrum to tune decoder"}
+                            : settings.decoder === "goes"
+                              ? "GOES HRIT · fixed 1694.1 MHz"
+                              : "Click spectrum to tune decoder"}
                       </span>
                     </div>
                   </>
                 )}
               </div>
             </CollapsibleSection>
+            {settings.decoder === "goes" && (
+              <Suspense
+                fallback={<p className="caption">Loading GOES receiver…</p>}
+              >
+                <GoesPanel
+                  archive={goes}
+                  settings={settings}
+                  active={active}
+                  busy={busy}
+                  replay={replay}
+                  onReplay={startIqReplay}
+                  onStop={stop}
+                />
+              </Suspense>
+            )}
             {settings.decoder === "ais" && (
               <Suspense
                 fallback={
@@ -1980,7 +2020,13 @@ export default function App() {
                                           : settings.center),
                                       span: SAMPLE_RATE,
                                     }
-                                  : {}),
+                                  : decoder === "goes"
+                                    ? {
+                                        center: GOES_HZ,
+                                        channel: GOES_HZ,
+                                        span: settings.sampleRate,
+                                      }
+                                    : {}),
                     });
                   }}
                 >
@@ -2031,6 +2077,7 @@ export default function App() {
                   settings.decoder === "adsb" ||
                   settings.decoder === "gps" ||
                   settings.decoder === "ais" ||
+                  settings.decoder === "goes" ||
                   busy ||
                   source === "replay"
                 }
@@ -2390,11 +2437,13 @@ export default function App() {
                                         ? "Mono · AM voice + time code"
                                         : settings.decoder === "am"
                                           ? "Mono · AM envelope"
-                                          : !settings.stereo
-                                            ? "Mono · forced"
-                                            : metrics.stereo
-                                              ? "Stereo · pilot locked"
-                                              : "Mono · awaiting stereo pilot"}
+                                          : settings.decoder === "goes"
+                                            ? "HRIT imagery · EMWIN files"
+                                            : !settings.stereo
+                                              ? "Mono · forced"
+                                              : metrics.stereo
+                                                ? "Stereo · pilot locked"
+                                                : "Mono · awaiting stereo pilot"}
                   </strong>
                 </div>
                 <button
@@ -2460,13 +2509,15 @@ export default function App() {
                             ? "Data decoder · inspect device messages below the spectrum"
                             : settings.decoder === "ook"
                               ? "Data decoder · inspect captured bursts below the spectrum"
-                              : source === "test" &&
-                                  settings.decoder === "wwv" &&
-                                  testSpeed > 1
-                                ? "Switch the WWV test to 1× to hear audio"
-                                : playing
-                                  ? `48 kHz PCM · ${metrics.stereo ? "stereo" : "mono"} · ${source === "test" ? "generated test tones" : settings.decoder.toUpperCase()}`
-                                  : "Audio starts only when you press play"}
+                              : settings.decoder === "goes"
+                                ? "Image and data decoder · inspect received products below the spectrum"
+                                : source === "test" &&
+                                    settings.decoder === "wwv" &&
+                                    testSpeed > 1
+                                  ? "Switch the WWV test to 1× to hear audio"
+                                  : playing
+                                    ? `48 kHz PCM · ${metrics.stereo ? "stereo" : "mono"} · ${source === "test" ? "generated test tones" : settings.decoder.toUpperCase()}`
+                                    : "Audio starts only when you press play"}
                 </span>
               </div>
             </CollapsibleSection>

@@ -106,7 +106,7 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
                 )
               : new Uint8Array(data.data);
           if (
-            settings.decoder === "meteor" &&
+            (settings.decoder === "meteor" || settings.decoder === "goes") &&
             expectedSample !== undefined &&
             expectedSample !== data.firstSample
           ) {

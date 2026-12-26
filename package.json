@@ -72,6 +72,8 @@
     "build:ais": "bash scripts/build-ais.sh",
     "test:ais": "node scripts/check-ais.mjs",
     "test:browser:ais": "node scripts/browser-ais-check.mjs",
+    "test:browser:goes-live": "node scripts/browser-goes-live-check.mjs",
+    "test:browser:goes": "node scripts/browser-goes-check.mjs",
     "build:whisper": "bash scripts/build-whisper.sh",
     "test:whisper-artifacts": "node scripts/check-whisper-artifacts.mjs",
     "fetch:whisper-models": "node scripts/fetch-whisper-models.mjs",

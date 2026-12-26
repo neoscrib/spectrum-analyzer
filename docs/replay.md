@@ -1,6 +1,6 @@
 # IQ replay
 
-Spectrum, GPS, AIS, ADS-B and the AM/NFM/WFM EAS/SAME panel share file selection,
+Spectrum, GPS, AIS, GOES, ADS-B and the AM/NFM/WFM EAS/SAME panel share file selection,
 metadata inspection and replay controls. Choose raw interleaved IQ and optionally
 a SigMF sidecar. The selected files remain available when switching decoders in
 the same page session. **Clear selected files** removes both handles. Closing or
@@ -12,6 +12,7 @@ browser settings. Only sequential bounded chunks are read during playback.
 | Spectrum only | CU8, CS16 LE, CF32 LE | 48 kSPS–20 MSPS | 1× or fast |
 | GPS L1 C/A | CU8, CS16 LE, CF32 LE | 2.046–8 MSPS | 1× or fast |
 | AIS | CU8, CS16 LE, CF32 LE | 48 kSPS–20 MSPS; dual channel needs ≥96 kSPS | 1× or fast |
+| [GOES HRIT / EMWIN](goes.md) | CU8, CS16 LE, CF32 LE, stereo IQ WAV | 1.5–6 MSPS | 1× or fast |
 | ADS-B | CU8 | 2.4 MSPS | 1× or fast |
 | AM/NFM/WFM through EAS/SAME | CU8 | 2.4 MSPS | 1× with audio playback |
 
@@ -28,6 +29,8 @@ samples, invalid capture entries and metadata exceeding 1 MiB are rejected.
 Original metadata and fractional UTC timestamp precision are retained in the
 worker input. GPS/AIS observation exports include that provenance. No computer
 time is substituted for a supplied capture timestamp.
+
+GOES fixes the decoder at 1694.1 MHz. Stereo IQ WAV supplies its own format and rate and uses the current receiver center. Select the WAV alone, without a SigMF sidecar.
 
 Meteor retains its specialized chunked WAV/raw/SigMF reader, capture-time
 Doppler correction, replay frequency bias, duration and reacquisition controls;

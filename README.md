@@ -1,6 +1,6 @@
 # Spectrum
 
-A browser-based SDR spectrum analyzer with a WebUSB receiver and WebAssembly ADS-B / Mode S aircraft tracking, WFM stereo, NFM, AM, optional EAS/SAME audio, OOK/ASK, rtl_433, WWV time-code, P25 Trunking Phase I/II, and Meteor-M LRPT decoders. React, TypeScript, and Vite; decoding runs locally. Receive IQ from WebUSB, the local SoapySDR bridge or a network SpyServer. RadioReference alias lookup and TLE refresh are optional network services.
+A browser-based SDR spectrum analyzer with a WebUSB receiver and WebAssembly ADS-B / Mode S aircraft tracking, WFM stereo, NFM, AM, optional EAS/SAME audio, OOK/ASK, rtl_433, WWV time-code, P25 Trunking Phase I/II, Meteor-M LRPT, and GOES HRIT / EMWIN decoders. React, TypeScript, and Vite; decoding runs locally. Receive IQ from WebUSB, the local SoapySDR bridge or a network SpyServer. RadioReference alias lookup and TLE refresh are optional network services.
 
 ```sh
 npm ci
@@ -158,7 +158,7 @@ Generated test sources wait for DSP and can slow down. Live USB must sustain the
 
 Settings persist in browser-local storage. IQ/audio are processed locally and are
 not uploaded. [IQ replay](docs/replay.md) shares file selection and controls across
-Spectrum, GPS, AIS, ADS-B and the analog EAS/SAME panel. Metadata keeps its original
+Spectrum, GPS, AIS, GOES, ADS-B and the analog EAS/SAME panel. Metadata keeps its original
 timestamp precision and source fields; each decoder retains explicit format/rate
 limits. Spectrum replay accepts CU8, CS16 and CF32 through 20 MSPS.
 
@@ -402,6 +402,10 @@ Validated: the full generated IQ path confirms the expected UTC/date/DUT1 in Chr
 
 The shared runtime `dsp_core_bg.wasm` channelizer serves WFM, AM, OOK/ASK, WWV, and rtl_433; small FIR helpers share Rust source in `wasm/src/dsp.rs`, AM and WWV additionally share the envelope detector in `wasm/src/am.rs`. WWV uses two-stage complex filtering/decimation (2.4 MSPS → 240 kHz → 48 kHz), envelope AM detection with slow carrier normalization, then quadrature 100 Hz recovery and pulse/frame validation. Its offline `process_audio()` entry accepts centered AM audio at 48 kHz for protocol tests; it does not bypass IQ processing in the app's generated-source/browser test.
 
+## GOES HRIT / EMWIN weather imagery
+
+Select **GOES · HRIT / EMWIN** in **Decode as…** to tune **1694.1 MHz**. Use a fixed L-band dish and filtered LNA for live reception at **2.4 MSPS**. To explore without hardware, choose **Try GOES test signal** or open **Replay GOES IQ** for a recording. The local receiver recovers grayscale scans, bulletin text, weather graphics and downloadable files. It displays frame lock, carrier offset, error correction, packet health and per-channel activity. [Reception, replay, decoder details and validation](docs/goes.md).
+
 ## Meteor-M satellite imagery
 
 Select **Meteor-M · LRPT satellite** in **Decode as…**. It uses the existing shared 2.4 MSPS RTL-SDR stream and the working `../meteor-m` WASM decoder, including modern OQPSK/72k/NRZ-M, legacy QPSK, frequency/Doppler correction, reacquisition, Viterbi/RS and JPEG image reconstruction. The dedicated panel displays constellation and frame/packet/FEC diagnostics, progressive grayscale channels, optional contrast, image zoom/pan/fit, and original-pixel PNG export. Use your existing V-dipole; verify downlink/mode before a pass.
@@ -425,7 +429,7 @@ This helper temporarily unbinds only `dvb_usb_rtl28xxu` interfaces on matching R
 ## Architecture and adding a decoder
 
 - `src/radio.ts`: WebUSB lifecycle, continuously replenished reads (eight for RTL-SDR with GPS or P25 Trunking, two otherwise), ordered configuration after draining pending transfers, and a bounded worker queue. Overload stops reception explicitly instead of silently dropping IQ continuity. Configuration revisions discard old queued results.
-- `src/decoders.ts`: discoverable manifests declaring bandwidth, sample-rate and input-format requirements plus typed output capabilities and hardware compatibility checks. Fixed-rate audio/data pipelines use 2.4 MSPS CU8. Spectrum, GPS, AIS and Meteor additionally accept live/replayed CS16/CF32 at their declared rates. Incompatible formats are rejected explicitly.
+- `src/decoders.ts`: discoverable manifests declaring bandwidth, sample-rate and input-format requirements plus typed output capabilities and hardware compatibility checks. Fixed-rate audio/data pipelines use 2.4 MSPS CU8. Spectrum, GPS, AIS, GOES and Meteor additionally accept live/replayed CS16/CF32 at their declared rates. Incompatible formats are rejected explicitly.
 - `src/dsp/plugins.ts`: lazy decoder factory registry, with per-decoder adapters in `src/dsp/*-plugin.ts`. These create worker-owned decoder instances with `process()` and `dispose()`. Configuration creates a fresh instance. Each returns a list of typed events; audio is optional. `src/types.ts` declares audio, protocol telemetry, time-code, and synchronization events. Meteor emits owned image patches, constellation/decoder diagnostics and lifecycle reset events. Audio specifies 48 kHz interleaved stereo, source sample position, and transfer ownership. AM emits audio alone; WWV emits AM audio and structured time-code/status; WFM emits stereo audio and pilot telemetry. P25 Trunking emits audio, control/call messages, and receiver telemetry, with a live policy-update method that retains control synchronization.
 - `src/recording/`: bounded ordered IQ writer, folder/download sinks, and SigMF metadata. While recording, the worker transfers the original input buffer back after DSP; the recorder owns it through the write. Capture IDs reject stale buffers across recordings. Normal operation does not return IQ to the main thread.
 - `src/dsp/capture.worker.ts`: format-aware FFT, power/clipping, source sample clock and recording-buffer ownership. It transfers each original IQ buffer to the decoder worker and back without cloning it. During a new decoder download, live buffers continue through spectrum/recording without decoding; synthetic generation waits for its decoder to load.
@@ -451,6 +455,7 @@ Every decoder has a separate, lazily instantiated binary; selecting an idle deco
 | OOK/ASK | `dsp_core` + `ook` | 150 KB |
 | WWV | `dsp_core` + `wwv` | 152 KB |
 | P25 Trunking | `p25` | 509 KB |
+| GOES HRIT / EMWIN | `goes` | 106 KiB |
 | Meteor-M LRPT | `meteor` | 48 KB |
 | rtl_433 | `dsp_core` + `rtl433` | 626 KB |
 | GPS L1 C/A | `gps_simd` (or portable `gps`) | 958 KiB (564 KiB portable) |
@@ -506,6 +511,8 @@ npm run test:gps         # Actual GPS WASM: noisy RF, tracking, loss/reacquisiti
 npm run test:browser:gps # GPS controls, generated RF and optional real/position replay
 npm run test:ais         # Actual dual-channel AIS WASM, impairment tests and bounded-memory benchmark
 npm run test:browser:ais # AIS RF → registry/map, offline, exports, mobile, replay and UI CPU stress
+npm run test:browser:goes # GOES IQ through WASM, image and file downloads, loop, mobile and replay
+npm run test:browser:goes-live # Real-time 2.4 MSPS virtual RTL-SDR through the live GOES receiver
 npm run test:meteor       # Actual Meteor WASM, public real IQ/pixel hashes and synthetic transport
 npm run test:browser:meteor # Meteor replay, images/PNG, restart, mobile and performance
 npm run test:browser:meteor-bias # Manual estimate, automatic bias, noise rejection and live controls

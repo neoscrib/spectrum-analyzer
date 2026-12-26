@@ -102,3 +102,8 @@ Local speech recognition: whisper.cpp v1.9.6, bundled ggml, optional OpenAI
 Whisper weights and Silero VAD (MIT). Emscripten 7.0.0 runtime support (MIT).
 Pinned revisions and complete licenses: whisper/NOTICE.txt. Model weights
 are user-triggered downloads, never part of the application bundle.
+
+GOES HRIT / EMWIN: rs2 0.1.1, fieldglass-aec 0.6.2, thiserror 2.0.21,
+miniz_oxide 0.9.1 and adler2 2.0.1 (MIT selected). License texts, libaec
+attribution and goestools reference: goes-NOTICE.txt. RustFFT and dependencies
+are covered in gps-NOTICE.txt. Public recordings are not bundled.

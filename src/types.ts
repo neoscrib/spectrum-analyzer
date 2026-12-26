@@ -59,6 +59,7 @@ export interface MultiplexSpectrum {
  * firstSample is the CU8 source sample index within the current revision. */
 import type { SpeechAudio } from "./transcription/types";
 export type DecoderEvent =
+  | { type: "telemetry"; protocol: "goes"; batch: import("./goes/model").GoesBatch }
   | ({ type: "speech-audio" } & Omit<SpeechAudio, "epoch" | "referenceMs">)
   | { type: "telemetry"; protocol: "ais"; batch: AisBatch }
   | { type: "telemetry"; protocol: "gps"; batch: GpsBatch }

@@ -8,6 +8,8 @@ export async function createTestSource(
   kind: Settings["decoder"],
 ): Promise<TestSource> {
   switch (kind) {
+    case "goes":
+      return new (await import("../goes/fixtures")).GoesSignal();
     case "ais":
       return new (await import("../ais/fixtures")).AisTestSignal();
     case "gps": {

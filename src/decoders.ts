@@ -1,6 +1,8 @@
+import { GOES_BAND } from "./goes/model";
 /** Discoverable decoder manifests. Only implemented modules appear in Decode as. */
 import type { IqFormat } from "./meteor/model";
 export type DecoderId =
+  | "goes"
   | "ais"
   | "gps"
   | "adsb"
@@ -141,6 +143,19 @@ export const decoders: DecoderManifest[] = [
     },
     outputs: ["message", "telemetry"],
     bandwidths: [50000, 100000, 150000, 200000],
+  },
+  {
+    id: "goes",
+    name: "GOES · HRIT / EMWIN",
+    description: "1694.1 MHz · BPSK · weather imagery, bulletins and data",
+    requirements: {
+      minSampleRate: 1500000,
+      maxSampleRate: 6000000,
+      bandwidthHz: GOES_BAND,
+      inputFormats: ["cu8", "cs16", "cf32"],
+    },
+    outputs: ["image", "message", "telemetry", "sync"],
+    bandwidths: [GOES_BAND],
   },
   {
     id: "meteor",

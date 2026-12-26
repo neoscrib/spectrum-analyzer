@@ -37,7 +37,11 @@ export function IqReplayControls({
   const [preparing, setPreparing] = useState(false);
   const disabled = active || busy || preparing;
   const limits = replayLimits(settings.decoder);
-  const allowFast = ["none", "gps", "ais", "adsb"].includes(settings.decoder);
+  const allowFast = ["none", "gps", "ais", "goes", "adsb"].includes(
+    settings.decoder,
+  );
+  const wav =
+    settings.decoder === "goes" && /\.wav$/i.test(files.file?.name ?? "");
   const rate = files.rate ?? String(settings.sampleRate);
   return (
     <>
@@ -53,7 +57,11 @@ export function IqReplayControls({
           <input
             type="file"
             aria-label={`${label} IQ recording`}
-            accept=".cu8,.cs16,.cf32,.sigmf-data,.bin"
+            accept={
+              settings.decoder === "goes"
+                ? ".cu8,.cs16,.cf32,.sigmf-data,.bin,.wav"
+                : ".cu8,.cs16,.cf32,.sigmf-data,.bin"
+            }
             disabled={disabled}
             onChange={(event) => {
               update({ file: event.target.files?.[0] });
@@ -83,7 +91,7 @@ export function IqReplayControls({
             max={limits.maxRate}
             step="any"
             value={rate}
-            disabled={disabled || !!files.metadata}
+            disabled={disabled || !!files.metadata || wav}
             onChange={(event) => update({ rate: event.target.value })}
           />
         </label>
@@ -92,7 +100,7 @@ export function IqReplayControls({
           <select
             aria-label={`${label} replay format`}
             value={files.format}
-            disabled={disabled || !!files.metadata}
+            disabled={disabled || !!files.metadata || wav}
             onChange={(event) =>
               update({ format: event.target.value as IqFormat })
             }

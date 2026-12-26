@@ -8,6 +8,7 @@ const browser = await chromium.launch({
 const url = process.env.APP_URL || "http://127.0.0.1:5176";
 const expected = {
   ais: ["ais"],
+  goes: ["goes"],
   gps: ["gps_simd"],
   meteor: ["meteor"],
   none: [],

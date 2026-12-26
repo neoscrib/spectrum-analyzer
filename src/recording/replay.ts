@@ -1,5 +1,5 @@
 import type { Settings } from "../model";
-import type { IqSource } from "../meteor/iq";
+import { inspectIq, type IqSource } from "../meteor/iq";
 import type { IqFormat } from "../meteor/model";
 export interface IqReplayRequest {
   fast?: boolean;
@@ -8,11 +8,25 @@ export interface IqReplayRequest {
   settings: Settings;
 }
 export function replayLimits(decoder: Settings["decoder"]) {
-  const flexible = ["none", "gps", "ais"].includes(decoder);
+  const flexible = ["none", "gps", "ais", "goes"].includes(decoder);
   return {
     formats: (flexible ? ["cu8", "cs16", "cf32"] : ["cu8"]) as IqFormat[],
-    minRate: decoder === "gps" ? 2046000 : flexible ? 48000 : 2400000,
-    maxRate: decoder === "gps" ? 8000000 : flexible ? 20000000 : 2400000,
+    minRate:
+      decoder === "goes"
+        ? 1500000
+        : decoder === "gps"
+          ? 2046000
+          : flexible
+            ? 48000
+            : 2400000,
+    maxRate:
+      decoder === "goes"
+        ? 6000000
+        : decoder === "gps"
+          ? 8000000
+          : flexible
+            ? 20000000
+            : 2400000,
   };
 }
 /** Shared bounded raw/SigMF import. Multi-capture
@@ -32,6 +46,22 @@ export async function inspectIqReplay(
   let rate = settings.sampleRate ?? 2400000;
   let format: IqFormat = rawFormat;
   let metadata: Record<string, unknown> | undefined;
+  let offset = 0,
+    length = file.size;
+  if (settings.decoder === "goes" && /\.wav$/i.test(file.name)) {
+    if (metaFile)
+      throw Error(
+        "Select either a stereo IQ WAV or a SigMF recording with metadata.",
+      );
+    const wav = await inspectIq(
+      file,
+      { sampleRate: rate, replayFormat: format },
+      limits.maxRate,
+    );
+    if (!wav.offset || !wav.length)
+      throw Error("Choose a stereo IQ WAV with a valid data chunk.");
+    ({ format, sampleRate: rate, offset, length } = wav);
+  }
   if (metaFile) {
     if (metaFile.size > 1024 * 1024)
       throw Error("SigMF metadata is too large.");
@@ -112,6 +142,7 @@ export async function inspectIqReplay(
     settings.decoder !== "none" &&
     settings.decoder !== "gps" &&
     settings.decoder !== "ais" &&
+    settings.decoder !== "goes" &&
     rate !== 2400000
   )
     throw Error(
@@ -124,15 +155,15 @@ export async function inspectIqReplay(
   if (!limits.formats.includes(format))
     throw Error("This decoder's IQ replay requires CU8 at 2.4 MSPS.");
   const stride = format === "cu8" ? 2 : format === "cs16" ? 4 : 8;
-  if (file.size % stride)
+  if (length % stride)
     throw Error("Recording ends with an incomplete complex IQ sample.");
   return {
     file,
     source: {
       format,
       sampleRate: rate,
-      offset: 0,
-      length: file.size,
+      offset,
+      length,
       center,
       referenceTime,
       ...(metadata ? { metadata } : {}),

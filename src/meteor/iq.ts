@@ -11,7 +11,8 @@ export interface IqSource {
 /** Parse chunked RIFF WAV headers without loading multi-GB captures into memory. */
 export async function inspectIq(
   file: File,
-  settings: Settings,
+  settings: Pick<Settings, "replayFormat" | "sampleRate">,
+  maxWavRate = 2400000,
 ): Promise<IqSource> {
   const header = new DataView(await file.slice(0, 12).arrayBuffer());
   const tag = (d: DataView, p: number) =>
@@ -53,7 +54,7 @@ export async function inspectIq(
           );
       }
       if (name === "data") {
-        if (!format || rate < 180000 || rate > 2400000)
+        if (!format || rate < 180000 || rate > maxWavRate)
           throw Error("Missing or unsupported IQ WAV sample rate.");
         const stride = format === "cu8" ? 2 : format === "cs16" ? 4 : 8;
         if (len % stride) throw Error("Incomplete IQ pair in WAV data.");

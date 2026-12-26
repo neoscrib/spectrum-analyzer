@@ -10,6 +10,7 @@ const expected = {
   ook: ["OokDecoder"],
   p25: ["P25TestSource", "Receiver"],
   same: ["SameDecoder"],
+  goes: ["GoesReceiver", "inflate_emwin", "rice_line"],
   gps: ["GpsReceiver", "GpsSearch", "GpsTestSource"],
   gps_simd: ["GpsReceiver", "GpsSearch", "GpsTestSource"],
 };

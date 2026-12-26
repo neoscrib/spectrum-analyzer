@@ -82,7 +82,10 @@ async function process(data?: ArrayBuffer) {
       ? "test"
       : "live";
   for (const event of result.events)
-    if (event.type === "telemetry" && event.protocol === "ais")
+    if (
+      event.type === "telemetry" &&
+      (event.protocol === "ais" || event.protocol === "goes")
+    )
       event.batch.source = origin;
   for (const event of result.events)
     if (event.type === "telemetry" && event.protocol === "gps")

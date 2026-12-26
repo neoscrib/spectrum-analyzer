@@ -45,3 +45,7 @@ pub use nfm::NfmDecoder;
 mod p25_trunking;
 #[cfg(feature = "p25")]
 pub use p25_trunking::Receiver;
+#[cfg(feature = "goes")]
+mod goes;
+#[cfg(feature = "goes")]
+pub use goes::{GoesReceiver, rice_line, inflate_emwin};

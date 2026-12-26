@@ -1,3 +1,4 @@
+import { GOES_HZ } from "./goes/model";
 export const SAMPLE_RATE = 2_400_000;
 import {
   aisDefaults,
@@ -118,6 +119,11 @@ export function validateSettings(s: Settings): void {
     throw Error(
       "1090ES decodes at 1090 MHz. Adjust the capture center or RF gain instead.",
     );
+  if (
+    s.decoder === "goes" &&
+    (s.channel !== GOES_HZ || rate < 1500000 || rate > 6000000)
+  )
+    throw Error("GOES HRIT requires 1694.1 MHz and 1.5–6 MSPS IQ.");
   if (s.decoder === "gps" && s.channel !== GPS_L1)
     throw Error(
       "GPS L1 C/A decodes at 1575.420 MHz. Adjust the capture center instead.",
@@ -187,6 +193,7 @@ export function moveCenter(s: Settings, center: number): Settings {
       s.decoder === "p25" ||
       s.decoder === "adsb" ||
       s.decoder === "gps" ||
+      s.decoder === "goes" ||
       s.decoder === "ais"
         ? s.channel
         : center + (s.channel - s.center),

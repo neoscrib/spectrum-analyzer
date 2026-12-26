@@ -135,13 +135,14 @@ try {
       );
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   });
-  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 16);
+  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 17);
   assert(cached.some((path) => path.includes("whisper-single.wasm")));
   assert(cached.some((path) => path.includes("whisper-threads.wasm")));
   assert(
     !cached.some((path) => path.endsWith(".bin")),
     "Model weights must not enter the app precache",
   );
+  assert(cached.some((path) => /goes_bg.*\.wasm$/.test(path)));
   assert(cached.some((path) => /ais[^/]*\.wasm$/.test(path)));
   assert(cached.some((path) => /gps_simd_bg.*\.wasm$/.test(path)));
   assert(cached.some((path) => /gps_bg.*\.wasm$/.test(path)));
@@ -183,6 +184,7 @@ try {
     "gps",
     "adsb",
     "meteor",
+    "goes",
     "rtl433",
     "p25",
     "ook",
@@ -224,6 +226,7 @@ try {
               if (kind === "am")
                 return event.type === "audio" && event.samples > 0;
               if (event.protocol !== kind) return false;
+              if (kind === "goes") return event.batch.valid > 0;
               if (kind === "meteor")
                 return (
                   event.protocol === "meteor" && event.type === "telemetry"

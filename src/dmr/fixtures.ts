@@ -4,8 +4,14 @@ import slots from "./signal.json";
 // A raised cosine frequency transition keeps symbol centers at ±648/1944 Hz.
 export class DmrSignal {
   private symbols: number[];
-  constructor(withVoice = true) {
-    this.symbols = (withVoice ? [...voice, ...slots] : slots).flatMap((hex) =>
+  constructor(withVoice: boolean | string[] = true) {
+    this.symbols = (
+      Array.isArray(withVoice)
+        ? withVoice
+        : withVoice
+          ? [...voice, ...slots]
+          : slots
+    ).flatMap((hex) =>
       Array.from(hex, (ch) => parseInt(ch, 16))
         .flatMap((n) => [n >> 2, n & 3])
         .map((n) => [648, 1944, -648, -1944][n]),
@@ -13,8 +19,8 @@ export class DmrSignal {
   }
   private at = 0;
   private phase = 0;
-  process(center: number, count = 65536) {
-    const offset = 438500000 - center;
+  process(center: number, count = 65536, carrier = 438500000) {
+    const offset = carrier - center;
     const iq = new Uint8Array(count * 2);
     for (let n = 0; n < count; n++, this.at++) {
       const i = Math.floor(this.at / 500) % this.symbols.length,

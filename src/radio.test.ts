@@ -257,6 +257,40 @@ it("serializes tuning and gain writes between fully drained USB read pairs", asy
   ).toBe(true);
   await stop(session);
 });
+it("moves a live DMR receiver and preserves the channel plan and recording lock", async () => {
+  const { downloadSink } = await import("./recording/storage");
+  const session = new RadioSession();
+  const capacity = {
+    enabled: true,
+    color: 8,
+    repeaters: [
+      { number: 1, hz: 461150000 },
+      { number: 2, hz: 465250000 },
+    ],
+  };
+  await session.connect({
+    ...defaults,
+    decoder: "dmr",
+    center: 461700000,
+    channel: 461150000,
+    bandwidth: 12500,
+    dmr: { ...defaults.dmr, capacity },
+  });
+  device.setGain.mockClear();
+  const pending = session.recenterDmr(465150000, 465250000);
+  await pair();
+  await pending;
+  expect(device.setGain).not.toHaveBeenCalled();
+  expect(workers[0].messages.find((m) => m.type === "recenter")).toMatchObject({
+    settings: { center: 465150000, channel: 465250000, dmr: { capacity } },
+    revision: 2,
+  });
+  session.startRecording(downloadSink("dmr.cu8"), 0);
+  await expect(session.recenterDmr(461700000, 461150000)).rejects.toThrow(
+    /during recording/,
+  );
+  await stop(session);
+});
 it("auto-centers P25 Trunking after draining USB without replacing its decoder or control frequency", async () => {
   const { downloadSink } = await import("./recording/storage");
   const session = new RadioSession();

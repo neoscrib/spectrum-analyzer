@@ -1,10 +1,17 @@
+import {
+  CapacityTracker,
+  channelSet,
+  mapped,
+  type Repeater,
+} from "../dmr/capacity";
+import type { ReceiverInfo } from "../sources/model";
 import initVoice from "../wasm/dmr_voice";
 import { VoiceTracker } from "./dmr-voice";
 import "../dmr/wasm_exec.js";
 import url from "../dmr/dmr.wasm?url";
 import { Channelizer } from "../wasm/dsp_core";
 import { initCore } from "./channelizer";
-import { History, type DmrEvent, type VoiceInfo } from "../dmr/model";
+import { History, type DmrEvent } from "../dmr/model";
 import type { Settings } from "../model";
 import type { DecoderInput } from "../meteor/model";
 import type { DecoderEvent } from "../types";
@@ -14,6 +21,7 @@ type Call = (
   method: string,
   value?: string | Uint8Array,
   seconds?: number,
+  index?: number,
 ) => string;
 let engine: Promise<Call> | undefined;
 async function load() {
@@ -48,51 +56,108 @@ export async function dmrPlugin(
     initVoice(),
   ]);
   const o = s.dmr;
-  const error = call(
-    "start",
-    JSON.stringify({
-      classify: o.classify,
-      network: o.network,
-      groupNetwork: o.groupNetwork,
-    }),
-  );
-  if (error) throw Error(error);
+  const options = JSON.stringify({
+    classify: o.classify,
+    network: o.network,
+    groupNetwork: o.groupNetwork,
+  });
+  const info = input?.metadata?.receiver as ReceiverInfo | undefined;
+  const width = input?.replay
+    ? 2400000
+    : Math.min(
+        2400000,
+        info?.nativeRate ?? 2400000,
+        info?.usableBandwidthHz ?? 2400000,
+      );
+  const following = mapped(o.capacity, s.channel);
+  const site = new CapacityTracker(following, o.capacity?.color ?? null);
   const taps = 1201,
     decimation = 50,
     groupDelay = (taps - 1) / 2;
-  const front = new Channelizer(s.channel - s.center, 6250, taps, decimation);
   const history = new History(o, s.channel);
   const fast = !!input?.replay?.fast;
-  const voice = new VoiceTracker(s.channel, fast, o.retention, o.limit);
+  const voice = new VoiceTracker(fast, o.retention, o.limit);
   let output: DecoderEvent[] = [];
-  let firstSample = 0;
-  let now = 0,
+  let firstSample = 0,
+    now = 0,
     origin: number | undefined,
     reference = input?.referenceTime,
     last = -Infinity,
     wall = -Infinity,
     processingMs = 0;
-  function decode(samples?: Uint8Array) {
-    const end = !samples;
-    const raw = call(end ? "flush" : "feed", samples, now - (origin ?? 0));
-    if (raw) {
-      if (!raw.startsWith("[")) throw Error(raw);
-      for (const { Audio, Voice, ...e } of JSON.parse(raw) as (DmrEvent & {
-        Audio?: string;
-        Voice?: VoiceInfo;
-      })[]) {
-        // FIR group delay minus the initial decimation phase, in input samples.
-        const delay = (groupDelay - (decimation - 1)) / 2400000;
-        e.At = Math.max(
-          0,
-          e.At + (origin ?? 0) - (e.Burst === "Assembly" ? 0 : delay),
-        );
-        if (Voice) {
-          const audio = voice.receive(e, Voice, Audio, now, firstSample);
-          if (audio) output.push(audio);
-        }
-        history.add(e, reference);
+  let monitored: Repeater[] = [];
+  let channels: { front: Channelizer; repeater: Repeater }[] = [];
+  let generation = 0,
+    settleUntil = 0;
+  function release() {
+    voice.dispose();
+    for (const c of channels) c.front.free();
+    channels = [];
+    call("close", "", 0, 0);
+  }
+  function open() {
+    monitored = channelSet(o.capacity, s.channel, s.center, width);
+    if (!monitored.length)
+      throw Error("No DMR repeater in the usable capture.");
+    for (const repeater of monitored) {
+      const error = call("start", options, 0, repeater.number);
+      if (error) {
+        release();
+        throw Error(error);
       }
+      channels.push({
+        repeater,
+        front: new Channelizer(repeater.hz - s.center, 6250, taps, decimation),
+      });
+    }
+  }
+  open();
+  type NativeEvent = DmrEvent & { Audio?: string };
+  function decode(iq?: Uint8Array) {
+    const pending: { event: NativeEvent; r: Repeater }[] = [];
+    for (const { front, repeater: r } of channels) {
+      const data = iq && front.process(iq);
+      const bytes = data
+        ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+        : "";
+      const raw = call(
+        iq ? "feed" : "flush",
+        bytes,
+        now - (origin ?? 0),
+        r.number,
+      );
+      if (!raw) continue;
+      if (!raw.startsWith("[")) throw Error(raw);
+      for (const event of JSON.parse(raw) as NativeEvent[])
+        pending.push({ event, r });
+    }
+    // One serial space and one sample clock across all mapped receivers.
+    pending.sort((a, b) => a.event.At - b.event.At);
+    for (const {
+      event: { Audio, ...e },
+      r,
+    } of pending) {
+      const delay = (groupDelay - (decimation - 1)) / 2400000;
+      e.At = Math.max(
+        0,
+        e.At + (origin ?? 0) - (e.Burst === "Assembly" ? 0 : delay),
+      );
+      if (following) e.Frequency = r.hz;
+      if (!site.accepts(e.Color)) continue;
+      if (e.Control) site.receive(e, r.hz);
+      const { Voice } = e;
+      if (Voice) {
+        if (r.number) {
+          Voice.ID = Voice.ID * 16 + r.number + generation * 2 ** 36;
+          // Unknown CACH phase stays separate from confirmed logical slots.
+          Voice.Lane = (r.number - 1) * 2 + (e.Slot || 16 + Voice.Lane - 2);
+        }
+        if (Audio && !Voice.Suppression && e.State === "burst")
+          e.State = "clear";
+        const audio = voice.receive(e, Voice, Audio, now, firstSample, r.hz);
+        if (audio) output.push(audio);
+      }
+      history.add(e, reference);
     }
   }
   function publish(end: boolean): DecoderEvent[] {
@@ -117,13 +182,16 @@ export async function dmrPlugin(
           calls: voice.snapshot(now, end),
           fast,
           frequency: s.channel,
+          capacity: site.snapshot(now, s.center, monitored),
           referenceTime: reference,
           source: input?.replay ? "replay" : "live",
           processingMs,
           bursts: history.bursts,
           packets: history.packets,
           rejected: history.rejected,
+          privacy: history.privacy,
           protected: history.protected,
+          unsupported: history.unsupported,
           observations: [...history.observations],
           events: [...history.events],
         },
@@ -131,17 +199,25 @@ export async function dmrPlugin(
     ];
   }
   return {
+    recenter(next) {
+      release();
+      site.retuned(now);
+      s = next;
+      generation++;
+      origin = undefined;
+      settleUntil = now + 0.08;
+      last = -Infinity;
+      open();
+    },
     process(iq, first) {
       const start = performance.now();
       firstSample = first;
+      now = (first + iq.length / 2) / 2400000;
+      if (first / 2400000 < settleUntil) return [];
       origin ??= first / 2400000;
       if (!reference && !input?.replay)
-        reference = new Date(
-          Date.now() - (first + iq.length / 2) / 2400,
-        ).toISOString();
-      const data = front.process(iq);
-      now = (first + iq.length / 2) / 2400000;
-      decode(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+        reference = new Date(Date.now() - now * 1000).toISOString();
+      decode(iq);
       processingMs += performance.now() - start;
       return publish(false);
     },
@@ -149,16 +225,11 @@ export async function dmrPlugin(
       // At EOF the final 600 input samples are still in the linear-phase
       // FIR. Drain just that delay with neutral IQ, without advancing RF time.
       if (origin !== undefined) {
-        const tail = front.process(new Uint8Array(groupDelay * 2).fill(128));
-        decode(new Uint8Array(tail.buffer, tail.byteOffset, tail.byteLength));
+        decode(new Uint8Array(groupDelay * 2).fill(128));
       }
       decode();
       return publish(true);
     },
-    dispose() {
-      voice.dispose();
-      front.free();
-      call("close");
-    },
+    dispose: release,
   };
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   receiveUTC,
+  suppressionLabels,
   type DmrBatch,
   type DmrCall,
   type DmrControls,
@@ -11,6 +12,7 @@ import { validRadioId } from "../p25/radio-aliases";
 import { CallAudioControls } from "./CallAudioControls";
 import { P25RadioAliasProvider, P25RadioId } from "./P25RadioAlias";
 
+const labelsByState = { ...callLabels, ...suppressionLabels };
 const storageKey = "spectrum.dmr.voice.v1";
 type Preferences = Omit<DmrControls, "mix"> & { names: Record<number, string> };
 function readPreferences(): Preferences {
@@ -93,18 +95,39 @@ export function DmrVoice({
   const groups = Array.from(
     new Set([
       ...calls.filter((c) => c.Group).map((c) => c.Target),
+      ...(batch?.capacity?.activity ?? [])
+        .filter((a) => a.Group)
+        .map((a) => a.Target),
       ...Object.keys(names).map(Number),
       ...Object.keys(listen).map(Number),
     ]),
   )
     .filter(validRadioId)
     .sort((a, b) => a - b);
-  const lanes = current.some((c) => !c.slot)
-    ? current.map((c) => c.Lane).sort()
-    : [1, 2];
+  const capacity = batch?.capacity;
+  const following = !!capacity?.following;
+  useEffect(() => setMix(DEFAULT_P25_MIX), [following]);
+  const nameOf = (n: number) =>
+    following
+      ? n <= 16
+        ? "LSN " + n
+        : "R" + Math.ceil((n - 16) / 2) + " phase " + (n % 2 ? 1 : 2)
+      : laneName(n);
+  const lanes = following
+    ? Array.from(
+        new Set([
+          ...capacity.monitored.flatMap((r) => [
+            r.number * 2 - 1,
+            r.number * 2,
+          ]),
+          ...current.map((c) => c.Lane),
+        ]),
+      )
+    : current.some((c) => !c.slot)
+      ? current.map((c) => c.Lane).sort()
+      : [1, 2];
   function state(c: DmrCall) {
-    if (c.Protected) return "encrypted";
-    if (c.Unsupported) return "unsupported";
+    if (c.Suppression) return c.Suppression;
     if (
       !(c.Group ? (listen[c.Target] ?? defaultListen) : privateCalls) ||
       !audibleTalkgroup(c.Lane, mix)
@@ -127,7 +150,7 @@ export function DmrVoice({
             <h3>Now Playing</h3>
             {mix.solo !== null && (
               <button onClick={() => setMix({ ...mix, solo: null })}>
-                Clear solo · {laneName(mix.solo)}
+                Clear solo · {nameOf(mix.solo)}
               </button>
             )}
             <button onClick={() => setMix(DEFAULT_P25_MIX)}>Reset mix</button>
@@ -152,16 +175,44 @@ export function DmrVoice({
                 {lanes.map((lane) => {
                   const c = current.find((x) => x.Lane === lane);
                   const status = c && state(c);
-                  const name = laneName(lane);
+                  const name = nameOf(lane);
+                  const rest =
+                    active &&
+                    following &&
+                    capacity.locked &&
+                    capacity.rest === lane &&
+                    !c;
+                  const ad =
+                    active && following
+                      ? capacity.activity.find((a) => a.LSN === lane)
+                      : undefined;
+                  const frequency =
+                    c?.frequency ??
+                    capacity?.monitored.find(
+                      (r) => r.number === Math.ceil(lane / 2),
+                    )?.hz;
                   return (
                     <tr key={lane}>
                       <td>
                         {name}
+                        {following && frequency && (
+                          <small className="p25-call-mode">
+                            {(frequency / 1e6).toFixed(5)} MHz
+                          </small>
+                        )}
                         {c?.color !== undefined && (
                           <small className="p25-call-mode">CC {c.color}</small>
                         )}
                       </td>
-                      <td>{c ? <Target call={c} /> : "—"}</td>
+                      <td>
+                        {c ? (
+                          <Target call={c} />
+                        ) : ad ? (
+                          (ad.Group ? "TG " : "Radio ") + ad.Target
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                       <td className="p25-now-alias">
                         {c
                           ? c.Group
@@ -171,12 +222,20 @@ export function DmrVoice({
                       </td>
                       <td>{c ? <Caller call={c} /> : "—"}</td>
                       <td>
-                        <span className="p25-call-state" data-state={status}>
-                          {status
-                            ? callLabels[status]
-                            : active
-                              ? "Idle"
-                              : "Stopped"}
+                        <span
+                          className="p25-call-state"
+                          title={c?.Reason}
+                          data-state={rest ? "control" : status}
+                        >
+                          {rest
+                            ? "Rest"
+                            : status
+                              ? labelsByState[status]
+                              : ad
+                                ? "Announced"
+                                : active
+                                  ? "Idle"
+                                  : "Stopped"}
                         </span>
                         {c?.Emergency && (
                           <small className="p25-call-mode">Emergency</small>
@@ -199,9 +258,13 @@ export function DmrVoice({
           <p className="caption">
             {batch?.fast
               ? "Fast replay skips audio. Turn off “Process as fast as possible” to listen."
-              : playing
-                ? "Listening for clear voice on the tuned channel."
-                : "Select Play audio to hear clear voice on both slots."}{" "}
+              : following
+                ? playing
+                  ? "Listening on all mapped slots in capture."
+                  : "Select Play audio to hear clear calls on mapped slots."
+                : playing
+                  ? "Listening for clear voice on the tuned channel."
+                  : "Select Play audio to hear clear voice on both slots."}{" "}
             {current.some((c) => !c.slot) &&
               "Phase indicates alternating bursts while slot numbers are unknown."}
           </p>
@@ -238,7 +301,11 @@ export function DmrVoice({
                           ? utc.slice(11, 19) + "Z"
                           : c.start.toFixed(1) + " s"}
                       </td>
-                      <td>{laneName(c.Lane)}</td>
+                      <td>
+                        {nameOf(c.Lane)}
+                        {following &&
+                          " · " + (c.frequency / 1e6).toFixed(5) + " MHz"}
+                      </td>
                       <td>{c.color ?? "—"}</td>
                       <td>
                         <Target call={c} />
@@ -250,15 +317,13 @@ export function DmrVoice({
                         <Caller call={c} />
                       </td>
                       <td>{(c.last - c.start).toFixed(1)} s</td>
-                      <td title={c.concealed + " concealed frames"}>
+                      <td title={c.Reason ?? c.concealed + " concealed frames"}>
                         {c.Emergency ? "Emergency · " : ""}
-                        {c.Protected
-                          ? "Encrypted"
-                          : c.Unsupported
-                            ? "Unsupported"
-                            : c.bursts
-                              ? "Unencrypted"
-                              : "Header only"}
+                        {c.Suppression
+                          ? suppressionLabels[c.Suppression]
+                          : c.bursts
+                            ? "Unencrypted"
+                            : "Header only"}
                       </td>
                     </tr>
                   );

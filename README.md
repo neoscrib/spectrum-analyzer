@@ -1,6 +1,6 @@
 # Spectrum
 
-A browser-based SDR spectrum analyzer with a WebUSB receiver and WebAssembly ADS-B / Mode S aircraft tracking, WFM stereo, NFM, AM, optional EAS/SAME audio, OOK/ASK, rtl_433, WWV time-code, DMR voice, packet data and fleet tracking, P25 Trunking Phase I/II, Meteor-M LRPT, and GOES HRIT / EMWIN decoders. React, TypeScript, and Vite; decoding runs locally. Receive IQ from WebUSB, the local SoapySDR bridge or a network SpyServer. RadioReference alias lookup and TLE refresh are optional network services.
+A browser-based SDR spectrum analyzer with a WebUSB receiver and WebAssembly ADS-B / Mode S aircraft tracking, WFM stereo, NFM, AM, optional EAS/SAME audio, OOK/ASK, rtl_433, WWV time-code, DMR voice, Capacity Plus trunk following, packet data and fleet tracking, P25 Trunking Phase I/II, Meteor-M LRPT, and GOES HRIT / EMWIN decoders. React, TypeScript, and Vite; decoding runs locally. Receive IQ from WebUSB, the local SoapySDR bridge or a network SpyServer. RadioReference alias lookup and TLE refresh are optional network services.
 
 ```sh
 npm ci
@@ -317,7 +317,9 @@ Keep the newest **100 bursts** in memory, inspect older bursts while acquisition
 
 ## DMR voice, packet data and fleet tracking
 
-Select **Decode as… → DMR · voice & data**, tune the decoder to a 12.5 kHz channel in a 2.4 MSPS CU8 capture, or choose **Try DMR test signal** to follow four synthetic radios. The receive-only decoder monitors both TDMA slots on that carrier. Select **Play audio** for unencrypted AMBE+2 calls. Use **Now Playing** to mute, solo, adjust volume or pan each slot. **Recent calls** shows call history and clickable radio IDs. **Talkgroups & listening** saves group aliases and listening choices locally. Tier III trunk following is outside this decoder’s scope.
+Select **Decode as… → DMR · voice & data**, tune the decoder to a 12.5 kHz channel in a 2.4 MSPS CU8 capture, or choose **Try DMR test signal** to follow four synthetic radios. The receive-only decoder monitors both TDMA slots on that carrier. Select **Play audio** for unencrypted AMBE+2 calls. Use **Now Playing** to mute, solo, adjust volume or pan each slot. **Recent calls** shows call history and clickable radio IDs. **Privacy indicated**, **Protected** and **Unsupported** identify why audio was withheld. The [protocol inspector](docs/dmr.md#privacy-and-export) shows the specific signaling behind these labels. **Talkgroups & listening** saves group aliases and listening choices locally.
+
+For a Motorola **Capacity Plus** site, start on a known downlink and expand **Capacity Plus trunk following**. Enter the repeater frequencies in site order, select **Follow Capacity Plus** and apply the plan. The decoder watches both slots of every mapped in-band repeater at once. A live receiver can retune to announced traffic and moving rest channels beyond the capture. See [setting up a Capacity Plus site](docs/dmr.md#capacity-plus-trunk-following) for the channel numbering and single-receiver limits.
 
 The packet decoder assembles confirmed, unconfirmed, UDT and short data, recognizes supported LIP, LRRP, NMEA, Hytera HDAP, ARS and TMS messages, and inspects IPv4, UDP and compressed UDP/IP.
 
@@ -528,7 +530,7 @@ npm run test:browser:gps-l2c # Signal switching, replay, export and mobile layou
 npm run test:browser:gps # GPS controls, generated RF and optional real/position replay
 npm run test:ais         # Actual dual-channel AIS WASM, impairment tests and bounded-memory benchmark
 npm run test:dmr         # Go protocol, link and reference tests plus go vet
-npm run test:browser:dmr # DMR voice, fleet, exports, mobile, replay and optional tcpdump
+npm run test:browser:dmr # DMR voice, Capacity Plus, fleet, exports, mobile, replay and optional tcpdump
 npm run test:browser:ais # AIS RF → registry/map, offline, exports, mobile, replay and UI CPU stress
 npm run test:browser:goes # GOES IQ through WASM, image and file downloads, loop, mobile and replay
 npm run test:browser:goes-live # Real-time 2.4 MSPS virtual RTL-SDR through the live GOES receiver

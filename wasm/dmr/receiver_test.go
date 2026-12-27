@@ -111,7 +111,7 @@ func TestProtected(t *testing.T) {
 		wire := must(v.Encode())
 		e := run(newRx(), air(h, wire[:], enums.DataTypeRate12))
 		if encrypted {
-			if e.State != "protected" || e.App != nil || e.PayloadBytes != nil {
+			if e.State != "privacy" || e.App != nil || e.PayloadBytes != nil {
 				t.Fatal(e)
 			}
 		} else if e.App == nil || e.App.Position == nil || e.App.Position.Lat != -34.5 || e.App.Position.Speed != nil || e.App.Position.UTC != "" {
@@ -287,6 +287,29 @@ func TestMalformed(t *testing.T) {
 			if _, err := json.Marshal(a); err != nil {
 				t.Fatal(err)
 			}
+		}
+	}
+}
+
+func TestDataIndications(t *testing.T) {
+	pi := must(layer2.BuildBurst(&pdu.PIHeader{Destination: 99}, 3, layer2.SyncSourceBS))
+	for _, tc := range []struct {
+		frames        []layer2.RawBurst
+		state, reason string
+	}{
+		{lipPacket(1, true), "protected", "UDT Protect Flag (PF)"},
+		{air(header(25, enums.SAPProprietaryPacketData, -1), report(1), enums.DataTypeRate12), "unsupported", "Proprietary packet data SAP"},
+		{append([]layer2.RawBurst{pi}, lipPacket(1, false)...), "privacy", "Privacy Indicator (PI) header"},
+	} {
+		r := newRx()
+		run(r, append(tc.frames, lipPacket(2, false)...))
+		for _, e := range r.events[:len(tc.frames)] {
+			if e.State != tc.state || !strings.Contains(e.Reason, tc.reason) || e.App != nil || e.IP != "" || e.PayloadBytes != nil {
+				t.Fatalf("expected %s, got %+v", tc.reason, e)
+			}
+		}
+		if r.events[len(r.events)-1].App == nil {
+			t.Fatal("stale suppression after packet")
 		}
 	}
 }

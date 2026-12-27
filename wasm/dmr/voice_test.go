@@ -65,12 +65,12 @@ func TestVoice(t *testing.T) {
 	for _, e := range r.events {
 		v := e.Voice
 		if e.Audio != "" {
-			if v == nil || v.Protected || v.End || e.Slot == 0 || v.Source != 1000+uint32(e.Slot) || len(e.Audio) != 54 {
+			if v == nil || v.Suppression != "" || v.End || e.Slot == 0 || v.Source != 1000+uint32(e.Slot) || len(e.Audio) != 54 {
 				t.Fatalf("misrouted audio %+v", e)
 			}
 			counts[e.Slot]++
 		}
-		if v != nil && v.Protected {
+		if v != nil && v.Suppression == "privacy" {
 			blocked++
 		}
 		if v != nil && v.End {
@@ -152,5 +152,64 @@ func TestVoicePrivacyChange(t *testing.T) {
 		if e.Slot == 1 && e.Audio != "" {
 			t.Fatal("protected call resumed before call boundary")
 		}
+	}
+}
+
+func TestVoiceIndications(t *testing.T) {
+	for _, tc := range []struct {
+		name, state, reason     string
+		pi, so, pf, unsupported bool
+	}{
+		{"clear", "", "", false, false, false, false},
+		{"indicator", "privacy", "Privacy Indicator (PI) header", true, false, false, false},
+		{"service", "privacy", "Service Options privacy bit", false, true, false, false},
+		{"flag", "protected", "Link Control Protect Flag (PF)", false, false, true, false},
+		{"unsupported", "unsupported", "Unsupported voice format (FID 0xC2)", false, false, false, true},
+		{"multiple", "privacy", "Privacy Indicator (PI) header · Service Options privacy bit · Link Control Protect Flag (PF)", true, true, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lc := must(pdu.NewVoiceLC(true, 91, 1001, layer3.ServiceOptions{IsPrivacy: tc.so}))
+			lc.ProtectFlag = tc.pf
+			if tc.unsupported {
+				lc.FID = 0xc2
+			}
+			opts := layer2.VoiceTransmitterOptions{LC: lc, ColorCode: 3}
+			if tc.pi {
+				opts.PIHeader = &pdu.PIHeader{Destination: 91}
+			}
+			tx := must(layer2.NewVoiceTransmitter(&opts))
+			var frames []rf.Burst
+			for _, h := range tx.Headers() {
+				frames = append(frames, burst(h, len(frames)*2))
+			}
+			s := tone(32)
+			for j := range 6 {
+				b := burst(must(tx.AddBurst([3][9]byte{s, s, s})), len(frames)*2)
+				b.Voice = enums.VoiceBurstA + enums.VoiceBurstType(j)
+				b.Sync = enums.SyncNone
+				if j == 0 {
+					b.Sync = enums.SyncBSSourcedVoice
+				}
+				frames = append(frames, b)
+			}
+			frames = append(frames, burst(tx.Terminator(), len(frames)*2))
+			r := newRx()
+			r.receive(frames)
+			for _, e := range r.events[len(frames)-7:] {
+				if e.Voice == nil || e.Voice.Suppression != tc.state || e.Voice.Reason != tc.reason {
+					t.Fatalf("%s unexpected call %+v", e.Burst, e.Voice)
+				}
+				if e.Voice.End {
+					continue
+				}
+				if tc.state == "" {
+					if e.Audio == "" {
+						t.Fatal("missing clear voice")
+					}
+				} else if e.Audio != "" || e.State != tc.state || e.Reason != tc.reason {
+					t.Fatalf("%s: audio %t state %s reason %s", e.Burst, e.Audio != "", e.State, e.Reason)
+				}
+			}
+		})
 	}
 }

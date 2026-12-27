@@ -14,7 +14,6 @@ export class VoiceTracker {
   private streams = new Map<number, Stream>();
   private calls: DmrCall[] = [];
   constructor(
-    private frequency: number,
     private fast: boolean,
     private retention: number,
     private limit: number,
@@ -33,12 +32,14 @@ export class VoiceTracker {
     raw: string | undefined,
     now: number,
     firstSample: number,
+    frequency: number,
   ): DecoderEvent | undefined {
     let s = this.streams.get(v.Lane);
     if (!s || s.call.ID !== v.ID) {
       this.end(v.Lane);
       const call = {
         ...v,
+        frequency,
         start: e.At,
         last: e.At,
         slot: e.Slot,
@@ -55,7 +56,7 @@ export class VoiceTracker {
       this.end(v.Lane);
       return;
     }
-    if (!raw || v.Protected || v.Unsupported || raw.length !== 54) return;
+    if (!raw || v.Suppression || raw.length !== 54) return;
     s.call.bursts++;
     if (this.fast) return;
     const bytes = new Uint8Array(27);
@@ -87,7 +88,7 @@ export class VoiceTracker {
         dmrSlot: v.Lane,
         group: v.Group,
         talkgroup: v.Target,
-        frequency: this.frequency,
+        frequency,
         startFrame,
         captureFrame: Math.round(now * 48000),
         concealedFrames,

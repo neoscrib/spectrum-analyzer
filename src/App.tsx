@@ -6,6 +6,7 @@ const TranscriptionPanel = lazy(
 import type { AdsbBatch } from "./adsb/model";
 import { applyGpsOptions } from "./model";
 import { gpsFrequency, type GpsBatch } from "./gps/model";
+import { captureCenter, downlink, nextTune } from "./dmr/capacity";
 import type { DmrBatch, DmrControls } from "./dmr/model";
 import { AIS_CENTER, AIS_CHANNELS, type AisBatch } from "./ais/model";
 import { GOES_HZ } from "./goes/model";
@@ -324,8 +325,12 @@ export default function App() {
   if (!radio.current) radio.current = new RadioSession();
   radio.current.onReceiver = setReceiverInfo;
   if (!audio.current) audio.current = new BrowserAudio();
+  const dmrControls = useRef<DmrControls | undefined>(undefined);
   const setDmrControls = useCallback(
-    (controls: DmrControls) => audio.current?.setDmrControls(controls),
+    (controls: DmrControls) => {
+      dmrControls.current = controls;
+      audio.current?.setDmrControls(controls);
+    },
     [],
   );
   const transcription = useRef<TranscriptionController | null>(null);
@@ -694,6 +699,33 @@ export default function App() {
   useEffect(() => {
     audio.current!.setP25Mix(p25Mix);
   }, [p25Mix]);
+  const dmrPlan = settings.dmr.capacity;
+  const lastDmrHop = useRef<DmrBatch | null>(null);
+  useEffect(() => {
+    if (
+      !dmr || dmr === lastDmrHop.current || !dmrPlan?.enabled ||
+      settings.decoder !== "dmr" || source !== "live" || busy ||
+      recordLocked || recordIntent.current || findLock.current ||
+      dmr.frequency !== settings.channel || dmr.capacity?.center !== settings.center
+    ) return;
+    const hop = nextTune(dmrPlan, dmr, dmrControls.current);
+    if (!hop) return;
+    const rest = dmr.capacity.rest;
+    const center = captureCenter(
+      dmrPlan, hop.hz, rest && downlink(dmrPlan, rest), receiver,
+    );
+    if (center === undefined) return;
+    lastDmrHop.current = dmr;
+    setBusy(true);
+    void radio.current!.recenterDmr(center, hop.hz)
+      .then(() => {
+        audio.current!.clear();
+        fft.current = null;
+        setSettings((previous) => ({ ...previous, center, channel: hop.hz }));
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false));
+  }, [dmr, dmrPlan, settings.decoder, settings.center, settings.channel, source, busy, recordLocked, receiver]);
   useEffect(() => {
     const now = performance.now(),
       status = p25Feed.status;
@@ -1781,11 +1813,15 @@ export default function App() {
               <Suspense fallback={<p className="caption">Loading DMR…</p>}>
                 <DmrPanel
                   batch={dmr}
+                  fixed={
+                    recordLocked || source === "replay" || source === "test" ||
+                    receiver.canControl === false
+                  }
                   playing={playing}
                   onControls={setDmrControls}
                   settings={settings}
                   active={active}
-                  busy={busy}
+                  busy={busy || recordLocked}
                   replay={replay}
                   onApply={(options) =>
                     apply({ ...settingsRef.current, dmr: options })
@@ -2549,7 +2585,7 @@ export default function App() {
                   <span>{volume}%</span>
                 </div>
                 <span className="audio-caption">
-                  {settings.decoder === "dmr" ? "Use Now Playing to mix both DMR slots" : settings.decoder === "ais"
+                  {settings.decoder === "dmr" ? "Use Now Playing to mix DMR slots" : settings.decoder === "ais"
                     ? "Vessel decoder · inspect AIS positions and raw messages"
                     : settings.decoder === "gps"
                       ? "GPS decoder · inspect RF observations, navigation and position"

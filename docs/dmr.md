@@ -6,7 +6,19 @@ Choose **Decode as… → DMR · voice & data**. For a known signal, set a 2.4 M
 
 For a local demonstration choose **Try DMR test signal**. This generates interleaved 4FSK IQ at a 100 kHz offset. Select **Play audio** to hear simultaneous diagnostic tones at 1 kHz on slot 1 and 1.5 kHz on slot 2. A privacy-marked call on slot 2 follows, then a sequence of data packets. The loop repeats. The example radios are synthetic, as are their locations. The test needs no receiver, API, location permission or map tile server.
 
-The decoder is receive-only. It sends no acknowledgments, queries or location requests to radios. It monitors one conventional DMR carrier at a time. It does not follow Tier III trunking grants.
+The decoder is receive-only. It sends no acknowledgments, queries or location requests to radios. It starts in conventional mode on one carrier. Motorola Capacity Plus following is optional. Tier III and Connect Plus grants are unsupported.
+
+## Capacity Plus trunk following
+
+1. Tune **Decoder frequency** to a known downlink. The decoder looks for site status blocks, short link control, neighbor announcements and Motorola voice grants even when following is off. Look for **Detected**, the color code, the rest slot and, when broadcast, a site ID. Idle sites can transmit in short bursts.
+2. Expand **Capacity Plus trunk following**. Enter each known repeater downlink in MHz. R1 carries logical slot numbers (LSNs) 1 and 2, R2 carries 3 and 4, through R8 with 15 and 16. Odd LSNs are timeslot 1. Use the site's numbering, which can differ from frequency order. Leave gaps in the map for unknown repeaters.
+3. The **Use … for R…** shortcut suggests a mapping from the announced rest slot. Verify it before applying. For example, if a known rest carrier at 461.1500 MHz is carrying LSN 1, enter 461.1500 for R1. A transmitter can also announce the rest slot on another carrier. The LSN alone does not encode a frequency.
+4. Include the current decoder frequency, choose the site's color code or leave it on Auto, enable **Follow Capacity Plus**, then **Apply channel plan**. Applying starts a new session. The plan persists in browser settings. Tuning an unmapped frequency pauses following and restores conventional reception. Return to a mapped downlink to resume.
+5. Select **Play audio**. **Now Playing** labels each logical slot and highlights the rest channel. **Announced** means the status bitmap lists the destination. Audio requires a validated clear call, including a valid embedded grant for late entry. A radio target may also indicate data. Slot mixing and talkgroup listening preferences apply to following.
+
+Each in-band repeater uses an independent channelizer and receiver in the same decoder worker. They share a capture clock and a single history. Additional repeaters increase CPU load. Use fewer carriers if reception falls behind. The rest history shows changes across calls and retunes. The protocol inspector and diagnostics retain the frequency of each received burst.
+
+A live receiver holds a wanted clear call before moving to an out-of-band assignment or a new rest channel. It tries to fit the rest carrier and as many mapped channels as possible in one window. After 5.5 seconds without a confirmed control report it can search the other mapped windows. Auto color locks to the confirmed site's color for the session. A single receiver can miss calls outside its current window and the beginning of a transmission during a hop. Recording, IQ replay and sources without tuning control are limited to the current capture. The decoder never fills in missing downlinks from a license list.
 
 ## Listening to calls
 
@@ -53,7 +65,19 @@ For uncompressed IP, addresses come from the packet. For compressed UDP/IPv4, a 
 
 ### Privacy and export
 
-Privacy indicator headers, protected UDT, NMEA encryption flags, reserved privacy indicators, unsupported proprietary envelopes and ESP are withheld from application parsing. Identification is limited to recognized indicators. There is no key handling. CRC and structural checks establish data integrity, not transmitter authenticity.
+**Recent calls** labels calls using received signaling. The decoder does not verify encryption by examining the voice payload.
+
+| Voice label | Evidence |
+| --- | --- |
+| Unencrypted | Voice frames received without a recognized privacy or protection indicator. |
+| Privacy indicated | Privacy Indicator (PI) header or the Service Options privacy bit. |
+| Protected | Link Control Protect Flag (PF) without an explicit privacy indicator. |
+| Unsupported | Unsupported voice format or invalid Capacity Plus grant. |
+| Header only | Call information received without usable voice frames or a known suppression reason. |
+
+**Now Playing** shows the reason when audio is withheld and the playback state for clear calls. A privacy indication takes precedence over a protection flag. The decoder remembers all observed indicators for the call and withholds further audio even if a repeated header omits them. Hover over the voice status or open **Protocol inspector** and filter by radio ID, status or indicator. Enable **Include RF bursts** for clear voice frames.
+
+The three counters count individual bursts, including packet data. A UDT Protect Flag or IPsec ESP packet counts as protected, an explicit NMEA encryption indicator counts as privacy indicated, and unsupported proprietary data headers and reserved data bits count as unsupported. The decoder skips these payloads. There is no key handling.
 
 Exports include all retained records regardless of the current filters. Treat exports and raw recordings as sensitive.
 
@@ -90,10 +114,10 @@ npx vitest run src/dmr
 # With the Vite dev server running
 npm run test:browser:dmr
 # To regenerate the synthetic coded bursts after intentional fixture changes
-(cd wasm/dmr && UPDATE_DMR_FIXTURE=1 go test -run 'TestFleet|TestVoice')
+(cd wasm/dmr && UPDATE_DMR_FIXTURE=1 go test -run 'TestFleet|TestVoice|TestCapacityFixture')
 ```
 
-The native suite checks coded bursts, corruption, padding, sequence gaps, protected traffic, fragmentation, transport, classifier ambiguity and malformed payloads. Reference records include an [AnyTone defined short data burst](https://github.com/USA-RedDragon/dmrgo/blob/02ffc5d50f130112b7c23d8069a73af722186da4/v2/layer2/packet/anytone_dd_test.go) and independent OK-DMR [LRRP](https://github.com/OK-DMR/ok-dmrlib/blob/e2d33d9c176c88937bf5c8b14108cb871688a5c7/okdmr/tests/dmrlib/motorola/test_lrrp.py) and [HDAP](https://github.com/OK-DMR/ok-dmrlib/blob/e2d33d9c176c88937bf5c8b14108cb871688a5c7/okdmr/tests/dmrlib/hytera/pdu/test_lp.py) vectors. Browser tests compare arbitrary chunks with fixed-size chunks, replay generated SigMF through the real workers, exercise selection and exports, and invoke tcpdump when installed.
+The native suite checks independent and combined privacy indicators, protection flags, unsupported formats, Motorola grants, late entry, site activity, coded bursts, corruption, padding, sequence gaps, protected traffic, fragmentation, transport, classifier ambiguity and malformed payloads. Reference records include an [AnyTone defined short data burst](https://github.com/USA-RedDragon/dmrgo/blob/02ffc5d50f130112b7c23d8069a73af722186da4/v2/layer2/packet/anytone_dd_test.go) and independent OK-DMR [LRRP](https://github.com/OK-DMR/ok-dmrlib/blob/e2d33d9c176c88937bf5c8b14108cb871688a5c7/okdmr/tests/dmrlib/motorola/test_lrrp.py) and [HDAP](https://github.com/OK-DMR/ok-dmrlib/blob/e2d33d9c176c88937bf5c8b14108cb871688a5c7/okdmr/tests/dmrlib/hytera/pdu/test_lp.py) vectors. The Capacity Plus browser test uses generated carriers and a simulated USB receiver. It checks simultaneous audio, a rest move across capture windows, a return for announced traffic, retained calls and the phone layout. Browser tests compare arbitrary chunks with fixed-size chunks, replay generated SigMF through the real workers, exercise selection and exports, and invoke tcpdump when installed.
 
 A separate playback check used dmrgo's [weak-signal XPR 8400 recording](https://github.com/USA-RedDragon/dmrgo/blob/02ffc5d50f130112b7c23d8069a73af722186da4/v2/cmd/dmrrf/testdata/xpr8400_bs_voice_weak.cu8). After resampling the 256 kSPS CU8 recording to the app's 2.4 MSPS input, the browser decoder matched the recorded call on slot 2, color code 7, talkgroup 9. It produced six 60 ms bursts with zero frames marked concealed. This short recording checks framing and audio output. It cannot establish speech intelligibility across different radios.
 

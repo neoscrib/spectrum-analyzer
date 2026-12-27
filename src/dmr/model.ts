@@ -1,6 +1,13 @@
+import {
+  validatePlan,
+  type CapacityPlan,
+  type CapacityMessage,
+  type CapacityStatus,
+} from "./capacity";
 import type { ReceiverLocation } from "../adsb/model";
 
 export interface DmrOptions {
+  capacity?: CapacityPlan;
   classify: boolean;
   stale: number;
   retention: number;
@@ -19,6 +26,7 @@ export const dmrDefaults: DmrOptions = {
   receiver: null,
 };
 export function validateDmr(o: DmrOptions) {
+  if (o?.capacity !== undefined) validatePlan(o.capacity);
   const inRange = (v: number, l: number, h: number) =>
     Number.isInteger(v) && v >= l && v <= h;
   if (
@@ -59,6 +67,9 @@ export type Position = {
   Speed?: number;
 };
 export interface DmrEvent {
+  Frequency?: number;
+  Control?: CapacityMessage;
+  Voice?: VoiceInfo;
   At: number;
   Slot: number;
   Color?: number;
@@ -123,6 +134,7 @@ export interface Observation extends ReceiverLocation {
   validated: true;
 }
 export interface DmrBatch {
+  capacity?: CapacityStatus;
   calls?: DmrCall[];
   fast?: boolean;
   seconds: number;
@@ -134,7 +146,9 @@ export interface DmrBatch {
   bursts: number;
   packets: number;
   rejected: number;
+  privacy: number;
   protected: number;
+  unsupported: number;
   processingMs: number;
 }
 export function receiveUTC(reference: string | undefined, at: number) {
@@ -190,7 +204,9 @@ export class History {
   bursts = 0;
   packets = 0;
   rejected = 0;
+  privacy = 0;
   protected = 0;
+  unsupported = 0;
   private hexChars = 0;
   constructor(
     private o: DmrOptions,
@@ -205,8 +221,10 @@ export class History {
     )
       this.packets++;
     if (["rejected", "incomplete"].includes(e.State)) this.rejected++;
+    if (e.State === "privacy") this.privacy++;
     if (e.State === "protected") this.protected++;
-    const pos = observation(e, this.freq, reference);
+    if (e.State === "unsupported") this.unsupported++;
+    const pos = observation(e, e.Frequency ?? this.freq, reference);
     if (pos) this.observations.push(pos);
     this.events.push(e);
     this.hexChars += e.IP?.length ?? 0;
@@ -278,19 +296,31 @@ export function groupFleet(
   });
 }
 
+export const suppressionLabels = {
+  privacy: "Privacy indicated",
+  protected: "Protected",
+  unsupported: "Unsupported",
+};
+export function eventLabel(state: string) {
+  if (state === "clear") return "Unencrypted";
+  return Object.hasOwn(suppressionLabels, state)
+    ? suppressionLabels[state as keyof typeof suppressionLabels]
+    : state;
+}
 export interface VoiceInfo {
   ID: number;
   Target: number;
   Source: number;
   Lane: number;
   Group: boolean;
-  Protected: boolean;
+  Suppression?: keyof typeof suppressionLabels;
+  Reason?: string;
   Emergency: boolean;
-  Unsupported: boolean;
   End: boolean;
   Alias?: string;
 }
 export interface DmrCall extends VoiceInfo {
+  frequency: number;
   start: number;
   last: number;
   slot: number;

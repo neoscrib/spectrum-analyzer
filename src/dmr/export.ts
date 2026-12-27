@@ -30,6 +30,12 @@ export function diagnostics(b: DmrBatch) {
   return {
     version: 1,
     ...summary,
+    // Preserve the legacy flags for consumers of version 1 diagnostics.
+    calls: b.calls?.map((c) => ({
+      ...c,
+      Protected: c.Suppression === "privacy" || c.Suppression === "protected",
+      Unsupported: c.Suppression === "unsupported",
+    })),
     observations,
     events: events.map((e) => diagnostic(e, b.referenceTime)),
   };

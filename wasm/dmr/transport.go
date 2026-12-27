@@ -131,7 +131,7 @@ func (r *Receiver) inspect(e *Event, p []byte) {
 	sap := enums.SAP(h.SAP)
 	if h.UDT != nil && *h.UDT == uint8(enums.UDTNMEA) && len(p) > 0 && p[0]&0x80 != 0 {
 		e.PayloadBytes = nil
-		e.State = "protected"
+		e.State = "privacy"
 		e.Reason = "UDT NMEA encryption indicator"
 		return
 	}

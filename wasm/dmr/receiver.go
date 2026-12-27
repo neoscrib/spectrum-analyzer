@@ -21,6 +21,7 @@ type Options struct {
 }
 
 type Event struct {
+	Control      *Capacity  `json:",omitempty"`
 	Voice        *VoiceInfo `json:",omitempty"`
 	Audio        string     `json:",omitempty"`
 	At           float64
@@ -82,14 +83,14 @@ func describe(h *pdu.DataHeader) *Header {
 }
 
 type slotState struct {
-	rx        *data.Receiver
-	stream    int
-	color     uint8
-	pending   *Header
-	last      float64
-	protected bool
-	afterPI   bool
-	chain     *chain
+	rx                          *data.Receiver
+	stream                      int
+	color                       uint8
+	pending                     *Header
+	last                        float64
+	blockedState, blockedReason string
+	afterPI                     bool
+	chain                       *chain
 }
 type chain struct {
 	src, dst  uint32
@@ -98,6 +99,8 @@ type chain struct {
 	buf       []byte
 }
 type Receiver struct {
+	status       [2]statusAssembly
+	short        rf.ShortLC
 	voices       [4]voiceChannel
 	serial       uint32
 	voiceScratch [voice.MaxEvents]voice.Event
@@ -127,7 +130,7 @@ func New(o Options) (*Receiver, error) {
 		}
 	}
 	var err error
-	r.radio, err = rf.NewReceiver(&rf.RxConfig{Tier: rf.Tier1, Rate: 48000, Format: rf.IQFormatCF32, OnBursts: r.receive})
+	r.radio, err = rf.NewReceiver(&rf.RxConfig{Tier: rf.Tier1, Rate: 48000, Format: rf.IQFormatCF32, OnBursts: r.receive, OnShortLC: r.shortLinks})
 	return r, err
 }
 func (r *Receiver) receive(bursts []rf.Burst) {
@@ -139,7 +142,7 @@ func (s *slotState) reset() {
 	s.rx.Reset()
 	s.pending = nil
 	s.chain = nil
-	s.protected = false
+	s.blockedState, s.blockedReason = "", ""
 	s.afterPI = false
 }
 func (r *Receiver) expire(now float64, end bool) {
@@ -160,7 +163,7 @@ func (r *Receiver) expire(now float64, end bool) {
 			}
 			r.events = append(r.events, e)
 		}
-		if s.pending != nil || s.protected || s.chain != nil {
+		if s.pending != nil || s.blockedState != "" || s.chain != nil {
 			s.reset()
 		}
 	}
@@ -190,6 +193,7 @@ func (r *Receiver) consume(b *rf.Burst) {
 		return
 	}
 	e.Burst = lb.Kind.String()
+	r.controlLink(b, &e)
 	r.voiceBurst(i, b, lb, m, &e)
 	if lb.Kind != layer2.KindData {
 		s.reset()
@@ -202,10 +206,14 @@ func (r *Receiver) consume(b *rf.Burst) {
 	if f.Uncorrectable {
 		e.State = "rejected"
 		e.Reason = "FEC or PDU integrity failure"
+		e.Control = nil
 		s.reset()
 		return
 	}
 	cc := uint8(lb.SlotType.ColorCode)
+	if c, ok := lb.Data.(*pdu.CSBK); ok {
+		r.controlBlock(c, b, cc, &e)
+	}
 	e.Color = &cc
 	if cc != s.color || s.stream != b.Stream {
 		s.reset()
@@ -215,10 +223,11 @@ func (r *Receiver) consume(b *rf.Burst) {
 	s.last = e.At
 	if t == enums.DataTypePIHeader {
 		s.reset()
-		s.protected = true
-		e.State = "protected"
 		s.afterPI = true
-		e.Reason = "Privacy indicator"
+		s.blockedState, s.blockedReason = "privacy", "Privacy Indicator (PI) header"
+		if e.State == "burst" {
+			e.State, e.Reason = s.blockedState, s.blockedReason
+		}
 		return
 	}
 	if t == enums.DataTypeIdle || t == enums.DataTypeTerminatorWithLC || t == enums.DataTypeVoiceLCHeader {
@@ -236,14 +245,28 @@ func (r *Receiver) consume(b *rf.Burst) {
 		c, confirmed := h.AsConfirmed()
 		v, unconfirmed := h.AsUnconfirmed()
 		sap, _ := h.SAP()
-		if s.afterPI || isUDT && u.ProtectFlag || confirmed && c.Reserved || unconfirmed && v.Reserved || sap == enums.SAPProprietaryPacketData || h.Format() == pdu.FormatProprietary {
+		// Keep the header's reason on its continuation blocks even if the
+		// original header has expired from the inspector's history.
+		switch {
+		case s.afterPI:
+			e.State, e.Reason = "privacy", "Data header after Privacy Indicator (PI) header"
+		case isUDT && u.ProtectFlag:
+			e.State, e.Reason = "protected", "UDT Protect Flag (PF)"
+		case confirmed && c.Reserved:
+			e.State, e.Reason = "unsupported", "Reserved bit in confirmed data header"
+		case unconfirmed && v.Reserved:
+			e.State, e.Reason = "unsupported", "Reserved bit in unconfirmed data header"
+		case h.Format() == pdu.FormatProprietary:
+			e.State, e.Reason = "unsupported", "Proprietary data header"
+		case sap == enums.SAPProprietaryPacketData:
+			e.State, e.Reason = "unsupported", "Proprietary packet data SAP"
+		}
+		if e.State != "burst" {
 			s.reset()
-			s.protected = true
-			e.State = "protected"
-			e.Reason = "Privacy flag or unsupported proprietary envelope"
+			s.blockedState, s.blockedReason = e.State, e.Reason
 			return
 		}
-		s.protected = false
+		s.blockedState, s.blockedReason = "", ""
 		if isUDT && (u.Reserved || int(u.PadNibble) > 24*(int(u.UAB)+1)-4) {
 			e.State = "rejected"
 			e.Reason = "Invalid UDT header or padding"
@@ -268,8 +291,8 @@ func (r *Receiver) consume(b *rf.Burst) {
 		s.pending = e.Header
 	} else if t != enums.DataTypeRate12 && t != enums.DataTypeRate34 && t != enums.DataTypeRate1 {
 		return
-	} else if s.protected {
-		e.State = "protected"
+	} else if s.blockedState != "" {
+		e.State, e.Reason = s.blockedState, s.blockedReason
 		return
 	} else if s.pending == nil {
 		e.State = "orphan"
@@ -285,8 +308,11 @@ func (r *Receiver) consume(b *rf.Burst) {
 			s.pending = nil
 			e.Header = describe(&msg.Header)
 			if msg.BadCRC || msg.Proprietary != nil || e.Header == nil {
-				e.State = "rejected"
-				e.Reason = "Unsupported envelope or failed packet CRC"
+				if msg.BadCRC {
+					e.State, e.Reason = "rejected", "Failed packet CRC"
+				} else {
+					e.State, e.Reason = "unsupported", "Unsupported data envelope"
+				}
 				s.reset()
 				return
 			}

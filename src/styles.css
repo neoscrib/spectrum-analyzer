@@ -1899,10 +1899,13 @@ h1 {
   color: #9adbee;
   background: #203945;
 }
+.dmr-voice .p25-call-state[data-state="privacy"],
 .p25-call-state[data-state="encrypted"] {
   color: #f1a5ae;
   background: #472b34;
 }
+.dmr-voice .p25-call-state[data-state="protected"],
+.dmr-voice .p25-call-state[data-state="unsupported"],
 .p25-call-state[data-state="unknown"],
 .p25-call-state[data-state="unresolved"],
 .p25-call-state[data-state="network"] {
@@ -3988,3 +3991,21 @@ h1 {
   .dmr-voice .p25-now-playing .p25-call-audio input[type=range] { flex-grow: 1; }
   .dmr-voice .p25-now-playing .p25-radio-id { max-width: 100%; flex-wrap: wrap; }
 }
+
+.dmr-capacity { margin-top: 16px; min-width: 0; }
+.dmr-capacity h3 { font-size: 14px; margin: 0; }
+.dmr-capacity .ais-details { padding-bottom: 0; }
+.dmr-capacity .dmr-map-inputs, .dmr-map-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.dmr-capacity .dmr-map-inputs input { min-width: 0; width: 100%; }
+.dmr-map-list > div {
+  display: grid; gap: 4px; border: 1px solid var(--border); padding: 10px;
+  border-radius: 6px; font: 11px/1.5 var(--mono);
+}
+.dmr-map-list span { color: var(--muted); }
+.dmr-map-list > .is-rest { background: #30291c55; border-color: #705831; }
+.dmr-map-list .is-rest strong { color: #efbe72; }

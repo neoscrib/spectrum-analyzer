@@ -74,7 +74,7 @@
     "test:browser:gps": "node scripts/browser-gps-check.mjs",
     "build:dmr": "bash scripts/build-dmr.sh",
     "test:dmr": "cd wasm/dmr && go test ./... && go vet ./...",
-    "test:browser:dmr": "node scripts/browser-dmr-check.mjs",
+    "test:browser:dmr": "node scripts/browser-dmr-check.mjs && node scripts/browser-dmr-capacity-check.mjs",
     "build:ais": "bash scripts/build-ais.sh",
     "test:ais": "node scripts/check-ais.mjs",
     "test:browser:ais": "node scripts/browser-ais-check.mjs",

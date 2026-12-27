@@ -1,3 +1,4 @@
+import { DmrCapacity } from "./DmrCapacity";
 import { DmrVoice } from "./DmrVoice";
 import { memo, useEffect, useMemo, useState } from "react";
 import { CollapsibleSection } from "./CollapsibleSection";
@@ -9,6 +10,7 @@ import type { Settings } from "../model";
 import type { ReplayState } from "../radio";
 import {
   groupFleet,
+  eventLabel,
   receiveUTC,
   validateDmr,
   type DmrEvent,
@@ -25,6 +27,7 @@ import {
 } from "../dmr/export";
 
 interface Props {
+  fixed: boolean;
   playing: boolean;
   onControls(controls: import("../dmr/model").DmrControls): void;
   batch: DmrBatch | null;
@@ -230,14 +233,16 @@ function Layers({ e, b }: { e: DmrEvent; b: DmrBatch }) {
             RF burst · {receiveUTC(b.referenceTime, e.At) ?? time(e, b)}
           </span>
           <strong>
-            {mhz(b.frequency)} MHz · TS {e.Slot || "?"} · CC {e.Color ?? "—"}
+            {mhz(e.Frequency ?? b.frequency)} MHz · TS {e.Slot || "?"} · CC{" "}
+            {e.Color ?? "—"}
             <br />
             {e.Burst} · sync distance {e.SyncDistance} · {e.Errors} corrected
           </strong>
         </div>
         <div>
           <span>
-            DMR data · {e.State === "verified" ? "CRC verified" : e.State}
+            {e.Voice && !h ? "Voice" : "DMR data"} ·{" "}
+            {e.State === "verified" ? "CRC verified" : eventLabel(e.State)}
           </span>
           <strong>
             {h ? (
@@ -248,6 +253,11 @@ function Layers({ e, b }: { e: DmrEvent; b: DmrBatch }) {
                 {h.Destination} · {h.Blocks} blocks {h.Detail}{" "}
                 {h.Sequence !== undefined && "SSN " + h.Sequence}{" "}
                 {h.FSN !== undefined && "FSN " + h.FSN}
+              </>
+            ) : e.Voice ? (
+              <>
+                Radio {e.Voice.Source} → {e.Voice.Group ? "TG" : "Radio"}{" "}
+                {e.Voice.Target}
               </>
             ) : (
               "—"
@@ -290,6 +300,12 @@ function Layers({ e, b }: { e: DmrEvent; b: DmrBatch }) {
         </div>
       </div>
       {e.Reason && <p className="caption">{e.Reason}</p>}
+      {e.State === "clear" && (
+        <p className="caption">
+          Voice frames received without a recognized privacy or protection
+          indicator.
+        </p>
+      )}
       <details>
         <summary>Diagnostic fields</summary>
         <pre>{JSON.stringify(diagnostic(e, b.referenceTime), null, 2)}</pre>
@@ -304,11 +320,16 @@ const Inspector = memo(function Inspector({ b }: { b: DmrBatch }) {
   const events = b.events
     .filter(
       (e) =>
-        (all || !["burst", "orphan", "header", "block"].includes(e.State)) &&
+        (all ||
+          !["burst", "orphan", "header", "block", "clear"].includes(e.State)) &&
         (!query ||
           [
             e.Burst,
+            e.Control && "Capacity Plus " + e.Control.Kind,
             e.State,
+            eventLabel(e.State),
+            e.Voice?.Source,
+            e.Voice?.Target,
             e.Header?.Source,
             e.Header?.Destination,
             e.Header?.Format,
@@ -323,7 +344,7 @@ const Inspector = memo(function Inspector({ b }: { b: DmrBatch }) {
     )
     .reverse();
   const key = (e: DmrEvent) =>
-    [e.At, e.Slot, e.State, e.Header?.Source].join("-");
+    [e.At, e.Frequency, e.Slot, e.State, e.Header?.Source].join("-");
   const chosen = events.find((e) => key(e) === pick) ?? events[0];
   return (
     <>
@@ -362,6 +383,7 @@ const Inspector = memo(function Inspector({ b }: { b: DmrBatch }) {
                 <tr>
                   {[
                     b.referenceTime ? "UTC" : "Elapsed",
+                    ...(b.capacity?.following ? ["MHz"] : []),
                     "TS / CC",
                     "Burst",
                     "DMR data",
@@ -386,19 +408,31 @@ const Inspector = memo(function Inspector({ b }: { b: DmrBatch }) {
                     <td>
                       <button className="ais-mmsi">{time(e, b)}</button>
                     </td>
+                    {b.capacity?.following && (
+                      <td>{mhz(e.Frequency ?? b.frequency)}</td>
+                    )}
                     <td>
                       {e.Slot || "?"} / {e.Color ?? "—"}
                     </td>
-                    <td>{e.Burst}</td>
+                    <td>
+                      {e.Control
+                        ? "Capacity Plus · " + e.Control.Kind
+                        : e.Burst}
+                    </td>
                     <td>{e.Header?.Format ?? "—"}</td>
                     <td>{e.Header?.SAP ?? "—"}</td>
                     <td>
                       {e.Header
                         ? e.Header.Source + " → " + e.Header.Destination
-                        : "—"}
+                        : e.Voice
+                          ? e.Voice.Source +
+                            " → " +
+                            (e.Voice.Group ? "TG " : "") +
+                            e.Voice.Target
+                          : "—"}
                     </td>
                     <td title={e.Reason}>
-                      {e.State}
+                      {eventLabel(e.State)}
                       {e.Reason && " · See details"}
                     </td>
                     <td>{e.Transport?.Kind ?? "—"}</td>
@@ -557,15 +591,20 @@ export default function DmrPanel(p: Props) {
           : b?.source === "replay"
             ? "Recording · positions and age use replay time. "
             : ""}
-        Tune the decoder to a 12.5 kHz DMR channel. Both slots are monitored.
-        Protected payloads are skipped.
+        {b?.capacity?.following
+          ? "Monitoring both slots of each mapped repeater in the capture."
+          : "Tune the decoder to a 12.5 kHz DMR channel. Both slots are monitored."}{" "}
+        Audio is withheld for privacy indications, protection flags and
+        unsupported voice formats.
       </p>
       <div className="ais-detail-readings">
         {[
           ["RF bursts", b?.bursts],
           ["Data packets", b?.packets],
           ["Rejected / incomplete", b?.rejected],
+          ["Privacy indicated", b?.privacy],
           ["Protected bursts", b?.protected],
+          ["Unsupported bursts", b?.unsupported],
           ["Retained fixes", b?.observations.length],
           [
             "DSP / RF time",
@@ -582,6 +621,16 @@ export default function DmrPanel(p: Props) {
           </div>
         ))}
       </div>
+      <DmrCapacity
+        key={JSON.stringify(o.capacity)}
+        options={o}
+        channel={p.settings.channel}
+        batch={b}
+        active={p.active}
+        fixed={p.fixed}
+        disabled={p.busy || (p.active && !!p.replay)}
+        onApply={p.onApply}
+      />
       <DmrVoice
         batch={b}
         active={p.active}

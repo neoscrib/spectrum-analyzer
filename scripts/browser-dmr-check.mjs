@@ -62,7 +62,8 @@ try {
   await now.getByLabel("Solo slot 2").click();
   await expect.poll(tones).toEqual([true, true]);
   await panel.locator(".dmr-voice").screenshot({ path: dir + "/voice.png" });
-  await expect(recent).toContainText("Encrypted", { timeout: 12000 });
+  await expect(recent).toContainText("Privacy indicated", { timeout: 12000 });
+  await expect(recent).not.toContainText("Encrypted");
   await expect(recent).toContainText("Unencrypted");
   await panel.getByText(/^Talkgroups & listening/).click();
   await panel.getByLabel("Alias for talkgroup 70001").fill("Dispatch");
@@ -104,7 +105,9 @@ try {
   assert(demo.calls.some((c) => c.Protected && !c.bursts));
   assert(demo.calls.some((c) => c.Target === 70001 && c.bursts > 65));
   assert(demo.events.every((e) => !("Audio" in e)));
-  assert(demo.protected > 0);
+  assert(demo.privacy > 0);
+  assert.equal(demo.protected, 0);
+  assert.equal(demo.unsupported, 0);
   assert.equal(
     new Set(demo.events.flatMap((e) => (e.App ? [e.App.Protocol] : []))).size,
     6,
@@ -271,6 +274,26 @@ try {
   assert.equal(scan.seconds, 5.76);
   assert(scan.fast && scan.calls.every((c) => c.End));
   assert.equal(scan.calls.length, 4);
+  const held = scan.calls.find((c) => c.Suppression === "privacy");
+  assert.equal(held.Reason, "Service Options privacy bit");
+  assert.equal(held.bursts, 0);
+  const privacy = scan.events.filter((e) => e.State === "privacy");
+  assert.equal(privacy.length, scan.privacy);
+  assert(
+    privacy.some((e) => e.Voice?.ID === held.ID && e.Reason === held.Reason),
+  );
+  assert(scan.events.every((e) => !("Audio" in e)));
+  const filter = panel.getByLabel("Filter packets");
+  const layers = panel.getByTestId("dmr-layers");
+  await filter.fill("Service Options privacy bit");
+  await expect(layers).toContainText("Privacy indicated");
+  await expect(layers).toContainText("Radio 1002 → TG 91");
+  await expect(layers).toContainText(held.Reason);
+  await panel.getByLabel("Include RF bursts").check();
+  await filter.fill("Unencrypted");
+  await expect(layers).toContainText("Unencrypted");
+  await filter.clear();
+  await panel.getByLabel("Include RF bursts").uncheck();
   await panel.getByLabel("Process as fast as possible").uncheck();
   await panel.getByRole("button", { name: "Replay DMR IQ" }).click();
   const play = page.getByRole("button", { name: "Play audio", exact: true });

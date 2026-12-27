@@ -916,6 +916,20 @@ export class RadioSession {
   async recenterP25(center: number): Promise<void> {
     if (!this.running || this.settings?.decoder !== "p25")
       throw Error("Start P25 Trunking reception before auto-centering.");
+    return this.recenterTrunk({ ...this.settings, center });
+  }
+  async recenterDmr(center: number, channel: number) {
+    if (
+      !this.running ||
+      this.settings?.decoder !== "dmr" ||
+      this.source !== "live"
+    )
+      throw Error("Start live DMR reception before following a repeater.");
+    const settings = { ...this.settings, center, channel };
+    if (this.device) validateSourceDecoder(settings, this.device.info);
+    return this.recenterTrunk(settings);
+  }
+  private async recenterTrunk(settings: Settings) {
     if (
       this.recentering ||
       this.commands.length ||
@@ -925,7 +939,6 @@ export class RadioSession {
       throw Error(
         "Auto-centering pauses during recording and other receiver changes.",
       );
-    const settings = { ...this.settings, center };
     validateSettings(settings);
     this.recentering = true;
     try {

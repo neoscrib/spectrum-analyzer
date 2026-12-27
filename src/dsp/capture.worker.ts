@@ -231,14 +231,16 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
         case "recenter":
           validateSettings(data.settings);
           if (
-            settings.decoder !== "p25" ||
-            data.settings.decoder !== "p25" ||
-            (["channel", "bandwidth", "gain", "ppm"] as const).some(
+            settings.decoder !== data.settings.decoder ||
+            (settings.decoder !== "dmr" && settings.decoder !== "p25") ||
+            (settings.decoder === "p25" &&
+              settings.channel !== data.settings.channel) ||
+            (["sampleRate", "bandwidth", "gain", "ppm"] as const).some(
               (key) => settings[key] !== data.settings[key],
             )
           )
             throw Error(
-              "Only the P25 Trunking capture center can change without resetting its decoder.",
+              "Unsupported tuning change while following a trunked system.",
             );
           await host.request({ type: "recenter", settings: data.settings });
           settings = data.settings;

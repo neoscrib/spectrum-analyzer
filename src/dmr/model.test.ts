@@ -4,6 +4,7 @@ import { captureMetadata } from "../recording/model";
 import { inspectIqReplay } from "../recording/replay";
 import {
   History,
+  eventLabel,
   dmrDefaults,
   groupFleet,
   observation,
@@ -53,6 +54,8 @@ const batch: DmrBatch = {
   packets: 1,
   rejected: 0,
   protected: 0,
+  privacy: 0,
+  unsupported: 0,
   seconds: 3,
 };
 describe("DMR telemetry", () => {
@@ -73,6 +76,31 @@ describe("DMR telemetry", () => {
     expect(o.heading).toBe(0);
     expect(o.accuracy).toBeUndefined();
     expect(observation(message, freq)?.receivedUTC).toBeUndefined();
+  });
+  it("counts privacy, protection and unsupported bursts independently", () => {
+    const h = new History(dmrDefaults, freq);
+    for (const State of [
+      "protected",
+      "privacy",
+      "privacy",
+      "unsupported",
+      "unsupported",
+      "unsupported",
+      "clear",
+    ]) {
+      h.add({ ...message, State });
+      expect(observation({ ...message, State }, freq)).toBeUndefined();
+      expect(canExport({ ...message, State }, epoch)).toBe(false);
+    }
+    expect(h).toMatchObject({
+      privacy: 2,
+      protected: 1,
+      unsupported: 3,
+      bursts: 7,
+    });
+    expect(
+      ["privacy", "protected", "unsupported", "clear"].map(eventLabel),
+    ).toEqual(["Privacy indicated", "Protected", "Unsupported", "Unencrypted"]);
   });
   it("groups independent trails, drops time regressions and expires on the sample clock", () => {
     const first = { ...o, positionUTC: epoch };

@@ -36,7 +36,7 @@ export const decoders: DecoderManifest[] = [
   {
     id: "dmr",
     name: "DMR · voice & data",
-    description: "Two-slot voice · packets and fleet locations",
+    description: "Two-slot voice · Capacity Plus · packets and fleet locations",
     requirements: {
       minSampleRate: 12500,
       bandwidthHz: 12500,

@@ -3949,3 +3949,42 @@ h1 {
   .transcription-receiver { grid-template-columns: 1fr; }
   .transcription-history { max-height: 400px; }
 }
+
+.dmr-panel .dmr-voice { padding: 0; border: 0; }
+.dmr-voice .p25-now-playing td { white-space: nowrap; }
+.dmr-voice .p25-table-scroll input:not([type]) { width: 100%; min-width: 110px; }
+.dmr-voice .dmr-listen, .dmr-listen form, .dmr-listen label {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.dmr-voice .dmr-listen { margin: 12px 0; gap: 14px; font-size: 12px; }
+.dmr-voice .dmr-listen input[type=number] { width: 135px; }
+.dmr-voice { container-type: inline-size; }
+@container (max-width: 735px) {
+  .dmr-voice .p25-now-playing :is(table, tbody) { display: block; }
+  .dmr-voice .p25-now-playing thead { position: absolute; clip-path: inset(100%); }
+  .dmr-voice .p25-now-playing tbody tr {
+    display: grid;
+    grid-template-columns: 65px minmax(0, 1fr) auto;
+    grid-template-areas: "slot destination status" "slot alias radio" "mix mix mix";
+    align-items: center;
+    padding: 8px 0;
+    border-block-start: 1px solid var(--border);
+  }
+  .dmr-voice .p25-now-playing td {
+    padding: 2px 3px;
+    min-width: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .dmr-voice .p25-now-playing td:nth-child(1) { grid-area: slot; }
+  .dmr-voice .p25-now-playing td:nth-child(2) { grid-area: destination; }
+  .dmr-voice .p25-now-playing td:nth-child(3) { grid-area: alias; color: var(--muted); }
+  .dmr-voice .p25-now-playing td:nth-child(4) { grid-area: radio; text-align: right; max-width: 110px; }
+  .dmr-voice .p25-now-playing td:nth-child(5) { grid-area: status; text-align: right; }
+  .dmr-voice .p25-now-playing td:nth-child(6) { grid-area: mix; padding-top: 6px; }
+  .dmr-voice .p25-call-audio { flex-wrap: wrap; justify-content: space-between; }
+  .dmr-voice .p25-call-audio button { min-height: 32px; }
+  .dmr-voice .p25-now-playing .p25-call-audio input[type=range] { flex-grow: 1; }
+  .dmr-voice .p25-now-playing .p25-radio-id { max-width: 100%; flex-wrap: wrap; }
+}

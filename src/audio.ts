@@ -1,3 +1,4 @@
+import type { DmrControls, DmrAudioChunk } from "./dmr/model";
 import type { P25AudioChunk, P25AudioIssue, P25Policy } from "./p25/model";
 import { policyBitmap } from "./p25/model";
 import { DEFAULT_P25_MIX, type P25Mix } from "./p25/audio";
@@ -10,6 +11,11 @@ export class BrowserAudio {
   private enabled = false;
   private mix: P25Mix = DEFAULT_P25_MIX;
   private p25Enabled?: Uint8Array;
+  private dmr?: DmrControls;
+  setDmrControls(controls: DmrControls) {
+    this.dmr = controls;
+    this.node?.port.postMessage({ type: "dmr-controls", controls });
+  }
   async start() {
     if (!this.context) {
       const context = new AudioContext({ latencyHint: "interactive" });
@@ -28,6 +34,7 @@ export class BrowserAudio {
             this.onP25Timing?.(data);
         };
         this.node.port.postMessage({ type: "p25-mix", mix: this.mix });
+        if (this.dmr) this.setDmrControls(this.dmr);
         if (this.p25Enabled)
           this.node.port.postMessage({
             type: "p25-policy",
@@ -42,12 +49,21 @@ export class BrowserAudio {
         throw e;
       }
     } else await this.context.resume();
+    // A completed replay leaves its final frames queued. A new session
+    // starts its capture clock at zero and needs a fresh mixer timeline.
+    if (!this.enabled) this.clear();
     this.enabled = true;
   }
-  push(samples: Float32Array, stream?: P25AudioChunk) {
+  push(samples: Float32Array, stream?: P25AudioChunk | DmrAudioChunk) {
     if (this.enabled && samples.length)
       this.node?.port.postMessage(
-        stream ? { type: "p25-audio", samples, ...stream } : samples,
+        stream
+          ? {
+              type: "dmrSlot" in stream ? "dmr-audio" : "p25-audio",
+              samples,
+              ...stream,
+            }
+          : samples,
         [samples.buffer],
       );
   }
@@ -68,6 +84,10 @@ export class BrowserAudio {
   }
   clear() {
     this.node?.port.postMessage("clear");
+  }
+  // Let the worklet play the final queued frames at natural replay EOF.
+  finish() {
+    this.enabled = false;
   }
   pause() {
     this.enabled = false;

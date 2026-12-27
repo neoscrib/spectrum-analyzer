@@ -10,6 +10,8 @@ export async function createTestSource(
   switch (kind) {
     case "goes":
       return new (await import("../goes/fixtures")).GoesSignal();
+    case "dmr":
+      return new (await import("../dmr/fixtures")).DmrSignal();
     case "ais":
       return new (await import("../ais/fixtures")).AisTestSignal();
     case "gps": {

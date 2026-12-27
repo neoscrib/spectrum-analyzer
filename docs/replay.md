@@ -1,6 +1,6 @@
 # IQ replay
 
-Spectrum, GPS, AIS, GOES, ADS-B and the AM/NFM/WFM EAS/SAME panel share file selection,
+Spectrum, GPS, AIS, DMR, GOES, ADS-B and the AM/NFM/WFM EAS/SAME panel share file selection,
 metadata inspection and replay controls. Choose raw interleaved IQ and optionally
 a SigMF sidecar. The selected files remain available when switching decoders in
 the same page session. **Clear selected files** removes both handles. Closing or
@@ -13,8 +13,14 @@ browser settings. Only sequential bounded chunks are read during playback.
 | [GPS L1 C/A](gps.md) or [L2C](gps-l2c.md) | CU8, CS16 LE, CF32 LE | 2.046–8 MSPS | 1× or fast |
 | AIS | CU8, CS16 LE, CF32 LE | 48 kSPS–20 MSPS; dual channel needs ≥96 kSPS | 1× or fast |
 | [GOES HRIT / EMWIN](goes.md) | CU8, CS16 LE, CF32 LE, stereo IQ WAV | 1.5–6 MSPS | 1× or fast |
+| [DMR voice and data](dmr.md) | CU8 | 2.4 MSPS | 1× or fast |
 | ADS-B | CU8 | 2.4 MSPS | 1× or fast |
 | AM/NFM/WFM through EAS/SAME | CU8 | 2.4 MSPS | 1× with audio playback |
+
+For DMR audio, select normal speed and **Play audio**. Fast replay processes calls, packet data and positions silently. DMR reads `global["spectrum:dmr"].channelHz` when present. Otherwise the
+decoder stays on its selected in-band frequency or falls back to the file
+center. For timestamped IP capture export, supply a SigMF capture datetime
+or an explicit UTC start time. Replay age follows the sample clock.
 
 Select the GPS signal before opening a GPS recording. Its 2.046 MHz band must
 fit inside the capture. Replay preserves live tuner settings and starts with

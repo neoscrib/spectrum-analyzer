@@ -61,6 +61,7 @@ import type { SpeechAudio } from "./transcription/types";
 export type DecoderEvent =
   | { type: "telemetry"; protocol: "goes"; batch: import("./goes/model").GoesBatch }
   | ({ type: "speech-audio" } & Omit<SpeechAudio, "epoch" | "referenceMs">)
+  | { type: "telemetry"; protocol: "dmr"; batch: import("./dmr/model").DmrBatch }
   | { type: "telemetry"; protocol: "ais"; batch: AisBatch }
   | { type: "telemetry"; protocol: "gps"; batch: GpsBatch }
   | { type: "telemetry"; protocol: "adsb"; batch: AdsbBatch }
@@ -95,6 +96,7 @@ export type DecoderEvent =
       channels: 2;
       firstSample: number;
       p25?: P25AudioChunk;
+      dmr?: import("./dmr/model").DmrAudioChunk;
     }
   | {
       type: "telemetry";

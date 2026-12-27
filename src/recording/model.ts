@@ -68,7 +68,7 @@ export function captureMetadata(
           "core:datatype": { cu8: "cu8", cs16: "ci16_le", cf32: "cf32_le" }[
             format
           ],
-          ...(s.decoder === "meteor" || info.receiver
+          ...(s.decoder === "meteor" || s.decoder === "dmr" || info.receiver
             ? {
                 "core:extensions": [
                   { name: "spectrum", version: "1.0.0", optional: true },
@@ -80,6 +80,9 @@ export function captureMetadata(
                   ? { "spectrum:receiver": info.receiver }
                   : {}),
                 ...(s.decoder === "gps" ? { "spectrum:gps": s.gps } : {}),
+                ...(s.decoder === "dmr"
+                  ? { "spectrum:dmr": { channelHz: s.channel } }
+                  : {}),
                 ...(s.decoder === "ais" ? { "spectrum:ais": s.ais } : {}),
               }
             : {}),

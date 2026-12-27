@@ -6,10 +6,12 @@ const TranscriptionPanel = lazy(
 import type { AdsbBatch } from "./adsb/model";
 import { applyGpsOptions } from "./model";
 import { gpsFrequency, type GpsBatch } from "./gps/model";
+import type { DmrBatch, DmrControls } from "./dmr/model";
 import { AIS_CENTER, AIS_CHANNELS, type AisBatch } from "./ais/model";
 import { GOES_HZ } from "./goes/model";
 import { addBatch, type Archive } from "./goes/archive";
 const GoesPanel = lazy(() => import("./components/GoesPanel"));
+const DmrPanel = lazy(() => import("./components/DmrPanel"));
 const AisPanel = lazy(() => import("./components/AisPanel"));
 const GpsPanel = lazy(() => import("./components/GpsPanel"));
 const AdsbPanel = lazy(() =>
@@ -30,6 +32,7 @@ const MeteorPanel = lazy(() =>
 );
 import {
   useEffect,
+  useCallback,
   useMemo,
   useRef,
   useState,
@@ -168,6 +171,7 @@ export default function App() {
   const [settings, setSettings] = useState(readSettings);
   const [gps, setGps] = useState<GpsBatch | null>(null);
   const [goes, setGoes] = useState<Archive | null>(null);
+  const [dmr, setDmr] = useState<DmrBatch | null>(null);
   const [ais, setAis] = useState<AisBatch | null>(null);
   const [sourceOptions, setSourceOptions] = useState(readSourceOptions);
   const [receiverInfo, setReceiverInfo] = useState<ReceiverInfo | null>(null);
@@ -320,6 +324,10 @@ export default function App() {
   if (!radio.current) radio.current = new RadioSession();
   radio.current.onReceiver = setReceiverInfo;
   if (!audio.current) audio.current = new BrowserAudio();
+  const setDmrControls = useCallback(
+    (controls: DmrControls) => audio.current?.setDmrControls(controls),
+    [],
+  );
   const transcription = useRef<TranscriptionController | null>(null);
   if (!transcription.current)
     transcription.current = new TranscriptionController();
@@ -495,7 +503,11 @@ export default function App() {
     };
     session.onReplay = (state) => {
       setReplay(state);
-      if (state.phase === "complete") setSource("idle");
+      if (state.phase === "complete") {
+        player.finish();
+        setSource("idle");
+        setPlaying(false);
+      }
     };
     session.onFrame = (frame, backlog) => {
       if (frame.spectrum && spectrumVisibleRef.current)
@@ -529,7 +541,7 @@ export default function App() {
             speedRef.current > 1
           )
         )
-          player.push(event.samples, event.p25);
+          player.push(event.samples, event.dmr ?? event.p25);
         if (event.type === "telemetry" && event.protocol === "wfm") {
           stereo = event.stereo;
           if (event.rds) pendingRds.current = event.rds;
@@ -540,6 +552,8 @@ export default function App() {
         }
         if (event.type === "telemetry" && event.protocol === "goes")
           setGoes((old) => addBatch(old, event.batch));
+        if (event.type === "telemetry" && event.protocol === "dmr")
+          setDmr(event.batch);
         if (event.type === "telemetry" && event.protocol === "ais")
           setAis(event.batch);
         if (event.type === "telemetry" && event.protocol === "gps")
@@ -868,6 +882,7 @@ export default function App() {
       setWwv(null);
       setGps(null);
       setGoes(null);
+      setDmr(null);
       lastWwv.current = null;
       setWwvOrigin(active ? source : null);
       p25Pending.current = [];
@@ -946,6 +961,7 @@ export default function App() {
     setWwv(null);
     setGps(null);
     setGoes(null);
+    setDmr(null);
     setAis(null);
     lastWwv.current = null;
     setWwvOrigin(kind);
@@ -986,7 +1002,14 @@ export default function App() {
     if (current.decoder === "meteor")
       current = { ...current, meteor: defaultLiveDoppler(current.meteor) };
     const testProfile =
-      current.decoder === "ais"
+      current.decoder === "dmr"
+        ? {
+            center: 438400000,
+            channel: 438500000,
+            span: SAMPLE_RATE,
+            decoder: "dmr" as const,
+          }
+        : current.decoder === "ais"
         ? {
             center: AIS_CENTER,
             channel:
@@ -1166,6 +1189,7 @@ export default function App() {
     setRds(null);
     setGps(null);
     setGoes(null);
+    setDmr(null);
     setAis(null);
     adsbQueue.current = [];
     setSameSession((s) => s + 1);
@@ -1398,7 +1422,7 @@ export default function App() {
             onClick={() => void start("test")}
           >
             <FlaskConical size={15} />{" "}
-            {settings.decoder === "ais"
+            {settings.decoder === "dmr" ? "Try DMR test signal" : settings.decoder === "ais"
               ? "Try AIS test signal"
               : settings.decoder === "gps"
                 ? "Try GPS acquisition test"
@@ -1666,7 +1690,7 @@ export default function App() {
                             ? source === "replay"
                               ? `Recorded I/Q · ${(inputRate / 1e6).toFixed(4)} MSPS`
                               : source === "test"
-                                ? settings.decoder === "ais"
+                                ? settings.decoder === "dmr" ? "Generated DMR IQ · voice tones and fleet" : settings.decoder === "ais"
                                   ? "Generated AIS IQ · demonstration vessels"
                                   : settings.decoder === "gps"
                                     ? "Generated GPS IQ · PRN 1 acquisition test, no position data"
@@ -1723,7 +1747,7 @@ export default function App() {
                         <span>{floor} dBFS</span>
                       </label>
                       <span className="spectrum-hint">
-                        {settings.decoder === "ais"
+                        {settings.decoder === "dmr" ? "DMR · both slots" : settings.decoder === "ais"
                           ? "AIS 1 · 161.975 MHz / AIS 2 · 162.025 MHz"
                           : settings.decoder === "gps"
                             ? settings.gps.signal === "l2c"
@@ -1748,6 +1772,24 @@ export default function App() {
                   active={active}
                   busy={busy}
                   replay={replay}
+                  onReplay={startIqReplay}
+                  onStop={stop}
+                />
+              </Suspense>
+            )}
+            {settings.decoder === "dmr" && (
+              <Suspense fallback={<p className="caption">Loading DMR…</p>}>
+                <DmrPanel
+                  batch={dmr}
+                  playing={playing}
+                  onControls={setDmrControls}
+                  settings={settings}
+                  active={active}
+                  busy={busy}
+                  replay={replay}
+                  onApply={(options) =>
+                    apply({ ...settingsRef.current, dmr: options })
+                  }
                   onReplay={startIqReplay}
                   onStop={stop}
                 />
@@ -2426,7 +2468,7 @@ export default function App() {
                   <strong>
                     {!active || settings.decoder === "none"
                       ? "—"
-                      : settings.decoder === "ais"
+                      : settings.decoder === "dmr" ? "AMBE+2 · packets · fleet" : settings.decoder === "ais"
                         ? "Vessels · AIS 1 / AIS 2"
                         : settings.decoder === "gps"
                           ? "GPS observations · navigation / position"
@@ -2465,6 +2507,7 @@ export default function App() {
                       ?.outputs.includes("audio") ||
                     busy ||
                     audioBusy ||
+                    (settings.decoder === "dmr" && source === "replay" && !!dmr?.fast) ||
                     (source === "test" &&
                       settings.decoder === "wwv" &&
                       testSpeed > 1)
@@ -2506,7 +2549,7 @@ export default function App() {
                   <span>{volume}%</span>
                 </div>
                 <span className="audio-caption">
-                  {settings.decoder === "ais"
+                  {settings.decoder === "dmr" ? "Use Now Playing to mix both DMR slots" : settings.decoder === "ais"
                     ? "Vessel decoder · inspect AIS positions and raw messages"
                     : settings.decoder === "gps"
                       ? "GPS decoder · inspect RF observations, navigation and position"

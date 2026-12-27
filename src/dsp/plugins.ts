@@ -35,6 +35,8 @@ export async function createDecoder(
   switch (s.decoder) {
     case "goes":
       return (await import("./goes-plugin")).goesPlugin(s, input);
+    case "dmr":
+      return (await import("./dmr-plugin")).dmrPlugin(s, input);
     case "ais":
       return (await import("./ais-plugin")).aisPlugin(s, input);
     case "gps":

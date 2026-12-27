@@ -46,6 +46,7 @@ export async function inspectIqReplay(
   let center = settings.center;
   let rate = settings.sampleRate ?? 2400000;
   let format: IqFormat = rawFormat;
+  let dmrChannel: number | undefined;
   let metadata: Record<string, unknown> | undefined;
   let offset = 0,
     length = file.size;
@@ -75,6 +76,17 @@ export async function inspectIqReplay(
       "global" in meta && meta.global && typeof meta.global === "object"
         ? (meta.global as Record<string, unknown>)
         : {};
+    const dmr = global["spectrum:dmr"];
+    if (
+      settings.decoder === "dmr" &&
+      dmr &&
+      typeof dmr === "object" &&
+      "channelHz" in dmr
+    ) {
+      if (typeof dmr.channelHz !== "number" || !Number.isInteger(dmr.channelHz))
+        throw Error("Invalid DMR channel frequency.");
+      dmrChannel = dmr.channelHz;
+    }
     const formats: Record<string, IqFormat> = {
       cu8: "cu8",
       ci16_le: "cs16",
@@ -181,6 +193,15 @@ export async function inspectIqReplay(
       center,
       sampleRate: rate,
       span: settings.decoder === "none" ? rate : Math.min(settings.span, rate),
+      ...(settings.decoder === "dmr"
+        ? {
+            channel:
+              dmrChannel ??
+              (Math.abs(settings.channel - center) + 6250 <= rate / 2
+                ? settings.channel
+                : center),
+          }
+        : {}),
       ...(settings.decoder === "none" ? { channel: center } : {}),
     },
   };

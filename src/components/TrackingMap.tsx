@@ -7,7 +7,7 @@ export interface MapEntity extends ReceiverLocation {
   label: string;
   color: string;
   heading?: number;
-  shape: "plane" | "ship" | "base" | "aid" | "dot";
+  shape: "arrow" | "plane" | "ship" | "base" | "aid" | "dot";
   trail: ReceiverLocation[];
 }
 export interface TrackingMapProps {
@@ -24,6 +24,7 @@ export interface TrackingMapProps {
 const shapes = {
   plane:
     '<path d="M12 1 14 9 22 15 22 17 14 14 14 20 17 22 17 23 12 22 7 23 7 22 10 20 10 14 2 17 2 15 10 9Z"/>',
+  arrow: '<path d="M12 1 21 22 12 17 3 22Z"/>',
   ship: '<path d="M12 1 19 12 18 22H6L5 12Z"/>',
   base: '<path d="M3 21V10H8V4H16V10H21V21ZM10 8H14V12H10Z"/>',
   aid: '<path d="M12 2 21 12 12 22 3 12Z"/>',
@@ -38,7 +39,17 @@ export function TrackingMap(p: TrackingMapProps) {
     p.tiles,
   );
   const entries = useRef(
-    new Map<string, { marker: L.Marker; trail: L.Polyline }>(),
+    new Map<
+      string,
+      {
+        marker: L.Marker;
+        trail: L.Polyline;
+        html?: string;
+        label?: string;
+        points?: string;
+        color?: string;
+      }
+    >(),
   );
   const select = useRef(p.onSelect);
   select.current = p.onSelect;
@@ -119,28 +130,44 @@ export function TrackingMap(p: TrackingMapProps) {
           ? "dot"
           : e.shape;
       const html = `<span class="adsb-plane ${e.id === p.selected ? "selected" : ""}" style="color:${e.color};transform:rotate(${heading}deg)"><svg viewBox="0 0 24 24">${shapes[shape]}</svg></span>`;
-      entry.marker.setLatLng([e.lat, e.lon]).setIcon(
-        L.divIcon({
-          html,
-          className: "adsb-marker",
-          iconSize: [28, 28],
-          iconAnchor: [14, 14],
-        }),
-      );
-      const label = document.createElement("span");
-      label.textContent = e.label;
-      entry.marker.unbindTooltip().bindTooltip(label, { direction: "top" });
-      const segments: L.LatLngExpression[][] = [];
-      for (const t of e.trail) {
-        if (
-          !segments.length ||
-          Math.abs(t.lon - (segments.at(-1)!.at(-1) as [number, number])[1]) >
-            180
-        )
-          segments.push([]);
-        segments.at(-1)!.push([t.lat, t.lon]);
+      if (!entry.marker.getLatLng().equals([e.lat, e.lon]))
+        entry.marker.setLatLng([e.lat, e.lon]);
+      if (entry.html !== html) {
+        entry.html = html;
+        entry.marker.setIcon(
+          L.divIcon({
+            html,
+            className: "adsb-marker",
+            iconSize: [28, 28],
+            iconAnchor: [14, 14],
+          }),
+        );
       }
-      entry.trail.setLatLngs(segments).setStyle({ color: e.color });
+      if (entry.label !== e.label) {
+        entry.label = e.label;
+        const label = document.createElement("span");
+        label.textContent = e.label;
+        entry.marker.unbindTooltip().bindTooltip(label, { direction: "top" });
+      }
+      const points = e.trail.map((t) => t.lat + "," + t.lon).join("|");
+      if (entry.points !== points) {
+        entry.points = points;
+        const segments: L.LatLngExpression[][] = [];
+        for (const t of e.trail) {
+          if (
+            !segments.length ||
+            Math.abs(t.lon - (segments.at(-1)!.at(-1) as [number, number])[1]) >
+              180
+          )
+            segments.push([]);
+          segments.at(-1)!.push([t.lat, t.lon]);
+        }
+        entry.trail.setLatLngs(segments);
+      }
+      if (entry.color !== e.color) {
+        entry.color = e.color;
+        entry.trail.setStyle({ color: e.color });
+      }
       if (
         p.follow &&
         p.selected === e.id &&

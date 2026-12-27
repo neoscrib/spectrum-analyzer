@@ -30,14 +30,14 @@ export function IqReplayControls({
   onStop(): Promise<void>;
   className: string;
   startLabel?: string;
-  referenceTime?: () => string;
+  referenceTime?: () => string | undefined;
 }) {
   const { files, update } = useReplayFiles();
   const [error, setError] = useState("");
   const [preparing, setPreparing] = useState(false);
   const disabled = active || busy || preparing;
   const limits = replayLimits(settings.decoder);
-  const allowFast = ["none", "gps", "ais", "goes", "adsb"].includes(
+  const allowFast = ["none", "gps", "dmr", "ais", "goes", "adsb"].includes(
     settings.decoder,
   );
   const wav =

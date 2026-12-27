@@ -3,6 +3,7 @@ import { GOES_BAND } from "./goes/model";
 import type { IqFormat } from "./meteor/model";
 export type DecoderId =
   | "goes"
+  | "dmr"
   | "ais"
   | "gps"
   | "adsb"
@@ -32,6 +33,18 @@ export interface DecoderManifest {
   bandwidths: number[];
 }
 export const decoders: DecoderManifest[] = [
+  {
+    id: "dmr",
+    name: "DMR · voice & data",
+    description: "Two-slot voice · packets and fleet locations",
+    requirements: {
+      minSampleRate: 12500,
+      bandwidthHz: 12500,
+      inputSampleRate: 2400000,
+    },
+    outputs: ["audio", "telemetry", "message"],
+    bandwidths: [12500],
+  },
   {
     id: "ais",
     name: "AIS · maritime vessels",

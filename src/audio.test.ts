@@ -345,3 +345,53 @@ it("keeps overlapping talkgroups synchronized through a late arrival and ignores
   expect(render(p, 145 * 48)[0].every((v) => v === 0.25)).toBe(true);
   expect(p.issues).toHaveLength(1);
 });
+
+it("mixes DMR slots independently of P25 policy and respects 24-bit group and individual rules", () => {
+  const p = player(48000);
+  const send = (data: object) => p.port.onmessage({ data });
+  send({ type: "p25-policy", enabled: new Uint8Array(65536) });
+  const config = {
+    mix: {
+      muted: [] as number[],
+      solo: null,
+      gains: {},
+      pans: { 1: -1, 2: 1 },
+    },
+    defaultListen: false,
+    listen: { 70001: true },
+    privateCalls: true,
+  };
+  send({ type: "dmr-controls", controls: config });
+  for (let slot = 1; slot <= 2; slot++) {
+    send({
+      type: "dmr-audio",
+      id: slot,
+      talkgroup: 70001,
+      dmrSlot: slot,
+      group: slot === 1,
+      startFrame: 0,
+      captureFrame: 4800,
+      samples: new Float32Array(48000).fill(0.2),
+    });
+  }
+  render(p, 15360);
+  const levels = () =>
+    render(p, 3600).map((ch) => Number(ch.at(-1)!.toFixed(2)));
+  expect(levels()).toEqual([0.2, 0.2]);
+  send({ type: "dmr-controls", controls: { ...config, privateCalls: false } });
+  expect(levels()).toEqual([0.2, 0]);
+  send({
+    type: "dmr-controls",
+    controls: { ...config, listen: { 70001: false } },
+  });
+  expect(levels()).toEqual([0, 0.2]);
+  send({
+    type: "dmr-controls",
+    controls: {
+      ...config,
+      mix: { ...config.mix, muted: [2], gains: { 1: 0.5 } },
+    },
+  });
+  expect(levels()).toEqual([0.1, 0]);
+  expect(p.issues).toEqual([]);
+});

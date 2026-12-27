@@ -1,6 +1,6 @@
 # Spectrum
 
-A browser-based SDR spectrum analyzer with a WebUSB receiver and WebAssembly ADS-B / Mode S aircraft tracking, WFM stereo, NFM, AM, optional EAS/SAME audio, OOK/ASK, rtl_433, WWV time-code, P25 Trunking Phase I/II, Meteor-M LRPT, and GOES HRIT / EMWIN decoders. React, TypeScript, and Vite; decoding runs locally. Receive IQ from WebUSB, the local SoapySDR bridge or a network SpyServer. RadioReference alias lookup and TLE refresh are optional network services.
+A browser-based SDR spectrum analyzer with a WebUSB receiver and WebAssembly ADS-B / Mode S aircraft tracking, WFM stereo, NFM, AM, optional EAS/SAME audio, OOK/ASK, rtl_433, WWV time-code, DMR voice, packet data and fleet tracking, P25 Trunking Phase I/II, Meteor-M LRPT, and GOES HRIT / EMWIN decoders. React, TypeScript, and Vite; decoding runs locally. Receive IQ from WebUSB, the local SoapySDR bridge or a network SpyServer. RadioReference alias lookup and TLE refresh are optional network services.
 
 ```sh
 npm ci
@@ -315,6 +315,14 @@ Keep the newest **100 bursts** in memory, inspect older bursts while acquisition
 
 `wasm/src/ook.rs` uses the shared mixer/complex FIR/decimator, then a second complex filter and magnitude detector at 120 kSPS, yielding **8.33 µs sample spacing**. Actual edge accuracy also depends on RF bandwidth, filter delay/ringing, signal level, and threshold; narrow filters blur short pulses. Filtering, thresholding, glitch qualification and burst acquisition run in WASM. The module emits typed pulse-message and telemetry events rather than audio. Implementation is original to this project; no rtl_433 decoder code is bundled.
 
+## DMR voice, packet data and fleet tracking
+
+Select **Decode as… → DMR · voice & data**, tune the decoder to a 12.5 kHz channel in a 2.4 MSPS CU8 capture, or choose **Try DMR test signal** to follow four synthetic radios. The receive-only decoder monitors both TDMA slots on that carrier. Select **Play audio** for unencrypted AMBE+2 calls. Use **Now Playing** to mute, solo, adjust volume or pan each slot. **Recent calls** shows call history and clickable radio IDs. **Talkgroups & listening** saves group aliases and listening choices locally. Tier III trunk following is outside this decoder’s scope.
+
+The packet decoder assembles confirmed, unconfirmed, UDT and short data, recognizes supported LIP, LRRP, NMEA, Hytera HDAP, ARS and TMS messages, and inspects IPv4, UDP and compressed UDP/IP.
+
+**Fleet** links verified location reports to a selectable map and table. **Decoder settings** controls protocol recognition, history limits, receiver position and known network prefixes. **Show map** works independently. **Protocol inspector** explains the packet classification. Download diagnostic JSON, GeoJSON positions or verified raw-IP PCAP. Protected payloads are skipped. Use **Replay DMR IQ** with raw or SigMF recordings. See the [DMR guide](docs/dmr.md) for coverage, timestamps, setup, tests and limitations.
+
 ## P25 Trunking
 
 Select **Decode as… → P25 Trunking** and enter a **Control frequency** in MHz. The app recalls your last control or starts at the current tuning. A new frequency starts with an empty site and all talkgroups enabled. If needed, the receiver moves its center to bring the control into the capture. Display span only zooms the FFT. Voice following uses the full 2.4 MHz capture.
@@ -459,6 +467,7 @@ Every decoder has a separate, lazily instantiated binary; selecting an idle deco
 | Meteor-M LRPT | `meteor` | 48 KB |
 | rtl_433 | `dsp_core` + `rtl433` | 626 KB |
 | GPS L1 C/A and L2C | `gps_simd` (or portable `gps`) | 1,003 KiB (609 KiB portable) |
+| DMR voice & data | `dsp_core` + `dmr` + `dmr_voice` | 5.8 MiB |
 | AIS maritime | `ais` | 44 KB |
 
 Enabling EAS/SAME additionally loads the separate `same` module (about 1.27 MB uncompressed / 424 KB gzip), shared by compatible audio receivers in that worker. It is disabled by default.
@@ -518,6 +527,8 @@ npm run test:gps-l2c     # CM/CL, CNAV, outages, timing, noise and memory
 npm run test:browser:gps-l2c # Signal switching, replay, export and mobile layout
 npm run test:browser:gps # GPS controls, generated RF and optional real/position replay
 npm run test:ais         # Actual dual-channel AIS WASM, impairment tests and bounded-memory benchmark
+npm run test:dmr         # Go protocol, link and reference tests plus go vet
+npm run test:browser:dmr # DMR voice, fleet, exports, mobile, replay and optional tcpdump
 npm run test:browser:ais # AIS RF → registry/map, offline, exports, mobile, replay and UI CPU stress
 npm run test:browser:goes # GOES IQ through WASM, image and file downloads, loop, mobile and replay
 npm run test:browser:goes-live # Real-time 2.4 MSPS virtual RTL-SDR through the live GOES receiver
@@ -577,6 +588,8 @@ and tests the browser inference/radio path. After `npm run build`,
 production app. Set `SPEECH_BENCHMARK=1` for model/thread/duration comparisons.
 
 ## Rebuild WASM
+
+DMR ships a separate Go WASM artifact and its matching runtime. Run `npm run build:dmr` with Go 1.26.8 and see the [DMR build notes](docs/dmr.md#building-and-testing). The Rust build supplies the shared channelizer and AMBE+2 vocoder.
 
 Install Rust, the `wasm32-unknown-unknown` target, and `wasm-bindgen-cli` **0.2.130**, then:
 

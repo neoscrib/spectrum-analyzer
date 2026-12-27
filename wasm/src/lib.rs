@@ -45,6 +45,10 @@ pub use nfm::NfmDecoder;
 mod p25_trunking;
 #[cfg(feature = "p25")]
 pub use p25_trunking::Receiver;
+#[cfg(feature = "dmr-voice")]
+mod dmr_voice;
+#[cfg(feature = "dmr-voice")]
+pub use dmr_voice::DmrVocoder;
 #[cfg(feature = "goes")]
 mod goes;
 #[cfg(feature = "goes")]

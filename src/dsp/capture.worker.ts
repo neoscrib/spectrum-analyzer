@@ -84,7 +84,9 @@ async function process(data?: ArrayBuffer) {
   for (const event of result.events)
     if (
       event.type === "telemetry" &&
-      (event.protocol === "ais" || event.protocol === "goes")
+      (event.protocol === "dmr" ||
+        event.protocol === "ais" ||
+        event.protocol === "goes")
     )
       event.batch.source = origin;
   for (const event of result.events)

@@ -1,4 +1,5 @@
 import { GOES_HZ } from "./goes/model";
+import { dmrDefaults, validateDmr, type DmrOptions } from "./dmr/model";
 export const SAMPLE_RATE = 2_400_000;
 import {
   aisDefaults,
@@ -34,6 +35,7 @@ import {
   type MeteorOptions,
 } from "./meteor/model";
 export interface Settings {
+  dmr: DmrOptions;
   ais: AisOptions;
   gps: GpsOptions;
   gpsAlternate?: GpsOptions;
@@ -59,6 +61,7 @@ export interface Settings {
   tone: ToneFilter | null;
 }
 export const defaults: Settings = {
+  dmr: dmrDefaults,
   ais: aisDefaults,
   gps: gpsDefaults,
   sampleRate: SAMPLE_RATE,
@@ -83,6 +86,7 @@ export const defaults: Settings = {
   tone: null,
 };
 export function validateSettings(s: Settings): void {
+  validateDmr(s.dmr);
   validateAis(s.ais);
   validateGps(s.gps);
   const rate = s.sampleRate ?? SAMPLE_RATE;
@@ -275,6 +279,7 @@ export function readSettings(): Settings {
         delete saved.gpsAlternate;
       }
     }
+    saved.dmr = { ...dmrDefaults, ...saved.dmr };
     saved.ais = { ...aisDefaults, ...saved.ais };
     validateSettings(saved);
     return saved;

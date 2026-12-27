@@ -3,12 +3,12 @@
 // another or replaying old speech when a call is unmuted.
 const FRAMES_PER_MS = 48;
 // Phase I delivers 180 ms at once, plus up to one 27 ms USB block.
-// Phase II bursts have a different cadence. Use the common capture clock
-// for both, leaving at least 110 ms for delivery jitter on normal LDUs.
+// Phase II and DMR bursts have different cadences. Use the capture clock
+// for all, leaving at least 110 ms for delivery jitter on normal LDUs.
 const PLAYOUT_DELAY = 320 * FRAMES_PER_MS;
 const REFILL = 60 * FRAMES_PER_MS;
 const MAX_CAPTURE_LAG = 500 * FRAMES_PER_MS;
-class P25Mixer {
+class CallMixer {
   constructor(rate, report) {
     this.rate = rate;
     this.report = report;
@@ -17,6 +17,12 @@ class P25Mixer {
     this.streams = new Map();
     this.mix = { muted: [], solo: null, gains: {}, pans: {} };
     this.enabled = null;
+    this.dmr = {
+      mix: this.mix,
+      defaultListen: true,
+      listen: {},
+      privateCalls: true,
+    };
     this.reset();
   }
   reset() {
@@ -33,6 +39,7 @@ class P25Mixer {
       : 0;
   }
   issue(kind, data, frames) {
+    if (data.dmrSlot !== undefined) return;
     this.report({
       type: "p25-timing",
       kind,
@@ -91,6 +98,8 @@ class P25Mixer {
         this.streams.delete(this.streams.keys().next().value);
       stream = {
         talkgroup,
+        dmrSlot: data.dmrSlot,
+        group: data.group,
         start,
         end: start,
         buffer: new Float32Array(this.capacity * 2),
@@ -133,14 +142,21 @@ class P25Mixer {
     const release = 1 - Math.exp(-1 / (this.rate * 0.15));
     for (const [id, s] of this.streams) {
       if (read > s.end + 48000) this.streams.delete(id);
+      const dmr = s.dmrSlot !== undefined;
+      const mix = dmr ? this.dmr.mix : this.mix;
+      const key = dmr ? s.dmrSlot : s.talkgroup;
+      // A DMR address is 24 bits. Never index the P25 policy bitmap with it.
+      const enabled = dmr
+        ? s.group
+          ? (this.dmr.listen[s.talkgroup] ?? this.dmr.defaultListen)
+          : this.dmr.privateCalls
+        : !this.enabled || this.enabled[s.talkgroup];
       const audible =
-        (!this.enabled || this.enabled[s.talkgroup]) &&
-        !this.mix.muted.includes(s.talkgroup) &&
-        (this.mix.solo === null || this.mix.solo === s.talkgroup);
-      const gain = audible
-        ? Math.max(0, Math.min(1, this.mix.gains[s.talkgroup] ?? 1))
-        : 0;
-      const pan = Math.max(-1, Math.min(1, this.mix.pans[s.talkgroup] ?? 0));
+        enabled &&
+        !mix.muted.includes(key) &&
+        (mix.solo === null || mix.solo === key);
+      const gain = audible ? Math.max(0, Math.min(1, mix.gains[key] ?? 1)) : 0;
+      const pan = Math.max(-1, Math.min(1, mix.pans[key] ?? 0));
       s.targetLeft = gain * Math.min(1, 1 - pan);
       s.targetRight = gain * Math.min(1, 1 + pan);
     }
@@ -183,7 +199,7 @@ class P25Mixer {
 class SpectrumAudio extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.mixer = new P25Mixer(sampleRate, (issue) =>
+    this.mixer = new CallMixer(sampleRate, (issue) =>
       this.port.postMessage(issue),
     );
     this.capacity = 48000;
@@ -200,7 +216,11 @@ class SpectrumAudio extends AudioWorkletProcessor {
         this.playing = false;
         return;
       }
-      if (data.type === "p25-audio") {
+      if (data.type === "dmr-controls") {
+        this.mixer.dmr = data.controls;
+        return;
+      }
+      if (data.type === "p25-audio" || data.type === "dmr-audio") {
         this.mixer.push(data);
         return;
       }

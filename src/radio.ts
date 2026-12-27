@@ -648,12 +648,12 @@ export class RadioSession {
       throw Error("Stop the current source before replaying IQ.");
     if (
       settings.decoder !== "meteor" &&
-      !["none", "am", "nfm", "wfm", "adsb", "gps", "goes", "ais"].includes(
+      !["none", "am", "nfm", "wfm", "adsb", "gps", "goes", "dmr", "ais"].includes(
         settings.decoder,
       )
     )
       throw Error(
-        "Select Spectrum only, Meteor-M, AM, NFM, WFM, ADS-B, GPS, GOES or AIS for IQ replay.",
+        "Select Spectrum only, Meteor-M, AM, NFM, WFM, ADS-B, GPS, GOES, DMR or AIS for IQ replay.",
       );
     if (
       settings.decoder !== "meteor" &&
@@ -713,7 +713,8 @@ export class RadioSession {
           this.settings?.decoder !== "meteor" &&
           !(
             fast &&
-            (this.settings?.decoder === "ais" ||
+            (this.settings?.decoder === "dmr" ||
+              this.settings?.decoder === "ais" ||
               this.settings?.decoder === "goes" ||
               this.settings?.decoder === "gps")
           )

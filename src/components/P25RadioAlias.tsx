@@ -25,10 +25,12 @@ const RadioAliases = createContext<{
 export function P25RadioAliasProvider({
   aliases,
   onChange,
+  fleet = false,
   children,
 }: {
   aliases: RadioAlias[];
   onChange: (aliases: RadioAlias[]) => void;
+  fleet?: boolean;
   children: ReactNode;
 }) {
   const resolve = useMemo(() => radioAliasResolver(aliases), [aliases]);
@@ -39,6 +41,7 @@ export function P25RadioAliasProvider({
       {editing !== null &&
         createPortal(
           <RadioAliasDialog
+            fleet={fleet}
             key={editing}
             id={editing}
             aliases={aliases}
@@ -75,11 +78,13 @@ function RadioAliasDialog({
   id,
   aliases,
   onChange,
+  fleet,
   onClose,
 }: {
   id: number;
   aliases: RadioAlias[];
   onChange: (aliases: RadioAlias[]) => void;
+  fleet: boolean;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -157,21 +162,25 @@ function RadioAliasDialog({
           ref={nameInput}
           id={nameId}
           value={name}
-          maxLength={240}
+          maxLength={fleet ? 64 : 240}
           autoComplete="off"
           onChange={(event) => {
             setName(event.target.value);
             setError("");
           }}
         />
-        <label htmlFor={groupId}>Radio group (optional)</label>
-        <input
-          id={groupId}
-          value={group}
-          maxLength={240}
-          autoComplete="off"
-          onChange={(event) => setGroup(event.target.value)}
-        />
+        {!fleet && (
+          <>
+            <label htmlFor={groupId}>Radio group (optional)</label>
+            <input
+              id={groupId}
+              value={group}
+              maxLength={240}
+              autoComplete="off"
+              onChange={(event) => setGroup(event.target.value)}
+            />
+          </>
+        )}
         {original?.max !== undefined &&
           original.max > original.id &&
           !exact && (
@@ -181,7 +190,9 @@ function RadioAliasDialog({
             </p>
           )}
         <p className="caption">
-          Saved in this browser and included in SDRTrunk XML exports.
+          {fleet
+            ? "Saved in this browser as the DMR fleet label for this radio."
+            : "Saved in this browser and included in SDRTrunk XML exports."}
         </p>
         {error && <p role="alert">{error}</p>}
         <div className="p25-radio-dialog-actions">

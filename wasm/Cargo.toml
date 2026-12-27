@@ -8,7 +8,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = ["core", "wfm", "am", "wwv", "nfm", "ook", "p25", "same", "gps", "goes"]
+default = ["core", "wfm", "am", "wwv", "nfm", "ook", "p25", "dmr-voice", "same", "gps", "goes"]
 core = []
 goes = ["dep:rustfft", "dep:rs2", "dep:fieldglass-aec", "dep:miniz_oxide"]
 gps = ["dep:rustfft", "dep:serde", "dep:serde_json"]
@@ -20,6 +20,7 @@ wwv = ["dep:serde", "dep:serde_json"]
 nfm = ["dep:serde", "dep:serde_json"]
 ook = ["dep:serde", "dep:serde_json"]
 p25 = ["dep:p25", "dep:serde", "dep:serde_json"]
+dmr-voice = ["dep:p25"]
 
 [dependencies]
 miniz_oxide = { version = "=0.9.1", optional = true }

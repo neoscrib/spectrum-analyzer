@@ -1,3 +1,4 @@
+import { voicePcm } from "./voice-pcm";
 import init, { Receiver } from "../wasm/p25";
 import type { Settings } from "../model";
 import type { DecoderEvent } from "../types";
@@ -77,21 +78,10 @@ export async function p25Plugin(
             },
           });
         const old = streams.get(chunk.id);
-        let previous = old?.next === chunk.start ? old.previous : undefined;
-        const samples = new Float32Array(chunk.length * 12);
-        let at = 0;
-        for (const value of pcm.subarray(
-          chunk.offset,
-          chunk.offset + chunk.length,
-        )) {
-          const from = previous ?? value;
-          for (let i = 1; i <= 6; i++) {
-            const v = from + ((value - from) * i) / 6;
-            samples[at++] = v;
-            samples[at++] = v;
-          }
-          previous = value;
-        }
+        const { samples, previous } = voicePcm(
+          pcm.subarray(chunk.offset, chunk.offset + chunk.length),
+          old?.next === chunk.start ? old.previous : undefined,
+        );
         events.push({
           type: "audio",
           samples,

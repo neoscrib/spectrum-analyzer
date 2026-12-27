@@ -1,3 +1,4 @@
+import { CallAudioControls } from "./CallAudioControls";
 import { useMemo } from "react";
 import { resolver, type P25Config, type P25Status } from "../p25/model";
 import { callLabels, callState } from "../p25/now-playing";
@@ -137,76 +138,12 @@ export function P25NowPlaying({
                     </span>
                   </td>
                   <td>
-                    <div className="p25-call-audio">
-                      <button
-                        aria-label={`Mute audio for talkgroup ${call.talkgroup}`}
-                        aria-pressed={mix.muted.includes(call.talkgroup)}
-                        onClick={() =>
-                          onMix({
-                            ...mix,
-                            muted: mix.muted.includes(call.talkgroup)
-                              ? mix.muted.filter((t) => t !== call.talkgroup)
-                              : [...mix.muted, call.talkgroup],
-                          })
-                        }
-                      >
-                        Mute
-                      </button>
-                      <button
-                        aria-label={`Solo talkgroup ${call.talkgroup}`}
-                        aria-pressed={mix.solo === call.talkgroup}
-                        onClick={() =>
-                          onMix({
-                            ...mix,
-                            solo:
-                              mix.solo === call.talkgroup
-                                ? null
-                                : call.talkgroup,
-                            muted: mix.muted.filter(
-                              (t) => t !== call.talkgroup,
-                            ),
-                          })
-                        }
-                      >
-                        Solo
-                      </button>
-                      <input
-                        type="range"
-                        min="0"
-                        max="100"
-                        value={Math.round(
-                          (mix.gains[call.talkgroup] ?? 1) * 100,
-                        )}
-                        aria-label={`Volume for talkgroup ${call.talkgroup}`}
-                        title={`Volume ${Math.round((mix.gains[call.talkgroup] ?? 1) * 100)}%`}
-                        onChange={(e) =>
-                          onMix({
-                            ...mix,
-                            gains: {
-                              ...mix.gains,
-                              [call.talkgroup]: Number(e.target.value) / 100,
-                            },
-                          })
-                        }
-                      />
-                      <select
-                        aria-label={`Pan for talkgroup ${call.talkgroup}`}
-                        value={mix.pans[call.talkgroup] ?? 0}
-                        onChange={(e) =>
-                          onMix({
-                            ...mix,
-                            pans: {
-                              ...mix.pans,
-                              [call.talkgroup]: Number(e.target.value),
-                            },
-                          })
-                        }
-                      >
-                        <option value="-1">Left</option>
-                        <option value="0">Center</option>
-                        <option value="1">Right</option>
-                      </select>
-                    </div>
+                    <CallAudioControls
+                      id={call.talkgroup}
+                      label={`talkgroup ${call.talkgroup}`}
+                      mix={mix}
+                      onMix={onMix}
+                    />
                   </td>
                 </tr>
               );

@@ -3,6 +3,9 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  // Native builds unpack third-party example sites below artifacts/.
+  // Only discover dependencies from the Spectrum application.
+  optimizeDeps: { entries: ["index.html"] },
   worker: { format: "es" },
   plugins: [
     react(),
@@ -58,6 +61,7 @@ export default defineConfig({
     }),
   ],
   server: {
+    watch: { ignored: ["**/artifacts/**", "**/wasm/target/**"] },
     host: "127.0.0.1",
     port: 5176,
     proxy: {

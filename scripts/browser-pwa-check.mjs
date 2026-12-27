@@ -135,9 +135,11 @@ try {
       );
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   });
-  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 19);
+  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 20);
   assert(cached.some((path) => path.includes("whisper-single.wasm")));
   assert(cached.some((path) => path.includes("whisper-threads.wasm")));
+  assert(cached.includes("/whisper/whisper-webgpu.wasm"));
+  assert(cached.includes("/whisper/whisper-webgpu.js"));
   assert(
     !cached.some((path) => path.endsWith(".bin")),
     "Model weights must not enter the app precache",

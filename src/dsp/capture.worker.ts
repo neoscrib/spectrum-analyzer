@@ -1,3 +1,4 @@
+import { transformTrial, type TransformTrial } from "../gpu/trial";
 import { drainReports, report } from "../gpu/runtime";
 import { decoderTransfers } from "./decoder-events";
 import { liveInput, type DecoderInput } from "../meteor/model";
@@ -27,6 +28,34 @@ let configuring = Promise.resolve();
 let configuration = 0;
 let closed = false;
 let search: SearchSampler | undefined;
+let displayFFT: TransformTrial | undefined,
+  searchFFT: TransformTrial | undefined;
+async function display(iq: Uint8Array) {
+  if (
+    input.format !== "cu8" ||
+    iq.length < FFT_SIZE * 2 ||
+    settings.acceleration === "cpu"
+  )
+    return spectrum(iq, FFT_SIZE, input.format);
+  const trial = (displayFFT ??= transformTrial(
+    settings.acceleration,
+    "display",
+  ));
+  const start = performance.now();
+  const gpu = trial.ready;
+  if (gpu) {
+    try {
+      const bins = await gpu.run(iq.subarray(-FFT_SIZE * 2));
+      trial.record("gpu", start);
+      return bins;
+    } catch (e) {
+      trial.fail(e);
+    }
+  }
+  const bins = spectrum(iq, FFT_SIZE);
+  trial.record("cpu", start);
+  return bins;
+}
 function send(message: WorkerOut, transfer: Transferable[] = []) {
   postMessage(message, transfer);
 }
@@ -103,11 +132,17 @@ async function process(data?: ArrayBuffer) {
       if (input.referenceTime) event.batch.referenceTime = input.referenceTime;
     }
   const count = iq.byteLength / iqStride(input.format);
-  const measurement = search?.push(iq);
+  const measurement =
+    search && settings.acceleration !== "cpu" && input.format === "cu8"
+      ? await search.pushAsync(
+          iq,
+          (searchFFT ??= transformTrial(settings.acceleration, "search")),
+        )
+      : search?.push(iq);
   samplesProcessed += count;
   let fft: Float32Array | undefined;
   if (spectrumEnabled && count > 0 && start - lastSpectrum >= 30) {
-    fft = spectrum(iq, FFT_SIZE, input.format);
+    fft = await display(iq);
     lastSpectrum = start;
   }
   let dcI = 0,
@@ -171,6 +206,8 @@ async function process(data?: ArrayBuffer) {
 self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
   if (data.type === "close") {
     closed = true;
+    displayFFT?.dispose();
+    searchFFT?.dispose();
     host.dispose();
     self.close();
     return;
@@ -209,6 +246,10 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
           break;
         case "spectrum-visibility":
           spectrumEnabled = data.enabled;
+          if (!spectrumEnabled) {
+            displayFFT?.dispose();
+            displayFFT = undefined;
+          }
           lastSpectrum = -Infinity;
           break;
         case "wfm-stereo":

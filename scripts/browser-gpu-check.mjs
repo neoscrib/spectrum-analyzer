@@ -21,6 +21,110 @@ try {
       Object.defineProperty(navigator, "gpu", { value: undefined }),
     );
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
+  if (hardware) {
+    const [rf, search, meteor] = await page.evaluate(async () => {
+      const { hardware } = await import("/src/gpu/runtime.ts"),
+        { fftKernel } = await import("/src/gpu/fft.ts"),
+        { spectrum } = await import("/src/dsp/spectrum.ts");
+      const hw = await hardware("gpu", "test");
+      if (!hw) throw Error("hardware unavailable");
+      const results = [];
+      for (const [kind, n, count] of [
+        ["display", 8192, 1],
+        ["search", 2048, 32],
+        ["meteor", 32768, 1],
+      ]) {
+        const a = await fftKernel(hw, kind);
+        const iq =
+          kind === "meteor"
+            ? new Float32Array(n * 2)
+            : new Uint8Array(n * count * 2);
+        for (let i = 0; i < iq.length / 2; i++) {
+          const t = (2 * Math.PI * (234 + Math.floor(i / n)) * i) / n;
+          for (let j = 0; j < 2; j++) {
+            const v = 0.75 * (j ? Math.sin(t) : Math.cos(t));
+            iq[i * 2 + j] =
+              kind === "meteor" ? v : Math.round(127.5 + 127.5 * v);
+          }
+        }
+        const out = await a.run(iq);
+        const peaks = [];
+        for (let j = 0; j < out.length; j += n) {
+          const slice = out.subarray(j, j + n),
+            max = Math.max(...slice);
+          peaks.push([slice.indexOf(max), max]);
+        }
+        if (kind === "display") {
+          const cpu = spectrum(iq, n);
+          if (Math.abs(cpu[4096 + 234] - peaks[0][1]) > 0.001)
+            throw Error("RF peak mismatch");
+        }
+        results.push(peaks);
+        a.dispose();
+      }
+      return results;
+    });
+    assert.equal(rf[0][0], 4330);
+    assert.equal(search.length, 32);
+    search.forEach(([index, power], j) => {
+      assert.equal(index, 1258 + j);
+      assert.ok(Math.abs(power - 0.5625) < 0.003);
+    });
+    assert.deepEqual(
+      meteor.map(([index]) => index),
+      [234, 936],
+    );
+    const differences = await page.evaluate(async () => {
+      const { SearchSampler } = await import("/src/find-frequency/sampler.ts");
+      const { hardware } = await import("/src/gpu/runtime.ts");
+      const { fftKernel } = await import("/src/gpu/fft.ts");
+      const ready = await fftKernel(await hardware("gpu", "test"), "search");
+      const make = () =>
+        new SearchSampler(
+          { id: 1, usableRate: 2300000, seconds: 0.23, reactionSeconds: 0.01 },
+          430e6,
+          2400000,
+        );
+      const cpu = make(),
+        gpu = make();
+      let a,
+        b,
+        seed = 19381;
+      for (let i = 0; i < 20 && !a; i++) {
+        const block = Uint8Array.from({ length: 131070 }, (_, k) => {
+          seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+          return Math.round(
+            128 +
+              ((seed >>> 26) - 32) +
+              (i === 6 ? 80 * Math.cos(k * 0.17) : 0),
+          );
+        });
+        a = cpu.push(block)?.result;
+        b = (
+          await gpu.pushAsync(block, {
+            ready,
+            available: true,
+            record() {},
+            fail(e) {
+              throw e;
+            },
+          })
+        )?.result;
+      }
+      ready.dispose();
+      return [
+        Math.abs(a.frames - b.frames),
+        Math.abs(a.clipping - b.clipping),
+        ...["mean", "peak", "hits"].map((key) =>
+          Math.max(...a[key].map((p, k) => Math.abs(p - b[key][k]))),
+        ),
+      ];
+    });
+    assert.ok(
+      differences.every((d) => d < 1e-5),
+      JSON.stringify(differences),
+    );
+  }
   const controls = page.locator(".acceleration-control");
   const mode = page.getByLabel("DSP acceleration");
   await mode.selectOption("cpu");

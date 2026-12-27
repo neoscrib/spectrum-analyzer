@@ -1,0 +1,86 @@
+import {
+  choose,
+  fallback,
+  hardware,
+  type Acceleration,
+  type Hardware,
+} from "./runtime";
+
+interface Kernel {
+  dispose(): void;
+}
+
+/** Compile outside the capture loop. Collect steady-state timings on real
+ * blocks, so the benchmark doesn't double the work while streaming. */
+export class Trial<T extends Kernel> {
+  private kernel?: T;
+  private cpu: number[] = [];
+  private gpu: number[] = [];
+  private closed = false;
+  constructor(
+    private mode: Acceleration,
+    private label: string,
+    create: (hw: Hardware) => Promise<T>,
+  ) {
+    if (mode === "cpu") {
+      this.closed = true;
+      return;
+    }
+    void hardware(mode, label)
+      .then(async (hw) => {
+        if (!hw || this.closed) {
+          this.closed = true;
+          return;
+        }
+        const kernel = await create(hw);
+        if (this.closed) kernel.dispose();
+        else this.kernel = kernel;
+      })
+      .catch((e) => this.fail(e));
+  }
+  get available() {
+    return !this.closed;
+  }
+  get ready() {
+    return this.cpu.length >= 6 ? this.kernel : undefined;
+  }
+  record(
+    backend: "cpu" | "gpu",
+    start: number,
+    elapsed = performance.now() - start,
+  ) {
+    const measurements = this[backend];
+    if (this.closed || measurements.length >= 6) return;
+    measurements.push(elapsed);
+    if (backend === "gpu" && measurements.length === 6) {
+      const mid = (a: number[]) => a.slice(1).sort((x, y) => x - y)[2];
+      if (!choose(this.mode, this.label, mid(this.cpu), mid(this.gpu)))
+        this.dispose();
+    }
+  }
+  fail(error: unknown) {
+    if (!this.closed) fallback(this.label, error);
+    this.dispose();
+  }
+  dispose() {
+    this.closed = true;
+    this.kernel?.dispose();
+    this.kernel = undefined;
+  }
+}
+
+export function transformTrial(
+  mode: Acceleration,
+  kind: import("./fft").Transform,
+) {
+  return new Trial(
+    mode,
+    {
+      display: "Spectrum FFT",
+      search: "Find Frequency FFTs",
+      meteor: "METEOR bias FFTs",
+    }[kind],
+    async (hw) => (await import("./fft")).fftKernel(hw, kind),
+  );
+}
+export type TransformTrial = ReturnType<typeof transformTrial>;

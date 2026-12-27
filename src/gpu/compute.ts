@@ -66,7 +66,12 @@ export class Buffers {
     pass.dispatchWorkgroups(x, y);
     pass.end();
   }
-  async read(encoder: GPUCommandEncoder, result: GPUBuffer, count: number) {
+  async read(
+    encoder: GPUCommandEncoder,
+    result: GPUBuffer,
+    count: number,
+    timeout = 100,
+  ) {
     this.hw.check();
     const bytes = count * 4;
     this.staging ??= this.buffer(
@@ -76,7 +81,9 @@ export class Buffers {
     const target = this.staging;
     encoder.copyBufferToBuffer(result, 0, target, 0, bytes);
     this.device.queue.submit([encoder.finish()]);
-    await bounded(target.mapAsync(GPUMapMode.READ, 0, bytes), 1500);
+    // A hung device must release the live worker before its IQ queue fills.
+    // Search on the independent GPS worker can afford a longer deadline.
+    await bounded(target.mapAsync(GPUMapMode.READ, 0, bytes), timeout);
     try {
       this.hw.check();
       return new Float32Array(target.getMappedRange(0, bytes)).slice();

@@ -115,7 +115,7 @@ export async function gpsKernel(hw: Hardware, fs: number, config: GpsOptions) {
         const encoder = device.createCommandEncoder();
         pool.dispatch(encoder, rows, a, c, count * dwells);
         pool.dispatch(encoder, cols, b, r, count * dwells);
-        return pool.read(encoder, result, 2 * count * dwells * keep);
+        return pool.read(encoder, result, 2 * count * dwells * keep, 1000);
       },
     };
   } catch (e) {

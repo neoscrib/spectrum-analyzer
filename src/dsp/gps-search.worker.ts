@@ -1,15 +1,15 @@
 import { drainReports } from "../gpu/runtime";
 import { Trial } from "../gpu/trial";
 import type { GpsOptions } from "../gps/model";
+import type { SearchInit, SearchRequest, SearchReply } from "./gps-search";
+import type { GpsSearch } from "../wasm/gps";
+
 let trial:
   | Trial<Awaited<ReturnType<typeof import("../gpu/gps").gpsKernel>>>
   | undefined;
 let bin = 0,
   bins = 0,
   upload = true;
-import type { SearchInit, SearchRequest, SearchReply } from "./gps-search";
-import type { GpsSearch } from "../wasm/gps";
-
 let search: GpsSearch;
 self.onmessage = async ({ data }: MessageEvent<SearchInit | SearchRequest>) => {
   try {

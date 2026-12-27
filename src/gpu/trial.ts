@@ -51,6 +51,17 @@ export class Trial<T extends Kernel> {
   ) {
     const measurements = this[backend];
     if (this.closed || measurements.length >= 6) return;
+    // A single long readback can consume several live IQ blocks. Do not
+    // repeat a costly experiment on an already overloaded worker.
+    if (
+      backend === "gpu" &&
+      this.mode === "auto" &&
+      elapsed > 40 &&
+      elapsed > Math.max(...this.cpu) * 2
+    ) {
+      this.fail(Error("GPU exceeded the live processing budget"));
+      return;
+    }
     measurements.push(elapsed);
     if (backend === "gpu" && measurements.length === 6) {
       const mid = (a: number[]) => a.slice(1).sort((x, y) => x - y)[2];

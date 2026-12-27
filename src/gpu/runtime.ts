@@ -14,7 +14,7 @@ export interface Decision {
 
 // Workers send changes with their next normal reply. The window keeps the
 // last decision for each workload so reopening the receiver panel is cheap.
-let pending = new Map<string, Decision>();
+const pending = new Map<string, Decision>();
 let listener: ((d: Decision) => void) | undefined;
 export function report(d: Decision) {
   pending.set(d.workload, d);

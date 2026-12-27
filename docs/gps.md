@@ -187,6 +187,17 @@ worker receives the compiled module and creates its own WASM instance and
 memory. Generated RF uses the decoder instance. Both binaries and the worker
 scripts are available offline.
 
+### Optional GPU acquisition
+
+The [receiver acceleration setting](acceleration.md) applies independently
+to L1 and L2C. The search worker shares forward transforms for fractional
+Doppler offsets, then shifts whole bins and computes batches of exact-length
+inverse transforms on WebGPU. At 2.4 MSPS the lengths are 2,400 for L1 and
+96,000 for L2C. Unsupported factorizations use RustFFT. The receiver commits
+only complete batches. If readback fails, the worker retries those cells on
+CPU. Independent verification, live tracking and deterministic replay remain
+in WASM.
+
 ### Live acquisition and tracking
 
 - **Tracking** stays on the decoder worker. Every delivered input sample goes

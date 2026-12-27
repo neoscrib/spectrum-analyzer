@@ -3,7 +3,7 @@
 Open **Local transcription**, choose settings, then enable it. It starts disabled
 on every page load. The default is **base.en**, two inference threads, and
 optional Silero VAD enabled at a conservative 0.35 threshold. No microphone,
-loopback capture, inference service, account, credentials, GPU or NPU is used.
+loopback capture, inference service, account or credentials are used.
 Radio audio and transcripts are never uploaded by this implementation.
 
 ## Models and offline use
@@ -158,7 +158,14 @@ Cross-Origin-Embedder-Policy: credentialless
 Permissions-Policy: usb=(self)
 ```
 
-The two separate binaries are essential: the single-thread fallback uses ordinary
+The [receiver acceleration setting](acceleration.md) also controls inference.
+The optional WebGPU engine needs a hardware adapter and WebAssembly JavaScript
+Promise Integration (JSPI). It uses the same offline weights and speech worker.
+Automatic runs a short calibration on first loading a model. Prefer GPU skips
+calibration. When a GPU worker fails, the provider reloads the cached model
+and retries the current clip on CPU. Silero stays on CPU in all modes.
+
+The single-thread CPU fallback uses ordinary
 memory and works without SharedArrayBuffer; the pthread build uses shared memory.
 Without isolation or if threaded engine loading fails, the provider loads the
 single-thread engine and reports the fallback. Requested threads are 1–8;
@@ -193,7 +200,9 @@ The build downloads and verifies whisper.cpp v1.9.6, commit
 `96ec4d9823e9d0211944172da35f9f29134af990`, archive SHA-256
 `4d46e659151f31535b3947e322a58b0c604d3cbe93dfb284294e989a19d25ad7`.
 It gates upstream's unconditional Emscripten pthread flags for the fallback,
-compiles SIMD at -O3, disables GPU/OpenMP/BLAS/filesystem, and builds both modes.
+compiles SIMD at -O3, disables OpenMP/BLAS/filesystem, and builds all three modes.
+The WebGPU build uses ggml's WebGPU backend and Emscripten's emdawnwebgpu
+port. Emscripten can download that port during the first build.
 No Python runtime is used by the app or inference. Emscripten's own build tooling
 may require Python on the build host. Native bridge and flags live in
 `wasm/whisper/`; artifact/source hashes and compiler version are in
@@ -227,8 +236,7 @@ context remains in use. Encoder overhead is significant; inference time is not
 linear in speech duration. q5_1 reduces weights but not all compute buffers.
 Even tiny can allocate hundreds of MiB. More inference threads may worsen overall
 reception under CPU contention. Reduce threads/model size/receiver count, use
-VAD and hide spectrum rendering if needed. No GPU/NPU acceleration is implied
-by the development machine's Radeon or Ryzen AI branding.
+VAD and hide spectrum rendering if needed.
 
 Measured results and the exact validation boundary are recorded below after
 running the real-model browser check. Generated RF is not live hardware evidence.

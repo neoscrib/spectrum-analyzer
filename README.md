@@ -27,6 +27,14 @@ Select the radio in **Receiver → Radio source**. RTL-SDR and HackRF One/Pro co
 
 Capture rates up to **20 MSPS** are available on compatible sources. Spectrum display, full-rate IQ recording and spectrum replay use the selected sample rate; existing fixed-rate decoders retain their compatibility limits. A future ATSC decoder can receive the wideband stream. The SoapySDR bridge offers CU8 (default), CS16 little-endian or CF32 little-endian output after any required rate conversion. CF32 retains the driver's float32 precision without integer quantization; CS16 preserves more resolution than CU8. Spectrum, GPS, AIS and Meteor accept higher-resolution input; other decoders require CU8. Recorded bytes, file extensions, SigMF datatypes/counts and size estimates follow the negotiated format. Native rate/format are displayed and retained in metadata. HackRF's direct WebUSB path still uses its ordinary 8-bit mode.
 
+## GPU acceleration
+
+Use **Receiver → DSP acceleration** to choose **Automatic**, **CPU only** or
+**Prefer GPU**. Automatic benchmarks workloads separately. Expand **Recent
+acceleration checks** to see which ones used WebGPU. Every decoder benefits
+from the shared display path. Selected DSP workloads and local speech can also
+run on the GPU. [Workload coverage, fallback and tests](docs/acceleration.md)
+
 ## Find Frequency
 
 **Find Frequency** at the bottom of the workspace guides a live receiver through an idle background sweep, discovery while you trigger your device, and irregular trigger/idle confirmation trials. Choose one or more ranges (or **Use current view**) within the connected receiver’s tuning limits. Gain is fixed throughout the search; auto gain and your original tuning/decoder/monitor settings are restored on cancel. Searching pauses decoding and cannot run during IQ recording or replay. **Use frequency** finishes the search in spectrum-only mode, where you can select any compatible decoder or record IQ normally.
@@ -582,7 +590,7 @@ It is disabled by default and continues when playback is muted. See
 [transcription setup, build, privacy and validation](docs/transcription.md).
 Model weights are downloaded only when requested and are not bundled.
 
-`npm run build:whisper` rebuilds the two versioned Emscripten artifacts;
+`npm run build:whisper` rebuilds the single-thread, pthread and WebGPU engines.
 `npm run test:whisper-artifacts` checks artifact/source hashes.
 `npm run test:browser:transcription` explicitly downloads real validation models
 and tests the browser inference/radio path. After `npm run build`,

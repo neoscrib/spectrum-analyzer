@@ -1,3 +1,4 @@
+import { isAcceleration, type Acceleration } from "./gpu/runtime";
 import { GOES_HZ } from "./goes/model";
 import { dmrDefaults, validateDmr, type DmrOptions } from "./dmr/model";
 export const SAMPLE_RATE = 2_400_000;
@@ -35,6 +36,7 @@ import {
   type MeteorOptions,
 } from "./meteor/model";
 export interface Settings {
+  acceleration: Acceleration;
   dmr: DmrOptions;
   ais: AisOptions;
   gps: GpsOptions;
@@ -61,6 +63,7 @@ export interface Settings {
   tone: ToneFilter | null;
 }
 export const defaults: Settings = {
+  acceleration: "auto",
   dmr: dmrDefaults,
   ais: aisDefaults,
   gps: gpsDefaults,
@@ -86,6 +89,8 @@ export const defaults: Settings = {
   tone: null,
 };
 export function validateSettings(s: Settings): void {
+  if (!isAcceleration(s.acceleration))
+    throw Error("Invalid DSP acceleration mode.");
   validateDmr(s.dmr);
   validateAis(s.ais);
   validateGps(s.gps);
@@ -250,6 +255,7 @@ export function readSettings(): Settings {
       ...defaults,
       ...JSON.parse(localStorage.getItem("spectrum-settings") || "{}"),
     };
+    if (!isAcceleration(saved.acceleration)) saved.acceleration = "auto";
     // Preserve receiver tuning when upgrading the original Minnesota decoder.
     if (saved.decoder === "armer") saved.decoder = "p25";
     if (typeof saved.armerAutoCenter === "boolean")

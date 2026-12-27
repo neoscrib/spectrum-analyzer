@@ -1,3 +1,4 @@
+import { drainReports, report } from "../gpu/runtime";
 import { decoderTransfers } from "./decoder-events";
 import { liveInput, type DecoderInput } from "../meteor/model";
 import { iqStride, iqValue } from "../meteor/input";
@@ -75,6 +76,7 @@ async function process(data?: ArrayBuffer) {
             : { type: "test", firstSample: samplesProcessed },
         );
   if (!result) throw Error("The decoder did not return its input buffer.");
+  if ("acceleration" in result) result.acceleration?.forEach(report);
   const iq = new Uint8Array(result.data);
   const origin = input.replay
     ? "replay"
@@ -134,6 +136,7 @@ async function process(data?: ArrayBuffer) {
   send(
     {
       type: "processed",
+      acceleration: drainReports(),
       gps: result.gps && {
         ...result.gps,
         captureStartMs: performance.timeOrigin + start,

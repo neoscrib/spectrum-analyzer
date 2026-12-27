@@ -1,3 +1,4 @@
+import { drainReports } from "../gpu/runtime";
 import { decoderTransfers } from "./decoder-events";
 import { liveInput, type DecoderInput } from "../meteor/model";
 import type { Settings } from "../model";
@@ -131,6 +132,7 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
             iq.byteLength /
               (input.format === "cu8" ? 2 : input.format === "cs16" ? 4 : 8);
           const block = {
+            acceleration: drainReports(),
             data: iq.buffer as ArrayBuffer,
             events,
             gps: iq.length ? decoder?.gpsDiagnostics?.() : undefined,

@@ -1,0 +1,93 @@
+import { useEffect, useState } from "react";
+import {
+  observe,
+  probe,
+  isAcceleration,
+  type Acceleration,
+  type Decision,
+} from "../gpu/runtime";
+
+export function AccelerationControl({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: Acceleration;
+  disabled: boolean;
+  onChange: (mode: Acceleration) => void;
+}) {
+  const [capability, setCapability] = useState("");
+  const [checks, setChecks] = useState<Decision[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    if (value === "cpu") return;
+    setCapability("Checking WebGPU…");
+    void probe().then(
+      (s) => {
+        if (!cancelled) setCapability(s);
+      },
+      () => {
+        if (!cancelled) setCapability("WebGPU unavailable · using CPU");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [value]);
+  useEffect(
+    () =>
+      observe((d) =>
+        setChecks((old) =>
+          [d, ...old.filter((x) => x.workload !== d.workload)].slice(0, 12),
+        ),
+      ),
+    [],
+  );
+  return (
+    <div className="acceleration-control">
+      <label className="field-label" htmlFor="dsp-acceleration">
+        DSP acceleration
+      </label>
+      <select
+        id="dsp-acceleration"
+        disabled={disabled}
+        value={value}
+        onChange={(e) => {
+          const mode = e.target.value;
+          if (isAcceleration(mode)) {
+            setChecks([]);
+            onChange(mode);
+          }
+        }}
+      >
+        <option value="auto">Automatic</option>
+        <option value="cpu">CPU only</option>
+        <option value="gpu">Prefer GPU</option>
+      </select>
+      <p className="caption" role="status">
+        {value === "cpu" ? "WebGPU off" : capability}
+        {disabled ? " · Stop reception to change" : ""}
+      </p>
+      {value !== "cpu" && checks.length > 0 && (
+        <details>
+          <summary>Recent acceleration checks</summary>
+          {checks.map((d) => (
+            <p key={d.workload}>
+              <strong>
+                {d.workload} · {d.backend}
+              </strong>
+              <br />
+              {d.reason}
+              {d.cpuMs !== undefined && d.gpuMs !== undefined && (
+                <>
+                  <br />
+                  CPU {d.cpuMs.toFixed(2)} ms · GPU {d.gpuMs.toFixed(2)} ms
+                </>
+              )}
+            </p>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}

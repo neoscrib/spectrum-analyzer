@@ -151,6 +151,7 @@ export type WorkerOut =
   | { type: "error"; message: string }
   | {
       type: "processed";
+      acceleration?: import("./gpu/runtime").Decision[];
       /** Original CU8 input returned only while recording; ownership transfers
        * worker -> main -> recorder. Never detach or mutate it after enqueue. */
       recording?: { id: number; data: ArrayBuffer };

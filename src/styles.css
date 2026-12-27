@@ -4009,3 +4009,9 @@ h1 {
 .dmr-map-list span { color: var(--muted); }
 .dmr-map-list > .is-rest { background: #30291c55; border-color: #705831; }
 .dmr-map-list .is-rest strong { color: #efbe72; }
+
+.acceleration-control { margin: 14px 0; }
+.acceleration-control select { width: 100%; margin-top: 6px; }
+.acceleration-control details { font-size: 12px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.acceleration-control summary { cursor: pointer; color: #dce4eb; }
+.acceleration-control strong { color: var(--green); }

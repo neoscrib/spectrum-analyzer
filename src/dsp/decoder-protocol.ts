@@ -28,6 +28,7 @@ export type DecoderRequest =
   | { type: "p25-policy"; policy: P25Policy }
   | { type: "nfm-hold"; holdId: string | null };
 export type DecodedBlock = {
+  acceleration?: import("../gpu/runtime").Decision[];
   data: ArrayBuffer;
   events: DecoderEvent[];
   gps?: import("../gps/diagnostics").GpsProcessing;

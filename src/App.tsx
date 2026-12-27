@@ -1,3 +1,5 @@
+import { AccelerationControl } from "./components/AccelerationControl";
+import { report as reportAcceleration } from "./gpu/runtime";
 import { defaultLiveDoppler } from "./meteor/live-doppler";
 import { TranscriptionController } from "./transcription/controller";
 const TranscriptionPanel = lazy(
@@ -515,6 +517,7 @@ export default function App() {
       }
     };
     session.onFrame = (frame, backlog) => {
+      frame.acceleration?.forEach(reportAcceleration);
       if (frame.spectrum && spectrumVisibleRef.current)
         fft.current = frame.spectrum;
       let stereo = false;
@@ -1403,6 +1406,11 @@ export default function App() {
         info={receiver}
         disabled={active || busy}
         onChange={chooseSource}
+      />
+      <AccelerationControl
+        value={settings.acceleration}
+        disabled={active || busy}
+        onChange={(acceleration) => setSettings((s) => ({ ...s, acceleration }))}
       />
       <div className="capture-row">
         <span>Stream rate</span>

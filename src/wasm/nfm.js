@@ -36,6 +36,29 @@ export class NfmDecoder {
         return v2;
     }
     /**
+     * @param {Float32Array | number[]} iq
+     * @returns {Float32Array}
+     */
+    process_filtered(iq) {
+        const ptr0 = passArrayF32ToWasm0(iq, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.nfmdecoder_process_filtered(this.__wbg_ptr, ptr0, len0);
+        var v2 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v2;
+    }
+    /**
+     * Re-prime only the mixer and CIC, leaving all 96 kHz and slower state intact.
+     * @param {number} first_mod_rate
+     * @param {Uint8Array | number[]} tail
+     */
+    resume(first_mod_rate, tail) {
+        const val2 = +first_mod_rate;
+        const ptr0 = passArray8ToWasm0(tail, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.nfmdecoder_resume(this.__wbg_ptr, val2, ptr0, len0);
+    }
+    /**
      * CU8 2.4 MSPS -> interleaved 48 kHz mono PCM. State survives arbitrary chunks.
      * @param {boolean} enabled
      */
@@ -122,6 +145,13 @@ function getUint8ArrayMemory0() {
 function passArray8ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 1, 1) >>> 0;
     getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArrayF32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getFloat32ArrayMemory0().set(arg, ptr / 4);
     WASM_VECTOR_LEN = arg.length;
     return ptr;
 }

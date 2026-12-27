@@ -1,3 +1,4 @@
+import { ChannelBank, cicTaps } from "../gpu/bank";
 import init, { NfmDecoder } from "../wasm/nfm";
 import type { Settings } from "../model";
 import type { DecoderEvent } from "../types";
@@ -65,8 +66,129 @@ export async function nfmPlugin(
   await setSameOptions(settings.same);
   let selectedId: string | null = null,
     holdId = monitor?.holdId ?? null;
+  const bank =
+    settings.acceleration !== "cpu" &&
+    (receivers.length > 1 || settings.acceleration === "gpu")
+      ? new ChannelBank(
+          settings.acceleration,
+          "NFM CIC",
+          receivers.map((r) => r.native),
+          presets.map((p) => p.frequency - settings.center),
+          cicTaps(),
+          25,
+        )
+      : undefined;
+  function process(
+    iq: Uint8Array,
+    firstSample: number,
+    filtered?: Float32Array[],
+  ) {
+    const events: DecoderEvent[] = [];
+    const channels: NfmChannelStatus[] = [];
+    const audio = new Map<string, Float32Array>();
+    for (const [index, receiver] of receivers.entries()) {
+      const { preset, native } = receiver;
+      const samples = filtered?.[index] ?? native.process(iq);
+      const tap =
+        sameEnabled || speechEnabled ? native.take_audio_tap() : undefined;
+      if (sameEnabled && tap)
+        events.push(...receiver.same.process(tap, firstSample / 2400000));
+      const measured = JSON.parse(native.status()) as Omit<
+        NfmChannelStatus,
+        "id" | "frequency"
+      >;
+      const status: NfmChannelStatus = {
+        ...measured,
+        id: preset.id,
+        frequency: preset.frequency,
+        open: measured.open && matchesTone(preset.tone, measured),
+      };
+      if (speechEnabled && tap?.length)
+        events.push({
+          type: "speech-audio",
+          samples: tap,
+          sampleRate: 24000,
+          channels: 1,
+          startSeconds: firstSample / 2400000,
+          streamId: preset.id,
+          gate: status.open,
+          receiver: {
+            id: `nfm:${preset.id}`,
+            label: preset.name,
+            frequencyHz: preset.frequency,
+            modulation: "NFM",
+            source: "live",
+            signalLevelDbfs: measured.level,
+            bandwidthHz: preset.bandwidth,
+          },
+        });
+      // A tone filter is optional. Detection never implies encryption/privacy.
+      for (let n = 0; n < samples.length; n += 2) {
+        receiver.fade += Math.max(
+          -1 / 240,
+          Math.min(1 / 240, Number(status.open) - receiver.fade),
+        );
+        samples[n] *= receiver.fade;
+        samples[n + 1] *= receiver.fade;
+      }
+      channels.push(status);
+      audio.set(preset.id, samples);
+      if (status.carrier !== receiver.wasActive) {
+        events.push({
+          type: "activity",
+          protocol: "nfm",
+          event: {
+            id: preset.id,
+            frequency: preset.frequency,
+            open: status.carrier,
+            seconds: measured.seconds,
+            level: measured.level,
+            ctcss: measured.ctcss,
+            dcs: measured.dcs,
+          },
+        });
+        receiver.wasActive = status.carrier;
+      }
+    }
+    const next =
+      holdId && channels.some((c) => c.id === holdId)
+        ? holdId
+        : !monitor
+          ? "single"
+          : (channels.find((c) => c.id === selectedId && c.open)?.id ??
+            channels.find((c) => c.open)?.id ??
+            null);
+    if (next !== selectedId) {
+      selectedId = next;
+      events.push({ type: "selection", protocol: "nfm", id: next });
+    }
+    if (selectedId)
+      events.push({
+        type: "audio",
+        samples: audio.get(selectedId)!,
+        sampleRate: 48000,
+        channels: 2,
+        firstSample,
+      });
+    events.push({
+      type: "telemetry",
+      protocol: "nfm",
+      status: {
+        bankId: monitor?.bankId ?? null,
+        windowKey: monitor?.windowKey ?? null,
+        selectedId,
+        channels,
+        seconds: (firstSample + iq.length / 2) / 2400000,
+      },
+    });
+    return events;
+  }
   return {
     setSameOptions,
+    process,
+    async processAsync(iq, first) {
+      return process(iq, first, await bank?.run(iq));
+    },
     setSpeechEnabled(enabled) {
       speechEnabled = enabled;
       for (const r of receivers)
@@ -76,108 +198,8 @@ export async function nfmPlugin(
     setHold(id) {
       holdId = id;
     },
-    process(iq, firstSample) {
-      const events: DecoderEvent[] = [];
-      const channels: NfmChannelStatus[] = [];
-      const audio = new Map<string, Float32Array>();
-      for (const receiver of receivers) {
-        const { preset, native } = receiver;
-        const samples = native.process(iq);
-        const tap =
-          sameEnabled || speechEnabled ? native.take_audio_tap() : undefined;
-        if (sameEnabled && tap)
-          events.push(...receiver.same.process(tap, firstSample / 2400000));
-        const measured = JSON.parse(native.status()) as Omit<
-          NfmChannelStatus,
-          "id" | "frequency"
-        >;
-        const status: NfmChannelStatus = {
-          ...measured,
-          id: preset.id,
-          frequency: preset.frequency,
-          open: measured.open && matchesTone(preset.tone, measured),
-        };
-        if (speechEnabled && tap?.length)
-          events.push({
-            type: "speech-audio",
-            samples: tap,
-            sampleRate: 24000,
-            channels: 1,
-            startSeconds: firstSample / 2400000,
-            streamId: preset.id,
-            gate: status.open,
-            receiver: {
-              id: `nfm:${preset.id}`,
-              label: preset.name,
-              frequencyHz: preset.frequency,
-              modulation: "NFM",
-              source: "live",
-              signalLevelDbfs: measured.level,
-              bandwidthHz: preset.bandwidth,
-            },
-          });
-        // A tone filter is optional. Detection never implies encryption/privacy.
-        for (let n = 0; n < samples.length; n += 2) {
-          receiver.fade += Math.max(
-            -1 / 240,
-            Math.min(1 / 240, Number(status.open) - receiver.fade),
-          );
-          samples[n] *= receiver.fade;
-          samples[n + 1] *= receiver.fade;
-        }
-        channels.push(status);
-        audio.set(preset.id, samples);
-        if (status.carrier !== receiver.wasActive) {
-          events.push({
-            type: "activity",
-            protocol: "nfm",
-            event: {
-              id: preset.id,
-              frequency: preset.frequency,
-              open: status.carrier,
-              seconds: measured.seconds,
-              level: measured.level,
-              ctcss: measured.ctcss,
-              dcs: measured.dcs,
-            },
-          });
-          receiver.wasActive = status.carrier;
-        }
-      }
-      const next =
-        holdId && channels.some((c) => c.id === holdId)
-          ? holdId
-          : !monitor
-            ? "single"
-            : (channels.find((c) => c.id === selectedId && c.open)?.id ??
-              channels.find((c) => c.open)?.id ??
-              null);
-      if (next !== selectedId) {
-        selectedId = next;
-        events.push({ type: "selection", protocol: "nfm", id: next });
-      }
-      if (selectedId)
-        events.push({
-          type: "audio",
-          samples: audio.get(selectedId)!,
-          sampleRate: 48000,
-          channels: 2,
-          firstSample,
-        });
-      events.push({
-        type: "telemetry",
-        protocol: "nfm",
-        status: {
-          bankId: monitor?.bankId ?? null,
-          windowKey: monitor?.windowKey ?? null,
-          selectedId,
-          channels,
-          seconds: (firstSample + iq.length / 2) / 2400000,
-        },
-      });
-      return events;
-    },
     dispose() {
+      bank?.dispose();
       disposed = true;
       for (const r of receivers) {
         r.same.dispose();

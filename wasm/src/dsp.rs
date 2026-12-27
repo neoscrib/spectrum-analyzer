@@ -228,6 +228,21 @@ impl WfmDownconverter {
 }
 
 impl Downconverter {
+    #[cfg(feature = "core")]
+    pub(crate) fn coefficients(&self) -> Vec<f32> {
+        self.filter.taps.clone()
+    }
+
+    #[cfg(feature = "core")]
+    pub(crate) fn resume(&mut self, first: usize, tail: &[u8]) {
+        let phase = self.step_i.atan2(self.step_r) * first as f64;
+        (self.osc_i, self.osc_r) = phase.sin_cos();
+        self.oscillator_count = first % 4096;
+        self.count = first % self.decimation;
+        self.filter.ring.fill([0., 0.]);
+        self.process(tail);
+    }
+
     pub(crate) fn new(offset: f64, cutoff: f64, taps: usize, decimation: usize) -> Self {
         Self::with_taps(offset, lowpass(taps, cutoff, INPUT_RATE), decimation)
     }

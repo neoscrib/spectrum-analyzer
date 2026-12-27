@@ -6,6 +6,11 @@ export class NfmDecoder {
     [Symbol.dispose](): void;
     constructor(offset: number, bandwidth: number, deviation: number, squelch: number);
     process(iq: Uint8Array | number[]): Float32Array;
+    process_filtered(iq: Float32Array | number[]): Float32Array;
+    /**
+     * Re-prime only the mixer and CIC, leaving all 96 kHz and slower state intact.
+     */
+    resume(first_mod_rate: number, tail: Uint8Array | number[]): void;
     /**
      * CU8 2.4 MSPS -> interleaved 48 kHz mono PCM. State survives arbitrary chunks.
      */
@@ -21,6 +26,8 @@ export interface InitOutput {
     readonly __wbg_nfmdecoder_free: (a: number, b: number) => void;
     readonly nfmdecoder_new: (a: number, b: number, c: number, d: number) => number;
     readonly nfmdecoder_process: (a: number, b: number, c: number) => [number, number];
+    readonly nfmdecoder_process_filtered: (a: number, b: number, c: number) => [number, number];
+    readonly nfmdecoder_resume: (a: number, b: number, c: number, d: number) => void;
     readonly nfmdecoder_set_audio_tap_enabled: (a: number, b: number) => void;
     readonly nfmdecoder_status: (a: number) => [number, number];
     readonly nfmdecoder_take_audio_tap: (a: number) => [number, number];

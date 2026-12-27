@@ -7,11 +7,19 @@
 export class Channelizer {
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * Share the exact normalized FIR with the optional batch processor.
+     */
+    coefficients(): Float32Array;
     constructor(offset: number, cutoff: number, taps: number, decimation: number);
     /**
      * CU8 2.4 MSPS -> owned interleaved normalized F32 I/Q at 2.4M / decimation.
      */
     process(iq: Uint8Array | number[]): Float32Array;
+    /**
+     * Recover the FIR and oscillator after a run on a different device.
+     */
+    resume(first_mod_rate: number, tail: Uint8Array | number[]): void;
     /**
      * Staged broadcast-FM channel selection, retaining 240 kSPS output.
      */
@@ -34,15 +42,17 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_channelizer_free: (a: number, b: number) => void;
     readonly __wbg_iqchannelizer_free: (a: number, b: number) => void;
+    readonly channelizer_coefficients: (a: number) => [number, number];
     readonly channelizer_new: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly channelizer_process: (a: number, b: number, c: number) => [number, number];
+    readonly channelizer_resume: (a: number, b: number, c: number, d: number) => void;
     readonly channelizer_wfm: (a: number, b: number) => [number, number, number];
     readonly iqchannelizer_new: (a: number, b: number) => number;
     readonly iqchannelizer_process: (a: number, b: number, c: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

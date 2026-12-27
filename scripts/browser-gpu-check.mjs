@@ -22,6 +22,87 @@ try {
     );
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
   if (hardware) {
+    const banks = await page.evaluate(async () => {
+      const { Channelizer, default: init } =
+        await import("/src/wasm/dsp_core.js");
+      await init();
+      const { ChannelBank, cicTaps } = await import("/src/gpu/bank.ts");
+      const { NfmDecoder, default: nfm } = await import("/src/wasm/nfm.js");
+      await nfm();
+      const { drainReports } = await import("/src/gpu/runtime.ts");
+      const offsets = [
+        -537500, -386250, -287500, -81250, 118750, 308750, 463750, 607500,
+      ];
+      const reports = [];
+      for (const fm of [false, true]) {
+        const create = () =>
+          offsets.map((hz) =>
+            fm
+              ? new NfmDecoder(hz, 12500, 2500, -120)
+              : new Channelizer(hz, 6250, 1201, 50),
+          );
+        const a = create(),
+          b = create(),
+          bank = new ChannelBank(
+            "gpu",
+            fm ? "NFM" : "DMR",
+            a,
+            offsets,
+            fm ? cicTaps() : a[0].coefficients(),
+            fm ? 25 : 50,
+          );
+        let pos = 0,
+          max = 0,
+          err = 0,
+          power = 0;
+        for (let j = 0; j < 20; j++) {
+          const iq = new Uint8Array(2 * (j === 13 ? 41 : 65536 - j));
+          for (let i = 0; i < iq.length / 2; i++) {
+            const k = i + pos,
+              t =
+                (2 * Math.PI * offsets[0] * k) / 2400000 +
+                1.8 * Math.sin((2 * Math.PI * k) / 2400);
+            iq[i * 2] = Math.round(128 + 81 * Math.cos(t));
+            iq[i * 2 + 1] = Math.round(128 + 81 * Math.sin(t));
+          }
+          if (j === 6) {
+            for (
+              let z = 0;
+              z < 100 && !bank.trial.ready && bank.trial.available;
+              z++
+            )
+              await new Promise((r) => setTimeout(r, 10));
+          }
+          if (j === 17) bank.dispose();
+          const blocks = await bank.run(iq);
+          b.forEach((c, l) => {
+            const ref = c.process(iq),
+              out = blocks[l];
+            if (ref.length !== out.length) throw Error("bank sample clock");
+            if (!fm || l === 0)
+              for (let i = 0; i < ref.length; i++) {
+                max = Math.max(max, Math.abs(ref[i] - out[i]));
+                err += (ref[i] - out[i]) ** 2;
+                power += ref[i] ** 2;
+              }
+          });
+          pos += iq.length / 2;
+        }
+        reports.push({
+          max,
+          error: Math.sqrt(err / power),
+          decision: drainReports()?.at(-1),
+        });
+        bank.dispose();
+        [...a, ...b].forEach((c) => c.free());
+      }
+      return reports;
+    });
+    console.log(banks);
+    for (const check of banks) {
+      assert.equal(check.decision?.backend, "WebGPU");
+      assert.ok(check.max < 0.0005 && check.error < 0.0001);
+    }
     const estimate = await page.evaluate(async () => {
       const { BiasEstimator, automaticBiasStep } =
         await import("/src/meteor/bias.ts");

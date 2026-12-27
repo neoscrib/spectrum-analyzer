@@ -1,3 +1,4 @@
+import { ChannelBank } from "../gpu/bank";
 import {
   CapacityTracker,
   channelSet,
@@ -89,7 +90,10 @@ export async function dmrPlugin(
   let channels: { front: Channelizer; repeater: Repeater }[] = [];
   let generation = 0,
     settleUntil = 0;
+  let bank: ChannelBank | undefined;
   function release() {
+    bank?.dispose();
+    bank = undefined;
     voice.dispose();
     for (const c of channels) c.front.free();
     channels = [];
@@ -110,13 +114,26 @@ export async function dmrPlugin(
         front: new Channelizer(repeater.hz - s.center, 6250, taps, decimation),
       });
     }
+    if (
+      s.acceleration !== "cpu" &&
+      (channels.length > 1 || s.acceleration === "gpu")
+    ) {
+      bank = new ChannelBank(
+        s.acceleration,
+        "DMR FIR",
+        channels.map((c) => c.front),
+        channels.map((c) => c.repeater.hz - s.center),
+        channels[0].front.coefficients(),
+        decimation,
+      );
+    }
   }
   open();
   type NativeEvent = DmrEvent & { Audio?: string };
-  function decode(iq?: Uint8Array) {
+  function decode(iq?: Uint8Array, filtered?: Float32Array[]) {
     const pending: { event: NativeEvent; r: Repeater }[] = [];
-    for (const { front, repeater: r } of channels) {
-      const data = iq && front.process(iq);
+    for (const [index, { front, repeater: r }] of channels.entries()) {
+      const data = iq && (filtered?.[index] ?? front.process(iq));
       const bytes = data
         ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
         : "";
@@ -198,6 +215,22 @@ export async function dmrPlugin(
       },
     ];
   }
+  function process(
+    iq: Uint8Array,
+    first: number,
+    filtered?: Float32Array[],
+    start = performance.now(),
+  ) {
+    firstSample = first;
+    now = (first + iq.length / 2) / 2400000;
+    if (first / 2400000 < settleUntil) return [];
+    origin ??= first / 2400000;
+    if (!reference && !input?.replay)
+      reference = new Date(Date.now() - now * 1000).toISOString();
+    decode(iq, filtered);
+    processingMs += performance.now() - start;
+    return publish(false);
+  }
   return {
     recenter(next) {
       release();
@@ -209,22 +242,18 @@ export async function dmrPlugin(
       last = -Infinity;
       open();
     },
-    process(iq, first) {
+    process,
+    async processAsync(iq, first) {
       const start = performance.now();
-      firstSample = first;
-      now = (first + iq.length / 2) / 2400000;
-      if (first / 2400000 < settleUntil) return [];
-      origin ??= first / 2400000;
-      if (!reference && !input?.replay)
-        reference = new Date(Date.now() - now * 1000).toISOString();
-      decode(iq);
-      processingMs += performance.now() - start;
-      return publish(false);
+      const baseband =
+        bank && first / 2400000 >= settleUntil ? await bank.run(iq) : undefined;
+      return process(iq, first, baseband, start);
     },
     finish() {
       // At EOF the final 600 input samples are still in the linear-phase
       // FIR. Drain just that delay with neutral IQ, without advancing RF time.
       if (origin !== undefined) {
+        bank?.resume();
         decode(new Uint8Array(groupDelay * 2).fill(128));
       }
       decode();

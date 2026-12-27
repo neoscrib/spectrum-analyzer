@@ -40,6 +40,20 @@ impl Channelizer {
             front: Front::Standard(Downconverter::new(offset, cutoff, taps, decimation)),
         })
     }
+    /// Share the exact normalized FIR with the optional batch processor.
+    pub fn coefficients(&self) -> Vec<f32> {
+        match &self.front {
+            Front::Standard(front) => front.coefficients(),
+            Front::Wfm(_) => Vec::new(),
+        }
+    }
+    /// Recover the FIR and oscillator after a run on a different device.
+    pub fn resume(&mut self, first_mod_rate: usize, tail: &[u8]) {
+        if let Front::Standard(front) = &mut self.front {
+            front.resume(first_mod_rate, tail);
+        }
+    }
+
     /// CU8 2.4 MSPS -> owned interleaved normalized F32 I/Q at 2.4M / decimation.
     pub fn process(&mut self, iq: &[u8]) -> Vec<f32> {
         match &mut self.front {

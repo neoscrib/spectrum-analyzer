@@ -21,6 +21,16 @@ export class Channelizer {
         wasm.__wbg_channelizer_free(ptr, 0);
     }
     /**
+     * Share the exact normalized FIR with the optional batch processor.
+     * @returns {Float32Array}
+     */
+    coefficients() {
+        const ret = wasm.channelizer_coefficients(this.__wbg_ptr);
+        var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
      * @param {number} offset
      * @param {number} cutoff
      * @param {number} taps
@@ -47,6 +57,17 @@ export class Channelizer {
         var v2 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
         return v2;
+    }
+    /**
+     * Recover the FIR and oscillator after a run on a different device.
+     * @param {number} first_mod_rate
+     * @param {Uint8Array | number[]} tail
+     */
+    resume(first_mod_rate, tail) {
+        const val2 = +first_mod_rate;
+        const ptr0 = passArray8ToWasm0(tail, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.channelizer_resume(this.__wbg_ptr, val2, ptr0, len0);
     }
     /**
      * Staged broadcast-FM channel selection, retaining 240 kSPS output.

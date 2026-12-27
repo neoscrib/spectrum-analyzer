@@ -189,6 +189,24 @@ export class GpsSearch {
         }
     }
     /**
+     * @param {Float32Array | number[]} values
+     * @returns {string | undefined}
+     */
+    correlations(values) {
+        const ptr0 = passArrayF32ToWasm0(values, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.gpssearch_correlations(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        let v2;
+        if (ret[0] !== 0) {
+            v2 = getStringFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v2;
+    }
+    /**
      * @param {string} config
      * @param {number} sample_rate
      */
@@ -203,6 +221,20 @@ export class GpsSearch {
         this.__wbg_ptr = ret[0];
         GpsSearchFinalization.register(this, this.__wbg_ptr, this);
         return this;
+    }
+    /**
+     * First row is the conjugated replica, then one row per fractional
+     * offset and dwell. A failed GPU attempt never consumes a search cell.
+     * @returns {Float32Array}
+     */
+    spectra() {
+        const ret = wasm.gpssearch_spectra(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
     }
     /**
      * @returns {string | undefined}

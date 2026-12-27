@@ -60,6 +60,7 @@ export async function gpsPlugin(
     : new LiveSearch({
         type: "init",
         compiled,
+        acceleration: s.acceleration,
         engine,
         config,
         sampleRate: fs,

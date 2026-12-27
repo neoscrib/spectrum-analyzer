@@ -22,6 +22,85 @@ try {
     );
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
   if (hardware) {
+    const acquisitions = await page.evaluate(async () => {
+      const { loadGpsWasm } = await import("/src/dsp/gps-wasm.ts");
+      const {
+        module: { GpsSearch, GpsReceiver, GpsTestSource },
+      } = await loadGpsWasm();
+      const { hardware } = await import("/src/gpu/runtime.ts");
+      const { gpsKernel } = await import("/src/gpu/gps.ts");
+      const { gpsDefaults, l2Defaults, gpsFrequency } =
+        await import("/src/gps/model.ts");
+      const hw = await hardware("gpu", "test");
+      let summary = [];
+      for (const cfg of [
+        gpsDefaults,
+        l2Defaults,
+        { ...l2Defaults, noncoherent: 2, dopplerStepHz: 12.5 },
+        { ...gpsDefaults, coherentMs: 2, dopplerStepHz: 250 },
+      ]) {
+        const config = { ...cfg, prns: [1], dopplerMaxHz: 1500 };
+        const json = JSON.stringify(config),
+          fs = 2400000;
+        const rx = new GpsReceiver(json, fs, 0, 0),
+          gen = new GpsTestSource();
+        let end = 0;
+        for (let k = 0; k < 4; k++)
+          end += rx.process(gen.process(gpsFrequency(config), 65536), end);
+        const iq = rx.search_window();
+        const kernel = await gpsKernel(hw, fs, config);
+        const count =
+          1 + Math.floor((2 * config.dopplerMaxHz) / config.dopplerStepHz);
+        const results = [];
+        for (const mode of ["cpu", "gpu", "fallback"]) {
+          const search = new GpsSearch(json, fs);
+          search.begin(1, end, undefined, iq);
+          let result,
+            j = 0;
+          const t = performance.now();
+          while (!result && j < count) {
+            if (mode === "cpu" || (mode === "fallback" && j > 0)) {
+              result = search.step();
+              j++;
+            } else {
+              const amount = Math.min(count - j, kernel.limit);
+              const v = await kernel.run(
+                j,
+                amount,
+                j === 0 ? search.spectra() : undefined,
+              );
+              result = search.correlations(v);
+              j += amount;
+            }
+          }
+          const peak = JSON.parse(result);
+          results.push({
+            ms: performance.now() - t,
+            hz: peak.dopplerHz,
+            phase: peak.codeDelayChips,
+            metric: peak.metric,
+            accepted: peak.accepted,
+          });
+          search.free();
+        }
+        summary.push(results);
+        rx.free();
+        gen.free();
+        kernel.dispose();
+      }
+      return summary;
+    });
+    for (const [cpu, gpu, recovered] of acquisitions) {
+      for (const test of [gpu, recovered]) {
+        assert.ok(test.accepted && cpu.accepted);
+        assert.ok(Math.abs(test.hz - cpu.hz) < 0.01);
+        assert.ok(Math.abs(test.phase - cpu.phase) < 0.001);
+        assert.ok(Math.abs(test.metric - cpu.metric) < 0.01);
+      }
+    }
+    console.log(
+      "L1 and L2C Doppler, code phase, acceptance and fallback passed",
+    );
     const banks = await page.evaluate(async () => {
       const { Channelizer, default: init } =
         await import("/src/wasm/dsp_core.js");

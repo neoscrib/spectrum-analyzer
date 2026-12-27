@@ -36,7 +36,13 @@ export class GpsSearch {
     free(): void;
     [Symbol.dispose](): void;
     begin(prn: number, end: number, check_hz: number | null | undefined, data: Float32Array | number[]): void;
+    correlations(values: Float32Array | number[]): string | undefined;
     constructor(config: string, sample_rate: number);
+    /**
+     * First row is the conjugated replica, then one row per fractional
+     * offset and dwell. A failed GPU attempt never consumes a search cell.
+     */
+    spectra(): Float32Array;
     step(): string | undefined;
 }
 
@@ -66,7 +72,9 @@ export interface InitOutput {
     readonly gpsreceiver_status: (a: number) => [number, number];
     readonly gpsreceiver_verify_hz: (a: number) => [number, number];
     readonly gpssearch_begin: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly gpssearch_correlations: (a: number, b: number, c: number) => [number, number, number, number];
     readonly gpssearch_new: (a: number, b: number, c: number) => [number, number, number];
+    readonly gpssearch_spectra: (a: number) => [number, number, number, number];
     readonly gpssearch_step: (a: number) => [number, number, number, number];
     readonly gpstestsource_new: () => number;
     readonly gpstestsource_process: (a: number, b: number, c: number) => [number, number];

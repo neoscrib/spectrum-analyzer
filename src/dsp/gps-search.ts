@@ -1,8 +1,10 @@
+import { report, type Acceleration, type Decision } from "../gpu/runtime";
 import type { GpsReceiver } from "../wasm/gps";
 
 export interface SearchInit {
   type: "init";
   compiled: WebAssembly.Module;
+  acceleration?: Acceleration;
   engine: "simd" | "scalar";
   config: string;
   sampleRate: number;
@@ -16,6 +18,7 @@ export interface SearchRequest {
 export interface SearchReply {
   type: "progress";
   cells: number;
+  acceleration?: Decision[];
   startedMs: number;
   elapsedMs: number;
   limited: boolean;
@@ -60,7 +63,10 @@ export class LiveSearch {
           this.ready = true;
           this.sent = undefined;
         } else if (data.type === "error") this.failed = data.reason;
-        else this.reply = data;
+        else {
+          data.acceleration?.forEach(report);
+          this.reply = data;
+        }
       };
       this.sent = performance.now();
       worker.postMessage(init);

@@ -91,7 +91,6 @@ impl CmSearch {
         } else {
             1
         };
-        let n = self.n;
         let d = cfg.noncoherent;
         if bin == 0 || checking {
             self.prepare(prn, data, d, hz, sets)
@@ -115,6 +114,43 @@ impl CmSearch {
                 *p += v.norm_sqr();
             }
         }
+        self.score(prn, data, d, hz, threshold)
+    }
+    pub(super) fn spectra(&mut self, prn: u8, data: &[C], cfg: &Config, sets: usize) -> Vec<f32> {
+        self.prepare(
+            prn,
+            data,
+            cfg.noncoherent,
+            cfg.frequency_bias_hz - cfg.doppler_max_hz,
+            sets,
+        );
+        let mut values = Vec::new();
+        for z in self.reference.iter().chain(self.spectra.iter().flatten()) {
+            values.extend_from_slice(&[z.re, z.im]);
+        }
+        values
+    }
+
+    pub(super) fn correlated(
+        &mut self,
+        prn: u8,
+        data: &[C],
+        hz: f64,
+        threshold: f64,
+        values: &[f32],
+    ) -> Peak {
+        self.power.fill(0.);
+        let d = values.len() / (self.n * 2);
+        for row in values.chunks_exact(2 * self.n) {
+            for (p, z) in self.power.iter_mut().zip(row.chunks_exact(2)) {
+                *p += z[0] * z[0] + z[1] * z[1];
+            }
+        }
+        self.score(prn, data, d, hz, threshold)
+    }
+
+    fn score(&self, prn: u8, data: &[C], d: usize, hz: f64, threshold: f64) -> Peak {
+        let n = self.n;
         let (idx, &max) = self
             .power
             .iter()

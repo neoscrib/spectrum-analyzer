@@ -1,3 +1,12 @@
+import { drainReports } from "../gpu/runtime";
+import { Trial } from "../gpu/trial";
+import type { GpsOptions } from "../gps/model";
+let trial:
+  | Trial<Awaited<ReturnType<typeof import("../gpu/gps").gpsKernel>>>
+  | undefined;
+let bin = 0,
+  bins = 0,
+  upload = true;
 import type { SearchInit, SearchRequest, SearchReply } from "./gps-search";
 import type { GpsSearch } from "../wasm/gps";
 
@@ -11,6 +20,16 @@ self.onmessage = async ({ data }: MessageEvent<SearchInit | SearchRequest>) => {
           : await import("../wasm/gps");
       module.initSync({ module: data.compiled });
       search = new module.GpsSearch(data.config, data.sampleRate);
+      const cfg = JSON.parse(data.config) as GpsOptions;
+      bins = 1 + Math.floor((2 * cfg.dopplerMaxHz) / cfg.dopplerStepHz);
+      if (data.acceleration && data.acceleration !== "cpu") {
+        trial = new Trial(
+          data.acceleration,
+          "GPS " + cfg.signal.toUpperCase() + " acquisition per cell",
+          async (hw) =>
+            (await import("../gpu/gps")).gpsKernel(hw, data.sampleRate, cfg),
+        );
+      }
       postMessage({ type: "ready" });
       return;
     }
@@ -18,21 +37,50 @@ self.onmessage = async ({ data }: MessageEvent<SearchInit | SearchRequest>) => {
     if (data.dwell) {
       const { prn, end, checkHz, iq } = data.dwell;
       search.begin(prn, end, checkHz, iq);
+      bin = checkHz === undefined ? 0 : bins;
+      upload = true;
     }
     let result: string | undefined,
       cells = 0;
-    // At least one complete cell. A slow worker gets no further requests
-    // until it answers, so expensive dwells cannot build up a sample queue.
-    do {
-      result = search.step();
-      cells++;
-    } while (
-      !result &&
-      cells < data.limit &&
-      performance.now() - start < data.budgetMs
-    );
+    // Only the broad search is batched. Verify each candidate in WASM
+    // on an independent dwell, just as in replay and single-worker mode.
+    const kernel = trial?.ready;
+    if (kernel && bin < bins) {
+      try {
+        const count = Math.min(data.limit, kernel.limit, bins - bin);
+        const values = await kernel.run(
+          bin,
+          count,
+          upload ? search.spectra() : undefined,
+        );
+        result = search.correlations(values);
+        upload = false;
+        cells = count;
+        trial?.record("gpu", start, (performance.now() - start) / cells);
+      } catch (error) {
+        // No progress was committed. Retry this same cell in the CPU loop.
+        trial?.fail(error);
+      }
+    }
+    if (!cells) {
+      // At least one complete cell. A slow worker gets no further requests
+      // until it answers, so expensive dwells cannot build up a sample queue.
+      do {
+        result = search.step();
+        cells++;
+      } while (
+        !result &&
+        cells < data.limit &&
+        performance.now() - start < data.budgetMs
+      );
+
+      if (bin < bins)
+        trial?.record("cpu", start, (performance.now() - start) / cells);
+    }
+    bin += cells;
     postMessage({
       type: "progress",
+      acceleration: drainReports(),
       cells,
       result,
       startedMs: performance.timeOrigin + start,

@@ -44,7 +44,7 @@ impl Scan {
         } else {
             cfg.frequency_bias_hz - cfg.doppler_max_hz + self.bin as f64 * cfg.doppler_step_hz
         };
-        let mut peak = match fft {
+        let peak = match fft {
             Engine::Cm(engine) => {
                 engine.evaluate(self.prn, &self.data, cfg, self.bin, hz, threshold)
             }
@@ -57,6 +57,10 @@ impl Scan {
                 threshold,
             ),
         };
+        self.record(peak, cfg)
+    }
+    fn record(&mut self, mut peak: Peak, cfg: &Config) -> bool {
+        let checking = self.bin >= cfg.bins();
         peak.sample = self.end;
         if checking || self.bin == 0 || peak.metric > self.best.metric {
             self.best = peak;
@@ -311,6 +315,54 @@ impl GpsSearch {
         }
         self.scan = Some(scan);
         Ok(())
+    }
+    /// First row is the conjugated replica, then one row per fractional
+    /// offset and dwell. A failed GPU attempt never consumes a search cell.
+    pub fn spectra(&mut self) -> Result<Vec<f32>, JsValue> {
+        let scan = self
+            .scan
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("Missing GPS dwell"))?;
+        let cfg = &self.config;
+        if scan.bin >= cfg.bins() {
+            return Err(JsValue::from_str("Verification uses CPU"));
+        }
+        let sets = ((if cfg.l2() { 25. } else { 1000. }) / cfg.doppler_step_hz) as usize;
+        Ok(match &mut self.fft {
+            Engine::Ca(ca) => ca.spectra(scan.prn, &scan.data, cfg, sets),
+            Engine::Cm(cm) => cm.spectra(scan.prn, &scan.data, cfg, sets),
+        })
+    }
+
+    pub fn correlations(&mut self, values: &[f32]) -> Result<Option<String>, JsValue> {
+        let scan = self
+            .scan
+            .as_mut()
+            .ok_or_else(|| JsValue::from_str("Missing GPS dwell"))?;
+        let cfg = &self.config;
+        let stride = 2 * self.samples_per_ms * (if cfg.l2() { 20 } else { 1 }) * cfg.noncoherent;
+        if values.is_empty()
+            || values.len() % stride != 0
+            || scan.bin + values.len() / stride > cfg.bins()
+            || !values.iter().all(|v| v.is_finite())
+        {
+            return Err(JsValue::from_str("Invalid correlation batch"));
+        }
+        for cell in values.chunks_exact(stride) {
+            let hz =
+                cfg.frequency_bias_hz - cfg.doppler_max_hz + scan.bin as f64 * cfg.doppler_step_hz;
+            let peak = match &mut self.fft {
+                Engine::Ca(ca) => ca.correlated(scan.prn, hz, cfg, self.threshold, cell),
+                Engine::Cm(cm) => cm.correlated(scan.prn, &scan.data, hz, self.threshold, cell),
+            };
+            scan.record(peak, cfg);
+        }
+        if scan.bin == cfg.bins() {
+            let result = serde_json::to_string(&scan.best).unwrap();
+            self.scan = None;
+            return Ok(Some(result));
+        }
+        Ok(None)
     }
     pub fn step(&mut self) -> Result<Option<String>, JsValue> {
         let scan = self

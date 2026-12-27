@@ -24,7 +24,6 @@ pub struct Acquisition {
     inverse: Arc<dyn Fft<f32>>,
     codes: Vec<Vec<C>>,
     scratch: Vec<C>,
-    input: Vec<C>,
     power: Vec<f32>,
     correlations: Vec<Vec<C>>,
 }
@@ -89,7 +88,6 @@ impl Acquisition {
             inverse,
             codes,
             scratch,
-            input: vec![C::default(); n],
             power: vec![0.; n],
             correlations: vec![],
         }
@@ -109,15 +107,30 @@ impl Acquisition {
         self.power.fill(0.);
         self.correlations
             .resize_with(dwells, || vec![C::default(); self.n]);
+        self.mix(samples, hz, coherent, dwells);
+        for block in 0..dwells {
+            let values = &mut self.correlations[block];
+            for (value, code) in values.iter_mut().zip(&self.codes[prn as usize - 1]) {
+                *value *= code;
+            }
+            self.inverse.process_with_scratch(values, &mut self.scratch);
+            for (p, v) in self.power.iter_mut().zip(values) {
+                *v /= self.n as f32;
+                *p += v.norm_sqr();
+            }
+        }
+        self.score(prn, hz, coherent, dwells, limit)
+    }
+
+    fn mix(&mut self, samples: &[C], hz: f64, coherent: usize, dwells: usize) {
         let step = C::from_polar(1., -TAU * (hz / self.fs) as f32);
         let mut oscillator = C::new(1., 0.);
-        let reference = &self.codes[prn as usize - 1];
         for block in 0..dwells {
-            self.input.fill(C::default());
+            self.correlations[block].fill(C::default());
             for millisecond in 0..coherent {
                 let offset = (block * coherent + millisecond) * self.n;
                 for i in 0..self.n {
-                    self.input[i] += samples[offset + i] * oscillator;
+                    self.correlations[block][i] += samples[offset + i] * oscillator;
                     oscillator *= step;
                     if i & 1023 == 1023 {
                         oscillator /= oscillator.norm().max(1e-12);
@@ -125,18 +138,68 @@ impl Acquisition {
                 }
             }
             self.forward
-                .process_with_scratch(&mut self.input, &mut self.scratch);
-            for (value, code) in self.input.iter_mut().zip(reference) {
-                *value *= code;
-            }
-            self.inverse
-                .process_with_scratch(&mut self.input, &mut self.scratch);
-            for (i, value) in self.input.iter().enumerate() {
-                let v = *value / self.n as f32;
-                self.power[i] += v.norm_sqr();
-                self.correlations[block][i] = v;
+                .process_with_scratch(&mut self.correlations[block], &mut self.scratch);
+        }
+    }
+
+    // A shift of one FFT bin is an integer number of turns per ms.
+    // Only the fractional Doppler offsets need separate forward transforms.
+    pub(super) fn spectra(
+        &mut self,
+        prn: u8,
+        samples: &[C],
+        cfg: &super::Config,
+        sets: usize,
+    ) -> Vec<f32> {
+        let mut values = Vec::new();
+        for z in &self.codes[prn as usize - 1] {
+            values.extend_from_slice(&[z.re, z.im]);
+        }
+        self.correlations
+            .resize_with(cfg.noncoherent, || vec![C::default(); self.n]);
+        for i in 0..sets {
+            self.mix(
+                samples,
+                cfg.frequency_bias_hz - cfg.doppler_max_hz + i as f64 * cfg.doppler_step_hz,
+                cfg.coherent_ms,
+                cfg.noncoherent,
+            );
+            for z in self.correlations.iter().flatten() {
+                values.extend_from_slice(&[z.re, z.im]);
             }
         }
+        values
+    }
+
+    pub(super) fn correlated(
+        &mut self,
+        prn: u8,
+        hz: f64,
+        cfg: &super::Config,
+        limit: f64,
+        values: &[f32],
+    ) -> Peak {
+        self.power.fill(0.);
+        self.correlations
+            .resize_with(cfg.noncoherent, || vec![C::default(); self.n]);
+        for (dest, src) in self
+            .correlations
+            .iter_mut()
+            .zip(values.chunks_exact(2 * self.n))
+        {
+            for ((v, p), z) in dest
+                .iter_mut()
+                .zip(&mut self.power)
+                .zip(src.chunks_exact(2))
+            {
+                *v = C::new(z[0], z[1]) / self.n as f32;
+                *p += v.norm_sqr();
+            }
+        }
+        self.score(prn, hz, cfg.coherent_ms, cfg.noncoherent, limit)
+    }
+
+    fn score(&self, prn: u8, hz: f64, coherent: usize, dwells: usize, limit: f64) -> Peak {
         let (index, peak) = self
             .power
             .iter()

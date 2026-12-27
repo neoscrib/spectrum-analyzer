@@ -150,6 +150,9 @@ async function warmStart(path, rate, config, cache, coldSeconds) {
   for (const ms of [-3600000, 3 * 3600000, 7 * 86400000])
     assert.equal(stale.restore_ephemerides(json, now + ms), 0);
   const [prn, bits] = Object.entries(cache)[0];
+  assert(
+    bits.length === 3 && bits.every((page) => /^[0-9A-F]{75}$/.test(page)),
+  );
   const damaged = [...bits];
   damaged[1] =
     bits[1].slice(0, 50) +

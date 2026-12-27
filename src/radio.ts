@@ -285,7 +285,7 @@ export class RadioSession {
   private rtl = false;
   private gpsCache(settings: Settings) {
     if (settings.decoder === "gps")
-      return liveGpsCache(this.speechInput, !!this.device);
+      return liveGpsCache(this.speechInput, !!this.device, settings.gps.signal);
   }
   private resetGps(s: Settings, revision: number, reason: string) {
     const previous = this.gpsDiagnostics;
@@ -489,7 +489,18 @@ export class RadioSession {
       spectrum: this.spectrumEnabled,
       multiplex: this.multiplexEnabled,
       speech: this.speechEnabled,
-      input: { ...input, gpsCache: this.gpsCache(settings) },
+      input: {
+        ...input,
+        // Distinguish separate connections even for identical receiver models.
+        receiverId:
+          input.receiverId ??
+          (this.device
+            ? this.device.info.name +
+              "-" +
+              crypto.getRandomValues(new Uint32Array(2)).join("-")
+            : undefined),
+        gpsCache: this.gpsCache(settings),
+      },
       monitor,
     });
     try {

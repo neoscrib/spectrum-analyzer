@@ -458,23 +458,29 @@ Every decoder has a separate, lazily instantiated binary; selecting an idle deco
 | GOES HRIT / EMWIN | `goes` | 106 KiB |
 | Meteor-M LRPT | `meteor` | 48 KB |
 | rtl_433 | `dsp_core` + `rtl433` | 626 KB |
-| GPS L1 C/A | `gps_simd` (or portable `gps`) | 958 KiB (564 KiB portable) |
+| GPS L1 C/A and L2C | `gps_simd` (or portable `gps`) | 1,003 KiB (609 KiB portable) |
 | AIS maritime | `ais` | 44 KB |
 
 Enabling EAS/SAME additionally loads the separate `same` module (about 1.27 MB uncompressed / 424 KB gzip), shared by compatible audio receivers in that worker. It is disabled by default.
 
-GPS L1 C/A is a standalone RF receiver with PRN acquisition, multichannel tracking,
-parity-validated navigation and an SDR-derived position/clock solution. Its panel
-includes correlation evidence, satellite status, observation export and CU8/CS16/CF32
-SigMF replay. Copy the coordinates or open the optional OpenStreetMap view
-once a fix is available. Live restarts reuse recent broadcast ephemerides
-from local storage. Replay and generated signals remain isolated.
-See [GPS setup, architecture, validation and limitations](docs/gps.md).
-The receiver selects SIMD-accelerated FFTs when supported, with a portable fallback;
-only the selected GPS engine is initialized. Live acquisition automatically paces
-its searches to leave CPU time for continuous sample ingestion and tracking.
-Cold-start positioning needs at least four usable satellites and enough continuous
-IQ for complete broadcast ephemeris; an active antenna may need an external bias tee.
+Select **GPS · L1 C/A & L2C GNSS** under **Decode as**, then choose **GPS signal**.
+L1 C/A at 1575.420 MHz uses LNAV. L2C at 1227.600 MHz uses the CM data
+and CL pilot codes and CRC-validated CNAV. Each band can deliver an independent
+position and clock solution from RF alone. Switching retunes the single
+receiver and clears the previous solution. Live L1 and L2C keep separate
+[hexadecimal orbit caches](docs/gps.md#faster-live-restarts) for faster restarts.
+Both require fresh broadcast timing. Replay always starts cold.
+
+Start with 2.4 MSPS, an antenna for the chosen band and a clear sky view.
+Use an external bias tee if the active antenna requires power. Both bands
+default to 16 tracking channels. Saved limits remain in effect under
+**Advanced acquisition**. The panel includes correlation plots, satellite
+status, a sky plot, an optional OpenStreetMap view, coordinate copying,
+observation export and CU8/CS16/CF32 SigMF replay. The browser selects
+one SIMD or portable GPS engine and paces acquisition in a separate worker.
+
+See [GPS setup and validation](docs/gps.md) and the
+[L2C receiver and replay guide](docs/gps-l2c.md).
 
 AIS monitors 161.975 and 162.025 MHz together, with vessel/static/voyage decoding,
 an OSM map, trails, a local MMSI registry, raw inspection, fragmented NMEA export,
@@ -508,6 +514,8 @@ npm test                 # Tuning/FFT mapping, USB lifecycle and failures, audio
 npm run test:api         # Go SOAP/HTTP, bounds, origin checks and credential handling
 npm run test:wasm        # Native tests, isolated-module exports and actual WASM decoding
 npm run test:gps         # Actual GPS WASM: noisy RF, tracking, loss/reacquisition, no-fix
+npm run test:gps-l2c     # CM/CL, CNAV, outages, timing, noise and memory
+npm run test:browser:gps-l2c # Signal switching, replay, export and mobile layout
 npm run test:browser:gps # GPS controls, generated RF and optional real/position replay
 npm run test:ais         # Actual dual-channel AIS WASM, impairment tests and bounded-memory benchmark
 npm run test:browser:ais # AIS RF → registry/map, offline, exports, mobile, replay and UI CPU stress

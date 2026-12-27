@@ -1,3 +1,4 @@
+import { gpsFrequency, GPS_BANDWIDTH } from "../gps/model";
 import type { Settings } from "../model";
 import { inspectIq, type IqSource } from "../meteor/iq";
 import type { IqFormat } from "../meteor/model";
@@ -138,6 +139,13 @@ export async function inspectIqReplay(
   }
   if (settings.decoder === "gps" && (rate < 2046000 || rate > 8000000))
     throw Error("GPS replay requires 2.046–8 MSPS complex IQ.");
+  if (
+    settings.decoder === "gps" &&
+    Math.abs(center - gpsFrequency(settings.gps)) + GPS_BANDWIDTH / 2 > rate / 2
+  )
+    throw Error(
+      "Recording does not cover the selected GPS signal. Check the band, center frequency and sample rate.",
+    );
   if (
     settings.decoder !== "none" &&
     settings.decoder !== "gps" &&

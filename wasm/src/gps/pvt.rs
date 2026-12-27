@@ -14,11 +14,17 @@ pub fn norm(x: [f64; 3]) -> f64 {
 fn subtract(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|i| a[i] - b[i])
 }
-/// ECEF at GPS transmit time and L1 code clock correction in seconds.
+/// ECEF at GPS transmit time and signal-specific code clock correction in seconds.
 pub fn satellite(e: &Ephemeris, tow: f64) -> ([f64; 3], f64) {
     let dt = wrapped(tow - e.toe);
     let a = e.sqrt_a * e.sqrt_a;
-    let m = e.m0 + ((MU / (a * a * a)).sqrt() + e.delta_n) * dt;
+    let mut motion = (MU / (a * a * a)).sqrt() + e.delta_n;
+    let mut axis = a;
+    if let Some(c) = &e.cnav {
+        motion += 0.5 * c.delta_n_dot * dt;
+        axis += c.a_dot * dt;
+    }
+    let m = e.m0 + motion * dt;
     let mut eccentric = m;
     for _ in 0..15 {
         let step = (eccentric - e.e * eccentric.sin() - m) / (1. - e.e * eccentric.cos());
@@ -31,7 +37,7 @@ pub fn satellite(e: &Ephemeris, tow: f64) -> ([f64; 3], f64) {
     let phi = anomaly + e.argument;
     let (sin2, cos2) = (2. * phi).sin_cos();
     let u = phi + e.cus * sin2 + e.cuc * cos2;
-    let r = a * (1. - e.e * eccentric.cos()) + e.crs * sin2 + e.crc * cos2;
+    let r = axis * (1. - e.e * eccentric.cos()) + e.crs * sin2 + e.crc * cos2;
     let inclination = e.inclination + e.inclination_dot * dt + e.cis * sin2 + e.cic * cos2;
     let node = e.omega0 + (e.omega_dot - EARTH_RATE) * dt - EARTH_RATE * e.toe;
     let (x, y) = (r * u.cos(), r * u.sin());
@@ -43,7 +49,8 @@ pub fn satellite(e: &Ephemeris, tow: f64) -> ([f64; 3], f64) {
     let tc = wrapped(tow - e.toc);
     let clock = e.af0 + e.af1 * tc + e.af2 * tc * tc
         - 4.442807633e-10 * e.e * e.sqrt_a * eccentric.sin()
-        - e.tgd;
+        - e.tgd
+        + e.cnav.as_ref().map_or(0., |c| c.isc_l2c);
     (pos, clock)
 }
 pub fn rotate(pos: [f64; 3], travel: f64) -> [f64; 3] {
@@ -184,8 +191,8 @@ fn inverse(matrix: [[f64; 4]; 4]) -> Option<[[f64; 4]; 4]> {
         }
         a.swap(col, pivot);
         let scale = a[col][col];
-        for j in 0..8 {
-            a[col][j] /= scale;
+        for v in &mut a[col] {
+            *v /= scale;
         }
         for r in 0..4 {
             if r != col {
@@ -201,7 +208,7 @@ fn inverse(matrix: [[f64; 4]; 4]) -> Option<[[f64; 4]; 4]> {
     }))
 }
 fn utc(week: i32, tow: f64, model: &IonoUtc) -> Option<f64> {
-    if (week - model.week).abs() > 2 {
+    if !model.utc_valid || (week - model.week).abs() > 2 {
         return None;
     }
     let event = (model.leap_week - week) as f64 * 604800. + model.leap_day as f64 * 86400.;
@@ -217,7 +224,8 @@ fn utc(week: i32, tow: f64, model: &IonoUtc) -> Option<f64> {
         315964800. + week as f64 * 604800. + tow
             - leap as f64
             - model.a0
-            - model.a1 * ((week - model.week) as f64 * 604800. + tow - model.tot),
+            - model.a1 * ((week - model.week) as f64 * 604800. + tow - model.tot)
+            - model.a2 * ((week - model.week) as f64 * 604800. + tow - model.tot).powi(2),
     )
 }
 fn week_agrees(
@@ -244,6 +252,8 @@ pub fn solve(
     iono: Option<&IonoUtc>,
     receive_reference: Option<f64>,
 ) -> Result<Fix, String> {
+    let utc_model = iono;
+    let iono = iono.filter(|m| m.iono_valid);
     if observations.len() < 4 {
         return Err(format!(
             "{} satellites have tracking, transmit time and complete healthy ephemeris; need at least 4.",
@@ -322,6 +332,11 @@ pub fn solve(
                     troposphere(geod, el)
                         + iono.map_or(0., |m| {
                             ionosphere(m, geod, az, el, receiver_reference - state[3] / C)
+                                * if eph.cnav.is_some() {
+                                    (1575.42_f64 / 1227.60).powi(2)
+                                } else {
+                                    1.
+                                }
                         })
                 } else {
                     0.
@@ -462,7 +477,7 @@ pub fn solve(
             ionosphere_corrected: iono.is_some(),
             troposphere_corrected: true,
             utc_unix_seconds: if era {
-                iono.and_then(|model| utc(week, gps_tow, model))
+                utc_model.and_then(|model| utc(week, gps_tow, model))
             } else {
                 None
             },

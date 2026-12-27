@@ -10,11 +10,15 @@ browser settings. Only sequential bounded chunks are read during playback.
 | View / decoder | Formats | Complex sample rate | Playback |
 | --- | --- | --- | --- |
 | Spectrum only | CU8, CS16 LE, CF32 LE | 48 kSPS–20 MSPS | 1× or fast |
-| GPS L1 C/A | CU8, CS16 LE, CF32 LE | 2.046–8 MSPS | 1× or fast |
+| [GPS L1 C/A](gps.md) or [L2C](gps-l2c.md) | CU8, CS16 LE, CF32 LE | 2.046–8 MSPS | 1× or fast |
 | AIS | CU8, CS16 LE, CF32 LE | 48 kSPS–20 MSPS; dual channel needs ≥96 kSPS | 1× or fast |
 | [GOES HRIT / EMWIN](goes.md) | CU8, CS16 LE, CF32 LE, stereo IQ WAV | 1.5–6 MSPS | 1× or fast |
 | ADS-B | CU8 | 2.4 MSPS | 1× or fast |
 | AM/NFM/WFM through EAS/SAME | CU8 | 2.4 MSPS | 1× with audio playback |
+
+Select the GPS signal before opening a GPS recording. Its 2.046 MHz band must
+fit inside the capture. Replay preserves live tuner settings and starts with
+a fresh clock domain and empty navigation state.
 
 Metadata supplies format/rate, and capture frequency/time when present; without
 metadata use the explicit raw format/rate and current capture center. Set the

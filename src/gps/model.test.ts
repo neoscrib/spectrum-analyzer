@@ -1,6 +1,19 @@
-import { expect, it } from "vitest";
-import { gpsDefaults, validateGps, GPS_L1, GPS_BANDWIDTH } from "./model";
-import { defaults, moveCenter, validateSettings } from "../model";
+import { expect, it, vi } from "vitest";
+import {
+  GPS_L2,
+  l2Defaults,
+  gpsDefaults,
+  validateGps,
+  GPS_L1,
+  GPS_BANDWIDTH,
+} from "./model";
+import {
+  applyGpsOptions,
+  readSettings,
+  defaults,
+  moveCenter,
+  validateSettings,
+} from "../model";
 import { inspectCu8Replay } from "../recording/replay";
 import { sourceDefaults, validateSourceDecoder } from "../sources/model";
 
@@ -100,5 +113,73 @@ it("rejects incomplete samples, ambiguous unsupported types, retuned files and t
   );
   await expect(inspectCu8Replay(file, retuned, settings)).rejects.toThrow(
     /fixed-frequency/,
+  );
+});
+it("keeps band preferences separate and preserves legacy L1 channel limits", () => {
+  expect(gpsDefaults.maxChannels).toBe(16);
+  expect(l2Defaults.maxChannels).toBe(16);
+  vi.stubGlobal("localStorage", {
+    getItem: () =>
+      JSON.stringify({ ...settings, gps: { maxChannels: 8, prns: [3, 5] } }),
+  });
+  try {
+    const old = readSettings();
+    expect(old.gps.signal).toBe("l1");
+    expect(old.gps.maxChannels).toBe(8);
+    const l2 = applyGpsOptions(old, l2Defaults);
+    expect(l2.center).toBe(GPS_L2);
+    expect(l2.channel).toBe(GPS_L2);
+    expect(l2.gpsAlternate).toEqual(old.gps);
+    expect(() => validateSettings(l2)).not.toThrow();
+    expect(() => validateSettings({ ...l2, channel: GPS_L1 })).toThrow(
+      /1227.600/,
+    );
+    expect(applyGpsOptions(l2, l2.gpsAlternate!).gps).toEqual(old.gps);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+it("checks CM code assignments, integration bounds and L2 SigMF coverage", async () => {
+  expect(() =>
+    validateGps({
+      ...l2Defaults,
+      prns: [1, 63, 159, 210],
+      dopplerStepHz: 12.5,
+      noncoherent: 4,
+    }),
+  ).not.toThrow();
+  for (const o of [
+    { prns: [0] },
+    { prns: [64] },
+    { prns: [158] },
+    { prns: [211] },
+    { coherentMs: 1 },
+    { noncoherent: 8 },
+    { dopplerStepHz: 500 },
+    { maxChannels: 17 },
+  ])
+    expect(() => validateGps({ ...l2Defaults, ...o })).toThrow();
+  const file = new File([new Uint8Array(32)], "l2.cu8");
+  const meta = new File(
+    [
+      JSON.stringify({
+        global: { "core:datatype": "cu8", "core:sample_rate": 2400000 },
+        captures: [
+          { "core:sample_start": 0, "core:frequency": GPS_L2 + 100000 },
+        ],
+      }),
+    ],
+    "l2.sigmf-meta",
+  );
+  const req = await inspectCu8Replay(
+    file,
+    meta,
+    applyGpsOptions(settings, l2Defaults),
+  );
+  expect(req.source.sampleRate).toBe(2400000);
+  expect(req.settings.channel).toBe(GPS_L2);
+  expect(req.settings.center).toBe(GPS_L2 + 100000);
+  await expect(inspectCu8Replay(file, meta, settings)).rejects.toThrow(
+    /selected GPS signal/,
   );
 });

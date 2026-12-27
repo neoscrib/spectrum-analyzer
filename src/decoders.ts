@@ -47,9 +47,9 @@ export const decoders: DecoderManifest[] = [
   },
   {
     id: "gps",
-    name: "GPS · L1 C/A GNSS",
+    name: "GPS · L1 C/A & L2C GNSS",
     description:
-      "1575.420 MHz · PRN acquisition, tracking, navigation and standalone position",
+      "1575.420 or 1227.600 MHz · satellite tracking and standalone position",
     requirements: {
       minSampleRate: 2046000,
       maxSampleRate: 8000000,

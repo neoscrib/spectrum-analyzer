@@ -7,7 +7,13 @@ import {
   AIS_CHANNELS,
   type AisOptions,
 } from "./ais/model";
-import { gpsDefaults, validateGps, GPS_L1, type GpsOptions } from "./gps/model";
+import {
+  gpsDefaults,
+  l2Defaults,
+  validateGps,
+  gpsFrequency,
+  type GpsOptions,
+} from "./gps/model";
 import { adsbDefaults, validateAdsb, type AdsbOptions } from "./adsb/model";
 import { defaultLiveDoppler } from "./meteor/live-doppler";
 import { sameDefaults, type SameOptions } from "./same/model";
@@ -30,6 +36,7 @@ import {
 export interface Settings {
   ais: AisOptions;
   gps: GpsOptions;
+  gpsAlternate?: GpsOptions;
   sampleRate: number;
   adsb: AdsbOptions;
   same: SameOptions;
@@ -124,9 +131,9 @@ export function validateSettings(s: Settings): void {
     (s.channel !== GOES_HZ || rate < 1500000 || rate > 6000000)
   )
     throw Error("GOES HRIT requires 1694.1 MHz and 1.5–6 MSPS IQ.");
-  if (s.decoder === "gps" && s.channel !== GPS_L1)
+  if (s.decoder === "gps" && s.channel !== gpsFrequency(s.gps))
     throw Error(
-      "GPS L1 C/A decodes at 1575.420 MHz. Adjust the capture center instead.",
+      `GPS decodes at ${(gpsFrequency(s.gps) / 1e6).toFixed(3)} MHz. Adjust the capture center instead.`,
     );
   if (s.decoder === "ais") {
     const channel =
@@ -257,11 +264,28 @@ export function readSettings(): Settings {
     saved.meteor = defaultLiveDoppler(meteor);
     saved.same = { ...sameDefaults, ...saved.same };
     saved.adsb = { ...adsbDefaults, ...saved.adsb };
-    saved.gps = { ...gpsDefaults, ...saved.gps };
+    saved.gps = {
+      ...(saved.gps?.signal === "l2c" ? l2Defaults : gpsDefaults),
+      ...saved.gps,
+    };
+    if (saved.gpsAlternate) {
+      try {
+        validateGps(saved.gpsAlternate);
+      } catch {
+        delete saved.gpsAlternate;
+      }
+    }
     saved.ais = { ...aisDefaults, ...saved.ais };
     validateSettings(saved);
     return saved;
   } catch {
     return { ...defaults };
   }
+}
+
+// The second profile only contains search preferences, never a solution or orbit.
+export function applyGpsOptions(s: Settings, gps: GpsOptions): Settings {
+  if (gps.signal === s.gps.signal) return { ...s, gps };
+  const channel = gpsFrequency(gps);
+  return { ...s, gps, gpsAlternate: s.gps, channel, center: channel };
 }

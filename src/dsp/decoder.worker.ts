@@ -26,6 +26,8 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
           settings = { ...settings, same: data.options };
           break;
         case "configure":
+          if (settings?.gps?.signal !== data.settings.gps?.signal)
+            source = undefined;
           configuration = data;
           input = data.input ?? liveInput;
           expectedSample = undefined;

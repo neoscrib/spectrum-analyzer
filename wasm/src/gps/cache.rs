@@ -1,28 +1,121 @@
-//! Only the three broadcast subframes survive a restart. Never restore bit
+//! Only validated broadcast pages survive a restart. Never restore bit
 //! sync, tracking state, a timing anchor, receiver clock or position.
-use super::{GpsReceiver, nav, pvt};
+use super::{GpsReceiver, cnav, nav, pvt};
 use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
 
-pub(super) type Updates = BTreeMap<u8, Option<[String; 3]>>;
+pub(super) type Updates = BTreeMap<u8, Option<Vec<String>>>;
 const MAX_AGE: f64 = 7200.;
 
-fn restore(prn: u8, bits: &[String; 3], now: f64, week: i32) -> Option<nav::Ephemeris> {
-    let a = nav::parse_cached(prn, &bits[0])?;
-    let b = nav::parse_cached(prn, &bits[1])?;
-    let c = nav::parse_cached(prn, &bits[2])?;
-    let mut eph = nav::ephemeris(&a, &b, &c, Some(week))?;
-    // Compare absolute time, not just time-of-week. SF2/3 and toe/toc
-    // may fall across a week boundary from SF1. The host clock is only
-    // a freshness check, with a minute of tolerance for GPS vs UTC/skew.
-    let age = now - (eph.week as f64 * 604800. + a.tow);
-    if eph.health != 0
-        || [a.tow, b.tow, c.tow]
+// A 300-bit page ends on a nibble boundary. Store exactly 75 hex digits,
+// MSB first, with no byte padding and no loss of leading zeroes.
+fn pack(bits: &str) -> String {
+    bits.as_bytes()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|chunk| {
+            let n = chunk.iter().fold(0, |x, b| x << 1 | (b & 1) as usize);
+            b"0123456789ABCDEF"[n] as char
+        })
+        .collect()
+}
+fn unpack(hex: &str) -> Option<[u8; 300]> {
+    if hex.len() != 75 {
+        return None;
+    }
+    let mut out = [0; 300];
+    for (n, chunk) in hex.bytes().zip(out.as_chunks_mut::<4>().0) {
+        let digit = (n as char).to_digit(16)? as u8;
+        *chunk = std::array::from_fn(|i| digit >> (3 - i) & 1);
+    }
+    Some(out)
+}
+// Only publish newly received pages. A clock or delay update can
+// supersede a saved CNAV message even with the same MT10 epoch.
+pub(super) fn changed(
+    navigation: &nav::Navigation,
+    eph: &nav::Ephemeris,
+    previous: Option<&nav::Ephemeris>,
+) -> bool {
+    if eph.cached {
+        return false;
+    }
+    if eph.cnav.is_some() {
+        return navigation
+            .anchor
+            .as_ref()
+            .is_some_and(|f| matches!(f.id, 10 | 11 | 30..=37));
+    }
+    previous.is_none_or(|p| p.cached || p.sf1_tow != eph.sf1_tow || p.iodc != eph.iodc)
+}
+
+pub(super) fn encode(navigation: &nav::Navigation) -> Option<Vec<String>> {
+    Some(
+        navigation
+            .broadcast_pages()?
             .iter()
-            .any(|t| !(-60. ..=MAX_AGE).contains(&(age - pvt::wrapped(t - a.tow))))
+            .map(|f| pack(&f.bits))
+            .collect(),
+    )
+}
+
+fn restore(prn: u8, pages: &[String], now: f64, week: i32, l2: bool) -> Option<nav::Ephemeris> {
+    if pages.len() != 3 && !(l2 && pages.len() == 4) {
+        return None;
+    }
+    let frames = pages
+        .iter()
+        .map(|page| {
+            let bits = unpack(page)?;
+            if l2 {
+                let f = cnav::Cnav::parse(prn, &bits)?;
+                let details = f.cnav.as_ref()?;
+                (details.crc_valid && details.consistent && !f.alert).then_some(f)
+            } else {
+                nav::parse_cached(prn, &bits)
+            }
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let first = &frames[0];
+    let mut eph = if l2 {
+        if first.id != 10
+            || frames[1].id != 11
+            || frames[2].id != 30
+            || frames.get(3).is_some_and(|f| {
+                !matches!(f.id, 31..=37) || pvt::wrapped(f.tow - frames[2].tow) <= 0.
+            })
+        {
+            return None;
+        }
+        // The week refers to the start of MT10. Re-run the live orbit,
+        // clock, health and correction checks without seeding symbol sync,
+        // a timing anchor or the live ionosphere/UTC model.
+        let wn = nav::week_era(
+            cnav::get(first.bits.as_bytes(), 39, 13) as i32,
+            Some(week),
+            8192,
+        );
+        let mut decoder = cnav::Cnav::default();
+        let mut orbit = None;
+        for f in &frames {
+            orbit = decoder.broadcast(f, Some(wn), &mut None);
+        }
+        orbit?
+    } else {
+        nav::ephemeris(first, &frames[1], &frames[2], Some(week))?
+    };
+    // Compare absolute times, including pages on either side of a GPS
+    // week rollover. Allow a minute of tolerance for GPS vs UTC/skew.
+    let age = now - (eph.week as f64 * 604800. + first.tow);
+    let reference_limit = if l2 { 5400. } else { MAX_AGE };
+    if eph.health != 0
+        || frames
+            .iter()
+            .any(|f| !(-60. ..=MAX_AGE).contains(&(age - pvt::wrapped(f.tow - first.tow))))
         || [eph.toe, eph.toc]
             .iter()
-            .any(|t| (age - pvt::wrapped(t - a.tow)).abs() > MAX_AGE)
+            .any(|t| (age - pvt::wrapped(t - first.tow)).abs() > reference_limit)
     {
         return None;
     }
@@ -47,9 +140,9 @@ impl GpsReceiver {
             let Some(value) = entries.get(prn.to_string()) else {
                 continue;
             };
-            let eph = <[String; 3] as serde::Deserialize>::deserialize(value)
+            let eph = <Vec<String> as serde::Deserialize>::deserialize(value)
                 .ok()
-                .and_then(|bits| restore(prn, &bits, now, week));
+                .and_then(|pages| restore(prn, &pages, now, week, self.config.l2()));
             if let Some(eph) = eph {
                 self.ephemerides.insert(prn, eph);
             } else {
@@ -98,22 +191,22 @@ mod tests {
                 }
                 _ => {}
             }
-            encode(words)
+            pack(&encode(words))
         })
     }
     #[test]
     fn checks_absolute_week_age_health_issues_and_parity() {
         let now = 2201. * 604800. + 10.;
         let mut good = frames(0, 0);
-        assert!(restore(8, &good, now, 2201).is_some());
+        assert!(restore(8, &good, now, 2201, false).is_some());
         for offset in [-300., 7201., 604800.] {
-            assert!(restore(8, &good, now + offset, 2201).is_none());
+            assert!(restore(8, &good, now + offset, 2201, false).is_none());
         }
-        assert!(restore(8, &frames(1, 0), now, 2201).is_none());
-        assert!(restore(8, &frames(0, 1), now, 2201).is_none());
+        assert!(restore(8, &frames(1, 0), now, 2201, false).is_none());
+        assert!(restore(8, &frames(0, 1), now, 2201, false).is_none());
         let flip = if &good[2][50..51] == "1" { "0" } else { "1" };
         good[2].replace_range(50..51, flip);
-        assert!(restore(8, &good, now, 2201).is_none());
+        assert!(restore(8, &good, now, 2201, false).is_none());
     }
 
     #[test]

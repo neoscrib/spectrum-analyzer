@@ -3,7 +3,9 @@ import { GpsPositionActions } from "./GpsPositionActions";
 import { CollapsibleSection } from "./CollapsibleSection";
 import {
   GPS_BANDWIDTH,
-  GPS_L1,
+  gpsFrequency,
+  gpsDefaults,
+  l2Defaults,
   validateGps,
   type GpsBatch,
   type GpsOptions,
@@ -16,9 +18,17 @@ import type { ReplayState } from "../radio";
 import type { GpsDiagnostics } from "../gps/diagnostics";
 import { generatedReceiver } from "../sources/provenance";
 
-function Correlation({ peak }: { peak: GpsPeak }) {
+function Correlation({
+  peak,
+  period,
+  rate,
+}: {
+  peak: GpsPeak;
+  period: number;
+  rate: number;
+}) {
   const top = Math.max(peak.threshold * 1.2, ...peak.correlation, 1);
-  const x = (value: number) => 42 + (value / 1023) * 610;
+  const x = (value: number) => 42 + (value / period) * 610;
   const y = (value: number) => 151 - (Math.min(top, value) / top) * 125;
   return (
     <div className="gps-correlation" data-testid="gps-correlation">
@@ -60,20 +70,21 @@ function Correlation({ peak }: { peak: GpsPeak }) {
             0
           </text>
           <text x="317" y="170">
-            Code delay (chips)
+            Code delay ({period === 20460 ? "slots" : "chips"})
           </text>
           <text x="624" y="170">
-            1023
+            {period}
           </text>
         </g>
       </svg>
       <p className="caption">
-        PRN {peak.prn} · peak/noise {peak.metric.toFixed(2)}× · threshold{" "}
-        {peak.threshold.toFixed(2)}× · peak/secondary{" "}
+        PRN {peak.prn} · {(peak.sample / rate).toFixed(3)} s ·{" "}
+        {peak.dopplerHz.toFixed(1)} Hz · peak/noise {peak.metric.toFixed(2)}× ·
+        threshold {peak.threshold.toFixed(2)}× · peak/secondary{" "}
         {peak.secondaryRatio.toFixed(2)}× · delay{" "}
-        {peak.codeDelayChips.toFixed(3)} chips.{" "}
+        {peak.codeDelayChips.toFixed(3)} {period === 20460 ? "slots" : "chips"}.{" "}
         {peak.accepted
-          ? "Passed search and an independent fresh dwell; tracking validates lock."
+          ? "Passed search and an independent fresh dwell. Tracking validates lock."
           : "Detection rejected."}
       </p>
     </div>
@@ -238,18 +249,20 @@ export default function GpsPanel({
   onReplay(request: IqReplayRequest): Promise<void>;
   onStop(): Promise<void>;
 }) {
+  const l2 = settings.gps.signal === "l2c";
+  const name = l2 ? "GPS L2C" : "GPS L1 C/A";
+  const formatPrns = (o: GpsOptions) =>
+    o.prns.length === 32 && o.prns.every((n, i) => n === i + 1)
+      ? "all"
+      : o.prns.join(", ");
   const [draft, setDraft] = useState(settings.gps);
-  const [prns, setPrns] = useState(
-    settings.gps.prns.length === 32 ? "all" : settings.gps.prns.join(", "),
-  );
+  const [prns, setPrns] = useState(formatPrns(settings.gps));
   const [error, setError] = useState("");
   const [inspectPrn, setInspectPrn] = useState<number>(),
     [frameKey, setFrameKey] = useState("");
   useEffect(() => {
     setDraft(settings.gps);
-    setPrns(
-      settings.gps.prns.length === 32 ? "all" : settings.gps.prns.join(", "),
-    );
+    setPrns(formatPrns(settings.gps));
   }, [settings.gps]);
   const results = batch?.acquisition.results ?? [],
     channels = batch?.channels ?? [];
@@ -279,7 +292,7 @@ export default function GpsPanel({
       [
         JSON.stringify(
           {
-            receiver: "Spectrum GPS L1 C/A",
+            receiver: "Spectrum " + name,
             version: 1,
             options: settings.gps,
             ...batch,
@@ -300,12 +313,15 @@ export default function GpsPanel({
   return (
     <CollapsibleSection
       className="gps-panel"
-      title="GPS L1 C/A"
+      title={name}
       aria-label="GPS reception"
       header={
         <div className="nfm-heading">
           <h2>
-            GPS L1 C/A <small>1575.420 MHz · WASM</small>
+            {name}{" "}
+            <small>
+              {(gpsFrequency(settings.gps) / 1e6).toFixed(3)} MHz · WASM
+            </small>
           </h2>
           <span
             className={`chip${fix ? " gps-fix-chip" : ""}`}
@@ -320,16 +336,51 @@ export default function GpsPanel({
         </div>
       }
     >
+      <div className="gps-controls">
+        <label>
+          GPS signal
+          <select
+            aria-label="GPS signal"
+            value={settings.gps.signal}
+            disabled={readOnly || (active && !!replay)}
+            onChange={async (e) => {
+              const choice = e.target.value;
+              const options =
+                settings.gpsAlternate?.signal === choice
+                  ? settings.gpsAlternate
+                  : choice === "l2c"
+                    ? l2Defaults
+                    : gpsDefaults;
+              try {
+                await onApply(options);
+              } catch (e) {
+                setError(String(e));
+              }
+            }}
+          >
+            <option value="l1">GPS L1 C/A · 1575.420 MHz</option>
+            <option value="l2c">GPS L2C · 1227.600 MHz</option>
+          </select>
+        </label>
+        <p className="caption">
+          {l2
+            ? "CM acquisition · CL pilot · CNAV. Search takes longer on L2C."
+            : "C/A acquisition · LNAV."}{" "}
+          Changing bands retunes the receiver and clears the current fix.
+        </p>
+      </div>
       <p className="caption">
-        GPS signals normally sit below the spectrum’s noise floor. Use a
-        suitable L1 antenna with clear sky view. An active antenna needs
-        suitable external power/bias tee; Spectrum leaves antenna power off.
+        GPS signals normally sit below the noise floor. Use a suitable{" "}
+        {l2 ? "L2" : "L1"} antenna with a clear sky view. Power an active
+        antenna externally. Spectrum leaves antenna power off.
       </p>
       {generated && (
         <p className="p25-test-note">
           GENERATED RF TEST ·{" "}
           {generator ? (
             `${generator}; not received satellite RF.`
+          ) : l2 ? (
+            "PRN 1 at +1,250 Hz, CM and CL with noise, CNAV default pages and a two-second outage every 40 seconds. No position data."
           ) : (
             <>
               PRN 1 at +1,250 Hz, with noise and a 2-second outage every 10
@@ -341,7 +392,7 @@ export default function GpsPanel({
       )}
       <div className="gps-controls">
         <label>
-          PRNs (all or comma separated)
+          PRNs (all 1–32 or comma separated)
           <input
             aria-label="GPS PRNs"
             value={prns}
@@ -375,7 +426,7 @@ export default function GpsPanel({
               setDraft({ ...draft, dopplerStepHz: Number(e.target.value) })
             }
           >
-            {[125, 250, 500]
+            {(l2 ? [12.5, 25] : [125, 250, 500])
               .filter((n) => n <= 500 / draft.coherentMs)
               .map((n) => (
                 <option value={n} key={n}>
@@ -394,15 +445,22 @@ export default function GpsPanel({
               setDraft({ ...draft, noncoherent: Number(e.target.value) })
             }
           >
-            {[
-              [4, "Fast"],
-              [8, "Moderate"],
-              [16, "Balanced"],
-              [32, "Weak signals"],
-              [64, "Deep search"],
-            ].map(([n, name]) => (
+            {(l2
+              ? [
+                  [1, "Fast"],
+                  [2, "Balanced"],
+                  [4, "Weak signals"],
+                ]
+              : [
+                  [4, "Fast"],
+                  [8, "Moderate"],
+                  [16, "Balanced"],
+                  [32, "Weak signals"],
+                  [64, "Deep search"],
+                ]
+            ).map(([n, name]) => (
               <option value={n} key={n}>
-                {name} · {n} noncoherent dwells
+                {name} · {n} {n === 1 ? "dwell" : "noncoherent dwells"}
               </option>
             ))}
           </select>
@@ -442,8 +500,14 @@ export default function GpsPanel({
                 })
               }
             >
-              <option value={1}>1 ms · tolerates bit transitions</option>
-              <option value={2}>2 ms · narrower carrier bins</option>
+              {l2 ? (
+                <option value={20}>20 ms · one complete CM symbol</option>
+              ) : (
+                <>
+                  <option value={1}>1 ms · tolerates bit transitions</option>
+                  <option value={2}>2 ms · narrower carrier bins</option>
+                </>
+              )}
             </select>
           </label>
           <label>
@@ -503,9 +567,11 @@ export default function GpsPanel({
           busy worker takes fewer search steps. Tracking receives every IQ
           sample. Replay uses the selected fixed work limit. Carrier offset
           includes satellite Doppler and receiver oscillator error. Longer
-          integrations improve sensitivity at greater CPU cost; 2 ms coherent
-          dwells can straddle navigation-bit transitions. Applying settings
-          restarts acquisition and tracking.
+          integrations improve sensitivity at greater CPU cost.{" "}
+          {l2
+            ? "A 40 ms window covers a full CM symbol at every code delay. Each extra integration adds 20 ms. Enter PRNs 1–63 to search GPS individually. Additional codes 159–210 support ranging-code tracking only."
+            : "A 2 ms dwell can straddle a navigation-bit transition."}{" "}
+          Applying settings restarts acquisition and tracking.
         </p>
       </details>
       <button
@@ -596,7 +662,9 @@ export default function GpsPanel({
           </strong>
         </div>
         <div>
-          <span>Parity-valid subframes</span>
+          <span>
+            {l2 ? "CRC-valid CNAV messages" : "Parity-valid subframes"}
+          </span>
           <strong>{channels.reduce((n, c) => n + c.validSubframes, 0)}</strong>
         </div>
         <div>
@@ -674,28 +742,34 @@ export default function GpsPanel({
       </div>
       <GpsPositionActions batch={batch} active={active} />
       <p className="caption">
-        Code phase repeats every millisecond; it is not an absolute range. The
-        clock bias is relative to an RF-derived sample-clock epoch. Position
+        {l2
+          ? "CM repeats every 20 ms and CL every 1.5 s. Phase counts 1.023 MHz slots. Ranging uses CNAV transmit time and the tracked CM epoch."
+          : "Code phase repeats every millisecond. Ranging requires navigation timing."}{" "}
+        The clock bias is relative to an RF-derived sample-clock epoch. Position
         uses decoded broadcast ephemeris, satellite clock corrections and Earth
         rotation; ionosphere correction{" "}
         {fix?.ionosphereCorrected ? "applied" : "awaits broadcast parameters"}.
         Standard-atmosphere troposphere estimation{" "}
-        {fix ? "applied" : "awaits a solution"}. The date resolves the GPS week
-        era. Live reception also checks cached orbits against the device clock.
+        {fix ? "applied" : "awaits a solution"}.{" "}
+        {l2
+          ? "Live reception checks saved L2C orbits against the device clock. A fix requires fresh CNAV timing."
+          : "The date resolves the GPS week era. Live reception also checks cached orbits against the device clock."}
       </p>
       <div className="gps-table-scroll">
         <table className="gps-table" data-testid="gps-satellites">
           <thead>
             <tr>
               <th>PRN</th>
-              <th>State</th>
+              <th>{l2 ? "CM state" : "State"}</th>
+              {l2 && <th>CL pilot</th>}
               <th>C/N₀ dB-Hz</th>
               <th>Carrier Hz</th>
-              <th>Code chips</th>
+              <th>{l2 ? "CM phase (slots)" : "Code chips"}</th>
               <th>DLL error</th>
               <th>Lock s</th>
-              <th>Bit sync</th>
-              <th>Valid SF</th>
+              <th>{l2 ? "CNAV sync" : "Bit sync"}</th>
+              <th>{l2 ? "Valid CNAV" : "Valid SF"}</th>
+              {l2 && <th>Integrity</th>}
               <th>Week / TOW</th>
               <th>Ephemeris</th>
               <th>Health</th>
@@ -720,6 +794,15 @@ export default function GpsPanel({
                             : "Rejected")}
                     </span>
                   </td>
+                  {l2 && (
+                    <td>
+                      {c?.clEpoch != null
+                        ? `Locked · ${c.clEpoch + 1}/75`
+                        : c
+                          ? "Searching"
+                          : "—"}
+                    </td>
+                  )}
                   <td>{c?.cn0?.toFixed(1) ?? "—"}</td>
                   <td>{(c?.dopplerHz ?? p?.dopplerHz)?.toFixed(1) ?? "—"}</td>
                   <td>{c?.codePhaseChips.toFixed(3) ?? "—"}</td>
@@ -727,9 +810,19 @@ export default function GpsPanel({
                   <td>{c?.lockSeconds.toFixed(1) ?? "—"}</td>
                   <td>{c?.bitSync ? "Locked" : c ? "Searching" : "—"}</td>
                   <td>{c?.validSubframes ?? "—"}</td>
+                  {l2 && (
+                    <td>
+                      {c?.ephemeris
+                        ? batch?.ephemerides.find((e) => e.prn === prn)?.cnav
+                            ?.integrity
+                          ? "Enhanced"
+                          : "Legacy"
+                        : "—"}
+                    </td>
+                  )}
                   <td>
                     {c?.tow != null
-                      ? `${c.gpsWeek ?? "?"}${c.weekEraResolved ? "" : " mod 1024"} / ${c.tow.toFixed(3)}`
+                      ? `${c.gpsWeek ?? "?"}${l2 || c.weekEraResolved ? "" : " mod 1024"} / ${c.tow.toFixed(3)}`
                       : "—"}
                   </td>
                   <td>
@@ -740,7 +833,9 @@ export default function GpsPanel({
                         ? "Cached"
                         : "Ready"
                       : c
-                        ? "Waiting for SF 1–3"
+                        ? l2
+                          ? "Waiting for CNAV"
+                          : "Waiting for SF 1–3"
                         : "—"}
                   </td>
                   <td>
@@ -774,7 +869,13 @@ export default function GpsPanel({
                 ))}
               </select>
             </label>
-            {inspected && <Correlation peak={inspected} />}
+            {inspected && (
+              <Correlation
+                peak={inspected}
+                period={l2 ? 20460 : 1023}
+                rate={batch!.sampleRate}
+              />
+            )}
           </>
         ) : (
           <p className="caption">
@@ -784,12 +885,13 @@ export default function GpsPanel({
       </details>
       <details className="gps-diagnostics">
         <summary>
-          Navigation messages · {frames.length} retained parity-valid subframes
+          Navigation messages · {frames.length} retained{" "}
+          {l2 ? "CRC-valid CNAV messages" : "parity-valid subframes"}
         </summary>
         {frame ? (
           <>
             <label>
-              Inspect subframe
+              {l2 ? "Inspect CNAV message" : "Inspect subframe"}
               <select
                 aria-label="GPS navigation subframe"
                 value={`${frame.prn}:${frame.startSample}`}
@@ -800,25 +902,45 @@ export default function GpsPanel({
                     key={`${f.prn}:${f.startSample}`}
                     value={`${f.prn}:${f.startSample}`}
                   >
-                    G{f.prn} · SF {f.id} · TOW {f.tow} · sample{" "}
+                    G{f.prn} · {l2 ? "MT" : "SF"} {f.id} · TOW {f.tow} · sample{" "}
                     {f.startSample.toFixed(3)}
                   </option>
                 ))}
               </select>
             </label>
             <p className="caption">
-              All 10 word parities passed. Carrier polarity:{" "}
-              {frame.polarity > 0 ? "normal" : "inverted"}.{" "}
+              {l2 ? "CRC-24Q passed." : "All 10 word parities passed."} Carrier
+              polarity {frame.polarity > 0 ? "normal" : "inverted"}.{" "}
               {frame.alert ? "Broadcast alert flag set." : ""}
             </p>
+            {l2 && <p className="caption">Decoded CNAV bits · 300</p>}
             <pre>{frame.bits}</pre>
-            <p className="caption">Uncomplemented data words (24 bits each)</p>
-            <pre>
-              {frame.data
-                .map((word) => word.toString(16).toUpperCase().padStart(6, "0"))
-                .join(" ")}
-            </pre>
+            {frame.cnav ? (
+              <>
+                <p className="caption">Received CM symbols · 600</p>
+                <pre>{frame.cnav.symbols}</pre>
+              </>
+            ) : (
+              <>
+                <p className="caption">
+                  Uncomplemented data words (24 bits each)
+                </p>
+                <pre>
+                  {frame.data
+                    .map((word) =>
+                      word.toString(16).toUpperCase().padStart(6, "0"),
+                    )
+                    .join(" ")}
+                </pre>
+              </>
+            )}
           </>
+        ) : l2 ? (
+          <p className="caption">
+            Waiting for a complete 12-second CNAV message. A standalone fix
+            needs matching orbit and clock messages on at least four healthy
+            satellites.
+          </p>
         ) : (
           <p className="caption">
             No validated navigation subframe yet. A full subframe takes six
@@ -842,7 +964,7 @@ export default function GpsPanel({
           settings={{
             ...settings,
             decoder: "gps",
-            channel: GPS_L1,
+            channel: gpsFrequency(settings.gps),
             bandwidth: GPS_BANDWIDTH,
           }}
           active={active}

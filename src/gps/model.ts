@@ -1,6 +1,11 @@
 export const GPS_L1 = 1_575_420_000;
+export const GPS_L2 = 1_227_600_000;
+export type GpsSignal = "l1" | "l2c";
+export const gpsFrequency = (o: GpsOptions) =>
+  o.signal === "l2c" ? GPS_L2 : GPS_L1;
 export const GPS_BANDWIDTH = 2_046_000;
 export interface GpsOptions {
+  signal: GpsSignal;
   prns: number[];
   dopplerMaxHz: number;
   dopplerStepHz: number;
@@ -12,36 +17,57 @@ export interface GpsOptions {
   pfa: number;
 }
 export const gpsDefaults: GpsOptions = {
+  signal: "l1",
   prns: Array.from({ length: 32 }, (_, i) => i + 1),
   dopplerMaxHz: 10000,
   dopplerStepHz: 500,
   frequencyBiasHz: 0,
   coherentMs: 1,
   noncoherent: 16,
-  maxChannels: 8,
+  maxChannels: 16,
   workBudget: 4,
   pfa: 0.001,
 };
+export const l2Defaults: GpsOptions = {
+  ...gpsDefaults,
+  signal: "l2c",
+  dopplerMaxHz: 5000,
+  dopplerStepHz: 25,
+  coherentMs: 20,
+  noncoherent: 1,
+  workBudget: 8,
+};
 export function validateGps(o: GpsOptions) {
+  const l2 = o?.signal === "l2c";
   if (
     !o ||
+    (!l2 && o.signal !== "l1") ||
     !Array.isArray(o.prns) ||
     !o.prns.length ||
-    o.prns.length > 32 ||
+    o.prns.length > (l2 ? 115 : 32) ||
     new Set(o.prns).size !== o.prns.length ||
-    o.prns.some((p) => !Number.isInteger(p) || p < 1 || p > 32)
+    o.prns.some(
+      (p) =>
+        !Number.isInteger(p) ||
+        p < 1 ||
+        (l2 ? p > 63 && (p < 159 || p > 210) : p > 32),
+    )
   )
-    throw Error("Choose distinct GPS PRNs from 1 to 32.");
+    throw Error(
+      l2
+        ? "Choose distinct L2C codes 1–63 or 159–210."
+        : "Choose distinct GPS PRNs from 1 to 32.",
+    );
   if (
     !Number.isFinite(o.dopplerMaxHz) ||
     o.dopplerMaxHz < 500 ||
     o.dopplerMaxHz > 100000 ||
-    ![125, 250, 500, 1000].includes(o.dopplerStepHz) ||
+    !(l2 ? [12.5, 25] : [125, 250, 500, 1000]).includes(o.dopplerStepHz) ||
     o.dopplerStepHz > 500 / o.coherentMs ||
     !Number.isFinite(o.frequencyBiasHz) ||
     Math.abs(o.frequencyBiasHz) > 200000 ||
-    ![1, 2].includes(o.coherentMs) ||
-    ![4, 8, 16, 32, 64].includes(o.noncoherent) ||
+    !(l2 ? [20] : [1, 2]).includes(o.coherentMs) ||
+    !(l2 ? [1, 2, 4] : [4, 8, 16, 32, 64]).includes(o.noncoherent) ||
     !Number.isInteger(o.maxChannels) ||
     o.maxChannels < 4 ||
     o.maxChannels > 16 ||
@@ -92,6 +118,9 @@ export interface GpsChannel {
   prompt: number;
   late: number;
   rawBits: string;
+  clEpoch?: number;
+  clContrast?: number;
+  lastRejectedCnav?: GpsSubframe;
 }
 export interface GpsSubframe {
   prn: number;
@@ -104,6 +133,12 @@ export interface GpsSubframe {
   data: number[];
   bits: string;
   parityValid: boolean;
+  cnav?: {
+    symbols: string;
+    crcValid: boolean;
+    consistent: boolean;
+    nextTowCount: number;
+  };
   alert: boolean;
 }
 export interface GpsEphemeris {
@@ -137,6 +172,17 @@ export interface GpsEphemeris {
   af1: number;
   af2: number;
   tgd: number;
+  cnav?: {
+    aDot: number;
+    deltaNDot: number;
+    iscL2c: number;
+    top: number;
+    integrity: boolean;
+    phasing: boolean;
+    uraEd: number;
+    uraNed: number;
+    healthBits: number;
+  };
 }
 export interface GpsFix {
   sample: number;
@@ -169,7 +215,24 @@ export interface GpsFix {
   utcUnixSeconds: number | null;
 }
 export interface GpsBatch {
-  cacheUpdates?: Record<string, [string, string, string] | null>;
+  signal?: GpsSignal;
+  observations?: Array<{
+    constellation: "GPS";
+    signal: GpsSignal;
+    carrierHz: number;
+    prn: number;
+    receiverId: string;
+    clockDomain: string;
+    sample: number;
+    sampleRate: number;
+    gpsWeek: number | null;
+    transmitTow: number | null;
+    codePhaseChips: number;
+    dopplerHz: number;
+    pseudorangeM: number | null;
+    satelliteClockS: number | null;
+  }>;
+  cacheUpdates?: Record<string, string[] | null>;
   runtime?: {
     engine: "simd" | "scalar";
     restoredEphemerides?: number;

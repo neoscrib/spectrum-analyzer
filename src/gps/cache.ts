@@ -1,55 +1,96 @@
 import { generatedReceiver } from "../sources/provenance";
 import type { DecoderInput } from "../meteor/model";
-import type { GpsBatch } from "./model";
+import type { GpsBatch, GpsSignal } from "./model";
 
-const key = "spectrum-gps-ephemeris-v1";
+const legacyKey = "spectrum-gps-ephemeris-v1";
+const keys = {
+  l1: "spectrum-gps-ephemeris-l1-v2",
+  l2c: "spectrum-gps-ephemeris-l2c-v2",
+};
+type Entries = Record<string, string[]>;
 
-// Keep only the three 300-bit LNAV subframes per PRN. Rust validates the
-// transmitted words, issue numbers, health and absolute age on every load.
-function read() {
-  const entries: Record<string, string[]> = {};
-  const raw = localStorage.getItem(key);
+// Each navigation page is exactly 300 bits, including leading zeros and
+// parity/CRC. The optional fourth L2 page carries a more recent clock.
+function valid(
+  signal: GpsSignal,
+  prn: string,
+  pages: unknown,
+): pages is string[] {
+  return (
+    /^[1-9]\d?$/.test(prn) &&
+    Number(prn) <= (signal === "l1" ? 32 : 63) &&
+    Array.isArray(pages) &&
+    (pages.length === 3 || (signal === "l2c" && pages.length === 4)) &&
+    pages.every((p) => typeof p === "string" && /^[\da-f]{75}$/i.test(p))
+  );
+}
+
+function read(signal: GpsSignal): Entries {
+  const entries: Entries = {};
+  const current = localStorage.getItem(keys[signal]);
+  const migrate = current == null && signal === "l1";
+  const raw = migrate ? localStorage.getItem(legacyKey) : current;
   if (!raw || raw.length > 65536) return entries;
   try {
     const parsed = JSON.parse(raw);
-    for (let prn = 1; prn <= 32; prn++) {
-      const bits = parsed?.[prn];
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      return entries;
+    for (const [prn, pages] of Object.entries(parsed)) {
       if (
-        Array.isArray(bits) &&
-        bits.length === 3 &&
-        bits.every((s) => typeof s === "string" && /^[01]{300}$/.test(s))
-      )
-        entries[prn] = bits;
+        migrate &&
+        Array.isArray(pages) &&
+        pages.length === 3 &&
+        pages.every((p) => typeof p === "string" && /^[01]{300}$/.test(p))
+      ) {
+        // Convert one nibble at a time to avoid Number precision loss.
+        const hex = pages.map((p: string) =>
+          p.replace(/[01]{4}/g, (n) =>
+            parseInt(n, 2).toString(16).toUpperCase(),
+          ),
+        );
+        if (valid(signal, prn, hex)) entries[prn] = hex;
+      } else if (!migrate && valid(signal, prn, pages)) entries[prn] = pages;
+    }
+    if (migrate && Object.keys(entries).length) {
+      localStorage.setItem(keys.l1, JSON.stringify(entries));
+      localStorage.removeItem(legacyKey);
     }
   } catch {
-    // A malformed cache is a cold start.
+    // Malformed data gives a cold start. A failed migration write still
+    // leaves the original and the in-memory entries available.
   }
   return entries;
 }
 
-export function liveGpsCache(input: DecoderInput, connected: boolean) {
+export function liveGpsCache(
+  input: DecoderInput,
+  connected: boolean,
+  signal: GpsSignal,
+) {
   if (!connected || input.replay || generatedReceiver(input.metadata)) return;
   try {
-    return JSON.stringify(read());
+    return JSON.stringify(read(signal));
   } catch {
     // Storage can be disabled by browser policy.
     return;
   }
 }
 
-export function persistGpsCache(
-  batch: Pick<GpsBatch, "source" | "cacheUpdates">,
-) {
-  if (batch.source !== "live" || !batch.cacheUpdates) return;
+export function persistGpsCache({
+  source,
+  signal,
+  cacheUpdates,
+}: Pick<GpsBatch, "source" | "signal" | "cacheUpdates">) {
+  if (source !== "live" || !signal || !cacheUpdates) return;
   try {
-    const entries = read();
-    for (const [prn, bits] of Object.entries(batch.cacheUpdates)) {
-      if (bits) entries[prn] = bits;
-      else delete entries[prn];
+    const entries = read(signal);
+    for (const [prn, pages] of Object.entries(cacheUpdates)) {
+      if (pages === null) delete entries[prn];
+      else if (valid(signal, prn, pages)) entries[prn] = pages;
     }
     if (Object.keys(entries).length)
-      localStorage.setItem(key, JSON.stringify(entries));
-    else localStorage.removeItem(key);
+      localStorage.setItem(keys[signal], JSON.stringify(entries));
+    else localStorage.removeItem(keys[signal]);
   } catch {
     // A quota error must never stop reception.
   }

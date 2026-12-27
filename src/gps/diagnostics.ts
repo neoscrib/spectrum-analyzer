@@ -387,7 +387,10 @@ export class GpsDiagnostics {
     const end = last && last.firstSample + last.samples;
     return {
       version: 1,
-      receiver: "Spectrum GPS L1 C/A",
+      receiver:
+        this.config.options.signal === "l2c"
+          ? "Spectrum GPS L2C"
+          : "Spectrum GPS L1 C/A",
       configuration: this.config,
       clock:
         "Monotonic performance.timeOrigin + performance.now() in ms. RF indices are complex samples within this configuration. Epoch ends are exclusive.",
@@ -398,12 +401,18 @@ export class GpsDiagnostics {
         carrierLockAbove: 0.55,
         absFilteredDllBelowChips: 0.3,
         confirmedScore: 500,
-        graceEpochs: 1000,
-        badIncrement: 1,
-        goodDecrement: 5,
+        graceEpochs: this.config.options.signal === "l2c" ? 50 : 1000,
+        badIncrement: this.config.options.signal === "l2c" ? 20 : 1,
+        goodDecrement: this.config.options.signal === "l2c" ? 100 : 5,
         lossAbove: 700,
       },
-      promptPowerColumns: ["endSample", "prn", "meanSquaredPrompt10Epochs"],
+      promptPowerColumns: [
+        "endSample",
+        "prn",
+        this.config.options.signal === "l2c"
+          ? "squaredPrompt20ms"
+          : "meanSquaredPrompt10Epochs",
+      ],
       counters: { ...this.counters },
       changes: this.changes,
       mainThreadLongTasks: this.mainThread ? this.longTasks : undefined,

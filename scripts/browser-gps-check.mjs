@@ -353,11 +353,13 @@ try {
     await expect(panel.getByLabel("Coordinates to copy")).toHaveValue(pair);
     assert.equal(simulated.runtime.restoredEphemerides, undefined);
   }
-  assert.equal(
+  assert.deepEqual(
     await page.evaluate(() =>
-      localStorage.getItem("spectrum-gps-ephemeris-v1"),
+      Object.keys(localStorage).filter((key) =>
+        key.startsWith("spectrum-gps-ephemeris-"),
+      ),
     ),
-    null,
+    [],
   );
   if (!process.env.GPS_SIM_CAPTURE) {
     assert.deepEqual(tiles, []);

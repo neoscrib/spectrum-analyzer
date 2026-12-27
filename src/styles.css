@@ -2417,6 +2417,9 @@ h1 {
 }
 .gps-panel { padding: 24px; border-top: 1px solid var(--border); min-width: 0; }
 .gps-panel h2 small { color: var(--muted); font: 10px var(--mono); margin-left: 8px; }
+@media (max-width: 600px) {
+  .gps-panel h2 small { display: block; margin: 4px 0 0; }
+}
 .gps-panel .caption { line-height: 1.7; }
 .iq-replay-files { overflow-wrap: anywhere; }
 .iq-replay-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }

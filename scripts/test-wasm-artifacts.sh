@@ -15,6 +15,7 @@ node scripts/check-gps.mjs
 GPS_WASM_MODULE=gps_simd node scripts/check-gps.mjs
 node scripts/check-gps-continuity.mjs
 node scripts/check-gps-search.mjs
+node scripts/check-gps-l2c.mjs
 node scripts/check-ais.mjs
 
 node scripts/check-whisper-artifacts.mjs

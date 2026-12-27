@@ -218,8 +218,9 @@ impl WfmDownconverter {
         let mut out = Vec::with_capacity(iq.len() / 10 + 2);
         for pair in iq.as_chunks::<2>().0 {
             if let Some((i, q)) = self.first.push(pair[0], pair[1])
-                && let Some((i, q)) = self.second.push(i, q) {
-                    out.extend_from_slice(&[i, q]);
+                && let Some((i, q)) = self.second.push(i, q)
+            {
+                out.extend_from_slice(&[i, q]);
             }
         }
         out
@@ -351,10 +352,7 @@ mod tests {
             let chunks: Vec<_> = iq.chunks(12346).flat_map(|b| stream.process(b)).collect();
             assert_eq!(output, chunks);
             assert_eq!(output.len(), 48_000);
-            let phase: f64 = output
-                .chunks_exact(2)
-                .skip(500)
-                .collect::<Vec<_>>()
+            let phase: f64 = output.as_chunks::<2>().0[500..]
                 .windows(2)
                 .map(|p| {
                     let [a, b] = [p[0], p[1]];

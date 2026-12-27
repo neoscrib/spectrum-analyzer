@@ -4,7 +4,8 @@ const TranscriptionPanel = lazy(
   () => import("./components/TranscriptionPanel"),
 );
 import type { AdsbBatch } from "./adsb/model";
-import { GPS_L1, type GpsBatch } from "./gps/model";
+import { applyGpsOptions } from "./model";
+import { gpsFrequency, type GpsBatch } from "./gps/model";
 import { AIS_CENTER, AIS_CHANNELS, type AisBatch } from "./ais/model";
 import { GOES_HZ } from "./goes/model";
 import { addBatch, type Archive } from "./goes/archive";
@@ -997,8 +998,8 @@ export default function App() {
           }
         : current.decoder === "gps"
           ? {
-              center: GPS_L1,
-              channel: GPS_L1,
+              center: gpsFrequency(current.gps),
+              channel: gpsFrequency(current.gps),
               span: SAMPLE_RATE,
               decoder: "gps" as const,
             }
@@ -1183,9 +1184,10 @@ export default function App() {
           fast: request.fast ?? false,
         },
       );
-      // GOES replay can use a different sample rate and RF center from the receiver.
+      // GOES and GPS replay can use a different sample rate and RF center from the receiver.
       // Keep the live settings intact and apply file tuning only to the replay view.
-      if (request.settings.decoder !== "goes") setSettings(request.settings);
+      if (!["goes", "gps"].includes(request.settings.decoder))
+        setSettings(request.settings);
       setReplayView({
         settings: request.settings,
         sampleRate: request.source.sampleRate,
@@ -1724,7 +1726,9 @@ export default function App() {
                         {settings.decoder === "ais"
                           ? "AIS 1 · 161.975 MHz / AIS 2 · 162.025 MHz"
                           : settings.decoder === "gps"
-                            ? "GPS L1 · fixed 1575.420 MHz"
+                            ? settings.gps.signal === "l2c"
+                              ? "GPS L2C · fixed 1227.600 MHz"
+                              : "GPS L1 · fixed 1575.420 MHz"
                             : settings.decoder === "goes"
                               ? "GOES HRIT · fixed 1694.1 MHz"
                               : "Click spectrum to tune decoder"}
@@ -1785,14 +1789,19 @@ export default function App() {
                 }
               >
                 <GpsPanel
-                  batch={gps}
-                  diagnostics={radio.current.gpsDiagnostics}
+                  key={settings.gps.signal}
+                  batch={gps?.signal === settings.gps.signal ? gps : null}
+                  diagnostics={
+                    gps?.signal === settings.gps.signal
+                      ? radio.current.gpsDiagnostics
+                      : undefined
+                  }
                   settings={settings}
                   active={active}
                   busy={busy}
                   replay={replay}
                   onApply={(options) =>
-                    apply({ ...settingsRef.current, gps: options })
+                    apply(applyGpsOptions(settingsRef.current, options))
                   }
                   onReplay={startIqReplay}
                   onStop={stop}
@@ -1989,8 +1998,8 @@ export default function App() {
                           }
                         : decoder === "gps"
                           ? {
-                              center: GPS_L1,
-                              channel: GPS_L1,
+                              center: gpsFrequency(settings.gps),
+                              channel: gpsFrequency(settings.gps),
                               span: settings.sampleRate,
                             }
                           : decoder === "adsb"

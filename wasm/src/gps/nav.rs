@@ -1,4 +1,5 @@
 //! Legacy GPS LNAV, IS-GPS-200N §20.3 and Table 20-XIV.
+use super::cnav;
 use serde::Serialize;
 use std::{collections::VecDeque, f64::consts::PI};
 
@@ -48,6 +49,8 @@ pub fn week_era(short: i32, reference: Option<i32>, modulo: i32) -> i32 {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NavFrame {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cnav: Option<cnav::Details>,
     pub prn: u8,
     pub id: u8,
     pub tow: f64,
@@ -63,6 +66,8 @@ pub struct NavFrame {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Ephemeris {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cnav: Option<cnav::Orbit>,
     pub cached: bool,
     pub sf1_tow: f64,
     pub prn: u8,
@@ -118,6 +123,7 @@ pub fn ephemeris(
         return None;
     }
     let eph = Ephemeris {
+        cnav: None,
         cached: false,
         sf1_tow: a.tow,
         prn: a.prn,
@@ -159,7 +165,11 @@ pub fn ephemeris(
 }
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[derive(Default)]
 pub struct IonoUtc {
+    pub iono_valid: bool,
+    pub utc_valid: bool,
+    pub a2: f64,
     pub alpha: [f64; 4],
     pub beta: [f64; 4],
     pub a0: f64,
@@ -177,6 +187,9 @@ fn iono_utc(frame: &NavFrame, week: Option<i32>) -> Option<IonoUtc> {
         return None;
     }
     let value = IonoUtc {
+        iono_valid: true,
+        utc_valid: true,
+        a2: 0.,
         alpha: [
             scale(field(w[2], 9, 8), 8, -30),
             scale(field(w[2], 17, 8), 8, -27),
@@ -221,6 +234,7 @@ struct Millisecond {
     epoch: u64,
 }
 pub struct Navigation {
+    pub cnav: Option<Box<cnav::Cnav>>,
     pub frames: VecDeque<NavFrame>,
     pub valid: u32,
     pub rejected: u32,
@@ -238,14 +252,11 @@ pub struct Navigation {
     last: Option<f64>,
     parts: [Option<NavFrame>; 3],
 }
-pub(super) fn parse_cached(prn: u8, raw: &str) -> Option<NavFrame> {
-    if raw.len() != 300 || !raw.bytes().all(|b| matches!(b, b'0' | b'1')) {
-        return None;
-    }
+pub(super) fn parse_cached(prn: u8, raw: &[u8; 300]) -> Option<NavFrame> {
     let bits = raw
-        .bytes()
-        .map(|b| Bit {
-            value: b - b'0',
+        .iter()
+        .map(|&value| Bit {
+            value,
             sample: 0.,
             epoch: 0,
         })
@@ -290,6 +301,7 @@ fn parse(prn: u8, bits: &VecDeque<Bit>) -> Option<NavFrame> {
                 continue;
             }
             return Some(NavFrame {
+                cnav: None,
                 prn,
                 id,
                 tow: (count as f64 * 6. - 6.).rem_euclid(604800.),
@@ -311,6 +323,7 @@ impl Navigation {
         Self {
             prn,
             reference,
+            cnav: None,
             frames: VecDeque::new(),
             valid: 0,
             rejected: 0,
@@ -328,15 +341,15 @@ impl Navigation {
         }
     }
     pub fn push(&mut self, value: f64, sample: f64, epoch: u64, locked: bool) {
+        if self.cnav.is_some() {
+            self.push_cnav(value, sample, epoch, locked);
+            return;
+        }
         // Bit parity cannot resolve a +/-9 ms majority-vote ambiguity. Locate
         // actual sign transitions on C/A epoch boundaries before using TOW.
         self.votes.iter_mut().for_each(|v| *v *= 0.9995);
-        if locked {
-            if let Some(previous) = self.last {
-                if previous * value < 0. {
-                    self.votes[(epoch % 20) as usize] += 1.;
-                }
-            }
+        if locked && self.last.is_some_and(|previous| previous * value < 0.) {
+            self.votes[(epoch % 20) as usize] += 1.;
         }
         self.last = Some(value);
         self.milliseconds.push_back(Millisecond {
@@ -438,17 +451,92 @@ impl Navigation {
             self.frames.pop_front();
         }
     }
-    pub fn broadcast_bits(&self) -> Option<[String; 3]> {
-        let [Some(a), Some(b), Some(c)] = &self.parts else {
-            return None;
+    fn push_cnav(&mut self, value: f64, sample: f64, epoch: u64, locked: bool) {
+        // Do not coast on a stale timing anchor through a long data outage.
+        if self
+            .anchor
+            .as_ref()
+            .is_some_and(|last| epoch - last.start_epoch > 2400)
+        {
+            self.anchor = None;
+            self.selected = None;
+            self.edge_confidence = 0.;
+            self.week = None;
+            self.ephemeris = None;
+            self.iono = None;
+            self.cnav = Some(Box::default());
+        }
+        let decoder = self.cnav.as_mut().unwrap();
+        let Some(mut f) = decoder.push(self.prn, value, sample, epoch) else {
+            return;
         };
+        let d = f.cnav.as_mut().unwrap();
+        if let Some(last) = &self.anchor {
+            let dt = (f.start_epoch - last.start_epoch) as f64 * 0.02;
+            d.consistent &= dt > 0. && super::pvt::wrapped(f.tow - last.tow - dt).abs() < 0.001;
+        }
+        let week = if f.id == 10 {
+            Some(week_era(
+                cnav::get(f.bits.as_bytes(), 39, 13) as i32,
+                self.reference,
+                8192,
+            ))
+        } else {
+            None
+        };
+        let rollover = self.anchor.as_ref().is_some_and(|prev| prev.tow > f.tow);
+        let predicted = self.week.map(|w| w + i32::from(rollover));
+        if let (Some(wn), Some(expected)) = (week, predicted) {
+            d.consistent &= wn == expected;
+        }
+        if !d.crc_valid || !d.consistent || !locked {
+            if d.crc_valid && !d.consistent {
+                self.selected = None;
+                self.anchor = None;
+                self.week = None;
+                self.ephemeris = None;
+                self.iono = None;
+                self.edge_confidence = 0.;
+                **decoder = cnav::Cnav::default();
+            }
+            self.rejected += 1;
+            decoder.rejected = Some(f);
+            return;
+        }
+        self.week = week.or(predicted);
+        self.ephemeris = decoder
+            .broadcast(&f, self.week, &mut self.iono)
+            .or_else(|| {
+                self.ephemeris
+                    .take()
+                    .filter(|e| decoder.compatible(e, &f, self.week))
+            });
+        self.selected = Some((f.start_epoch % 2) as usize);
+        self.edge_confidence = 1.;
+        self.valid += 1;
+        self.anchor = Some(f.clone());
+        self.frames.push_back(f);
+        if self.frames.len() > 16 {
+            self.frames.pop_front();
+        }
+    }
+    pub(super) fn broadcast_pages(&self) -> Option<Vec<&NavFrame>> {
         let eph = self.usable_ephemeris()?;
         if eph.health != 0 || eph.cached || !eph.week_era_resolved {
             return None;
         }
-        Some([a.bits.clone(), b.bits.clone(), c.bits.clone()])
+        if let Some(c) = &self.cnav {
+            return c.cache_pages();
+        }
+        let [Some(a), Some(b), Some(c)] = &self.parts else {
+            return None;
+        };
+        Some(vec![a, b, c])
     }
     pub fn raw_bits(&self) -> String {
+        if let Some(c) = &self.cnav {
+            return c.symbols.iter().map(|s| char::from(b'0' + s)).collect();
+        }
         self.selected.map_or_else(String::new, |phase| {
             self.trials[phase]
                 .bits
@@ -459,17 +547,34 @@ impl Navigation {
     }
     pub fn transmit_tow(&self, epoch: u64, phase: f64) -> Option<f64> {
         self.anchor.as_ref().map(|a| {
-            (a.tow + (epoch - a.start_epoch) as f64 * 0.001 + phase / 1_023_000.)
+            (a.tow
+                + (epoch - a.start_epoch) as f64 * if self.cnav.is_some() { 0.02 } else { 0.001 }
+                + phase / 1_023_000.)
                 .rem_euclid(604800.)
         })
     }
     pub fn transmit_week(&self, epoch: u64, phase: f64) -> Option<i32> {
         let anchor = self.anchor.as_ref()?;
-        let time = anchor.tow + (epoch - anchor.start_epoch) as f64 * 0.001 + phase / 1_023_000.;
-        self.week.map(|week| week + (time / 604800.).floor() as i32)
+        let time = anchor.tow
+            + (epoch - anchor.start_epoch) as f64 * if self.cnav.is_some() { 0.02 } else { 0.001 }
+            + phase / 1_023_000.;
+        let week = self.week.or_else(|| {
+            let eph = self.usable_ephemeris().filter(|e| e.cached)?;
+            // A fresh time tag can precede the first live week number after
+            // Saturday rollover. Resolve it relative to the saved SF1/MT10.
+            Some(
+                eph.week
+                    + ((eph.sf1_tow + super::pvt::wrapped(anchor.tow - eph.sf1_tow)) / 604800.)
+                        .floor() as i32,
+            )
+        })?;
+        Some(week + (time / 604800.).floor() as i32)
     }
     pub fn usable_ephemeris(&self) -> Option<&Ephemeris> {
         let eph = self.ephemeris.as_ref()?;
+        if self.cnav.is_some() {
+            return Some(eph);
+        }
         if eph.cached
             && self.anchor.as_ref().is_some_and(|a| {
                 a.alert
@@ -499,6 +604,11 @@ impl Navigation {
         Some(eph)
     }
     pub fn health(&self) -> Option<u8> {
+        if let Some(c) = &self.cnav {
+            return c
+                .health
+                .or_else(|| self.ephemeris.as_ref().map(|e| e.health));
+        }
         self.parts[0]
             .as_ref()
             .map(|f| field(f.data[2], 17, 6) as u8)

@@ -30,7 +30,7 @@ pub struct Acquisition {
 }
 /// Family-wise Bonferroni bound for the noncoherent gamma statistic under
 /// complex Gaussian noise. A fresh independent dwell and tracking must follow.
-pub fn threshold(dwells: usize, cells: usize, pfa: f64) -> f64 {
+pub fn threshold(dwells: usize, cells: u64, pfa: f64) -> f64 {
     let target = pfa / cells.max(1) as f64;
     let tail = |v: f64| {
         let x = v * dwells as f64;
@@ -93,9 +93,6 @@ impl Acquisition {
             power: vec![0.; n],
             correlations: vec![],
         }
-    }
-    pub fn samples_per_ms(&self) -> usize {
-        self.n
     }
     /// One Doppler cell searches every code phase using a true length-N FFT;
     /// 2.4 MSPS uses N=2400, not an integer samples-per-chip approximation.

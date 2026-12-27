@@ -1,10 +1,21 @@
-# GPS L1 C/A receiver
+# GPS L1 C/A and L2C receiver
 
-Select **GPS · L1 C/A GNSS** under Decode as. Start normal receiver capture at
-1575.420 MHz, or open **Replay GPS IQ** in the GPS panel. This is a receiver
-implemented in Rust/WASM, processing the app's original complex samples in the
-existing decoder worker. It never requests browser geolocation or a remote fix,
-ephemeris, or orbit service.
+Select **GPS · L1 C/A & L2C GNSS** under **Decode as**. Choose **GPS signal**,
+then start reception or open **Replay GPS IQ** in the GPS panel.
+
+| Signal | Carrier | Ranging codes | Navigation | Restart |
+| --- | --- | --- | --- | --- |
+| L1 C/A | 1575.420 MHz | C/A every 1 ms | LNAV, word parity | Live L1 can reuse validated L1 orbits |
+| [L2C](gps-l2c.md) | 1227.600 MHz | CM every 20 ms and CL every 1.5 s | CNAV, convolutional coding and CRC-24Q | Live L2C can reuse validated L2C orbits |
+
+Both modes use the same Rust/WASM receiver and position solver. Each can
+produce a standalone fix with at least four usable satellites. Switching bands
+retunes the SDR and restarts tracking, navigation and the sample-clock epoch.
+Acquisition preferences are saved separately. New profiles allow **16** channels.
+An older profile may still have eight selected. Change **Advanced acquisition →
+Maximum tracking channels** and save GPS settings to raise that limit.
+These are single-band fixes. The app never requests browser geolocation or
+remote ephemeris.
 
 If several satellites drop together, open **Tracking loss diagnostics** in
 the GPS panel. Leave reception running for reacquisition and **Export latest
@@ -13,15 +24,15 @@ loss JSON** before the next event or receiver restart. See the
 
 ## Hardware and recordings
 
-The NESDR SMArt V5 can tune L1 and provide the supported 2.4 MSPS stream. Use a
-GPS L1 antenna with clear sky view and suitable RF filtering/amplification.
+The NESDR SMArt V5 can tune either band at 2.4 MSPS. Use an antenna rated
+for the selected band with clear sky view and suitable filtering and gain.
 Spectrum leaves antenna power off. Do not assume this receiver powers an active
 GPS antenna: use a suitable external bias tee/power supply if the antenna needs
 one. Watch ADC clipping and avoid excess gain. A GPS satellite normally does
 **not** make a visible narrow peak above the ordinary spectrum's noise floor.
 
 GPS replay accepts CU8, signed 16-bit little-endian complex samples and float32
-little-endian complex samples at **2.046–8 MSPS**. The whole L1 main lobe must be
+little-endian complex samples at **2.046–8 MSPS**. The selected 2.046 MHz band must be
 inside the captured band. Selecting GPS cannot recover bandwidth absent from a
 narrow remote stream; upsampling that stream does not qualify it. A receiver's
 actual supported rates/tuning bounds still apply to live capture.
@@ -41,7 +52,7 @@ GNU Radio metadata for the data stream; it is not another sample format and is
 not needed for SigMF replay. CU8 instead contains one unsigned byte for I and
 one for Q; renaming the signed-16 recording to `.cu8` would misinterpret it.
 
-## Signal processing
+## L1 C/A signal processing
 
 - **Codes:** cached G1/G2 C/A sequences for GPS PRNs 1–32. No SBAS, QZSS,
   Galileo, GLONASS, L2/L5 or encrypted-code support.
@@ -96,26 +107,43 @@ ephemeris for four usable satellites, commonly **30 seconds or more**. UTC
 parameters may take much longer. A short recording can acquire and decode NAV
 without being long enough for positioning.
 
-## Faster restarts
+## Faster live restarts
 
-Live reception automatically saves the three parity-checked LNAV subframes for
-each healthy satellite with a complete ephemeris. The browser keeps at most
-one set per PRN in `localStorage` under `spectrum-gps-ephemeris-v1`. The cache
-contains no receiver coordinates, clock estimate, IQ or tracking state. Clearing
-that entry resets the next start. Replay and generated receivers bypass it.
+Spectrum saves the most recent healthy broadcast ephemeris per satellite in
+two separate `localStorage` entries. Clearing a key gives that band a cold start.
 
-At startup the receiver decodes the stored bits again, checking parity, health,
-alert flags, matching issue numbers and orbit validity. It checks the broadcast
-week, subframe times and orbit and clock reference times against the device
-clock with a two-hour age limit. Missing, blocked or invalid storage gives
-a normal cold start. An incorrect device clock can prevent a warm start.
+| Signal | Key | Saved pages per PRN |
+| --- | --- | --- |
+| L1 C/A | `spectrum-gps-ephemeris-l1-v2` | LNAV subframes 1, 2 and 3 |
+| L2C | `spectrum-gps-ephemeris-l2c-v2` | CNAV MT10, MT11, MT30 and an optional newer MT31–37 clock |
 
-The search tries selected PRNs with recent orbits first. The runtime line shows
-how many orbits were restored. **Cached** in the satellite table means a stored
-orbit is available. Every satellite still needs a verified acquisition, fresh
-tracking and a new parity-valid transmit time before contributing to a fix.
-Conflicting live health or issue data invalidates the stored orbit. A complete
-new set of subframes 1–3 replaces it.
+A 300-bit page takes exactly **75 hexadecimal characters**, including leading
+zeros and all parity or CRC bits. Existing L1 bit strings in
+`spectrum-gps-ephemeris-v1` migrate on the next live L1 start. The browser
+deletes the old key only after saving the new entry. Navigation diagnostics
+and exported raw messages keep their original bit strings.
+
+At startup the receiver validates each page again. L1 checks word parity and
+matching issue numbers. L2C checks CRC-24Q, transmitting PRN, page types,
+orbit and clock epochs, prediction time and inter-signal corrections. Both
+check health and alert flags. The device clock checks the absolute GPS week
+and age of every page, including across week boundaries. Pages expire after
+two hours. The reference-time window is ±2 hours for L1 and ±90 minutes for
+L2C. Invalid entries are discarded. An incorrect device clock or blocked
+storage can cause a cold start.
+
+The runtime line shows the number of restored orbits. Acquisition tries
+selected PRNs with recent orbits first. **Cached** in the satellite table
+identifies an orbit from storage. A cached orbit alone cannot produce a fix.
+Every satellite still needs verified acquisition, tracking and a fresh
+parity-valid LNAV subframe or CRC-valid CNAV message for transmit time.
+Conflicting live health, issue or clock data invalidate the saved orbit.
+Fresh complete sets replace previous entries.
+
+The cache contains no receiver coordinates, sample timeline, clock estimate,
+IQ or tracking state. Generated receivers, tests and file replay bypass both
+caches. The [L2C guide](gps-l2c.md) describes how to reproduce the restart
+comparison using a recording in an isolated test.
 
 ## UI and processing limits
 
@@ -180,11 +208,11 @@ The worker snapshot is independent of the original recording and spectrum IQ.
 Tracking accumulates float32 correlations and uses double precision for the
 loops, sample timing and positioning. The receiver retains the larger of
 the dwell with interpolation margin or two full live blocks. Status updates
-are limited to twice per second. There are at most 16 tracking channels, 32
-search results and 64 raw navigation subframes. Higher sensitivity, wider
+are limited to twice per second. There are at most 16 tracking channels, one search result per selected
+PRN and 64 retained navigation messages. Higher sensitivity, wider
 searches, higher rates and more channels increase CPU use.
 
-### Interpreting a low satellite count
+### Interpreting a low L1 satellite count
 
 For the tested NESDR and powered antenna, try automatic gain, 1 ms coherent
 integration, 32 noncoherent dwells, ±10 kHz at 500 Hz steps and four cells per
@@ -252,7 +280,7 @@ after. These timings vary by CPU/browser. With the 12× native-cost multiplier,
 the old live pipeline overloaded; both new engines processed 12 seconds of
 continuous 2.4 MSPS input with zero reported gaps and ongoing acquisition.
 
-Native tests (`npm run test:wasm`) verify official first-chip vectors, an
+Native L1 tests (`npm run test:wasm`) verify official first-chip vectors, an
 independent full-code construction, code correlation/uniqueness, independently
 encoded parity/error vectors, week rollover and coordinate/rotation checks.
 The optional environment variables above also enable the native RF tests.

@@ -5,10 +5,10 @@
 mod dsp;
 #[cfg(feature = "same")]
 mod same;
-#[cfg(feature = "same")]
-pub use same::SameDecoder;
 #[allow(unused_imports)]
 use dsp::{AUDIO_RATE, Downconverter, Fir, IF_RATE, INPUT_RATE, lowpass};
+#[cfg(feature = "same")]
+pub use same::SameDecoder;
 #[cfg(feature = "gps")]
 mod gps;
 #[cfg(feature = "gps")]
@@ -48,4 +48,4 @@ pub use p25_trunking::Receiver;
 #[cfg(feature = "goes")]
 mod goes;
 #[cfg(feature = "goes")]
-pub use goes::{GoesReceiver, rice_line, inflate_emwin};
+pub use goes::{GoesReceiver, inflate_emwin, rice_line};

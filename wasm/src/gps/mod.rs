@@ -1,11 +1,16 @@
-//! Receive-only GPS L1 C/A receiver. Signal processing follows IS-GPS-200N;
+//! Receive-only GPS L1 C/A and L2C receiver. Signal processing follows IS-GPS-200N;
 //! no browser geolocation, orbit service or externally supplied fix is used.
 mod acquisition;
 mod ca;
 mod cache;
+mod cm_search;
+mod cnav;
 mod diagnostics;
+mod l2c;
 mod nav;
 mod pvt;
+#[cfg(test)]
+mod recorded;
 mod search;
 mod synthetic;
 mod tracking;
@@ -16,9 +21,17 @@ use std::collections::{HashMap, VecDeque};
 pub use synthetic::GpsTestSource;
 use wasm_bindgen::prelude::*;
 
+#[derive(Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Signal {
+    #[default]
+    L1,
+    L2c,
+}
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Config {
+    pub signal: Signal,
     pub prns: Vec<u8>,
     pub doppler_max_hz: f64,
     pub doppler_step_hz: f64,
@@ -33,13 +46,14 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            signal: Signal::L1,
             prns: (1..=32).collect(),
             doppler_max_hz: 10000.,
             doppler_step_hz: 500.,
             frequency_bias_hz: 0.,
             coherent_ms: 1,
             noncoherent: 16,
-            max_channels: 8,
+            max_channels: 16,
             work_budget: 4,
             pfa: 0.001,
             approximate_week: None,
@@ -51,35 +65,55 @@ impl Config {
         serde_json::from_str(config)
             .map_err(|e| JsValue::from_str(&format!("Invalid GPS settings: {e}")))
     }
+    fn l2(&self) -> bool {
+        self.signal == Signal::L2c
+    }
+    fn window_ms(&self) -> usize {
+        self.coherent_ms * (self.noncoherent + usize::from(self.l2()))
+    }
     fn bins(&self) -> usize {
         (2. * self.doppler_max_hz / self.doppler_step_hz).floor() as usize + 1
     }
     fn threshold(&self, fs: f64) -> Result<f64, String> {
         self.validate()?;
         if !(2_046_000. ..=8_000_000.).contains(&fs) {
-            return Err("GPS L1 requires 2.046–8 MSPS complex IQ.".into());
+            return Err("GPS requires 2.046–8 MSPS complex IQ.".into());
         }
         Ok(acquisition::threshold(
             self.noncoherent,
-            self.bins() * (fs / 1000.).round() as usize * self.prns.len(),
+            self.bins() as u64
+                * (fs / 1000.).round() as u64
+                * self.prns.len() as u64
+                * if self.l2() { 20 } else { 1 },
             self.pfa,
         ))
     }
     pub fn validate(&self) -> Result<(), String> {
         if self.prns.is_empty()
-            || self.prns.len() > 32
-            || self.prns.iter().any(|p| !(1..=32).contains(p))
+            || self.prns.len() > if self.l2() { 115 } else { 32 }
+            || self.prns.iter().any(|p| {
+                if self.l2() {
+                    l2c::index(*p).is_none()
+                } else {
+                    !(1..=32).contains(p)
+                }
+            })
             || self
                 .prns
                 .iter()
                 .enumerate()
                 .any(|(i, p)| self.prns[..i].contains(p))
         {
-            return Err("Choose distinct GPS PRNs from 1 to 32.".into());
+            return Err("Choose distinct PRNs supported by the selected GPS signal.".into());
         }
         if !self.doppler_max_hz.is_finite()
             || !(500. ..=100000.).contains(&self.doppler_max_hz)
-            || ![125., 250., 500., 1000.].contains(&self.doppler_step_hz)
+            || !(if self.l2() {
+                &[12.5, 25.][..]
+            } else {
+                &[125., 250., 500., 1000.][..]
+            })
+            .contains(&self.doppler_step_hz)
             || self.doppler_step_hz > 500. / self.coherent_ms.max(1) as f64
         {
             return Err(
@@ -89,8 +123,12 @@ impl Config {
         }
         if !self.frequency_bias_hz.is_finite()
             || self.frequency_bias_hz.abs() > 200000.
-            || ![1, 2].contains(&self.coherent_ms)
-            || ![4, 8, 16, 32, 64].contains(&self.noncoherent)
+            || if self.l2() {
+                self.coherent_ms != 20 || ![1, 2, 4].contains(&self.noncoherent)
+            } else {
+                ![1, 2].contains(&self.coherent_ms)
+                    || ![4, 8, 16, 32, 64].contains(&self.noncoherent)
+            }
             || !(4..=16).contains(&self.max_channels)
             || !(1..=16).contains(&self.work_budget)
             || !self.pfa.is_finite()
@@ -107,6 +145,7 @@ struct Scan {
     end: u64,
     bin: usize,
     best: acquisition::Peak,
+    candidate: Option<acquisition::Peak>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -124,6 +163,7 @@ struct AcquisitionStatus<'a> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Snapshot<'a> {
+    signal: Signal,
     sample: u64,
     sample_rate: f64,
     gaps: u32,
@@ -151,7 +191,7 @@ pub struct GpsReceiver {
     mixing: bool,
     input: Vec<Complex>,
     ring: VecDeque<Complex>,
-    acquisition: Option<acquisition::Acquisition>,
+    acquisition: Option<search::Engine>,
     remote: bool,
     scan: Option<Scan>,
     next_prn: usize,
@@ -176,7 +216,7 @@ impl GpsReceiver {
         let threshold = config.threshold(fs)?;
         if !offset.is_finite() || offset.abs() + 1_023_000. > fs / 2. || format > 2 {
             return Err(
-                "GPS L1 requires 2.046–8 MSPS complex IQ with the L1 main lobe inside the capture."
+                "GPS requires 2.046–8 MSPS complex IQ with the signal main lobe inside the capture."
                     .into(),
             );
         }
@@ -214,18 +254,15 @@ impl GpsReceiver {
         })
     }
     fn window_samples(&self) -> usize {
-        (self.fs * 0.001 * (self.config.coherent_ms * self.config.noncoherent) as f64).ceil()
-            as usize
-            + 2
+        (self.fs * 0.001 * self.config.window_ms() as f64).ceil() as usize + 2
     }
     fn window(&self) -> Option<Vec<Complex>> {
         let size = self.window_samples();
         if self.ring.len() < size {
             return None;
         }
-        let n =
-            (self.fs / 1000.).round() as usize * self.config.coherent_ms * self.config.noncoherent;
-        let duration = (self.config.coherent_ms * self.config.noncoherent) as f64 * 0.001;
+        let n = (self.fs / 1000.).round() as usize * self.config.window_ms();
+        let duration = self.config.window_ms() as f64 * 0.001;
         let begin = self.ring.len() as f64 - self.fs * duration;
         let step = self.fs / ((self.fs / 1000.).round() * 1000.);
         if step == 1. {
@@ -270,18 +307,7 @@ impl GpsReceiver {
                 Some(pvt::Observation {
                     prn: channel.prn,
                     transmit_tow: tow,
-                    week: channel
-                        .nav
-                        .transmit_week(channel.epoch, channel.phase)
-                        .or_else(|| {
-                            // A fresh HOW can precede the first live SF1 after
-                            // Saturday rollover. Resolve its week relative to SF1.
-                            eph.cached.then(|| {
-                                eph.week
-                                    + ((eph.sf1_tow + pvt::wrapped(tow - eph.sf1_tow)) / 604800.)
-                                        .floor() as i32
-                            })
-                        }),
+                    week: channel.nav.transmit_week(channel.epoch, channel.phase),
                     cn0: channel.cn0?,
                     ephemeris: eph.clone(),
                 })
@@ -380,12 +406,9 @@ impl GpsReceiver {
                 if let Some(eph) = channel.nav.usable_ephemeris() {
                     let previous = self.ephemerides.insert(prn, eph.clone());
                     if let Some(updates) = &mut self.cache_updates
-                        && !eph.cached
-                        && previous.is_none_or(|p| {
-                            p.cached || p.sf1_tow != eph.sf1_tow || p.iodc != eph.iodc
-                        })
+                        && cache::changed(&channel.nav, eph, previous.as_ref())
                     {
-                        updates.insert(prn, channel.nav.broadcast_bits());
+                        updates.insert(prn, cache::encode(&channel.nav));
                     }
                 } else if self.ephemerides.remove(&prn).is_some()
                     && let Some(updates) = &mut self.cache_updates
@@ -395,8 +418,28 @@ impl GpsReceiver {
                     updates.insert(prn, None);
                 }
             }
+            if self.config.l2() && (channel.lost || channel.nav.ephemeris.is_none()) {
+                self.ephemerides.remove(&channel.prn);
+            }
             if let Some(iono) = &channel.nav.iono {
-                self.iono = Some(iono.clone());
+                if self.config.l2() {
+                    let old = self.iono.get_or_insert_with(nav::IonoUtc::default);
+                    if iono.iono_valid {
+                        old.alpha = iono.alpha;
+                        old.beta = iono.beta;
+                        old.iono_valid = true;
+                    }
+                    if iono.utc_valid {
+                        *old = nav::IonoUtc {
+                            alpha: old.alpha,
+                            beta: old.beta,
+                            iono_valid: old.iono_valid,
+                            ..iono.clone()
+                        };
+                    }
+                } else {
+                    self.iono = Some(iono.clone());
+                }
             }
             if channel.lost {
                 self.losses += 1;
@@ -475,6 +518,7 @@ impl GpsReceiver {
         let mut ephemerides: Vec<_> = self.ephemerides.values().collect();
         ephemerides.sort_by_key(|e| e.prn);
         serde_json::to_string(&Snapshot {
+            signal: self.config.signal,
             sample: self.samples,
             sample_rate: self.fs,
             gaps: self.gaps,
@@ -515,13 +559,62 @@ mod tests {
     use super::*;
     use rustfft::num_complex::Complex32 as C;
     #[test]
+    fn sixteen_channels_follow_the_same_stream() {
+        // A composite of 16 distinct L2 codes, initialized at known CM phase.
+        // The receiver must discover CL offsets across the 1.5 s wrap.
+        let config = Config {
+            signal: Signal::L2c,
+            coherent_ms: 20,
+            noncoherent: 1,
+            doppler_step_hz: 25.,
+            ..Default::default()
+        };
+        let mut rx = GpsReceiver::build(config, 2_400_000., 0., 0).unwrap();
+        let mut mix = vec![0i16; 2 * l2c::CL];
+        for prn in 1..=16 {
+            let peak = acquisition::Peak {
+                prn,
+                ..Default::default()
+            };
+            rx.channels
+                .push(tracking::Channel::for_signal(&peak, rx.fs, 0, None, true));
+            let cm = l2c::code(prn, false);
+            let cl = l2c::code(prn, true);
+            for (i, &v) in cl.iter().enumerate() {
+                mix[2 * i] += cm[i % cm.len()] as i16;
+                mix[2 * i + 1] += v as i16;
+            }
+        }
+        assert!(rx.search_window().is_none());
+        let mut block = vec![128u8; 2 * 49321];
+        for _ in 0..85 {
+            for (i, pair) in block.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+                let k = (rx.samples as usize + i) * 341 / 800;
+                pair[0] = (128 + mix[k % mix.len()] * 6) as u8;
+            }
+            rx.ingest(&block, rx.samples).unwrap();
+        }
+        assert_eq!(rx.losses, 0);
+        assert_eq!(rx.channels.len(), 16);
+        for c in &rx.channels {
+            assert_eq!(c.status().state, "tracking");
+            assert_eq!(
+                c.status().cl_epoch,
+                Some((rx.samples / 48000 % 75) as usize)
+            );
+        }
+        assert!(rx.search_window().is_none());
+    }
+    #[test]
     fn published_recording_acquisition_and_lnav() {
         let Ok(path) = std::env::var("GPS_CAPTURE") else {
             return;
         };
         let bytes = std::fs::read(path).unwrap();
         let iq: Vec<C> = bytes
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|b| {
                 C::new(
                     i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.,

@@ -6,7 +6,7 @@ import type { Settings } from "../model";
 import type { DecoderInput } from "../meteor/model";
 import type { DecoderEvent } from "../types";
 import type { DecoderPlugin } from "./plugins";
-import { GPS_L1, type GpsBatch } from "../gps/model";
+import { gpsFrequency, type GpsBatch } from "../gps/model";
 
 export async function gpsPlugin(
   s: Settings,
@@ -32,13 +32,21 @@ export async function gpsPlugin(
   const native = new GpsReceiver(
     config,
     fs,
-    GPS_L1 - s.center,
+    gpsFrequency(s.gps) - s.center,
     { cu8: 0, cs16: 1, cf32: 2 }[format],
   );
   const restoredEphemerides =
     !input?.replay && input?.gpsCache !== undefined
       ? native.restore_ephemerides(input.gpsCache, Date.now())
       : undefined;
+  const session = crypto.randomUUID();
+  const hardware =
+    input?.receiverId ??
+    (input?.metadata?.global as Record<string, unknown>)?.["core:hw"];
+  const receiverId =
+    typeof hardware === "string"
+      ? hardware
+      : (input?.replay ? "recording" : "source") + "-" + session;
   let last = -Infinity,
     processingMs = 0,
     acquisitionMs = 0;
@@ -66,6 +74,25 @@ export async function gpsPlugin(
       referenceTime,
       metadata: input?.metadata,
     };
+    batch.observations = batch.channels.map((c) => {
+      const used = batch.fix?.satellites.find((row) => row.prn === c.prn);
+      return {
+        constellation: "GPS",
+        signal: s.gps.signal,
+        carrierHz: gpsFrequency(s.gps),
+        receiverId,
+        clockDomain: session + "-" + batch.gaps,
+        prn: c.prn,
+        sample: c.sample,
+        sampleRate: fs,
+        gpsWeek: c.gpsWeek,
+        transmitTow: c.tow,
+        codePhaseChips: c.codePhaseChips,
+        dopplerHz: c.dopplerHz,
+        pseudorangeM: used?.pseudorangeM ?? null,
+        satelliteClockS: used?.satelliteClockS ?? null,
+      };
+    });
     batch.processingMs = processingMs;
     batch.acquisitionMs = acquisitionMs;
     const search = worker ?? scheduler;

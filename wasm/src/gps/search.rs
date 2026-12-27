@@ -8,6 +8,19 @@ use super::{
 };
 use wasm_bindgen::prelude::*;
 
+pub(super) enum Engine {
+    Ca(Acquisition),
+    Cm(super::cm_search::CmSearch),
+}
+impl Engine {
+    fn new(fs: f64, cfg: &Config) -> Self {
+        if cfg.l2() {
+            Self::Cm(super::cm_search::CmSearch::new(fs))
+        } else {
+            Self::Ca(Acquisition::new(fs))
+        }
+    }
+}
 impl Scan {
     fn new(prn: u8, end: u64, data: Vec<Complex>) -> Self {
         Self {
@@ -15,6 +28,7 @@ impl Scan {
             end,
             data,
             bin: 0,
+            candidate: None,
             best: Peak {
                 prn,
                 ..Default::default()
@@ -23,21 +37,26 @@ impl Scan {
     }
 
     /// Evaluate one cell on the frozen search dwell or one independent check.
-    fn cell(&mut self, fft: &mut Acquisition, cfg: &Config, threshold: f64) -> bool {
+    fn cell(&mut self, fft: &mut Engine, cfg: &Config, threshold: f64) -> bool {
         let checking = self.bin >= cfg.bins();
         let hz = if checking {
             self.best.doppler_hz
         } else {
             cfg.frequency_bias_hz - cfg.doppler_max_hz + self.bin as f64 * cfg.doppler_step_hz
         };
-        let mut peak = fft.evaluate(
-            self.prn,
-            &self.data,
-            hz,
-            cfg.coherent_ms,
-            cfg.noncoherent,
-            threshold,
-        );
+        let mut peak = match fft {
+            Engine::Cm(engine) => {
+                engine.evaluate(self.prn, &self.data, cfg, self.bin, hz, threshold)
+            }
+            Engine::Ca(engine) => engine.evaluate(
+                self.prn,
+                &self.data,
+                hz,
+                cfg.coherent_ms,
+                cfg.noncoherent,
+                threshold,
+            ),
+        };
         peak.sample = self.end;
         if checking || self.bin == 0 || peak.metric > self.best.metric {
             self.best = peak;
@@ -75,11 +94,26 @@ impl GpsReceiver {
 
     fn finish_scan(&mut self, mut scan: Scan, checking: bool) {
         if !checking && scan.best.accepted {
+            if self.config.l2() {
+                scan.candidate = Some(scan.best.clone());
+            }
             scan.data = Vec::new();
             self.scan = Some(scan);
             return;
         }
-        let peak = scan.best;
+        let mut peak = scan.best;
+        // Both CM estimates describe delay at the END of their own dwell.
+        // Reject a different peak, even if it independently clears the CFAR test.
+        if let Some(previous) = &scan.candidate {
+            let dt = (peak.sample - previous.sample) as f64 / self.fs;
+            let period = super::l2c::SLOTS as f64;
+            let slots = dt * 1_023_000. * (1. + previous.doppler_hz / super::l2c::RF);
+            let error = (peak.code_delay_chips - previous.code_delay_chips + slots + period / 2.)
+                .rem_euclid(period)
+                - period / 2.;
+            peak.accepted &=
+                error.abs() < 2. + dt * 5. && (peak.doppler_hz - previous.doppler_hz).abs() < 25.;
+        }
         let event = if !checking {
             "rejected"
         } else if !peak.accepted {
@@ -97,8 +131,13 @@ impl GpsReceiver {
                 self.scan = Some(scan);
                 return;
             }
-            let mut channel =
-                tracking::Channel::new(&peak, self.fs, peak.sample, self.config.approximate_week);
+            let mut channel = tracking::Channel::for_signal(
+                &peak,
+                self.fs,
+                peak.sample,
+                self.config.approximate_week,
+                self.config.l2(),
+            );
             channel.nav.ephemeris = self.ephemerides.get(&scan.prn).cloned();
             if lag > 0 {
                 let (a, b) = self.ring.as_slices();
@@ -136,7 +175,7 @@ impl GpsReceiver {
             self.trace.cells += 1;
             let fft = self
                 .acquisition
-                .get_or_insert_with(|| Acquisition::new(self.fs));
+                .get_or_insert_with(|| Engine::new(self.fs, &self.config));
             if scan.cell(fft, &self.config, self.threshold) {
                 self.finish_scan(scan, checking);
             } else {
@@ -217,7 +256,8 @@ impl GpsReceiver {
 /// Owned by the separate worker. No tracking, navigation or live IQ queue.
 #[wasm_bindgen]
 pub struct GpsSearch {
-    fft: Acquisition,
+    fft: Engine,
+    samples_per_ms: usize,
     config: Config,
     threshold: f64,
     scan: Option<Scan>,
@@ -231,7 +271,8 @@ impl GpsSearch {
             .threshold(sample_rate)
             .map_err(|e| JsValue::from_str(&e))?;
         Ok(Self {
-            fft: Acquisition::new(sample_rate),
+            fft: Engine::new(sample_rate, &config),
+            samples_per_ms: (sample_rate / 1000.).round() as usize,
             config,
             threshold,
             scan: None,
@@ -244,7 +285,7 @@ impl GpsSearch {
         check_hz: Option<f64>,
         data: &[f32],
     ) -> Result<(), JsValue> {
-        let n = self.fft.samples_per_ms() * self.config.coherent_ms * self.config.noncoherent;
+        let n = self.samples_per_ms * self.config.window_ms();
         if !self.config.prns.contains(&prn)
             || !end.is_finite()
             || end < 0.

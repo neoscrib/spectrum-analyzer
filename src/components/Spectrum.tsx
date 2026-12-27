@@ -268,6 +268,18 @@ export function Spectrum({
         ctx.fillText(String(db), left - 10 * dpr, y + 4 * dpr);
       }
       const divisions = rect.width < 650 ? 4 : 8;
+      const precision = s.span < 200000 ? 4 : 3;
+      const labelWidth = ctx.measureText(
+        ((s.center + s.span / 2) / 1e6).toFixed(precision),
+      ).width;
+      // End labels face inward. Keep the grid and center label on phones
+      // even if there isn't room for all of the intermediate frequencies.
+      let labelStep = 1;
+      while (
+        labelStep < divisions / 2 &&
+        (w * labelStep) / divisions < labelWidth * 1.5 + 8 * dpr
+      )
+        labelStep *= 2;
       for (let i = 0; i <= divisions; i++) {
         const x = left + (w * i) / divisions;
         ctx.strokeStyle = "#1b252f";
@@ -275,11 +287,12 @@ export function Spectrum({
         ctx.moveTo(x, top);
         ctx.lineTo(x, chartBottom);
         ctx.stroke();
+        if (i % labelStep) continue;
         ctx.fillStyle = "#8f9ca9";
         ctx.textAlign = i === 0 ? "left" : i === divisions ? "right" : "center";
         ctx.fillText(
           ((s.center - s.span / 2 + (s.span * i) / divisions) / 1e6).toFixed(
-            s.span < 200000 ? 4 : 3,
+            precision,
           ),
           x,
           axisY,

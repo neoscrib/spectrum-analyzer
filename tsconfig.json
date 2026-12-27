@@ -10,7 +10,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
-    "types": ["vite/client", "w3c-web-usb", "vitest/globals"]
+    "types": ["vite/client", "@webgpu/types", "w3c-web-usb", "vitest/globals"]
   },
   "include": ["src", "vite.config.ts"]
 }

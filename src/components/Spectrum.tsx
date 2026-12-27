@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { Camera, Pause, Play, RotateCcw } from "lucide-react";
+import { fallback } from "../gpu/runtime";
 import { spectrumPath } from "./spectrum-path";
 import type { Candidate } from "../find-frequency/model";
 import {
@@ -87,6 +88,17 @@ export function Spectrum({
       peaks: Float32Array | null = null;
     let lastReset = -1,
       animation = 0;
+    let plot: Awaited<ReturnType<typeof import("../gpu/plot").openPlot>>;
+    let opening = false,
+      generation = 0;
+    let lastState: typeof current.current | undefined,
+      lastHover: number | null = null;
+    let timing: number[] = [];
+    const close = () => {
+      generation++;
+      plot?.dispose();
+      plot = undefined;
+    };
     const draw = () => {
       animation = requestAnimationFrame(draw);
       const {
@@ -108,6 +120,10 @@ export function Spectrum({
         c.height !== height ||
         lastReset !== reset.current
       ) {
+        close();
+        opening = false;
+        timing = [];
+        lastState = undefined;
         c.width = width;
         c.height = height;
         history.width = Math.max(1, width - Math.round(68 * dpr));
@@ -132,9 +148,50 @@ export function Spectrum({
       const xFor = (hz: number) =>
         left + ((hz - s.center + s.span / 2) / s.span) * w;
       const bins = data.current;
-      if (bins && bins !== previous && !frozen) {
+      const changed = bins && bins !== previous && !frozen;
+      if (
+        plot?.busy ||
+        (!changed &&
+          lastState === current.current &&
+          lastHover === hover.current)
+      )
+        return;
+      lastHover = hover.current;
+      lastState = current.current;
+      if (changed) {
+        if (!opening && s.acceleration !== "cpu" && timing.length >= 8) {
+          opening = true;
+          const token = generation;
+          void import("../gpu/plot")
+            .then(({ openPlot }) =>
+              openPlot(
+                s.acceleration,
+                {
+                  width: w,
+                  chart: chartBottom - top,
+                  water: waterY - top,
+                  height: waterH,
+                  historyHeight: history.height,
+                  dpr,
+                  span: s.span,
+                  rate: sampleRate,
+                  count: bins.length,
+                },
+                palette,
+              ),
+            )
+            .then((result) => {
+              if (token !== generation) result?.dispose();
+              else plot = result;
+            })
+            .catch((e) => fallback("Spectrum and waterfall", e));
+        }
         visible = bins;
         previous = bins;
+      }
+      let elapsed = 0;
+      if (bins && changed && !plot) {
+        const start = performance.now();
         if (!average || average.length !== bins.length) {
           average = bins.slice();
           peaks = bins.slice();
@@ -180,6 +237,7 @@ export function Spectrum({
           }
         }
         hctx.putImageData(row, 0, 0);
+        elapsed = performance.now() - start;
       }
       ctx.fillStyle = "#0c1117";
       ctx.fillRect(0, 0, width, height);
@@ -220,7 +278,28 @@ export function Spectrum({
       ctx.fillText("dBFS", left, 16 * dpr);
       ctx.textAlign = "right";
       ctx.fillText("MHz", right, 16 * dpr);
-      ctx.drawImage(history, left, waterY, w, waterH);
+      if (plot && visible) {
+        try {
+          if (
+            !plot.draw(
+              ctx,
+              left,
+              top,
+              visible,
+              !!changed,
+              floor,
+              peakHold,
+              timing,
+            )
+          )
+            close();
+        } catch (e) {
+          close();
+          previous = null;
+          lastState = undefined;
+          fallback("Spectrum and waterfall", e);
+        }
+      } else ctx.drawImage(history, left, waterY, w, waterH);
       ctx.save();
       ctx.beginPath();
       ctx.rect(left, top, w, height - top);
@@ -248,7 +327,8 @@ export function Spectrum({
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      if (visible && average) {
+      if (!plot && visible && average) {
+        const start = performance.now();
         const trace = (values: Float32Array, color: string, fill: boolean) => {
           spectrumPath(
             ctx,
@@ -274,6 +354,8 @@ export function Spectrum({
         };
         if (peakHold && peaks) trace(peaks, "#8e9a6570", false);
         trace(average, "#8ae3bf", true);
+        if (changed && timing.length < 8)
+          timing.push(elapsed + (performance.now() - start));
       }
       candidates.forEach((candidate, i) => {
         const x = xFor(candidate.frequency);
@@ -361,8 +443,11 @@ export function Spectrum({
       ctx.restore();
     };
     animation = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(animation);
-  }, [data]);
+    return () => {
+      close();
+      cancelAnimationFrame(animation);
+    };
+  }, [data, settings.acceleration]);
   const exportImage = () => {
     const a = document.createElement("a");
     a.download = `spectrum-${(settings.center / 1e6).toFixed(3)}MHz-${source}.png`;

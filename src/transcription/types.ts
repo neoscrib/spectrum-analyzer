@@ -72,7 +72,7 @@ export interface TranscriptionResult {
   memoryBytes: number;
 }
 export interface ProviderRuntime {
-  engine: "simd-single" | "simd-threads";
+  engine: "simd-single" | "simd-threads" | "webgpu";
   threads: number;
   initializationMs: number;
   memoryBytes: number;

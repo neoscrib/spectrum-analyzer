@@ -10,21 +10,21 @@ interface Native {
     vad: number,
     vadSize: number,
     threads: number,
-  ): number;
+  ): number | Promise<number>;
   _stt_run(
     samples: number,
     length: number,
     prompt: number,
     threshold: number,
-  ): number;
+  ): number | Promise<number>;
   _stt_result(): number;
-  _stt_free(): void;
+  _stt_free(): void | Promise<void>;
   UTF8ToString(pointer: number): string;
   PThread?: { terminateAllThreads(): void };
 }
 let native: Native | undefined;
-function dispose() {
-  native?._stt_free();
+async function dispose() {
+  await native?._stt_free();
   native?.PThread?.terminateAllThreads();
   native = undefined;
 }
@@ -37,11 +37,12 @@ function allocate(bytes: Uint8Array) {
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === "initialize") {
-      dispose();
+      await dispose();
       let engine = "simd-single",
         threads = 1,
         fallback: string | undefined;
       const start = performance.now();
+      let gpuActive = false;
       async function load(mode: string) {
         const url = new URL(
           `${import.meta.env.BASE_URL}whisper/whisper-${mode}.js`,
@@ -51,10 +52,15 @@ self.onmessage = async ({ data }) => {
         return (await factory({
           inferenceThreads: data.threads,
           print: () => {},
-          printErr: () => {},
+          printErr: (line: string) => {
+            if (line.includes("using WebGPU backend")) gpuActive = true;
+          },
         })) as Native;
       }
-      if (
+      if (data.gpu) {
+        native = await load("webgpu");
+        engine = "webgpu";
+      } else if (
         data.threads > 1 &&
         self.crossOriginIsolated &&
         typeof SharedArrayBuffer !== "undefined"
@@ -64,7 +70,7 @@ self.onmessage = async ({ data }) => {
           engine = "simd-threads";
           threads = data.threads;
         } catch (error) {
-          dispose();
+          await dispose();
           fallback = String(error);
         }
       } else if (data.threads > 1)
@@ -78,8 +84,10 @@ self.onmessage = async ({ data }) => {
       try {
         p = allocate(bytes);
         if (vad.length) v = allocate(vad);
-        if (!native._stt_init(p, bytes.length, v, vad.length, threads))
+        if (!(await native._stt_init(p, bytes.length, v, vad.length, threads)))
           throw Error(native.UTF8ToString(native._stt_result()));
+        if (data.gpu && !gpuActive)
+          throw Error("Whisper did not activate WebGPU");
       } finally {
         if (p) native._free(p);
         if (v) native._free(v);
@@ -109,7 +117,7 @@ self.onmessage = async ({ data }) => {
           ),
         );
         t = allocate(prompt);
-        if (!native._stt_run(p, samples.length, t, data.vadThreshold))
+        if (!(await native._stt_run(p, samples.length, t, data.vadThreshold)))
           throw Error(native.UTF8ToString(native._stt_result()));
         const result = JSON.parse(
           native.UTF8ToString(native._stt_result()),
@@ -124,7 +132,7 @@ self.onmessage = async ({ data }) => {
         if (t) native._free(t);
       }
     } else if (data.type === "dispose") {
-      dispose();
+      await dispose();
       postMessage({ id: data.id, result: null });
     }
   } catch (error) {

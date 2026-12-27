@@ -10,10 +10,10 @@ for (const [path, hash] of Object.entries(manifest.sha256)) {
   assert.equal(
     createHash("sha256").update(bytes).digest("hex"),
     hash,
-    `${path}: rebuild both Whisper artifacts`,
+    `${path}: rebuild all Whisper artifacts`,
   );
 }
-for (const mode of ["single", "threads"]) {
+for (const mode of ["single", "threads", "webgpu"]) {
   const bytes = await readFile(`public/whisper/whisper-${mode}.wasm`),
     module = new WebAssembly.Module(bytes);
   assert.equal(
@@ -26,5 +26,5 @@ for (const mode of ["single", "threads"]) {
   assert(glue.includes(`whisper-${mode}.wasm`));
 }
 console.log(
-  "Whisper SIMD single/thread binaries, bridge/build hashes and ownership API verified",
+  "Whisper SIMD single/thread and WebGPU binaries, bridge/build hashes and ownership API verified",
 );

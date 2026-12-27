@@ -1,3 +1,11 @@
+import {
+  bounded,
+  choose,
+  fallback,
+  probe,
+  report,
+  type Acceleration,
+} from "../gpu/runtime";
 import { ModelStore } from "./model-store";
 import { validateTranscription } from "./config";
 import { gpsSimdSupported } from "../dsp/gps-wasm";
@@ -17,9 +25,12 @@ export class WhisperWasmProvider implements TranscriptionProvider {
     number,
     { resolve: (r: unknown) => void; reject: (e: Error) => void }
   >();
+  private runtime?: ProviderRuntime;
+  private config?: TranscriptionConfig;
   constructor(
     private models = new ModelStore(),
     private progress: (id: string, p: number) => void = () => {},
+    private mode: () => Acceleration = () => "cpu",
   ) {}
   private request<T>(
     type: string,
@@ -79,6 +90,67 @@ export class WhisperWasmProvider implements TranscriptionProvider {
       );
     await this.dispose();
     signal?.throwIfAborted();
+    const mode = this.mode();
+    const label = "Whisper · " + config.model;
+    this.config = config;
+    if (mode !== "cpu") {
+      try {
+        if (!("promising" in WebAssembly))
+          throw Error("WebAssembly promise integration unavailable");
+        await probe();
+        signal?.throwIfAborted();
+        // Run calibration sequentially. Never keep two copies of a large
+        // model resident, and never use a user's recording for calibration.
+        let cpu = 0;
+        if (mode === "auto") {
+          await this.start(config, false, signal);
+          cpu = await this.benchmark(signal);
+          await this.dispose();
+        }
+        const runtime = await this.start(config, true, signal);
+        if (mode === "gpu") {
+          report({
+            workload: label,
+            backend: "WebGPU",
+            reason: "Selected by preference",
+          });
+          return (this.runtime = runtime);
+        }
+        const gpu = await this.benchmark(signal);
+        if (choose(mode, label, cpu, gpu)) return (this.runtime = runtime);
+        await this.dispose();
+      } catch (e) {
+        signal?.throwIfAborted();
+        this.terminate("GPU initialization failed");
+        fallback(label, e);
+      }
+    }
+    return (this.runtime = await this.start(config, false, signal));
+  }
+  private async benchmark(signal?: AbortSignal) {
+    const audio = new Float32Array(32000);
+    const run = () =>
+      bounded(
+        this.request(
+          "transcribe",
+          { audio, prompt: "", vadThreshold: -1 },
+          [],
+          signal,
+        ),
+        30000,
+        "Speech calibration timed out",
+      );
+    await run();
+    const start = performance.now();
+    await run();
+    return performance.now() - start;
+  }
+  private async start(
+    config: TranscriptionConfig,
+    gpu: boolean,
+    signal?: AbortSignal,
+  ) {
+    signal?.throwIfAborted();
     const model = await this.models.load(config.model),
       vad = config.vad ? await this.models.load("silero-v6.2.0") : undefined;
     if (signal?.aborted)
@@ -110,7 +182,7 @@ export class WhisperWasmProvider implements TranscriptionProvider {
     try {
       return await this.request<ProviderRuntime>(
         "initialize",
-        { model, vad, threads: config.threads },
+        { model, vad, gpu, threads: config.threads },
         [model, ...(vad ? [vad] : [])],
         signal,
       );
@@ -118,20 +190,38 @@ export class WhisperWasmProvider implements TranscriptionProvider {
       clearTimeout(timer);
     }
   }
-  transcribe(
+  async transcribe(
     request: TranscriptionRequest,
     signal?: AbortSignal,
   ): Promise<TranscriptionResult> {
-    return this.request<TranscriptionResult>(
-      "transcribe",
-      {
-        audio: request.audio,
-        prompt: request.prompt,
-        vadThreshold: this.vadThreshold,
-      },
-      [request.audio.buffer],
-      signal,
-    );
+    const run = (gpu: boolean) =>
+      this.request<TranscriptionResult>(
+        "transcribe",
+        {
+          audio: request.audio,
+          prompt: request.prompt,
+          vadThreshold: this.vadThreshold,
+        },
+        gpu ? [] : [request.audio.buffer],
+        signal,
+      );
+    const runtime = this.runtime,
+      config = this.config;
+    if (runtime?.engine !== "webgpu" || !config) return run(false);
+    // Retain this one clip until the worker replies. A device loss, crash
+    // or timeout can then retry it from the offline model store.
+    try {
+      return await bounded(run(true), 60000, "Whisper GPU timed out");
+    } catch (e) {
+      signal?.throwIfAborted();
+      this.terminate("Whisper GPU unavailable");
+      fallback("Whisper · " + config.model, e);
+      const cpu = await this.start(config, false, signal);
+      Object.assign(runtime, cpu, {
+        fallback: "WebGPU unavailable. Retried on CPU.",
+      });
+      return run(false);
+    }
   }
   vadThreshold = 0.35;
   private terminate(reason: string) {

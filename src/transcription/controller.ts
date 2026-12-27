@@ -74,6 +74,7 @@ export class TranscriptionController {
   constructor(
     options: {
       config?: TranscriptionConfig;
+      acceleration?: () => import("../gpu/runtime").Acceleration;
       provider?: TranscriptionProvider;
       models?: ModelStore;
       history?: TranscriptHistory;
@@ -85,13 +86,17 @@ export class TranscriptionController {
     this.history = options.history ?? new TranscriptHistory();
     this.provider =
       options.provider ??
-      new WhisperWasmProvider(this.models, (model, progress) => {
-        if (this.state.enabled) {
-          this.state.progress = progress;
-          this.emit({ type: "model.loading", model, progress });
-          this.publish();
-        }
-      });
+      new WhisperWasmProvider(
+        this.models,
+        (model, progress) => {
+          if (this.state.enabled) {
+            this.state.progress = progress;
+            this.emit({ type: "model.loading", model, progress });
+            this.publish();
+          }
+        },
+        options.acceleration,
+      );
     this.workerFactory =
       options.workerFactory ??
       (() =>

@@ -29,3 +29,8 @@ if(SPECTRUM_THREADS)
     "-sPTHREAD_POOL_SIZE=Math.max(0,Math.min(7,(Module['inferenceThreads']||2)-1))"
     -sPTHREAD_POOL_SIZE_STRICT=1 -sEXPORTED_RUNTIME_METHODS=[UTF8ToString,HEAPU8,HEAPF32,PThread])
 endif()
+
+if(GGML_WEBGPU)
+  target_compile_definitions(spectrum_whisper PRIVATE SPECTRUM_GPU)
+  target_link_options(spectrum_whisper PRIVATE "-sJSPI_EXPORTS=[stt_init,stt_run,stt_free]")
+endif()

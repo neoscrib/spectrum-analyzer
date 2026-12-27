@@ -60,9 +60,11 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const url = `http://127.0.0.1:${server.address().port}`;
+const hardware = process.env.GPU_HARDWARE === "1";
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
-  headless: true,
+  headless: !hardware,
+  args: process.env.GPU_FLAGS?.split(" ").filter(Boolean),
 });
 try {
   const context = await browser.newContext(),
@@ -148,10 +150,17 @@ try {
   await expect(
     panel.getByLabel("Enable local transcription"),
   ).not.toBeChecked();
+  await page
+    .getByLabel("DSP acceleration")
+    .selectOption(hardware ? "gpu" : "cpu");
   await panel.getByLabel("Enable local transcription").check();
   await expect(panel.getByTestId("speech-phase")).toHaveText("ready", {
     timeout: 30000,
   });
+  if (hardware)
+    await expect(page.locator(".acceleration-control")).toContainText(
+      "Whisper · tiny.en-q5_1 · WebGPU",
+    );
   await panel
     .getByText("Performance & local WAV benchmark", { exact: true })
     .click();

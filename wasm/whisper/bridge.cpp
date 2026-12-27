@@ -31,7 +31,11 @@ int stt_init(void * bytes, size_t size, void * vad_bytes, size_t vad_size, int c
     stt_free();
     threads = std::clamp(count, 1, 8);
     auto params = whisper_context_default_params();
+#ifdef SPECTRUM_GPU
+    params.use_gpu = true;
+#else
     params.use_gpu = false;
+#endif
     context = whisper_init_from_buffer_with_params(bytes, size, params);
     if (!context) { result = "Model initialization failed; choose a smaller model or free memory."; return 0; }
     if (vad_size) {
@@ -58,7 +62,8 @@ int stt_run(const float * pcm, int length, const char * prompt, float vad_thresh
     std::vector<float> padded(std::max(length, 17600), 0.0f);
     std::copy(pcm, pcm + length, padded.begin());
     float max_vad = -1;
-    if (vad) {
+    // The internal calibration clip must exercise the encoder even in silence.
+    if (vad && vad_threshold >= 0) {
         auto vp = whisper_vad_default_params();
         vp.threshold = vad_threshold; vp.min_speech_duration_ms = 100;
         auto * spans = whisper_vad_segments_from_samples(vad, vp, padded.data(), padded.size());

@@ -2,12 +2,14 @@
   "upstream": "96ec4d9823e9d0211944172da35f9f29134af990",
   "compiler": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 7.0.0 (777e6e5db7b4990bcaeb1b9998ed642cc84e6629)",
   "sha256": {
-    "wasm/whisper/bridge.cpp": "9c214d0d449bbeb0999c889b1290300079d678eb339725ff370821176c7c44c9",
-    "wasm/whisper/CMakeLists.txt": "2149a28fa67970aad71729d4466792779908f9ec94a9423ed89685ce14312fd4",
-    "scripts/build-whisper.sh": "040c70aa71dcd19a83bb14fc058635638763c27aeb0aafdc785f2fed4ae296da",
+    "wasm/whisper/bridge.cpp": "3919af82e5f768ea6bd2492024c8f9b8b339d3d0f21216a06cededcff0cbd90e",
+    "wasm/whisper/CMakeLists.txt": "a2d77a97648222f53bc039539a750b46a555df982b0356c0749c73c1570cc18e",
+    "scripts/build-whisper.sh": "3719f271aee61fcc70dffa62c79d1a123e6966f9020fe7cc65853f410346f5a0",
     "public/whisper/whisper-single.js": "108c1aaac2a8fa51f5435e4f267fc912b4360eb3971fbd7e7648f90827b9765f",
-    "public/whisper/whisper-single.wasm": "5cdb07f29bebe77c82617507a2de9cec03b726d0ef894879bf6299a64687e6dc",
+    "public/whisper/whisper-single.wasm": "2db3a39433a437c76c9e27e371c86cc5c92a7ba602efd15771318b5a8b0481a0",
     "public/whisper/whisper-threads.js": "e3c60d846e6c7c0bb0c32a8c8a3e63811703f302b76ba2c84df7f3a3444b7725",
-    "public/whisper/whisper-threads.wasm": "bddc563d9ab539a47ef1a667a20c8248fd2f2b5b30cd27b2ed4be94fcfc5e000"
+    "public/whisper/whisper-threads.wasm": "0d9468dc210cf43f5fbd449b9796ae334f35cc1b7cbc579f65eb499d59f44c4f",
+    "public/whisper/whisper-webgpu.js": "b5e84590ea13492991d9c74c48a4d42afc2ddbde30375d78a8ab0a3aee6444e0",
+    "public/whisper/whisper-webgpu.wasm": "f08701984f3772a138046b08e0d93c6cef5e373d685a722628b7c09181ebd18a"
   }
 }

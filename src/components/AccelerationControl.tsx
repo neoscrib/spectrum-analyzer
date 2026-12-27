@@ -10,10 +10,12 @@ import {
 export function AccelerationControl({
   value,
   disabled,
+  speechEnabled,
   onChange,
 }: {
   value: Acceleration;
   disabled: boolean;
+  speechEnabled: boolean;
   onChange: (mode: Acceleration) => void;
 }) {
   const [capability, setCapability] = useState("");
@@ -66,7 +68,11 @@ export function AccelerationControl({
       </select>
       <p className="caption" role="status">
         {value === "cpu" ? "WebGPU off" : capability}
-        {disabled ? " · Stop reception to change" : ""}
+        {speechEnabled
+          ? " · Stop reception and transcription to change"
+          : disabled
+            ? " · Stop reception to change"
+            : ""}
       </p>
       {value !== "cpu" && checks.length > 0 && (
         <details>

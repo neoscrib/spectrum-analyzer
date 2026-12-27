@@ -30,3 +30,8 @@ Artifact/source integrity manifest: /whisper/build.json
 
 C++ standard library, ABI support and compiler builtins: LLVM, Apache 2.0
 with LLVM exceptions (LLVM-*-LICENSE.txt). C library: musl MIT (musl-LICENSE.txt).
+
+Optional Whisper WebGPU build
+EmDawnWebGPU v20260423.175430 and Dawn C++ bindings
+https://github.com/google/dawn
+EmDawnWebGPU-LICENSE.txt and Dawn-LICENSE.txt

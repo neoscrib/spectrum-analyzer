@@ -335,9 +335,12 @@ export default function App() {
     },
     [],
   );
+  const [speechEnabled, setSpeechEnabled] = useState(false);
   const transcription = useRef<TranscriptionController | null>(null);
   if (!transcription.current)
-    transcription.current = new TranscriptionController();
+    transcription.current = new TranscriptionController({
+      acceleration: () => settingsRef.current.acceleration,
+    });
   const speechAliases = useRef(p25Config);
   speechAliases.current = p25Config;
   useEffect(() => {
@@ -356,6 +359,7 @@ export default function App() {
     session.onSpeechEnd = controller.endInput;
     const unsubscribe = controller.subscribe(() => {
       const state = controller.getSnapshot();
+      setSpeechEnabled(state.enabled);
       session.setSpeechEnabled(state.enabled && state.phase === "ready");
     });
     void controller.restoreHistory();
@@ -1409,7 +1413,8 @@ export default function App() {
       />
       <AccelerationControl
         value={settings.acceleration}
-        disabled={active || busy}
+        speechEnabled={speechEnabled}
+        disabled={active || busy || speechEnabled}
         onChange={(acceleration) => setSettings((s) => ({ ...s, acceleration }))}
       />
       <div className="capture-row">

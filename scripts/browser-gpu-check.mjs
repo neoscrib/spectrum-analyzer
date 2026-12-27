@@ -22,6 +22,70 @@ try {
     );
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
   if (hardware) {
+    if (process.env.GPU_SPEECH === "1") {
+      const speech = await page.evaluate(async (mode) => {
+        const { WhisperWasmProvider } =
+          await import("/src/transcription/provider.ts");
+        const { transcriptionDefaults } =
+          await import("/src/transcription/config.ts");
+        const { drainReports } = await import("/src/gpu/runtime.ts");
+        const { inspectAudioWav, monoAudio } = await import("/src/same/wav.ts");
+        const wav = await (
+            await fetch("/fixtures/transcription/jfk.wav")
+          ).blob(),
+          format = await inspectAudioWav(wav);
+        const audio = monoAudio(
+          await wav
+            .slice(format.offset, format.offset + format.length)
+            .arrayBuffer(),
+          format,
+        );
+        const provider = new WhisperWasmProvider(
+          {
+            ensure: async () => {},
+            load: async (name) =>
+              (
+                await fetch("/artifacts/whisper/models/" + name + ".bin")
+              ).arrayBuffer(),
+          },
+          () => {},
+          () => mode,
+        );
+        const runtime = await provider.initialize({
+          ...transcriptionDefaults,
+          model: "tiny.en-q5_1",
+          threads: 2,
+        });
+        const initial = runtime.engine;
+        const result = await provider.transcribe({
+          audio: audio.slice(),
+          prompt: "",
+        });
+        let retry;
+        if (mode === "gpu") {
+          provider.worker.dispatchEvent(
+            new ErrorEvent("error", { message: "lost GPU worker" }),
+          );
+          retry = await provider.transcribe({
+            audio: audio.slice(),
+            prompt: "",
+          });
+        }
+        await provider.dispose();
+        return {
+          initial,
+          runtime,
+          first: result.text,
+          retry: retry?.text,
+          decision: drainReports(),
+        };
+      }, "gpu");
+      assert.equal(speech.initial, "webgpu");
+      assert.match(speech.first, /country/i);
+      assert.match(speech.retry, /country/i);
+      assert.match(speech.runtime.engine, /simd/);
+      console.log("Whisper WebGPU and worker-loss CPU retry passed");
+    }
     const acquisitions = await page.evaluate(async () => {
       const { loadGpsWasm } = await import("/src/dsp/gps-wasm.ts");
       const {

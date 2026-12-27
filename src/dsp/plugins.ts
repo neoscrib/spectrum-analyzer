@@ -12,6 +12,8 @@ import type { SameOptions } from "../same/model";
 export interface DecoderPlugin {
   setSpeechEnabled?(enabled: boolean): void;
   process(iq: Uint8Array, firstSample: number): DecoderEvent[];
+  /** Worker-only asynchronous path, serialized against process and configuration. */
+  processAsync?(iq: Uint8Array, firstSample: number): Promise<DecoderEvent[]>;
   gpsDiagnostics?(): import("../gps/diagnostics").GpsProcessing | undefined;
   dispose(): void;
   setMeteorBias?(command: MeteorBiasCommand): void;

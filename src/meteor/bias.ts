@@ -1,3 +1,4 @@
+import type { TransformTrial } from "../gpu/trial";
 import { fft } from "../dsp/fft";
 export type MeteorBiasCommand =
   | { action: "estimate"; enabled: boolean }
@@ -67,6 +68,30 @@ export class BiasEstimator {
     this.rawPower.fill(0);
   }
   feed(iq: Float32Array, appliedBiasHz: number, endSeconds: number): boolean {
+    const result = this.windowsFrom(iq, appliedBiasHz, endSeconds).next();
+    if (!result.done) throw Error("Unexpected asynchronous bias update");
+    return result.value;
+  }
+  async feedAsync(
+    iq: Float32Array,
+    appliedBiasHz: number,
+    endSeconds: number,
+    trial: TransformTrial,
+  ) {
+    const frames = this.windowsFrom(iq, appliedBiasHz, endSeconds, trial);
+    let result = frames.next();
+    while (!result.done) {
+      await result.value;
+      result = frames.next();
+    }
+    return result.value;
+  }
+  private *windowsFrom(
+    iq: Float32Array,
+    appliedBiasHz: number,
+    endSeconds: number,
+    trial?: TransformTrial,
+  ): Generator<Promise<void>, boolean> {
     if (iq.length % 2) throw Error("Incomplete estimator IQ pair.");
     if (this.bias !== appliedBiasHz) {
       this.resetWindow();
@@ -79,7 +104,12 @@ export class BiasEstimator {
       this.filled++;
       if (this.filled === N) {
         const time = endSeconds - (iq.length - n - 2) / 2 / this.sampleRate;
-        this.transform();
+        const start = performance.now();
+        if (trial?.ready) yield this.transformGPU(trial);
+        else {
+          this.transform();
+          trial?.record("cpu", start);
+        }
         this.filled = 0;
         if (++this.averages === AVERAGES) {
           this.measure(time);
@@ -91,6 +121,25 @@ export class BiasEstimator {
       }
     }
     return updated;
+  }
+  private async transformGPU(trial: TransformTrial) {
+    const start = performance.now();
+    const data = new Float32Array(N * 2);
+    for (let k = 0; k < N; k++) {
+      data[2 * k] = this.re[k];
+      data[2 * k + 1] = this.im[k];
+    }
+    try {
+      const bins = await trial.ready!.run(data);
+      for (let k = 0; k < N; k++) {
+        this.rawPower[k] += bins[k];
+        this.power[k] += bins[k + N];
+      }
+      trial.record("gpu", start);
+    } catch (e) {
+      trial.fail(e);
+      this.transform();
+    }
   }
   private transform() {
     let meanI = 0,

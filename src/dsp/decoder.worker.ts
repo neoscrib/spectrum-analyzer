@@ -126,7 +126,9 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
           const events =
             iq.length === 0 && decoder?.finish
               ? decoder.finish()
-              : (decoder?.process(iq, data.firstSample) ?? []);
+              : decoder?.processAsync
+                ? await decoder.processAsync(iq, data.firstSample)
+                : (decoder?.process(iq, data.firstSample) ?? []);
           expectedSample =
             data.firstSample +
             iq.byteLength /

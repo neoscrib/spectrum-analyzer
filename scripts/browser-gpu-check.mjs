@@ -22,6 +22,44 @@ try {
     );
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
   if (hardware) {
+    const estimate = await page.evaluate(async () => {
+      const { BiasEstimator, automaticBiasStep } =
+        await import("/src/meteor/bias.ts");
+      const { transformTrial } = await import("/src/gpu/trial.ts");
+      const { drainReports } = await import("/src/gpu/runtime.ts");
+      const trial = transformTrial("gpu", "meteor"),
+        estimator = new BiasEstimator(240000);
+      let seed = 169,
+        sample = 0,
+        i = 0,
+        q = 0;
+      const sign = () => {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+        return seed < 2147483648 ? 0.03 : -0.03;
+      };
+      for (let n = 0; n < 86; n++) {
+        const block = new Float32Array(65534);
+        for (let j = 0; j < block.length; j += 2, sample++) {
+          if ((sample * 3) % 10 < 3) {
+            i = sign();
+            q = sign();
+          }
+          const t = (-2 * Math.PI * 607.3 * sample) / 240000;
+          block[j] = i * Math.cos(t) - q * Math.sin(t);
+          block[j + 1] = i * Math.sin(t) + q * Math.cos(t);
+        }
+        await estimator.feedAsync(block, -2000, sample / 240000, trial);
+        if (n % 10 === 0) await new Promise((r) => setTimeout(r, 1));
+      }
+      trial.dispose();
+      return [
+        automaticBiasStep(estimator.snapshot(sample / 240000), 0, false),
+        drainReports()?.[0],
+      ];
+    });
+    console.log(estimate);
+    assert.equal(estimate[0], -2607);
+    assert.equal(estimate[1]?.backend, "WebGPU");
     const [rf, search, meteor] = await page.evaluate(async () => {
       const { hardware } = await import("/src/gpu/runtime.ts"),
         { fftKernel } = await import("/src/gpu/fft.ts"),

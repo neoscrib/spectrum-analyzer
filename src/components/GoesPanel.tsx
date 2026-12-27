@@ -1,3 +1,7 @@
+import { Trial } from "../gpu/trial";
+type Preview = Trial<
+  Awaited<ReturnType<typeof import("../gpu/goes").imagePreview>>
+>;
 import { useEffect, useRef, useState } from "react";
 import { Download, Satellite } from "lucide-react";
 import type { Archive, Scan } from "../goes/archive";
@@ -102,6 +106,7 @@ function paint(
   scan: Scan,
   crop: boolean,
   preview: boolean,
+  trial?: Preview,
 ) {
   const y0 = crop ? scan.first : 0,
     height = crop ? scan.end - y0 : scan.height;
@@ -110,6 +115,17 @@ function paint(
     h = (canvas.height = Math.max(1, Math.round(height * scale)));
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("Canvas unavailable");
+  const started = performance.now();
+  const gpu = trial?.ready;
+  if (gpu && trial) {
+    try {
+      gpu.draw(ctx, scan, y0, height);
+      trial.record("gpu", started);
+      return;
+    } catch (e) {
+      trial.fail(e);
+    }
+  }
   // Render in bands to avoid duplicating an entire full-disk RGBA buffer.
   const tile = ctx.createImageData(w, Math.min(64, h));
   for (let start = 0; start < h; start += tile.height) {
@@ -127,6 +143,7 @@ function paint(
     }
     ctx.putImageData(tile, 0, start);
   }
+  trial?.record("cpu", started);
 }
 function title(scan: Scan) {
   const channel = scan.name.match(/-M\dC(\d\d)_G(\d\d)/);
@@ -141,7 +158,25 @@ function title(scan: Scan) {
       : `${scan.rows.size} / ${scan.height} rows`)
   );
 }
-function Imagery({ scans }: { scans: Scan[] }) {
+function Imagery({
+  scans,
+  mode,
+}: {
+  scans: Scan[];
+  mode: Settings["acceleration"];
+}) {
+  const trial = useRef<Preview | undefined>(undefined);
+  useEffect(() => {
+    if (mode === "cpu") return;
+    const workload = new Trial(mode, "GOES preview", async (hw) =>
+      (await import("../gpu/goes")).imagePreview(hw),
+    );
+    trial.current = workload;
+    return () => {
+      workload.dispose();
+      trial.current = undefined;
+    };
+  }, [mode]);
   const [selected, select] = useState(""),
     [crop, setCrop] = useState(false);
   const [detail, setDetail] = useState(false);
@@ -172,7 +207,7 @@ function Imagery({ scans }: { scans: Scan[] }) {
     return () => clearInterval(id);
   }, [animation]);
   useEffect(() => {
-    paint(ref.current!, scan, crop, true);
+    paint(ref.current!, scan, crop, true, trial.current);
   }, [scan, crop]);
   async function png() {
     const canvas = document.createElement("canvas");
@@ -414,7 +449,7 @@ export default function GoesPanel(p: Props) {
       <Stats s={s} />
       <div className="goes-products">
         {p.archive?.scans.length ? (
-          <Imagery scans={p.archive.scans} />
+          <Imagery scans={p.archive.scans} mode={p.settings.acceleration} />
         ) : (
           <div className="goes-empty">
             <Satellite size={32} />

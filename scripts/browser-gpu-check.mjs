@@ -86,6 +86,36 @@ try {
       assert.match(speech.runtime.engine, /simd/);
       console.log("Whisper WebGPU and worker-loss CPU retry passed");
     }
+    await page.evaluate(async () => {
+      const { hardware } = await import("/src/gpu/runtime.ts");
+      const { imagePreview } = await import("/src/gpu/goes.ts");
+      const preview = await imagePreview(await hardware("gpu", "test"));
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 419;
+      const ctx = canvas.getContext("2d");
+      const rows = new Map();
+      const width = 5425;
+      for (let i = 0; i < 950; i += 2)
+        rows.set(
+          i,
+          Uint8Array.from({ length: width }, (_, x) => (x + i) % 256),
+        );
+      preview.draw(ctx, { rows, width }, 3, 925);
+      const pixels = ctx.getImageData(0, 0, 1200, 419).data;
+      for (let y = 0; y < 419; y++) {
+        const row = rows.get(3 + Math.floor((y * 925) / 419));
+        for (let x = 0; x < 1200; x++) {
+          const at = (y * 1200 + x) * 4;
+          if (
+            pixels[at + 3] !== (row ? 255 : 0) ||
+            pixels[at] !== (row?.[Math.floor((x * width) / 1200)] ?? 0)
+          )
+            throw Error("GOES preview pixel mismatch");
+        }
+      }
+      preview.dispose();
+    });
     const acquisitions = await page.evaluate(async () => {
       const { loadGpsWasm } = await import("/src/dsp/gps-wasm.ts");
       const {

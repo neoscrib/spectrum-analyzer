@@ -67,6 +67,7 @@ try {
     });
   });
   await run("test:browser:modules");
+  await run("test:browser:gpu");
   await run("test:browser:mobile-layout");
   await run("test:browser:replay");
   await run("test:browser:goes");

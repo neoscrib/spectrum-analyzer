@@ -77,19 +77,51 @@ export async function openPlot(
       3: ranges,
       4: lines,
       5: ring,
+      6: colors,
     });
     const display = pool.bind(render, {
       0: config,
       4: lines,
       5: ring,
-      6: colors,
     });
-    let head = -1,
+    let head = 0,
+      seeded = false,
       pending = false,
       error: unknown;
     const args = new Uint32Array(10);
     const trial: number[] = [];
     return {
+      // Warmup may include a one-off peak. Carry the CPU history and
+      // per-bin state across the switch without reinterpreting its colors.
+      seed(
+        average: Float32Array,
+        peaks: Float32Array,
+        history: CanvasRenderingContext2D,
+      ) {
+        const state = new Float32Array(g.count * 2);
+        for (let i = 0; i < g.count; i++) {
+          state[2 * i] = average[i];
+          state[2 * i + 1] = peaks[i];
+        }
+        const pixels = history.getImageData(
+          0,
+          0,
+          g.width,
+          g.historyHeight,
+        ).data;
+        const rgba = new Uint32Array(pixels.buffer);
+        const packed = new Uint32Array(g.width * rows);
+        for (let row = 0; row < rows; row++) {
+          const at = row * Math.round(2 * g.dpr) * g.width;
+          packed.set(rgba.subarray(at, at + g.width), row * g.width);
+        }
+        d.queue.writeBuffer(values, 0, state);
+        d.queue.writeBuffer(ring, 0, packed);
+        seeded = true;
+      },
+      get testing() {
+        return trial.length < 8;
+      },
       get busy() {
         return pending && !error && !hw.failed;
       },
@@ -108,13 +140,15 @@ export async function openPlot(
         if (pending) return false;
         const start = performance.now();
         const encoder = d.createCommandEncoder();
-        const first = head < 0;
+        const first = !seeded;
         if (changed || first) {
+          seeded = true;
           head = (head + rows - 1) % rows;
           d.queue.writeBuffer(bins, 0, data as Float32Array<ArrayBuffer>);
           pool.dispatch(encoder, update, avg, Math.ceil(g.count / 128));
-          pool.dispatch(encoder, reduce, max, Math.ceil(g.width / 128));
         }
+        if (changed || !trial.length)
+          pool.dispatch(encoder, reduce, max, Math.ceil(g.width / 128));
         args.set([g.width, rows, head, Number(first)]);
         new Float32Array(args.buffer).set(
           [floor, g.chart, g.water, g.height, g.dpr, Number(hold)],

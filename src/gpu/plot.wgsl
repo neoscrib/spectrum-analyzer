@@ -1,5 +1,5 @@
 // Offsets and dimensions are physical pixels. History is a circular array
-// of palette indices, so inserting a row never copies the previous rows.
+// of packed colors, so inserting a row never copies the previous rows.
 struct Plot {
   width:u32, rows:u32, head:u32, reset:u32,
   floor:f32, chart:f32, water:f32, height:f32, dpr:f32, hold:f32
@@ -32,7 +32,7 @@ fn reduce(@builtin(global_invocation_id) id:vec3u){
     trace=max(trace,values[k]);
   }
   lines[x]=trace;
-  history[p.head*p.width+x]=u32(round(clamp((level-p.floor)/75.,0.,1.)*255.));
+  history[p.head*p.width+x]=colors[u32(round(clamp((level-p.floor)/75.,0.,1.)*255.))];
 }
 
 @vertex fn vertex(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
@@ -45,7 +45,7 @@ fn y(x:u32)->vec2f{
   let x=u32(pos.x);
   if(pos.y>=p.water){
     let row=(p.head+u32((pos.y-p.water)*f32(p.rows)/p.height))%p.rows;
-    return unpack4x8unorm(colors[history[row*p.width+x]]);
+    return unpack4x8unorm(history[row*p.width+x]);
   }
   if(pos.y>p.chart){return vec4f(0.);}
   let mid=y(x);

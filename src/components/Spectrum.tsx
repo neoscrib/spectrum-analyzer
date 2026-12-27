@@ -126,7 +126,10 @@ export function Spectrum({
         lastState = undefined;
         c.width = width;
         c.height = height;
-        history.width = Math.max(1, width - Math.round(68 * dpr));
+        history.width = Math.max(
+          1,
+          width - Math.round(52 * dpr) - Math.round(16 * dpr),
+        );
         history.height = Math.max(1, Math.round(height * 0.44));
         hctx.fillStyle = "#09101b";
         hctx.fillRect(0, 0, history.width, history.height);
@@ -181,8 +184,16 @@ export function Spectrum({
               ),
             )
             .then((result) => {
-              if (token !== generation) result?.dispose();
-              else plot = result;
+              if (!result) return;
+              if (token !== generation || !average || !peaks)
+                return result.dispose();
+              try {
+                result.seed(average, peaks, hctx);
+                plot = result;
+              } catch (e) {
+                result.dispose();
+                fallback("Spectrum and waterfall", e);
+              }
             })
             .catch((e) => fallback("Spectrum and waterfall", e));
         }
@@ -190,7 +201,8 @@ export function Spectrum({
         previous = bins;
       }
       let elapsed = 0;
-      if (bins && changed && !plot) {
+      // Keep the CPU version current during the short GPU trial.
+      if (bins && changed && (!plot || plot.testing)) {
         const start = performance.now();
         if (!average || average.length !== bins.length) {
           average = bins.slice();
@@ -278,6 +290,7 @@ export function Spectrum({
       ctx.fillText("dBFS", left, 16 * dpr);
       ctx.textAlign = "right";
       ctx.fillText("MHz", right, 16 * dpr);
+      let rendered = false;
       if (plot && visible) {
         try {
           if (
@@ -293,13 +306,23 @@ export function Spectrum({
             )
           )
             close();
+          rendered = true;
         } catch (e) {
+          // Device memory is no longer available. Restart the history
+          // instead of showing a stale waterfall from before the switch.
+          if (!plot.testing) {
+            hctx.fillStyle = "#09101b";
+            hctx.fillRect(0, 0, history.width, history.height);
+            average = visible.slice();
+            peaks = visible.slice();
+          }
           close();
           previous = null;
           lastState = undefined;
           fallback("Spectrum and waterfall", e);
         }
-      } else ctx.drawImage(history, left, waterY, w, waterH);
+      }
+      if (!rendered) ctx.drawImage(history, left, waterY, w, waterH);
       ctx.save();
       ctx.beginPath();
       ctx.rect(left, top, w, height - top);
@@ -327,7 +350,7 @@ export function Spectrum({
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      if (!plot && visible && average) {
+      if (!rendered && visible && average) {
         const start = performance.now();
         const trace = (values: Float32Array, color: string, fill: boolean) => {
           spectrumPath(

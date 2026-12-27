@@ -35,7 +35,8 @@ if it lacks that service. Satellites available on L1 and L2 can differ.
 The existing GPS receiver chooses one signal per session. A single-tuner SDR
 receives one band at a time. A switch creates a fresh sample timeline and
 receiver. Live L2C can restore [recent L2C orbits](gps.md#faster-live-restarts)
-and still requires fresh CNAV timing. File replay starts cold. No L1 data,
+and still requires fresh CNAV timing. A valid L1 orbit can move a PRN up the
+L2C search order. File replay starts cold. No L1 data,
 browser location, orbit downloads or sequential dual-frequency correction
 enter the solution.
 

@@ -37,7 +37,11 @@ export async function gpsPlugin(
   );
   const restoredEphemerides =
     !input?.replay && input?.gpsCache !== undefined
-      ? native.restore_ephemerides(input.gpsCache, Date.now())
+      ? native.restore_ephemerides(
+          input.gpsCache.current,
+          Date.now(),
+          input.gpsCache.other,
+        )
       : undefined;
   const session = crypto.randomUUID();
   const hardware =

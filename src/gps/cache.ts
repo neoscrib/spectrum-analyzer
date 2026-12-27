@@ -25,7 +25,7 @@ function valid(
   );
 }
 
-function read(signal: GpsSignal): Entries {
+function read(signal: GpsSignal, allowMigration = true): Entries {
   const entries: Entries = {};
   const current = localStorage.getItem(keys[signal]);
   const migrate = current == null && signal === "l1";
@@ -51,7 +51,7 @@ function read(signal: GpsSignal): Entries {
         if (valid(signal, prn, hex)) entries[prn] = hex;
       } else if (!migrate && valid(signal, prn, pages)) entries[prn] = pages;
     }
-    if (migrate && Object.keys(entries).length) {
+    if (migrate && allowMigration && Object.keys(entries).length) {
       localStorage.setItem(keys.l1, JSON.stringify(entries));
       localStorage.removeItem(legacyKey);
     }
@@ -68,11 +68,20 @@ export function liveGpsCache(
   signal: GpsSignal,
 ) {
   if (!connected || input.replay || generatedReceiver(input.metadata)) return;
+  let current: string;
   try {
-    return JSON.stringify(read(signal));
+    current = JSON.stringify(read(signal));
   } catch {
     // Storage can be disabled by browser policy.
     return;
+  }
+  // The other band supplies search hints only. Reading it must never
+  // migrate or delete its entries, or interfere with a same-band restart.
+  try {
+    const other = read(signal === "l1" ? "l2c" : "l1", false);
+    return { current, other: JSON.stringify(other) };
+  } catch {
+    return { current };
   }
 }
 

@@ -647,7 +647,14 @@ export default function GpsPanel({
               ? " · Single-worker fallback"
               : " · Fixed replay schedule"}
           {batch.runtime.restoredEphemerides !== undefined &&
-            ` · ${batch.runtime.restoredEphemerides} satellite orbits restored at startup`}
+            ` · ${batch.runtime.restoredEphemerides} ${l2 ? "L2C" : "L1"} orbit${batch.runtime.restoredEphemerides === 1 ? "" : "s"} restored`}
+          {batch.acquisition.priorityPrns?.length ? (
+            <>
+              {" "}
+              · Startup search priority · PRNs{" "}
+              {batch.acquisition.priorityPrns.join(", ")}
+            </>
+          ) : null}
           {batch.runtime.acquisitionLimited && " · Search paced"}
           {batch.runtime.acquisitionError &&
             ` · ${batch.runtime.acquisitionError}`}

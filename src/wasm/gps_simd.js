@@ -66,15 +66,27 @@ export class GpsReceiver {
     }
     /**
      * Called only at live receiver startup, including an empty cold start.
+     * Only the selected signal can supply orbits. The other signal can
+     * prioritize a PRN for acquisition after the same validity checks.
      * @param {string} json
      * @param {number} unix_ms
+     * @param {string | null} [other_band]
      * @returns {number}
      */
-    restore_ephemerides(json, unix_ms) {
-        const val2 = +unix_ms;
-        const ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.gpsreceiver_restore_ephemerides(this.__wbg_ptr, ptr0, len0, val2);
+    restore_ephemerides(json, unix_ms, other_band) {
+        const val3 = +unix_ms;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(other_band) ? 0 : passStringToWasm0(other_band, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.gpsreceiver_restore_ephemerides(this.__wbg_ptr, ptr0, len0, val3, ptr1, len1);
         return ret >>> 0;
     }
     /**

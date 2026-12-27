@@ -110,7 +110,7 @@ without being long enough for positioning.
 ## Faster live restarts
 
 Spectrum saves the most recent healthy broadcast ephemeris per satellite in
-two separate `localStorage` entries. Clearing a key gives that band a cold start.
+two separate `localStorage` entries. Clear both keys for a full cold start.
 
 | Signal | Key | Saved pages per PRN |
 | --- | --- | --- |
@@ -132,9 +132,19 @@ two hours. The reference-time window is ±2 hours for L1 and ±90 minutes for
 L2C. Invalid entries are discarded. An incorrect device clock or blocked
 storage can cause a cold start.
 
-The runtime line shows the number of restored orbits. Acquisition tries
-selected PRNs with recent orbits first. **Cached** in the satellite table
-identifies an orbit from storage. A cached orbit alone cannot produce a fix.
+At live startup, GPS searches the selected PRNs in three groups, preserving
+your order within each group.
+
+1. Satellites with a valid ephemeris on the selected band.
+2. Satellites with a valid ephemeris only on the other band (PRNs 1–32).
+3. All remaining selected satellites.
+
+The runtime line lists the priority PRNs in search order. A satellite seen
+on both bands appears once. Only the selected band contributes to the
+restored orbit count and the **Cached** label in the satellite table.
+The other band supplies a search hint only. It cannot supply timing or
+orbital data for a position fix, and reception on one band does not guarantee
+reception on the other. A cached orbit alone cannot produce a fix.
 Every satellite still needs verified acquisition, tracking and a fresh
 parity-valid LNAV subframe or CRC-valid CNAV message for transmit time.
 Conflicting live health, issue or clock data invalidate the saved orbit.

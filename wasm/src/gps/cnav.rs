@@ -477,7 +477,7 @@ mod tests {
         let restore = |pages: &[String], offset: f64| {
             let mut rx = GpsReceiver::build(config.clone(), 2_400_000., 0., 0).unwrap();
             let json = serde_json::json!({"1":pages,"2":pages}).to_string();
-            rx.restore_ephemerides(&json, now + offset * 1000.);
+            rx.restore_ephemerides(&json, now + offset * 1000., None);
             // Identical bytes must not validate for another PRN.
             assert!(!rx.ephemerides.contains_key(&2));
             assert!(rx.channels.is_empty() && rx.history.is_empty() && rx.iono.is_none());

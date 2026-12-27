@@ -253,6 +253,7 @@ export interface GpsBatch {
   acquisitionMs: number;
   acquisition: {
     cycle: number;
+    priorityPrns?: number[];
     prn: number | null;
     bin: number;
     bins: number;

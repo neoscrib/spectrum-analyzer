@@ -10,8 +10,10 @@ export class GpsReceiver {
     process(iq: Uint8Array | number[], first_sample: number): number;
     /**
      * Called only at live receiver startup, including an empty cold start.
+     * Only the selected signal can supply orbits. The other signal can
+     * prioritize a PRN for acquisition after the same validity checks.
      */
-    restore_ephemerides(json: string, unix_ms: number): number;
+    restore_ephemerides(json: string, unix_ms: number, other_band?: string | null): number;
     search(budget: number): void;
     search_prn(): number;
     /**
@@ -56,7 +58,7 @@ export interface InitOutput {
     readonly gpsreceiver_diagnostics: (a: number) => [number, number];
     readonly gpsreceiver_new: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly gpsreceiver_process: (a: number, b: number, c: number, d: number) => [number, number, number];
-    readonly gpsreceiver_restore_ephemerides: (a: number, b: number, c: number, d: number) => number;
+    readonly gpsreceiver_restore_ephemerides: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly gpsreceiver_search: (a: number, b: number) => void;
     readonly gpsreceiver_search_prn: (a: number) => number;
     readonly gpsreceiver_search_progress: (a: number, b: number, c: number, d: number) => [number, number, number];

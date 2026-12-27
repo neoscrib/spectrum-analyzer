@@ -134,7 +134,7 @@ export type WorkerIn =
   | { type: "p25-policy"; policy: P25Policy; revision: number }
   | {
       type: "configure";
-      gpsCache?: string;
+      gpsCache?: DecoderInput["gpsCache"];
       settings: Settings;
       revision: number;
       monitor?: NfmMonitorConfig | null;

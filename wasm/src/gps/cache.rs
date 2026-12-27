@@ -126,7 +126,14 @@ fn restore(prn: u8, pages: &[String], now: f64, week: i32, l2: bool) -> Option<n
 #[wasm_bindgen]
 impl GpsReceiver {
     /// Called only at live receiver startup, including an empty cold start.
-    pub fn restore_ephemerides(&mut self, json: &str, unix_ms: f64) -> usize {
+    /// Only the selected signal can supply orbits. The other signal can
+    /// prioritize a PRN for acquisition after the same validity checks.
+    pub fn restore_ephemerides(
+        &mut self,
+        json: &str,
+        unix_ms: f64,
+        other_band: Option<String>,
+    ) -> usize {
         if self.started || !unix_ms.is_finite() || json.len() > 65536 {
             return 0;
         }
@@ -135,25 +142,44 @@ impl GpsReceiver {
         };
         let now = unix_ms / 1000. - 315964800.;
         let entries = serde_json::from_str::<serde_json::Value>(json).unwrap_or_default();
-        let updates = self.cache_updates.get_or_insert_with(Updates::new);
+        let other = other_band
+            .filter(|s| s.len() <= 65536)
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .unwrap_or_default();
+        let decode = |prn, value: &serde_json::Value, l2| {
+            let pages = <Vec<String> as serde::Deserialize>::deserialize(value).ok()?;
+            restore(prn, &pages, now, week, l2)
+        };
+        let l2 = self.config.l2();
+        let mut hints = Vec::new();
+        self.ephemerides.clear();
+        let updates = self.cache_updates.insert(Updates::new());
         for &prn in &self.config.prns {
-            let Some(value) = entries.get(prn.to_string()) else {
-                continue;
-            };
-            let eph = <Vec<String> as serde::Deserialize>::deserialize(value)
-                .ok()
-                .and_then(|pages| restore(prn, &pages, now, week, self.config.l2()));
-            if let Some(eph) = eph {
-                self.ephemerides.insert(prn, eph);
-            } else {
+            let key = prn.to_string();
+            if let Some(value) = entries.get(&key) {
+                if let Some(eph) = decode(prn, value, l2) {
+                    self.ephemerides.insert(prn, eph);
+                    continue;
+                }
                 updates.insert(prn, None);
             }
+            // Only PRNs 1–32 are common to our two GPS search ranges.
+            if prn <= 32 && other.get(&key).and_then(|v| decode(prn, v, !l2)).is_some() {
+                hints.push(prn);
+            }
         }
-        // Prefer previously heard satellites without expanding the PRN mask
-        // or skipping normal acquisition and independent peak verification.
-        self.config
-            .prns
-            .sort_by_key(|p| !self.ephemerides.contains_key(p));
+        // Stable within each tier. The worker and fallback both consume
+        // this rotation and still independently verify every candidate.
+        self.config.prns.sort_by_key(|p| {
+            if self.ephemerides.contains_key(p) {
+                0
+            } else if hints.contains(p) {
+                1
+            } else {
+                2
+            }
+        });
+        self.startup_priority_count = self.ephemerides.len() + hints.len();
         self.ephemerides.len()
     }
 }
@@ -220,7 +246,7 @@ mod tests {
         let frames = frames(0, 0);
         let json = serde_json::json!({"8": frames, "9": frames}).to_string();
         let now = (315964800. + 2201. * 604800. + 10.) * 1000.;
-        assert_eq!(receiver.restore_ephemerides(&json, now), 1);
+        assert_eq!(receiver.restore_ephemerides(&json, now, None), 1);
         assert_eq!(receiver.config.prns, [8, 2, 4]);
         assert!(receiver.ephemerides[&8].cached);
         assert!(receiver.history.is_empty() && receiver.channels.is_empty());

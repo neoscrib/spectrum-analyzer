@@ -3,11 +3,88 @@
 import assert from "node:assert/strict";
 import { loadWasm } from "./wasm-receivers.mjs";
 
+// GPS week 2060. Synthetic parity-valid LNAV at TOW 86400 and the G01
+// GNSSTk CNAV test vector used by wasm/src/gps/cnav.rs.
+const now = Date.UTC(2019, 6, 1, 0, 1);
+const lnav = [
+  "8B0000487082131FCFFFF07FFFFFD6000000A7FFFFFD6000000A7FFAB9E4000000000000000",
+  "8B000048708420400000000000000000000000000000000000000000286C080000BFAB9FFDC",
+  "8B0000487086329FFFFFF580000029FFFFFF580000029FFFFFF580000029FFFFFF580000029",
+];
+const cnav = [
+  "8B04A1C2110184240099007726DFFD06C2B03800727D755854B824E9119076616618606303A",
+  "8B04B1C220993694994A49F20ED4609DA079400F6015DFF0224015EEE02E43FF20E7C9CE3FE",
+  "8B05E1C230246CF265F190CBFFA6E8000C0FFA7E501BA0E10502FFFE2805FFF80C142A67D56",
+];
+
 for (const name of ["gps", "gps_simd"]) {
   const { GpsReceiver, GpsTestSource, GpsSearch } = await loadWasm(name);
   const fs = 2400000,
     size = 65536,
     center = 1575420000 - 30000;
+  for (const signal of ["l1", "l2c"]) {
+    const l2 = signal === "l2c";
+    const config = JSON.stringify({
+      signal,
+      approximateWeek: 2060,
+      prns: [6, 8, 1, 5, 7],
+      dopplerMaxHz: 500,
+      ...(l2 && { coherentMs: 20, noncoherent: 1, dopplerStepHz: 25 }),
+    });
+    // PRN 9 is unselected. The other band also includes a corrupt LNAV
+    // page or a CNAV message attributed to the wrong satellite.
+    const l1Cache = JSON.stringify({
+      8: lnav,
+      7: lnav,
+      9: lnav,
+      ...(l2 && { 1: lnav, 6: ["F".repeat(75), ...lnav.slice(1)] }),
+    });
+    const l2Cache = JSON.stringify({ 1: cnav, ...(!l2 && { 5: cnav }) });
+    const [current, other] = l2 ? [l2Cache, l1Cache] : [l1Cache, l2Cache];
+    const priority = l2 ? [1, 8, 7] : [8, 7, 1];
+    const rx = new GpsReceiver(config, fs, 0, 0);
+    const worker = new GpsSearch(config, fs);
+    assert.equal(rx.restore_ephemerides(current, now, other), l2 ? 1 : 2);
+    const state = JSON.parse(rx.status());
+    assert.deepEqual(state.acquisition.priorityPrns, priority);
+    assert.deepEqual(
+      state.ephemerides.map((e) => e.prn),
+      l2 ? [1] : [7, 8],
+    );
+    assert.equal(state.cacheUpdates, undefined);
+    assert.equal(state.fix, null);
+    const quiet = new Uint8Array(size * 2).fill(128);
+    rx.process(quiet, 0);
+    rx.process(quiet, size);
+    // Exercise the actual worker requests, including the uncached tail.
+    for (const prn of [...priority, 6, 5]) {
+      const dwell = rx.search_window();
+      assert.equal(rx.search_prn(), prn);
+      worker.begin(prn, size * 2, undefined, dwell);
+      let result;
+      for (let i = 0; i < state.acquisition.bins; i++) result = worker.step();
+      assert.equal(JSON.parse(result).accepted, false);
+      assert.equal(rx.search_progress(state.acquisition.bins, result), false);
+    }
+    rx.cancel_remote();
+    rx.search(1);
+    assert.equal(rx.search_prn(), priority[0], "fallback rotation wraps");
+    worker.free();
+    rx.free();
+
+    for (const age of [0, 86400000]) {
+      const hints = new GpsReceiver(config, fs, 0, 0);
+      assert.equal(hints.restore_ephemerides("{}", now + age, other), 0);
+      const status = JSON.parse(hints.status());
+      assert.deepEqual(status.ephemerides, []);
+      assert.equal(status.cacheUpdates, undefined);
+      assert.deepEqual(
+        status.acquisition.priorityPrns,
+        age ? undefined : l2 ? [8, 1, 7] : [1],
+      );
+      hints.free();
+    }
+  }
   const options = JSON.stringify({
     prns: [1],
     dopplerMaxHz: 3000,
@@ -111,6 +188,6 @@ for (const name of ["gps", "gps_simd"]) {
   }
   console.log(
     name,
-    "independent search, delayed verification, expiry, discontinuity and fallback passed",
+    "cache priority, independent search, delayed verification, expiry, discontinuity and fallback passed",
   );
 }

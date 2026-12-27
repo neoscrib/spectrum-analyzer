@@ -151,6 +151,8 @@ struct Scan {
 #[serde(rename_all = "camelCase")]
 struct AcquisitionStatus<'a> {
     cycle: u32,
+    #[serde(skip_serializing_if = "<[u8]>::is_empty")]
+    priority_prns: &'a [u8],
     prn: Option<u8>,
     bin: usize,
     bins: usize,
@@ -195,6 +197,7 @@ pub struct GpsReceiver {
     remote: bool,
     scan: Option<Scan>,
     next_prn: usize,
+    startup_priority_count: usize,
     results: HashMap<u8, acquisition::Peak>,
     channels: Vec<tracking::Channel>,
     ephemerides: HashMap<u8, nav::Ephemeris>,
@@ -236,6 +239,7 @@ impl GpsReceiver {
             ring: VecDeque::new(),
             scan: None,
             next_prn: 0,
+            startup_priority_count: 0,
             results: HashMap::new(),
             channels: vec![],
             ephemerides: HashMap::new(),
@@ -525,6 +529,7 @@ impl GpsReceiver {
             losses: self.losses,
             acquisition: AcquisitionStatus {
                 cycle: self.cycle,
+                priority_prns: &self.config.prns[..self.startup_priority_count],
                 prn: self.scan.as_ref().map(|s| s.prn),
                 bin: self.scan.as_ref().map_or(0, |s| s.bin),
                 bins: self.config.bins(),

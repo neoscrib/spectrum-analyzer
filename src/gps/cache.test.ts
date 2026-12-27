@@ -7,7 +7,7 @@ const bits = ["0".repeat(300), "1".repeat(300), "10".repeat(150)];
 const hex = ["0".repeat(75), "F".repeat(75), "A".repeat(75)];
 const legacy = "spectrum-gps-ephemeris-v1";
 const load = (signal: GpsSignal = "l1") =>
-  JSON.parse(liveGpsCache(liveInput, true, signal)!);
+  JSON.parse(liveGpsCache(liveInput, true, signal)!.current);
 const save = (
   signal: GpsSignal,
   cacheUpdates: Record<string, string[] | null>,
@@ -34,9 +34,12 @@ it("migrates legacy LNAV on live L1 startup, preserving zeroes and nibble order"
       42: bits,
     }),
   );
-  expect(load("l2c")).toEqual({});
-  expect(entries.has(legacy)).toBe(true);
   const expected = { 7: hex, 12: [...hex.slice(0, 2), "5".repeat(75)] };
+  const l2 = liveGpsCache(liveInput, true, "l2c")!;
+  expect(JSON.parse(l2.current)).toEqual({});
+  expect(JSON.parse(l2.other!)).toEqual(expected);
+  expect(entries.has(legacy)).toBe(true);
+  expect(entries.size).toBe(1);
   expect(load()).toEqual(expected);
   expect(entries.has(legacy)).toBe(false);
   expect(JSON.parse(entries.get("spectrum-gps-ephemeris-l1-v2")!)).toEqual(
@@ -61,6 +64,10 @@ it("isolates both signals, optional CNAV clocks, replacements and revocations", 
   save("l2c", { 7: cnav, 63: hex });
   expect(load()).toEqual({ 7: hex, 9: hex });
   expect(load("l2c")).toEqual({ 7: cnav, 63: hex });
+  expect(JSON.parse(liveGpsCache(liveInput, true, "l1")!.other!)).toEqual({
+    7: cnav,
+    63: hex,
+  });
   expect(entries.size).toBe(2);
   save("l1", { 7: null, 12: hex });
   save("l2c", { 7: hex, 63: null });
@@ -70,6 +77,19 @@ it("isolates both signals, optional CNAV clocks, replacements and revocations", 
   expect(entries.size).toBe(1);
   save("l2c", { 7: null });
   expect(entries.size).toBe(0);
+});
+
+it("still supplies the selected band if the other cache is unavailable", () => {
+  storage();
+  save("l2c", { 2: hex });
+  const get = localStorage.getItem;
+  vi.spyOn(localStorage, "getItem").mockImplementation((key) => {
+    if (key === "spectrum-gps-ephemeris-l1-v2") throw Error("blocked");
+    return get(key);
+  });
+  expect(liveGpsCache(liveInput, true, "l2c")).toEqual({
+    current: JSON.stringify({ 2: hex }),
+  });
 });
 
 it.each(["l1", "l2c"] as const)(

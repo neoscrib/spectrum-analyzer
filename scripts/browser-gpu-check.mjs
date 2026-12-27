@@ -28,7 +28,7 @@ try {
           await import("/src/transcription/provider.ts");
         const { transcriptionDefaults } =
           await import("/src/transcription/config.ts");
-        const { drainReports } = await import("/src/gpu/runtime.ts");
+        const { drainReports } = await import("/scripts/gpu-runtime.mjs");
         const { inspectAudioWav, monoAudio } = await import("/src/same/wav.ts");
         const wav = await (
             await fetch("/fixtures/transcription/jfk.wav")
@@ -87,7 +87,7 @@ try {
       console.log("Whisper WebGPU and worker-loss CPU retry passed");
     }
     await page.evaluate(async () => {
-      const { hardware } = await import("/src/gpu/runtime.ts");
+      const { hardware } = await import("/scripts/gpu-runtime.mjs");
       const { imagePreview } = await import("/src/gpu/goes.ts");
       const preview = await imagePreview(await hardware("gpu", "test"));
       const canvas = document.createElement("canvas");
@@ -121,7 +121,7 @@ try {
       const {
         module: { GpsSearch, GpsReceiver, GpsTestSource },
       } = await loadGpsWasm();
-      const { hardware } = await import("/src/gpu/runtime.ts");
+      const { hardware } = await import("/scripts/gpu-runtime.mjs");
       const { gpsKernel } = await import("/src/gpu/gps.ts");
       const { gpsDefaults, l2Defaults, gpsFrequency } =
         await import("/src/gps/model.ts");
@@ -195,6 +195,105 @@ try {
     console.log(
       "L1 and L2C Doppler, code phase, acceptance and fallback passed",
     );
+    // Exercise the production decoder path with one active repeater in a
+    // bank of eight. Compare each audio sample, voice history and packet.
+    const dmr = await page.evaluate(async () => {
+      const B = 65536,
+        F = 2400000,
+        offsets = [
+          -537500, -386250, -287500, -81250, 118750, 308750, 463750, 607500,
+        ];
+      const { drainReports } = await import("/scripts/gpu-runtime.mjs");
+      const { DmrSignal } = await import("/src/dmr/fixtures.ts");
+      const { dmrPlugin } = await import("/src/dsp/dmr-plugin.ts");
+      const { defaults } = await import("/src/model.ts");
+      const center = 438400000;
+      const settings = {
+        ...defaults,
+        decoder: "dmr",
+        center,
+        channel: center + offsets[0],
+        bandwidth: 12500,
+        dmr: {
+          ...defaults.dmr,
+          capacity: {
+            enabled: true,
+            color: 3,
+            repeaters: offsets.map((f, j) => ({
+              number: j + 1,
+              hz: center + f,
+            })),
+          },
+        },
+      };
+      const gen = new DmrSignal();
+      const live = gen.process(center, B * 225, center + offsets[0]);
+      const output = {},
+        reference = [];
+      for (const key of ["wasm", "webgpu"]) {
+        const dec = await dmrPlugin(
+          { ...settings, acceleration: key === "wasm" ? "cpu" : "gpu" },
+          {
+            sampleRate: F,
+            format: "cu8",
+            referenceTime: "2026-12-01T12:34:06.123Z",
+          },
+        );
+        let pcm = 0,
+          clips = 0,
+          last;
+
+        for (let i = 0; i < 225; i++) {
+          const part = live.subarray(i * B * 2, (i + 1) * B * 2);
+          if (i % 10 === 0) await new Promise((r) => setTimeout(r, 1));
+          const events = await dec.processAsync(part, i * B);
+          for (const e of events) {
+            if (e.type === "telemetry") last = e.batch;
+            if (e.type === "audio") {
+              if (key === "wasm") reference.push(e.samples);
+              else if (
+                !reference[clips] ||
+                reference[clips].length !== e.samples.length ||
+                e.samples.some((x, k) => x !== reference[clips][k])
+              )
+                throw Error("DMR playback diverged at clip " + clips);
+              clips++;
+              pcm += e.samples.length;
+            }
+          }
+        }
+
+        last = dec.finish().find((e) => e.type === "telemetry").batch;
+        dec.dispose();
+        output[key] = {
+          pcm,
+          clips,
+          bursts: last?.bursts,
+          packets: last?.packets,
+          privacy: last?.privacy,
+          errors: last?.rejected,
+          calls: last?.calls.map((c) => [
+            c.Target,
+            c.Source,
+            c.bursts,
+            c.Suppression,
+          ]),
+        };
+      }
+      return { ...output, checks: drainReports() };
+    });
+    assert.ok(dmr.wasm.clips > 0 && dmr.wasm.packets > 0);
+    assert.deepEqual(dmr.webgpu, dmr.wasm);
+    assert.ok(
+      dmr.checks.some(
+        (c) => c.workload === "DMR FIR · 8 channels" && c.backend === "WebGPU",
+      ),
+    );
+    console.log(
+      "Identical DMR voice PCM and packet totals",
+      dmr.wasm.clips,
+      "clips",
+    );
     const banks = await page.evaluate(async () => {
       const { Channelizer, default: init } =
         await import("/src/wasm/dsp_core.js");
@@ -202,7 +301,7 @@ try {
       const { ChannelBank, cicTaps } = await import("/src/gpu/bank.ts");
       const { NfmDecoder, default: nfm } = await import("/src/wasm/nfm.js");
       await nfm();
-      const { drainReports } = await import("/src/gpu/runtime.ts");
+      const { drainReports } = await import("/scripts/gpu-runtime.mjs");
       const offsets = [
         -537500, -386250, -287500, -81250, 118750, 308750, 463750, 607500,
       ];
@@ -280,7 +379,7 @@ try {
       const { BiasEstimator, automaticBiasStep } =
         await import("/src/meteor/bias.ts");
       const { transformTrial } = await import("/src/gpu/trial.ts");
-      const { drainReports } = await import("/src/gpu/runtime.ts");
+      const { drainReports } = await import("/scripts/gpu-runtime.mjs");
       const trial = transformTrial("gpu", "meteor"),
         estimator = new BiasEstimator(240000);
       let seed = 169,
@@ -315,7 +414,7 @@ try {
     assert.equal(estimate[0], -2607);
     assert.equal(estimate[1]?.backend, "WebGPU");
     const [rf, search, meteor] = await page.evaluate(async () => {
-      const { hardware } = await import("/src/gpu/runtime.ts"),
+      const { hardware } = await import("/scripts/gpu-runtime.mjs"),
         { fftKernel } = await import("/src/gpu/fft.ts"),
         { spectrum } = await import("/src/dsp/spectrum.ts");
       const hw = await hardware("gpu", "test");
@@ -368,7 +467,7 @@ try {
     );
     const differences = await page.evaluate(async () => {
       const { SearchSampler } = await import("/src/find-frequency/sampler.ts");
-      const { hardware } = await import("/src/gpu/runtime.ts");
+      const { hardware } = await import("/scripts/gpu-runtime.mjs");
       const { fftKernel } = await import("/src/gpu/fft.ts");
       const ready = await fftKernel(await hardware("gpu", "test"), "search");
       const make = () =>
@@ -465,7 +564,7 @@ try {
   );
   if (hardware) {
     await page.evaluate(async () => {
-      const { hardware } = await import("/src/gpu/runtime.ts");
+      const { hardware } = await import("/scripts/gpu-runtime.mjs");
       (await hardware("gpu", "test")).device.destroy();
     });
     await expect(controls).toContainText("Spectrum and waterfall · CPU", {

@@ -116,7 +116,7 @@ For local development, start `RR_APP_KEY=your-key npm run api` in another termin
 
 RadioReference's SOAP endpoint currently returns no CORS permission headers for the browser's XML/SOAP preflight (checked November 23, 2026), so these calls use the same-origin Go proxy. There is one SOAP implementation; the former Node/Vite middleware has been removed.
 
-`.github/workflows/publish.yml` builds **one image**, `ghcr.io/neoscrib/spectrum-analyzer`, on **master** pushes or manual runs, using the built-in `GITHUB_TOKEN` with `packages: write`. Node builds the frontend, Go builds and tests the server, and the final scratch image contains the binary, CA certificates, and `dist/` files. nginx and the separate API image are no longer built.
+`.github/workflows/publish.yml` builds **one image**, `ghcr.io/neoscrib/spectrum-analyzer`, for pushes and manual runs on **master**, using the built-in `GITHUB_TOKEN` with `packages: write`. Node builds the frontend, Go builds the server, and the final scratch image contains the binary, CA certificates, and `dist/` files. nginx and the separate API image are no longer built.
 
 The image receives `latest` and full commit-SHA tags. A successful publish on `master` automatically dispatches the private GitOps worker with the exact published SHA tag; the worker updates the mapped image and Flux rolls it out from Git. Automated updates select the unique tag and clear the previous digest; optional verified digests remain available for manual promotions. See [credential setup, verification and rollback](docs/GITOPS.md). For a local Compose deployment, use `docker compose --env-file .env.local pull` followed by `docker compose --env-file .env.local up -d --no-build`. Authenticate with `docker login ghcr.io` first if the package is private.
 
@@ -541,14 +541,17 @@ Composition uses JavaScript's block-level adapter calls: CU8 2.4 MSPS enters the
 The [validation matrix](docs/validation.md) distinguishes generated tests, recorded
 real RF and user-confirmed live operation, and lists the remaining field work.
 
-`npm run test:release` runs the same frontend/WASM, build, desktop/mobile and
-offline browser gate that must pass before publishing. It starts its own local
-server; install Chromium with `npx playwright install chromium`, or set
-`CHROME_PATH` to an installed Chrome executable. Go tests also run during the
-image build. See the [improvement roadmap](docs/roadmap.md) for follow-on work.
-The bridge regression needs `bridge/requirements.txt`; set `PYTHON` to its Python
-virtual environment's interpreter. The gate starts only generated local radio
-sources and closes them afterward.
+Run `npm run test:release` locally before pushing to `master`. It runs the
+frontend, Go API, Python bridge, shipped WASM, build, desktop/mobile and
+offline browser checks. GitHub Actions publishes without running tests.
+Pull requests do not trigger the publish workflow.
+
+Use Go 1.26 or newer and install Chromium with `npx playwright install chromium`
+or set `CHROME_PATH` to an installed Chrome executable. Install
+`bridge/requirements.txt` in a virtual environment and set `PYTHON` to its
+interpreter. The checks start their own local servers and generated radio
+sources and close them afterward. See the [improvement roadmap](docs/roadmap.md)
+for follow-on work.
 
 ```sh
 npm test                 # Tuning/FFT mapping, USB lifecycle and failures, audio resampling

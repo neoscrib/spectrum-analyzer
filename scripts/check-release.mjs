@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { chromium } from "@playwright/test";
 
-// One fail-fast gate for local development and CI. Browser fixtures generate RF
-// locally; this needs no receiver, credentials, API server or private recordings.
+// Run release checks locally before pushing. Browser fixtures generate RF
+// without a receiver, credentials, API server or private recordings.
 const env = {
   ...process.env,
   CHROME_PATH: process.env.CHROME_PATH || chromium.executablePath(),
@@ -32,6 +32,7 @@ async function run(script) {
 }
 try {
   await run("test");
+  await run("test:api");
   await run("test:bridge");
   await run("test:wasm-artifacts");
   await run("build");

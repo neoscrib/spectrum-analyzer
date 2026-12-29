@@ -29,21 +29,21 @@ path. Desktop CPU throttling does not reproduce Pixel 5 hardware or thermals.
 
 ## Software quality gates
 
-`npm run test:release` runs frontend tests, bridge protocol/conversion tests,
+`npm run test:release` runs frontend, Go API and bridge protocol/conversion tests,
 shipped WASM regressions, strict TypeScript/production build, decoder loading and
 disposal, responsive layout, shared replay, P25 Trunking failover, CS16/CF32 and legacy
 CU8 bridge/browser checks, and offline installation/update behavior. It launches
-only generated local sources and owns its temporary servers. Install Playwright
-Chromium and `bridge/requirements.txt`; `CHROME_PATH` and `PYTHON` can select
+only generated local sources and owns its temporary servers. Install Go 1.26+,
+Playwright Chromium and `bridge/requirements.txt`. `CHROME_PATH` and `PYTHON` can select
 existing installations. No USB hardware, RadioReference credentials, private RF
 or internet TLE lookup is needed by these fixtures.
 
-The container build additionally runs the Go tests. `npm run test:wasm` includes
-native Rust tests; public/private RF regressions remain explicit commands in the
-decoder guides. Optional fixtures are reported as skipped when absent, rather
-than described as tested. Checks here do not turn simulated reception into field
-validation. The configured GitHub gate must pass before publishing; actual
-Actions/Flux results must be checked separately before claiming deployment.
+Run these checks locally before pushing. GitHub Actions publishes without
+running tests. Check Actions and Flux separately to verify deployment.
+
+`npm run test:wasm` includes native Rust tests. Public and private RF regressions
+remain explicit commands in the decoder guides. Optional fixtures are reported
+as skipped when absent.
 
 ## Next input needed
 

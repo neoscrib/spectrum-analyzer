@@ -189,8 +189,15 @@ stay untouched. Tuning respects receiver limits and is disabled during IQ
 recording and replay. You can still read and edit notes.
 
 Saved notes work offline in this browser on this site. Clearing site data
-removes them. **Download Markdown** saves a copy of the title and text,
-including any inline decoder tags. The note's default decoder stays in the app.
+removes them. To back up or transfer your notebook, choose **Export all** at
+the bottom of the notes list (**All notes** on mobile). The JSON file includes
+every saved note, even during a search, with its Markdown, title, default
+decoder and last edit time. **Import** merges a backup into this browser.
+It skips unchanged notes and keeps conflicting edits in a separate copy
+marked **(imported)**. An invalid backup leaves your notebook untouched.
+
+Use **Download Markdown** on a single note to save its title and text,
+including inline decoder tags. For the default decoder, use the JSON backup.
 
 ## RDS / RBDS station information
 

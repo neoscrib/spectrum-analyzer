@@ -50,7 +50,13 @@ body:has(.operator-notes[open]) { overflow: hidden; }
 .notes-count { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; padding: 0 6px 10px; }
 .notes-count span { font: 11px var(--mono); color: #c0ccd5; }
 .note-rows, .note-reading { overflow: auto; overscroll-behavior: contain; min-height: 0; }
-.note-rows { padding-bottom: 16px; }
+.note-rows { flex: 1; padding-bottom: 16px; }
+.notes-backup {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex-shrink: 0;
+  padding: 14px 0; border-top: 1px solid var(--border);
+}
+.notes-backup .button { gap: 6px; padding-inline: 6px; }
+.notes-backup .note-muted { grid-column: 1 / -1; }
 .note-rows .note-muted { padding: 4px 6px; }
 .note-row {
   display: grid; gap: 6px; width: 100%; background: transparent; border: 1px solid transparent;

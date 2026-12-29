@@ -106,6 +106,76 @@ try {
   await expect(rows).toHaveCount(2);
   await panel.getByLabel("Search notes").fill("weather");
   await expect(rows).toHaveCount(1);
+  // The export includes notes hidden by the current search. Restore the
+  // actual download in an isolated browser with an empty notebook.
+  const downloading = page.waitForEvent("download");
+  await button("Export all notes").click();
+  const backup = await downloading;
+  assert.match(backup.suggestedFilename(), /\.json$/);
+  const data = await readFile(await backup.path());
+  const saved = JSON.parse(data.toString());
+  assert.equal(saved.notes.length, 2);
+  assert.equal(saved.notes[1].body, body);
+  assert.equal(saved.notes[1].decoder, "dmr");
+  const fresh = await browser.newPage({
+    viewport: { width: 320, height: 740 },
+    serviceWorkers: "block",
+  });
+  fresh.on("pageerror", (e) => errors.push(e.message));
+  fresh.setDefaultTimeout(6500);
+  await fresh.goto(page.url());
+  const notebook = fresh.getByRole("dialog", { name: "Operator's Notes" });
+  const launchFresh = fresh.getByRole("button", { name: "Operator's Notes" });
+  const imported = notebook.locator(".note-row");
+  const status = notebook.getByRole("status");
+  await launchFresh.click();
+  async function restore(buffer) {
+    const choosing = fresh.waitForEvent("filechooser");
+    await notebook.getByRole("button", { name: "Import notes" }).click();
+    await (
+      await choosing
+    ).setFiles({ name: "notes.json", mimeType: "application/json", buffer });
+  }
+  await restore(data);
+  await expect(status).toHaveText("2 added · 0 skipped");
+  await expect(imported).toHaveCount(2);
+  await expect(
+    notebook.getByRole("button", { name: "Export all notes" }),
+  ).toBeInViewport();
+  await fresh.screenshot({
+    path: dir + "/mobile-backup.png",
+    animations: "disabled",
+  });
+  await restore(data);
+  await expect(status).toHaveText("0 added · 2 skipped");
+  saved.notes[1].body = "Changed on another device";
+  const changed = Buffer.from(JSON.stringify(saved));
+  await restore(changed);
+  await expect(status).toContainText("Kept both versions of 1 note");
+  await expect(imported).toHaveCount(3);
+  await expect(imported.filter({ hasText: "(imported)" })).toContainText(
+    "Changed on another device",
+  );
+  await restore(changed);
+  await expect(status).toHaveText("0 added · 2 skipped");
+  saved.notes[0] = {
+    ...saved.notes[0],
+    id: "new",
+    title: "Must not be inserted",
+  };
+  saved.notes[1].decoder = "invalid";
+  await restore(Buffer.from(JSON.stringify(saved)));
+  await expect(notebook.getByRole("alert")).toContainText(
+    "Invalid note at position 2",
+  );
+  await fresh.reload();
+  await launchFresh.click();
+  await expect(imported).toHaveCount(3);
+  await imported.filter({ hasText: "Rest channel survey" }).click();
+  await expect(notebook.locator(".note-frequency")).toHaveCount(4);
+  await expect(notebook.locator(".note-default")).toContainText("DMR");
+  await fresh.close();
+  await page.bringToFront();
   await rows.first().click();
   await panel.getByLabel("Search notes").fill("");
   await page.screenshot({ path: dir + "/reading.png" });
@@ -209,7 +279,7 @@ try {
   await expect(panel.locator(".note-frequency")).toBeDisabled();
   assert.deepEqual(errors, []);
   console.log(
-    "Notebook CRUD, Markdown, tuning, persistence and mobile passed.",
+    "Notebook CRUD, backup and restore, Markdown, tuning, persistence and mobile passed.",
   );
 } catch (e) {
   const page = browser.contexts()[0].pages()[0];

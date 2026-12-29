@@ -11,13 +11,15 @@ import {
   Radio,
   Search,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { download } from "../meteor/iq";
 import { decoders, type DecoderId, type Settings } from "../model";
 import type { ReceiverInfo } from "../sources/model";
+import { exportBackup } from "./backup";
 import { NoteMarkdown } from "./Markdown";
-import { readNotes, writeNote, type Note } from "./store";
+import { importBackup, readNotes, writeNote, type Note } from "./store";
 import { decoderLabel, noteSettings, tuningText, type Tuning } from "./tuning";
 import "./notes.css";
 
@@ -54,6 +56,7 @@ export default function OperatorNotes({
   const dialog = useRef<HTMLDialogElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const title = useRef<HTMLInputElement>(null);
+  const backupInput = useRef<HTMLInputElement>(null);
   const [notes, setNotes] = useState<Note[]>([]);
   const [selected, setSelected] = useState("");
   const [detail, setDetail] = useState(false);
@@ -64,6 +67,7 @@ export default function OperatorNotes({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
+  const [backupStatus, setBackupStatus] = useState("");
   const [tuneFailed, setTuneFailed] = useState(false);
   const current = notes.find((n) => n.id === selected);
   const dirty =
@@ -80,6 +84,7 @@ export default function OperatorNotes({
     panel.showModal();
     let active = true;
     setLoading(true);
+    setBackupStatus("");
     setDeleting(false);
     setTuneFailed(false);
     setError("");
@@ -126,6 +131,7 @@ export default function OperatorNotes({
 
   function reset() {
     setError("");
+    setBackupStatus("");
     setTuneFailed(false);
     setDeleting(false);
     setPreview(false);
@@ -189,6 +195,50 @@ export default function OperatorNotes({
         "Could not " +
           (remove ? "delete" : "save") +
           " the note. " +
+          message(e),
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function transferNotes(file?: File) {
+    if (loading || saving || draft || deleting) return;
+    setSaving(true);
+    setError("");
+    setBackupStatus("");
+    try {
+      if (!file) {
+        // Include filtered-out notes and changes saved by other tabs.
+        const all = await readNotes();
+        download(
+          new Blob([exportBackup(all)], { type: "application/json" }),
+          `spectrum-notes-${new Date().toISOString().slice(0, 10)}.json`,
+        );
+        setBackupStatus(
+          `Exported ${all.length} ${all.length === 1 ? "note" : "notes"}.`,
+        );
+        return;
+      }
+      const {
+        notes: merged,
+        added,
+        skipped,
+        copies,
+      } = await importBackup(await file.text());
+      setNotes(merged);
+      setSelected((id) =>
+        merged.some((n) => n.id === id) ? id : (merged[0]?.id ?? ""),
+      );
+      setQuery("");
+      setBackupStatus(
+        `${added} added · ${skipped} skipped` +
+          (copies
+            ? `. Kept both versions of ${copies} ${copies === 1 ? "note" : "notes"}.`
+            : ""),
+      );
+    } catch (e) {
+      setError(
+        (file ? "Could not import notes. " : "Could not export notes. ") +
           message(e),
       );
     } finally {
@@ -335,11 +385,51 @@ export default function OperatorNotes({
               {!loading && !notes.length && (
                 <button
                   className="button notes-mobile-start"
+                  disabled={saving}
                   onClick={() => edit(undefined, true)}
                 >
                   <Radio size={16} />
                   Start with {tuning}
                 </button>
+              )}
+            </div>
+            <div className="notes-backup">
+              <input
+                hidden
+                ref={backupInput}
+                type="file"
+                accept=".json,application/json"
+                aria-label="Notes backup file"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void transferNotes(file);
+                }}
+              />
+              <button
+                className="button"
+                aria-label="Import notes"
+                title="Merge a JSON backup and keep existing notes"
+                disabled={loading || saving || !!draft || deleting}
+                onClick={() => backupInput.current?.click()}
+              >
+                <Upload size={15} /> Import
+              </button>
+              <button
+                className="button"
+                aria-label="Export all notes"
+                title="Download all saved notes as JSON"
+                disabled={
+                  loading || saving || !!draft || deleting || !notes.length
+                }
+                onClick={() => void transferNotes()}
+              >
+                <Download size={15} /> Export all
+              </button>
+              {backupStatus && (
+                <p role="status" className="note-muted">
+                  {backupStatus}
+                </p>
               )}
             </div>
           </nav>
@@ -558,6 +648,7 @@ export default function OperatorNotes({
                   </p>
                   <button
                     className="button"
+                    disabled={saving}
                     onClick={() => edit(undefined, true)}
                   >
                     <Radio size={17} /> Start with {tuning}

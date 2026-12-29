@@ -1,5 +1,6 @@
 import { CollapsibleSection } from "./CollapsibleSection";
-import { Circle, Download, Square } from "lucide-react";
+import { Circle, Download, Square, LibraryBig } from "lucide-react";
+import { canStoreFiles } from "../library/storage";
 import { useState } from "react";
 import {
   MEMORY_LIMIT,
@@ -7,6 +8,7 @@ import {
   recordingRate,
   recordingFormat,
   type RecordingState,
+  type RecordingSink,
 } from "../recording/model";
 import { canStreamToFolder, downloadBlob } from "../recording/storage";
 import type { ReceiverInfo } from "../sources/model";
@@ -21,6 +23,7 @@ export function IqRecordingPanel({
   onStart,
   onStop,
   onClear,
+  onLibrary,
   receiver,
   sampleRate = 2400000,
   format = "cu8",
@@ -32,21 +35,26 @@ export function IqRecordingPanel({
   active: boolean;
   busy: boolean;
   preparing: boolean;
-  onStart: (mode: "disk" | "download", seconds: number) => Promise<void>;
+  onStart: (mode: RecordingSink["mode"], seconds: number) => Promise<void>;
+  onLibrary: () => void;
   onStop: () => Promise<void>;
   onClear: () => void;
 }) {
   const folderAvailable = canStreamToFolder();
-  const [mode, setMode] = useState<"disk" | "download">(
-    folderAvailable ? "disk" : "download",
+  const [mode, setMode] = useState<RecordingSink["mode"]>(
+    folderAvailable ? "disk" : canStoreFiles() ? "library" : "download",
   );
   const [seconds, setSeconds] = useState(10);
   const locked =
     preparing || state.phase === "recording" || state.phase === "saving";
   const result = state.phase === "complete" || state.phase === "error";
-  const rate = state.info ? recordingRate(state.info) : sampleRate;
-  const currentFormat = state.info ? recordingFormat(state.info) : format;
+  const rate = locked && state.info ? recordingRate(state.info) : sampleRate;
+  const currentFormat =
+    locked && state.info ? recordingFormat(state.info) : format;
   const byteRate = rate * iqStride(currentFormat);
+  const savedRate = state.info
+    ? recordingRate(state.info) * iqStride(recordingFormat(state.info))
+    : byteRate;
   return (
     <CollapsibleSection
       className="panel iq-panel"
@@ -81,6 +89,9 @@ export function IqRecordingPanel({
         disabled={locked}
         onChange={(e) => setMode(e.target.value as typeof mode)}
       >
+        <option value="library" disabled={!canStoreFiles()}>
+          Library · on this device
+        </option>
         <option value="disk" disabled={!folderAvailable}>
           Folder · stream to disk
         </option>
@@ -95,7 +106,7 @@ export function IqRecordingPanel({
         disabled={locked}
         onChange={(e) => setSeconds(Number(e.target.value))}
       >
-        {[2, 5, 10, 30, 60, 300].map((duration) => (
+        {[2, 5, 10, 30, 60, 300, 900].map((duration) => (
           <option key={duration} value={duration}>
             {duration < 60
               ? `${duration} seconds`
@@ -108,7 +119,9 @@ export function IqRecordingPanel({
       <p className="caption iq-storage-note">
         {mode === "disk"
           ? "Choose a folder once for this capture. IQ and SigMF metadata are saved together when recording finishes."
-          : `Kept in memory until downloaded. Stops at ${size(MEMORY_LIMIT)} (about ${(MEMORY_LIMIT / byteRate).toFixed(1)} seconds), even if a longer duration is selected.`}
+          : mode === "library"
+            ? "Stream IQ and save SigMF locally for offline replay. Clearing site data deletes these recordings."
+            : `Kept in memory until downloaded. Stops at ${size(MEMORY_LIMIT)} (about ${(MEMORY_LIMIT / byteRate).toFixed(1)} seconds), even if a longer duration is selected.`}
       </p>
       {state.phase === "recording" ? (
         <button className="button stop-button" onClick={() => void onStop()}>
@@ -123,7 +136,9 @@ export function IqRecordingPanel({
         >
           <Circle size={14} />
           {preparing
-            ? "Choosing folder…"
+            ? mode === "disk"
+              ? "Choosing folder…"
+              : "Preparing…"
             : state.phase === "saving"
               ? "Saving IQ…"
               : result
@@ -142,7 +157,9 @@ export function IqRecordingPanel({
                 : state.phase === "complete"
                   ? state.mode === "disk"
                     ? "Saved to chosen folder"
-                    : "Ready to download"
+                    : state.mode === "library"
+                      ? "Saved to library"
+                      : "Ready to download"
                   : state.phase === "error"
                     ? "Save needs attention"
                     : active
@@ -158,7 +175,7 @@ export function IqRecordingPanel({
               · {(state.info.settings.center / 1e6).toFixed(4)} MHz
             </span>
             <span data-testid="iq-recording-size">
-              {(state.bytes / byteRate).toFixed(3)} s · {size(state.bytes)}
+              {(state.bytes / savedRate).toFixed(3)} s · {size(state.bytes)}
               {state.phase === "recording" || state.phase === "saving"
                 ? ` · ${size(state.queued)} pending`
                 : ""}
@@ -181,7 +198,8 @@ export function IqRecordingPanel({
                 className="button"
                 onClick={() => downloadBlob(state.info!.filename, state.blob!)}
               >
-                <Download size={14} /> Download IQ (.{currentFormat})
+                <Download size={14} /> Download IQ (.
+                {recordingFormat(state.info!)})
               </button>
             )}
             {state.metadata && (
@@ -211,6 +229,9 @@ export function IqRecordingPanel({
           )}
         </>
       )}
+      <button className="button iq-open-library" onClick={onLibrary}>
+        <LibraryBig size={15} /> Open library
+      </button>
       <p className="caption iq-scope">
         Records raw I/Q before decoder filtering. Display zoom, view freeze, and
         audio playback do not affect it. Scanning pauses on the current RF

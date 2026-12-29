@@ -1,4 +1,7 @@
-import Markdown from "react-markdown";
+import Markdown, { defaultUrlTransform } from "react-markdown";
+import type { Asset } from "../library/db";
+import { isPicture, linkId } from "../library/links";
+import { Media } from "../library/Media";
 import { useMemo, useRef } from "react";
 import gfm from "remark-gfm";
 import type { Root, Element, ElementContent } from "hast";
@@ -45,9 +48,18 @@ interface Props {
   decoder: DecoderId;
   disabled: boolean;
   onTune(tune: Tuning): void;
+  assets: Map<string, Asset>;
+  onBrowse: (id: string) => void;
 }
 
-export function NoteMarkdown({ body, decoder, disabled, onTune }: Props) {
+export function NoteMarkdown({
+  body,
+  decoder,
+  disabled,
+  onTune,
+  assets,
+  onBrowse,
+}: Props) {
   // RF telemetry updates frequently. Reuse the parsed Markdown and keep
   // focused buttons mounted while tuning against the latest receiver state.
   const tune = useRef(onTune);
@@ -57,6 +69,7 @@ export function NoteMarkdown({ body, decoder, disabled, onTune }: Props) {
       <article className="note-markdown">
         <Markdown
           skipHtml
+          urlTransform={(url) => (linkId(url) ? url : defaultUrlTransform(url))}
           remarkPlugins={[gfm]}
           rehypePlugins={[frequencies]}
           components={{
@@ -77,9 +90,31 @@ export function NoteMarkdown({ body, decoder, disabled, onTune }: Props) {
               );
             },
             // Keep notes local even if pasted Markdown embeds a tracking pixel.
-            img: ({ alt }) => <em>{alt || "Image"}</em>,
+            img: ({ alt, src }) => {
+              const id = linkId(typeof src === "string" ? src : undefined);
+              const item = assets.get(id);
+              if (item && isPicture(item))
+                return <Media item={item} alt={alt} />;
+              return (
+                <em>
+                  {id ? "Image unavailable · " : ""}
+                  {alt || "Image"}
+                </em>
+              );
+            },
             a: ({ href, children }) =>
-              href && /^https?:\/\//i.test(href) ? (
+              linkId(href) ? (
+                assets.has(linkId(href)) ? (
+                  <button
+                    className="note-file-link"
+                    onClick={() => onBrowse(linkId(href))}
+                  >
+                    {children}
+                  </button>
+                ) : (
+                  <em>{children} · file missing</em>
+                )
+              ) : href && /^https?:\/\//i.test(href) ? (
                 <a href={href} target="_blank" rel="noopener noreferrer">
                   {children}
                 </a>
@@ -97,6 +132,6 @@ export function NoteMarkdown({ body, decoder, disabled, onTune }: Props) {
         </Markdown>
       </article>
     ),
-    [body, decoder, disabled],
+    [body, decoder, disabled, assets, onBrowse],
   );
 }

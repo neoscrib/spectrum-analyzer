@@ -175,7 +175,14 @@ limits. Spectrum replay accepts CU8, CS16 and CF32 through 20 MSPS.
 Open **Operator's Notes** from the header and choose **New note**. Give it a
 title, write in Markdown, and switch between **Write** and **Preview**. Use
 **Save note** or Ctrl/⌘+S to save. Closing the drawer keeps a draft until you
-reload or close the app. Search matches titles, note text and default decoders.
+reload or close the app.
+
+Use **New folder** next to **New note** to create a folder. A path such as
+`Meteor-M/December` creates both levels. New notes start in the open folder.
+Edit a note's **Folder** to move it, or clear the field to move it back to the
+top level. The pencil beside a folder path moves or renames its whole subtree.
+Only empty folders can be deleted. Search spans all folders, note titles,
+text, default decoders and listed attachment names.
 
 In a saved note or preview, click a frequency to tune and return to the
 analyzer. The button shows which decoder it will use.
@@ -188,13 +195,43 @@ Include units (Hz, kHz, MHz or GHz). Code samples and existing Markdown links
 stay untouched. Tuning respects receiver limits and is disabled during IQ
 recording and replay. You can still read and edit notes.
 
+### Attachments and inline images
+
+In **Write**, use **Add files** to save any file type to the local library,
+or **From library** to reuse a file or IQ recording. The link button inserts
+Markdown at the cursor. The image button embeds a PNG, JPEG, WebP, GIF, BMP or
+AVIF. Preview resolves the ID on this device. For example, the same file can
+appear as a link and an image.
+
+```md
+[Raw channel](attachment:e26045f3-28c7-49db-a143-b5c945b55973)
+![Channel 2](attachment:e26045f3-28c7-49db-a143-b5c945b55973)
+```
+
+These are example IDs. Use the editor buttons for the actual links. Remote
+Markdown images stay blocked. Open an attachment to preview supported images
+or audio, replay a recording or download the original file. Removing an item
+from **Attachments** keeps any inline references. Canceling a draft or deleting
+a note leaves its files in the library. Library deletion is blocked while a
+saved note references the file.
+
+In Meteor-M, **Save pass to notes** creates an editable draft under
+`Meteor-M` with tuning, decoder counts and a snapshot of each available raw
+channel image. Finish a library capture first to link it to the report.
+Choose **Save note** after adding your observations.
+
+### Backups
+
 Saved notes work offline in this browser on this site. Clearing site data
-removes them. To back up or transfer your notebook, choose **Export all** at
-the bottom of the notes list (**All notes** on mobile). The JSON file includes
-every saved note, even during a search, with its Markdown, title, default
-decoder and last edit time. **Import** merges a backup into this browser.
-It skips unchanged notes and keeps conflicting edits in a separate copy
-marked **(imported)**. An invalid backup leaves your notebook untouched.
+removes notes and files. Choose **Export all** at the bottom of the notes list
+(**All notes** on mobile). The default JSON includes all saved notes and folders,
+even during a search, with decoder choices, edit times and file references.
+Choose **Include linked files** to make a portable `.sdrnotes` backup containing
+each referenced file once, including linked IQ and SigMF metadata. Check the
+size before exporting. Unlinked files remain in this browser. Review recordings
+and metadata for private details such as station coordinates before sharing.
+**Import** accepts both formats, skips unchanged notes, and preserves conflicting
+edits as copies marked **(imported)**.
 
 Use **Download Markdown** on a single note to save its title and text,
 including inline decoder tags. For the default decoder, use the JSON backup.
@@ -251,6 +288,7 @@ Live RDS reception with the attached receiver has not been tested for this chang
 
 Start the receiver (or a generated test source), then use the **IQ recording** panel. Choose a duration and press **Record IQ**. Recording saves the full selected capture before channel filtering, as headerless interleaved I, Q. RTL-SDR normally produces **2.4 MSPS CU8** (`.cu8`, zero near 127.5): **4.8 MB/s / 288 MB/min**. The SoapySDR bridge can instead provide signed 16-bit little-endian (`.cs16`) or float32 little-endian (`.cf32`); the panel shows the actual format, rate and data volume. Decoder audio, spectrum display zoom, and view freeze continue independently. Squelch does not gate recording; quiet and active portions are both retained.
 
+- **Library · on this device** streams IQ into the browser's origin private file system (OPFS) and stores its SigMF metadata and decoder settings in IndexedDB. Wait for **Saved to library**. Open **Library** from the header to search, describe, replay or export recordings, view linked notes, add files and check estimated site space. **Request persistence** asks the browser to protect site data from automatic eviction. Available space can change during a capture. Export important files before clearing site data.
 - **Folder · stream to disk** uses Chrome/Edge's [File System Access API](https://developer.chrome.com/docs/capabilities/web-apis/file-system-access). Select a folder for the capture; samples stream to a new uniquely named file without holding the whole capture in RAM. Stop manually, choose an automatic RF duration, or record until stopped. IQ and metadata are finalized in that folder; wait for **Saved to chosen folder** before closing the tab. Browser folder access can be canceled without interrupting reception.
 - **Download · up to 64 MiB** works without a folder picker. It retains one bounded capture in memory (about **14 seconds CU8**, **7 seconds CS16** or **3.5 seconds CF32** at 2.4 MSPS). After recording, download the IQ file and **Download SigMF metadata** separately. Download both before starting a new recording, discarding, reloading, or closing the tab. A requested duration longer than the memory limit ends at a complete-sample boundary.
 

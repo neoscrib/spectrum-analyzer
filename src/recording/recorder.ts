@@ -53,7 +53,9 @@ export class IqRecorder {
       return;
     }
     const memory =
-      this.sink.mode === "download" ? this.limits.memory : Infinity;
+      this.sink.mode === "download"
+        ? this.limits.memory
+        : (this.sink.capacity ?? Infinity);
     const available = Math.max(
       0,
       Math.min(this.maxBytes, memory) - this.state.bytes,
@@ -80,7 +82,9 @@ export class IqRecorder {
     if (this.state.bytes + stride > Math.min(this.maxBytes, memory))
       void this.finish(
         memory <= this.maxBytes
-          ? "Download memory limit reached"
+          ? this.sink.mode === "library"
+            ? "Estimated library space limit reached"
+            : "Download memory limit reached"
           : "Requested duration reached",
       );
     else this.notify();
@@ -124,10 +128,18 @@ export class IqRecorder {
           this.state.reason,
         );
         try {
-          await this.sink.saveMetadata(this.state.metadata);
-          this.state.metadataSaved = this.sink.mode === "disk";
+          await this.sink.saveMetadata(
+            this.state.metadata,
+            this.state.info!,
+            this.state.written,
+          );
+          this.state.metadataSaved = this.sink.mode !== "download";
           this.state.phase = "complete";
         } catch (error) {
+          if (this.sink.mode === "library") {
+            this.state.dataSaved = false;
+            throw error;
+          }
           this.state.phase = "error";
           this.state.reason = `IQ saved, but metadata could not be saved. Download the metadata below. ${error instanceof Error ? error.message : String(error)}`;
         }
@@ -138,7 +150,11 @@ export class IqRecorder {
       this.queue = [];
       this.state.queued = 0;
       this.state.phase = "error";
-      this.state.reason = `IQ recording could not be saved; the file may be incomplete. ${error instanceof Error ? error.message : String(error)}`;
+      this.state.reason =
+        (this.sink.mode === "library"
+          ? "IQ recording was not added to the library. "
+          : "IQ recording could not be saved; the file may be incomplete. ") +
+        (error instanceof Error ? error.message : String(error));
       try {
         await this.sink.abort();
       } catch {}

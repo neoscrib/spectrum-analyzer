@@ -20,7 +20,7 @@ export interface CaptureInfo {
 }
 export interface RecordingState {
   phase: "idle" | "recording" | "saving" | "complete" | "error";
-  mode?: "disk" | "download";
+  mode?: RecordingSink["mode"];
   info?: CaptureInfo;
   bytes: number;
   written: number;
@@ -137,10 +137,15 @@ export function captureMetadata(
   );
 }
 export interface RecordingSink {
-  mode: "disk" | "download";
+  mode: "disk" | "download" | "library";
+  capacity?: number;
   filename: string;
   write: (data: Uint8Array) => Promise<void>;
   close: () => Promise<Blob | undefined>;
   abort: () => Promise<void>;
-  saveMetadata: (text: string) => Promise<void>;
+  saveMetadata: (
+    text: string,
+    info: CaptureInfo,
+    bytes: number,
+  ) => Promise<void>;
 }

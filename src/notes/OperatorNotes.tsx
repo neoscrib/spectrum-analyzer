@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import {
   ArrowLeft,
   Check,
   Download,
   FileText,
+  Folder,
+  FolderPlus,
+  FolderOpen,
   HardDrive,
   NotebookPen,
   Pencil,
@@ -17,14 +20,28 @@ import {
 import { download } from "../meteor/iq";
 import { decoders, type DecoderId, type Settings } from "../model";
 import type { ReceiverInfo } from "../sources/model";
-import { exportBackup } from "./backup";
+import { linkedFiles, notebookDownload } from "./bundle";
+import { fileSize } from "../library/links";
 import { NoteMarkdown } from "./Markdown";
-import { importBackup, readNotes, writeNote, type Note } from "./store";
+import {
+  importBackup,
+  readNotebook,
+  writeNote,
+  changeFolder,
+  type Note,
+} from "./store";
+import { parentFolder, folderName, folderPath } from "./folders";
+import type { Asset, NoteTarget } from "../library/db";
+import { uploadFile, storageError } from "../library/storage";
+import Library from "../library/Library";
+import { Attachments } from "./Attachments";
 import { decoderLabel, noteSettings, tuningText, type Tuning } from "./tuning";
 import "./notes.css";
 
 interface Props {
   open: boolean;
+  target?: NoteTarget;
+  onBrowse: (id: string) => void;
   onDismiss(): void;
   settings: Settings;
   receiver: ReceiverInfo;
@@ -46,6 +63,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function OperatorNotes({
   open,
+  target,
+  onBrowse,
   onDismiss,
   settings,
   receiver,
@@ -58,6 +77,15 @@ export default function OperatorNotes({
   const title = useRef<HTMLInputElement>(null);
   const backupInput = useRef<HTMLInputElement>(null);
   const [notes, setNotes] = useState<Note[]>([]);
+  const [folder, setFolder] = useState("");
+  const [folders, setFolders] = useState<string[]>([]);
+  const [folderEdit, setFolderEdit] = useState<"new" | "move">();
+  const [path, setPath] = useState("");
+  const [items, setItems] = useState<Asset[]>([]);
+  const assets = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const linked = useMemo(() => linkedFiles(notes, items), [notes, items]);
+  const [includeFiles, setIncludeFiles] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState("");
   const [detail, setDetail] = useState(false);
   const [draft, setDraft] = useState<Note>();
@@ -75,8 +103,14 @@ export default function OperatorNotes({
     (!!draft.updated
       ? draft.title !== current?.title ||
         draft.body !== current?.body ||
-        draft.decoder !== current?.decoder
-      : !!draft.title || !!draft.body || !!draft.decoder);
+        draft.decoder !== current?.decoder ||
+        draft.folder !== current?.folder ||
+        JSON.stringify(draft.attachments) !==
+          JSON.stringify(current?.attachments)
+      : !!draft.title ||
+        !!draft.body ||
+        !!draft.decoder ||
+        !!draft.attachments?.length);
 
   useEffect(() => {
     if (!open) return;
@@ -88,12 +122,40 @@ export default function OperatorNotes({
     setDeleting(false);
     setTuneFailed(false);
     setError("");
-    void readNotes()
-      .then((rows) => {
+    setFolderEdit(undefined);
+    void readNotebook()
+      .then(({ notes: rows, folders: dirs, assets: files }) => {
         if (!active) return;
         setNotes(rows);
+        setItems(files);
+        setFolders(dirs);
+        if (
+          target &&
+          (!dirty ||
+            window.confirm("Discard your unsaved changes to open this note?"))
+        ) {
+          reset();
+          setQuery("");
+          setDetail(true);
+          if ("id" in target) {
+            setSelected(target.id);
+            setFolder(rows.find((n) => n.id === target.id)?.folder ?? "");
+          } else {
+            setDraft({ ...target, id: crypto.randomUUID(), updated: 0 });
+            setFolder(
+              target.folder && dirs.includes(target.folder)
+                ? target.folder
+                : "",
+            );
+          }
+          return;
+        }
+        const location = dirs.includes(folder) ? folder : "";
+        setFolder(location);
         setSelected((id) =>
-          rows.some((n) => n.id === id) ? id : (rows[0]?.id ?? ""),
+          rows.some((n) => n.id === id)
+            ? id
+            : (rows.find((n) => (n.folder ?? "") === location)?.id ?? ""),
         );
       })
       .catch((e) => {
@@ -106,7 +168,7 @@ export default function OperatorNotes({
       active = false;
       panel.close();
     };
-  }, [open]);
+  }, [open, target]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -120,16 +182,49 @@ export default function OperatorNotes({
 
   if (!open) return null;
   const filter = query.trim().toLowerCase();
-  const matches = notes.filter(
-    (n) =>
-      !filter ||
-      [n.title, n.body, n.decoder].some((s) =>
-        s?.toLowerCase().includes(filter),
-      ),
+  const matches = notes.filter((n) =>
+    !filter
+      ? (n.folder ?? "") === folder
+      : [
+          n.title,
+          n.body,
+          n.decoder,
+          n.folder,
+          ...(n.attachments ?? []).map((id) => assets.get(id)?.name),
+        ].some((s) => s?.toLowerCase().includes(filter)),
   );
   const tuning = tuningText(settings);
+  const subfolders = folders.filter((f) =>
+    filter ? f.toLowerCase().includes(filter) : parentFolder(f) === folder,
+  );
+  function navigate(path: string, rows = notes) {
+    if (!leave()) return;
+    setFolder(path);
+    setQuery("");
+    setDetail(false);
+    setSelected(rows.find((n) => (n.folder ?? "") === path)?.id ?? "");
+  }
+  async function manageFolder(remove = false) {
+    if (saving) return;
+    setError("");
+    setSaving(true);
+    try {
+      const from = remove || folderEdit === "move" ? folder : "";
+      const to = remove ? "" : folderPath(path);
+      await changeFolder(from, to);
+      const data = await readNotebook();
+      setFolders(data.folders);
+      setNotes(data.notes);
+      navigate(remove ? parentFolder(folder) : to, data.notes);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   function reset() {
+    setFolderEdit(undefined);
     setError("");
     setBackupStatus("");
     setTuneFailed(false);
@@ -150,6 +245,7 @@ export default function OperatorNotes({
         id: crypto.randomUUID(),
         updated: 0,
         title: "",
+        folder,
         body: insert ? tuning + "\n\n" : "",
       },
     );
@@ -158,13 +254,13 @@ export default function OperatorNotes({
       else title.current?.focus();
     });
   }
-  function insertTuning() {
+  function insertText(value: string) {
     const target = editor.current;
     if (!target || !draft) return;
     const { selectionStart: start, selectionEnd: end } = target;
     const before = draft.body.slice(0, start),
       after = draft.body.slice(end);
-    const text = (/\S$/.test(before) ? " " : "") + tuning;
+    const text = (/\S$/.test(before) ? " " : "") + value;
     setDraft({
       ...draft,
       body: before + text + (/^\S/.test(after) ? " " : "") + after,
@@ -172,6 +268,47 @@ export default function OperatorNotes({
     target.focus();
     requestAnimationFrame(() =>
       target.setSelectionRange(start + text.length, start + text.length),
+    );
+  }
+  function attach(item: Asset) {
+    setItems((old) => [item, ...old.filter((a) => a.id !== item.id)]);
+    setDraft(
+      (old) =>
+        old && {
+          ...old,
+          attachments: [...new Set([...(old.attachments ?? []), item.id])],
+        },
+    );
+  }
+  async function addFiles(files: File[]) {
+    setError("");
+    setSaving(true);
+    try {
+      for (const file of files) attach(await uploadFile(file));
+    } catch (e) {
+      setError(storageError(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+  function attachments(note: Note, editing = false) {
+    return (
+      <Attachments
+        ids={note.attachments ?? []}
+        items={assets}
+        editing={editing}
+        disabled={saving}
+        onBrowse={onBrowse}
+        onLibrary={() => setPicking(true)}
+        onFiles={addFiles}
+        onInsert={insertText}
+        onRemove={(id) =>
+          setDraft({
+            ...note,
+            attachments: note.attachments?.filter((a) => a !== id),
+          })
+        }
+      />
     );
   }
   async function persist(note: Note, remove = false) {
@@ -186,7 +323,15 @@ export default function OperatorNotes({
       const saved = await writeNote(note, remove);
       const others = notes.filter((n) => n.id !== note.id);
       setNotes(remove ? others : [saved, ...others]);
-      setSelected(remove ? (others[0]?.id ?? "") : saved.id);
+      const location = saved.folder ?? "";
+      setFolder(location);
+      if (!remove && location && !folders.includes(location))
+        setFolders((await readNotebook()).folders);
+      setSelected(
+        remove
+          ? (others.find((n) => (n.folder ?? "") === location)?.id ?? "")
+          : saved.id,
+      );
       setDetail(!remove);
       setQuery("");
       reset();
@@ -209,29 +354,45 @@ export default function OperatorNotes({
     try {
       if (!file) {
         // Include filtered-out notes and changes saved by other tabs.
-        const all = await readNotes();
+        const {
+          notes: all,
+          folders: dirs,
+          assets: files,
+        } = await readNotebook();
+        const { blob, extension } = await notebookDownload(
+          all,
+          dirs,
+          files,
+          includeFiles,
+        );
         download(
-          new Blob([exportBackup(all)], { type: "application/json" }),
-          `spectrum-notes-${new Date().toISOString().slice(0, 10)}.json`,
+          blob,
+          `spectrum-notes-${new Date().toISOString().slice(0, 10)}.${extension}`,
         );
         setBackupStatus(
-          `Exported ${all.length} ${all.length === 1 ? "note" : "notes"}.`,
+          `Exported ${all.length} ${all.length === 1 ? "note" : "notes"}.` +
+            (!includeFiles && linked.length ? " File links only." : ""),
         );
         return;
       }
+      const { restored, added, skipped, copies } = await importBackup(file);
       const {
         notes: merged,
-        added,
-        skipped,
-        copies,
-      } = await importBackup(await file.text());
+        folders: dirs,
+        assets: files,
+      } = await readNotebook();
       setNotes(merged);
+      setFolders(dirs);
+      setItems(files);
       setSelected((id) =>
-        merged.some((n) => n.id === id) ? id : (merged[0]?.id ?? ""),
+        merged.some((n) => n.id === id)
+          ? id
+          : (merged.find((n) => (n.folder ?? "") === folder)?.id ?? ""),
       );
       setQuery("");
       setBackupStatus(
         `${added} added · ${skipped} skipped` +
+          (restored ? ` · ${restored} files restored` : "") +
           (copies
             ? `. Kept both versions of ${copies} ${copies === 1 ? "note" : "notes"}.`
             : ""),
@@ -262,6 +423,8 @@ export default function OperatorNotes({
     return n.body.trim() ? (
       <NoteMarkdown
         body={n.body}
+        assets={assets}
+        onBrowse={onBrowse}
         decoder={n.decoder ?? settings.decoder}
         disabled={!!blocked || saving}
         onTune={tune}
@@ -290,7 +453,12 @@ export default function OperatorNotes({
         if (e.target === e.currentTarget) close();
       }}
       onKeyDown={(e) => {
-        if (draft && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        if (
+          !picking &&
+          draft &&
+          (e.ctrlKey || e.metaKey) &&
+          e.key.toLowerCase() === "s"
+        ) {
           e.preventDefault();
           void persist(draft);
         }
@@ -320,28 +488,134 @@ export default function OperatorNotes({
         )}
         <div className="notes-body">
           <nav aria-label="Notes list" className="notes-list">
-            <button
-              className="button primary"
-              disabled={saving || loading}
-              onClick={() => edit()}
-            >
-              <Plus size={17} />
-              New note
-            </button>
+            <div className="note-new">
+              <button
+                className="button primary"
+                disabled={saving || loading}
+                onClick={() => edit()}
+              >
+                <Plus size={17} />
+                New note
+              </button>
+              <button
+                className="button"
+                aria-label="New folder"
+                title="New folder"
+                disabled={!!draft || saving || loading}
+                onClick={() => {
+                  setFolderEdit("new");
+                  setPath(folder ? folder + "/" : "");
+                }}
+              >
+                <FolderPlus size={17} />
+              </button>
+            </div>
             <label className="note-search">
               <Search size={16} />
               <input
                 type="search"
                 aria-label="Search notes"
-                placeholder="Search notes"
+                placeholder="Search all notes"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
+            {folderEdit ? (
+              <form
+                className="note-path-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void manageFolder();
+                }}
+              >
+                <label>
+                  Folder path
+                  <input
+                    autoFocus
+                    required
+                    value={path}
+                    onChange={(e) => setPath(e.target.value)}
+                    placeholder="Meteor-M/2026"
+                  />
+                </label>
+                <button className="button" disabled={saving}>
+                  {folderEdit === "new" ? "Create" : "Move"}
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={saving}
+                  onClick={() => {
+                    setFolderEdit(undefined);
+                    setError("");
+                  }}
+                >
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              folder && (
+                <div className="note-path">
+                  <button
+                    title="Back to parent folder"
+                    aria-label="Parent folder"
+                    disabled={saving}
+                    onClick={() => navigate(parentFolder(folder))}
+                  >
+                    <ArrowLeft size={15} />
+                  </button>
+                  <button
+                    className="note-path-name"
+                    title="Back to top level"
+                    disabled={saving}
+                    onClick={() => navigate("")}
+                  >
+                    {folder}
+                  </button>
+                  <button
+                    title="Rename or move folder"
+                    aria-label="Rename or move folder"
+                    disabled={!!draft || saving}
+                    onClick={() => {
+                      setFolderEdit("move");
+                      setPath(folder);
+                    }}
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    title="Delete empty folder"
+                    aria-label="Delete empty folder"
+                    disabled={saving || !!draft}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Delete the empty folder " + folder + "?",
+                        )
+                      )
+                        void manageFolder(true);
+                    }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              )
+            )}
             <div className="notes-count">
-              Notes <span>{matches.length}</span>
+              {filter ? "Results" : "Notes"} <span>{matches.length}</span>
             </div>
             <div className="note-rows">
+              {subfolders.map((dir) => (
+                <button
+                  key={dir}
+                  className="note-folder"
+                  disabled={saving}
+                  onClick={() => navigate(dir)}
+                >
+                  <Folder size={16} />
+                  <span>{filter ? dir : folderName(dir)}</span>
+                </button>
+              ))}
               {matches.map((n) => (
                 <button
                   key={n.id}
@@ -354,6 +628,7 @@ export default function OperatorNotes({
                   disabled={saving}
                   onClick={() => {
                     if (leave()) {
+                      setFolder(n.folder ?? "");
                       setSelected(n.id);
                       setDetail(true);
                     }
@@ -362,24 +637,27 @@ export default function OperatorNotes({
                   <strong>{n.title}</strong>
                   <span>
                     {n.body
+                      .replace(/\]\(attachment:[a-f0-9-]+\)/g, "]")
                       .trim()
                       .slice(0, 180)
                       .replace(/^#+\s+/gm, "")
                       .replace(/\*\*|\x60/g, "") || "Empty note"}
                   </span>
                   <small>
-                    {date.format(n.updated)}
+                    {filter && n.folder ? n.folder : date.format(n.updated)}
                     {n.decoder && <b>{decoderLabel(n.decoder)}</b>}
                   </small>
                 </button>
               ))}
-              {!matches.length && (
+              {!matches.length && !subfolders.length && (
                 <p className="note-muted">
                   {loading
                     ? "Loading notes…"
-                    : notes.length
+                    : filter
                       ? "No matching notes."
-                      : "Your saved notes will appear here."}
+                      : folder
+                        ? "This folder is empty."
+                        : "Your saved notes will appear here."}
                 </p>
               )}
               {!loading && !notes.length && (
@@ -394,11 +672,23 @@ export default function OperatorNotes({
               )}
             </div>
             <div className="notes-backup">
+              {linked.length > 0 && (
+                <label className="note-muted">
+                  <input
+                    type="checkbox"
+                    disabled={saving}
+                    checked={includeFiles}
+                    onChange={(e) => setIncludeFiles(e.target.checked)}
+                  />{" "}
+                  Include linked files (
+                  {fileSize(linked.reduce((total, f) => total + f.size, 0))})
+                </label>
+              )}
               <input
                 hidden
                 ref={backupInput}
                 type="file"
-                accept=".json,application/json"
+                accept=".json,.sdrnotes,application/json,application/octet-stream"
                 aria-label="Notes backup file"
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
@@ -409,7 +699,7 @@ export default function OperatorNotes({
               <button
                 className="button"
                 aria-label="Import notes"
-                title="Merge a JSON backup and keep existing notes"
+                title="Merge a notebook backup and keep existing notes"
                 disabled={loading || saving || !!draft || deleting}
                 onClick={() => backupInput.current?.click()}
               >
@@ -418,9 +708,13 @@ export default function OperatorNotes({
               <button
                 className="button"
                 aria-label="Export all notes"
-                title="Download all saved notes as JSON"
+                title="Download all saved notes and folders"
                 disabled={
-                  loading || saving || !!draft || deleting || !notes.length
+                  loading ||
+                  saving ||
+                  !!draft ||
+                  deleting ||
+                  (!notes.length && !folders.length)
                 }
                 onClick={() => void transferNotes()}
               >
@@ -466,28 +760,47 @@ export default function OperatorNotes({
                     setDraft({ ...draft, title: e.target.value })
                   }
                 />
-                <label className="note-decoder">
-                  Default decoder
-                  <select
-                    value={draft.decoder ?? ""}
-                    disabled={saving}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        decoder: (e.target.value || undefined) as
-                          | DecoderId
-                          | undefined,
-                      })
-                    }
-                  >
-                    <option value="">Keep current decoder</option>
-                    {decoders.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="note-properties">
+                  <label className="note-decoder">
+                    Default decoder
+                    <select
+                      value={draft.decoder ?? ""}
+                      disabled={saving}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          decoder: (e.target.value || undefined) as
+                            | DecoderId
+                            | undefined,
+                        })
+                      }
+                    >
+                      <option value="">Keep current decoder</option>
+                      {decoders.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="note-decoder">
+                    <FolderOpen size={15} /> Folder
+                    <input
+                      list="note-folders"
+                      placeholder="Top level"
+                      value={draft.folder ?? ""}
+                      disabled={saving}
+                      onChange={(e) =>
+                        setDraft({ ...draft, folder: e.target.value })
+                      }
+                    />
+                    <datalist id="note-folders">
+                      {folders.map((f) => (
+                        <option key={f} value={f} />
+                      ))}
+                    </datalist>
+                  </label>
+                </div>
                 <div className="note-toolbar">
                   <div role="group" aria-label="Markdown editor mode">
                     <button
@@ -511,7 +824,7 @@ export default function OperatorNotes({
                     <button
                       className="note-insert"
                       disabled={saving}
-                      onClick={insertTuning}
+                      onClick={() => insertText(tuning)}
                       title={"Insert " + tuning}
                     >
                       <Radio size={16} /> Insert tuning <span>{tuning}</span>
@@ -538,6 +851,7 @@ export default function OperatorNotes({
                   decoder. Add a mode to override it, like{" "}
                   <code>162.425 MHz (NFM)</code>.
                 </p>
+                {!preview ? attachments(draft, true) : attachments(draft)}
                 <div className="note-actions">
                   <span className="note-muted">
                     {dirty
@@ -635,6 +949,7 @@ export default function OperatorNotes({
                     {decoderLabel(current.decoder ?? settings.decoder)}
                   </div>
                   {renderNote(current)}
+                  {attachments(current)}
                 </div>
               </>
             ) : (
@@ -659,6 +974,15 @@ export default function OperatorNotes({
           </section>
         </div>
       </div>
+      {picking && (
+        <Library
+          onClose={() => setPicking(false)}
+          onAttach={(item) => {
+            attach(item);
+            setPicking(false);
+          }}
+        />
+      )}
     </dialog>
   );
 }

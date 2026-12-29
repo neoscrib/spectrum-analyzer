@@ -19,7 +19,9 @@ import { SATELLITES, validateSettings } from "../meteor/settings";
 import { parseTle, predictPasses, tleAgeDays } from "../meteor/tracking";
 import type { ReplayState } from "../radio";
 import { MeteorConstellation } from "./MeteorConstellation";
-import { MeteorImageChannel } from "./MeteorImageChannel";
+import { MeteorImageChannel, meteorPng } from "./MeteorImageChannel";
+import type { NoteTarget } from "../library/db";
+import { uploadFile, listAssets, storageError } from "../library/storage";
 import { MeteorPassList, type MeteorPassPrediction } from "./MeteorPassList";
 export interface MeteorReplayRequest {
   file: File;
@@ -29,6 +31,9 @@ export interface MeteorReplayRequest {
 }
 export function MeteorPanel({
   settings,
+  passSettings,
+  capture,
+  onNote,
   status,
   images,
   constellation,
@@ -40,6 +45,9 @@ export function MeteorPanel({
   onBiasControl,
 }: {
   settings: Settings;
+  passSettings: Settings;
+  capture?: string;
+  onNote(target: NoteTarget): void;
   status: MeteorStatus | null;
   images: ChannelImage[];
   constellation: Float32Array | null;
@@ -68,6 +76,26 @@ export function MeteorPanel({
   const metadataInput = useRef<HTMLInputElement>(null);
   const [preparing, setPreparing] = useState(false);
   const [fetching, setFetching] = useState(false);
+  const [savingPass, setSavingPass] = useState(false);
+  const [passError, setPassError] = useState("");
+  async function savePass() {
+    setSavingPass(true);
+    setPassError("");
+    try {
+      const { passNote } = await import("../library/report");
+      const recording = capture
+        ? (await listAssets()).find((f) => f.recording && f.name === capture)
+        : undefined;
+      const pictures = [];
+      for (const image of images)
+        pictures.push(await uploadFile(await meteorPng(image)));
+      onNote(passNote(passSettings, status, pictures, recording, source));
+    } catch (e) {
+      setPassError(storageError(e));
+    } finally {
+      setSavingPass(false);
+    }
+  }
   useEffect(() => {
     setDraft(settings.meteor);
     setCenter(String(settings.center / 1e6));
@@ -747,6 +775,16 @@ export function MeteorPanel({
       </details>
       <div className="meteor-image-heading">
         <h3>Satellite imagery</h3>
+        {(!!images.length || !!status) && (
+          <button
+            className="small"
+            disabled={savingPass}
+            onClick={() => void savePass()}
+            title="Create a pass note and save the raw channel images to the library"
+          >
+            {savingPass ? "Saving images…" : "Save pass to notes"}
+          </button>
+        )}
         <label className="checkbox-label">
           <input
             type="checkbox"
@@ -756,6 +794,11 @@ export function MeteorPanel({
           Enhance display contrast
         </label>
       </div>
+      {passError && (
+        <p role="alert" className="error">
+          {passError}
+        </p>
+      )}
       {images.length ? (
         <>
           <div

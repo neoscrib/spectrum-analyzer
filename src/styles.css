@@ -3189,6 +3189,7 @@ h1 {
 .iq-error {
   color: #efad98;
 }
+.iq-open-library { margin-top: 12px; }
 .iq-rec-dot {
   color: #ed897b;
   fill: currentColor;
@@ -3232,18 +3233,26 @@ h1 {
 .app-access-button .error {
   background: #e9a1a8;
 }
-@media (max-width: 960px) {
+@media (max-width: 1080px) {
   .app-header .local-badge { display: none; }
+}
+@media (max-width: 830px) {
+  .library-launch span { display:none; }
 }
 @media (max-width: 680px) {
   .notes-launch span { display: none; }
   .app-header .header-right { gap: 7px; }
 }
-@media (max-width: 370px) {
+@media (max-width: 410px) {
   .app-header .header-right { gap: 3px; }
   .app-header .app-access-button:not(.notes-launch) span {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
   }
+}
+@media (max-width: 350px) {
+  .app-header { padding-inline: 10px; }
+  .app-header .brand { gap: 6px; font-size: 19px; }
+  .app-header .brand-mark { width:32px; height:32px; }
 }
 .app-access-dialog {
   width: min(470px, calc(100vw - 32px));

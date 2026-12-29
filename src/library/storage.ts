@@ -1,0 +1,189 @@
+import { openNotebook, type Asset } from "./db";
+import { assetId, referencedIds } from "./links";
+import type { RecordingSink } from "../recording/model";
+
+export const canStoreFiles = () =>
+  typeof navigator.storage?.getDirectory === "function";
+export const storageError = (e: unknown) =>
+  e instanceof DOMException && e.name === "QuotaExceededError"
+    ? "Browser storage is full. Free space in the library or choose a folder."
+    : e instanceof Error
+      ? e.message
+      : String(e);
+
+async function directory() {
+  if (!canStoreFiles())
+    throw Error(
+      "This browser cannot store local files here. Use HTTPS or localhost with OPFS support.",
+    );
+  return (await navigator.storage.getDirectory()).getDirectoryHandle(
+    "spectrum-blobs",
+    { create: true },
+  );
+}
+export async function storageSpace() {
+  const estimate = await navigator.storage?.estimate?.();
+  if (estimate?.quota === undefined || estimate.usage === undefined) return;
+  const { usage, quota } = estimate;
+  return { usage, quota, available: Math.max(0, quota - usage) };
+}
+export async function listAssets() {
+  const db = await openNotebook();
+  try {
+    return (await db.getAll("assets")).sort((a, b) => b.created - a.created);
+  } finally {
+    db.close();
+  }
+}
+export async function describeAsset(id: string, description: string) {
+  const db = await openNotebook();
+  try {
+    const tx = db.transaction("assets", "readwrite");
+    const item = await tx.store.get(id);
+    if (!item) throw Error("File no longer in library.");
+    await Promise.all([
+      tx.store.put({ ...item, description: description.trim() }),
+      tx.done,
+    ]);
+  } finally {
+    db.close();
+  }
+}
+export async function assetFile(asset: Asset): Promise<File> {
+  if (!assetId.test(asset.id)) throw Error("Invalid library ID.");
+  const dir = await directory();
+  const file = await (
+    await dir.getFileHandle(asset.blobKey ?? asset.id)
+  ).getFile();
+  if (file.size !== asset.size) throw Error("The stored file is incomplete.");
+  // Keep a disk-backed File, including for multi-GB IQ. Assign the original
+  // filename and type without reading its contents into JavaScript memory.
+  return new File([file], asset.name, {
+    type: asset.type,
+    lastModified: asset.created,
+  });
+}
+export async function removeAsset(item: Asset) {
+  const db = await openNotebook();
+  const dir = await directory();
+  try {
+    const tx = db.transaction(["assets", "notes"], "readwrite");
+    const linked = (await tx.objectStore("notes").getAll()).filter((n) =>
+      referencedIds(n).has(item.id),
+    );
+    if (linked.length)
+      throw Error(
+        "Remove references from " +
+          linked.map((n) => n.title).join(", ") +
+          " before deleting this file.",
+      );
+    await Promise.all([tx.objectStore("assets").delete(item.id), tx.done]);
+    try {
+      await dir.removeEntry(item.blobKey ?? item.id);
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "NotFoundError") return;
+      await db.put("assets", item);
+      throw e;
+    }
+  } finally {
+    db.close();
+  }
+}
+
+// A fresh, immutable key per object. The catalog only exposes committed files.
+async function createObject() {
+  const id = crypto.randomUUID();
+  const dir = await directory();
+  const handle = await dir.getFileHandle(id, { create: true });
+  const discard = async () => {
+    await dir.removeEntry(id).catch(() => {});
+  };
+  try {
+    const stream = await handle.createWritable();
+    return {
+      stream,
+      id,
+      discard,
+      async abort() {
+        try {
+          await stream.abort();
+        } catch {}
+        await discard();
+      },
+    };
+  } catch (e) {
+    await discard();
+    throw e;
+  }
+}
+async function publish(item: Asset) {
+  const db = await openNotebook();
+  try {
+    await db.add("assets", item);
+    return item;
+  } finally {
+    db.close();
+  }
+}
+export async function stageFile(file: Blob) {
+  const obj = await createObject();
+  try {
+    await file.stream().pipeTo(obj.stream);
+    return { key: obj.id, discard: obj.discard };
+  } catch (e) {
+    await obj.abort();
+    throw e;
+  }
+}
+export async function uploadFile(file: File) {
+  const staged = await stageFile(file);
+  try {
+    return await publish({
+      id: staged.key,
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      created: Date.now(),
+    });
+  } catch (e) {
+    await staged.discard();
+    throw e;
+  }
+}
+export async function librarySink(
+  filename: string,
+  expectedBytes: number,
+): Promise<RecordingSink> {
+  const space = await storageSpace().catch(() => undefined);
+  // Leave room for the catalog and browser overhead, even for open-ended captures.
+  const capacity = space
+    ? Math.max(0, space.available - 8 * 1024 * 1024)
+    : Infinity;
+  if (capacity < Math.max(1, expectedBytes))
+    throw Error(
+      "Insufficient estimated browser storage for this capture. Free space or choose a folder.",
+    );
+  const obj = await createObject();
+  return {
+    filename,
+    mode: "library",
+    capacity,
+    write: (data) => obj.stream.write(data as Uint8Array<ArrayBuffer>),
+    close: async () => {
+      await obj.stream.close();
+      return undefined;
+    },
+    abort: obj.abort,
+    async saveMetadata(metadata, info, size) {
+      if (!size) throw Error("No IQ samples were received.");
+      await publish({
+        id: obj.id,
+        name: filename,
+        type: "application/octet-stream",
+        size,
+        created: Date.parse(info.startedAt),
+        recording: { info, metadata },
+      });
+    },
+  };
+}

@@ -17,6 +17,11 @@ import { addBatch, type Archive } from "./goes/archive";
 const GoesPanel = lazy(() => import("./components/GoesPanel"));
 const DmrPanel = lazy(() => import("./components/DmrPanel"));
 const OperatorNotes = lazy(() => import("./notes/OperatorNotes"));
+const Library = lazy(() => import("./library/Library"));
+import type { Asset, NoteTarget } from "./library/db";
+import { useReplayFiles } from "./recording/ReplayFiles";
+import { librarySink } from "./library/storage";
+import { iqStride } from "./meteor/input";
 const AisPanel = lazy(() => import("./components/AisPanel"));
 const GpsPanel = lazy(() => import("./components/GpsPanel"));
 const AdsbPanel = lazy(() =>
@@ -54,6 +59,7 @@ import {
   FlaskConical,
   Headphones,
   NotebookPen,
+  LibraryBig,
   Minus,
   Plus,
   Power,
@@ -84,6 +90,7 @@ import {
   captureName,
   idleRecording,
   type RecordingState,
+  type RecordingSink,
 } from "./recording/model";
 import { folderSink, downloadSink } from "./recording/storage";
 import { Rtl433Panel } from "./components/Rtl433Panel";
@@ -194,12 +201,14 @@ export default function App() {
   const [meteorConstellation, setMeteorConstellation] =
     useState<Float32Array | null>(null);
   const meteorStore = useRef(new MeteorImageStore());
+  const [meteorCapture, setMeteorCapture] = useState<string>();
   const [replay, setReplay] = useState<ReplayState | null>(null);
   const [replayView, setReplayView] = useState<{
     settings: Settings;
     sampleRate: number;
   } | null>(null);
   function resetMeteor() {
+    setMeteorCapture(undefined);
     meteorStore.current.clear();
     setMeteorStatus(null);
     setMeteorImages([]);
@@ -293,6 +302,14 @@ export default function App() {
   const [help, setHelp] = useState(false);
   // Load the editor on first open. Keep a draft when the drawer closes.
   const [notesOpen, setNotesOpen] = useState<boolean | null>(null);
+  const [noteTarget, setNoteTarget] = useState<NoteTarget>();
+  const [libraryId, setLibraryId] = useState<string>();
+  const replayFiles = useReplayFiles();
+  function openNote(target: NoteTarget) {
+    setLibraryId(undefined);
+    setNoteTarget(target);
+    setNotesOpen(true);
+  }
   const [frozen, setFrozen] = useState(false);
   const [spectrumVisible, setSpectrumVisible] = useState(() => {
     try {
@@ -545,7 +562,15 @@ export default function App() {
       samples = 0;
     const session = radio.current!,
       player = audio.current!;
-    session.onRecording = setRecording;
+    session.onRecording = (state) => {
+      setRecording(state);
+      if (
+        state.phase === "complete" &&
+        state.mode === "library" &&
+        state.info?.settings.decoder === "meteor"
+      )
+        setMeteorCapture(state.info.filename);
+    };
     player.onP25Timing = (issue) => {
       p25Timing.current = [issue, ...p25Timing.current.slice(0, 19)];
     };
@@ -1225,7 +1250,10 @@ export default function App() {
     }
     radio.current!.setMeteorBias(command);
   }
-  async function startMeteorReplay(request: MeteorReplayRequest) {
+  async function startMeteorReplay(
+    request: MeteorReplayRequest,
+    fromLibrary = false,
+  ) {
     if (busy || active) return;
     setBusy(true);
     setError("");
@@ -1244,18 +1272,20 @@ export default function App() {
         request.settings,
         request.options,
       );
+      if (fromLibrary) setSettings(request.settings);
       setReplayView({
         settings: request.settings,
         sampleRate: request.source.sampleRate,
       });
       setSource("replay");
     } catch (e) {
+      if (fromLibrary) throw e;
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   }
-  async function startIqReplay(request: IqReplayRequest) {
+  async function startIqReplay(request: IqReplayRequest, fromLibrary = false) {
     if (busy || active) return;
     setBusy(true);
     setError("");
@@ -1288,7 +1318,7 @@ export default function App() {
       );
       // GOES and GPS replay can use a different sample rate and RF center from the receiver.
       // Keep the live settings intact and apply file tuning only to the replay view.
-      if (!["goes", "gps"].includes(request.settings.decoder))
+      if (fromLibrary || !["goes", "gps"].includes(request.settings.decoder))
         setSettings(request.settings);
       setReplayView({
         settings: request.settings,
@@ -1297,6 +1327,7 @@ export default function App() {
       setSource("replay");
       setFrozen(false);
     } catch (error) {
+      if (fromLibrary) throw error;
       setError(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(false);
@@ -1317,7 +1348,24 @@ export default function App() {
     setAppliedMonitor(null);
     setBusy(false);
   }
-  async function startRecording(mode: "disk" | "download", seconds: number) {
+  async function replayAsset(item: Asset, spectrum: boolean) {
+    if (busy || active || recordLocked)
+      throw Error("Stop the current source before replaying.");
+    const { prepareReplay } = await import("./library/replay");
+    const request = await prepareReplay(item, settings, spectrum);
+    if (request.options) await startMeteorReplay(request, true);
+    else await startIqReplay(request, true);
+    replayFiles.update({
+      file: request.file,
+      metadata: request.metadata,
+      format: request.source.format,
+      rate: String(request.source.sampleRate),
+      fast: false,
+    });
+    setLibraryId(undefined);
+    setNotesOpen(false);
+  }
+  async function startRecording(mode: RecordingSink["mode"], seconds: number) {
     if (recordPreparing || busy || findLock.current || !active) return;
     recordIntent.current = true;
     setError("");
@@ -1334,13 +1382,22 @@ export default function App() {
     try {
       // Invoke the directory picker in the original button gesture.
       sink =
-        mode === "disk" ? await folderSink(filename) : downloadSink(filename);
+        mode === "disk"
+          ? await folderSink(filename)
+          : mode === "library"
+            ? await librarySink(
+                filename,
+                seconds *
+                  current.sampleRate *
+                  iqStride(originalSource === "live" ? receiver.format : "cu8"),
+              )
+            : downloadSink(filename);
       if (
         sourceRef.current !== originalSource ||
         settingsRef.current.center !== current.center
       )
         throw Error(
-          "Receiver changed while choosing a folder. Start the recording again.",
+          "Receiver changed while preparing storage. Start the recording again.",
         );
       radio.current!.startRecording(sink, seconds);
     } catch (error) {
@@ -1551,13 +1608,26 @@ export default function App() {
             <span /> Decoding stays in this browser
           </span>
           <button
+            className="app-access-button library-launch"
+            aria-label="Recording library"
+            title="Recording library"
+            aria-haspopup="dialog"
+            onClick={() => setLibraryId("")}
+          >
+            <LibraryBig size={17} />
+            <span>Library</span>
+          </button>
+          <button
             type="button"
             className="app-access-button notes-launch"
             aria-label="Operator's Notes"
             title="Operator's Notes"
             aria-haspopup="dialog"
             aria-expanded={!!notesOpen}
-            onClick={() => setNotesOpen(true)}
+            onClick={() => {
+              setNoteTarget(undefined);
+              setNotesOpen(true);
+            }}
           >
             <NotebookPen size={17} aria-hidden />
             <span>Operator's Notes</span>
@@ -1577,6 +1647,8 @@ export default function App() {
         <Suspense fallback={<p role="status">Opening notes…</p>}>
           <OperatorNotes
             open={notesOpen}
+            target={noteTarget}
+            onBrowse={setLibraryId}
             onDismiss={() => setNotesOpen(false)}
             settings={displaySettings}
             receiver={
@@ -1603,6 +1675,18 @@ export default function App() {
         </Suspense>
       )}
 
+      {libraryId !== undefined && (
+        <Suspense fallback={<p role="status">Opening library…</p>}>
+          <Library
+            focusId={libraryId}
+            blocked={active || busy || recordLocked}
+            playing={source === "replay" ? replay?.name : undefined}
+            onClose={() => setLibraryId(undefined)}
+            onReplay={replayAsset}
+            onNote={notesOpen ? undefined : openNote}
+          />
+        </Suspense>
+      )}
       <main>
         {!phoneLayout && (
           <div className="page-heading">
@@ -2007,6 +2091,13 @@ export default function App() {
               >
                 <MeteorPanel
                   settings={settings}
+                  passSettings={displaySettings}
+                  onNote={openNote}
+                  capture={
+                    replayView?.settings.decoder === "meteor"
+                      ? replay?.name
+                      : meteorCapture
+                  }
                   status={meteorStatus}
                   images={meteorImages}
                   constellation={meteorConstellation}
@@ -2765,6 +2856,7 @@ export default function App() {
               busy={busy}
               preparing={recordPreparing}
               onStart={startRecording}
+              onLibrary={() => setLibraryId("")}
               onStop={() => radio.current!.stopRecording()}
               onClear={() => radio.current!.clearRecording()}
             />

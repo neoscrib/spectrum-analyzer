@@ -7,6 +7,14 @@ the same page session. **Clear selected files** removes both handles. Closing or
 refreshing the page clears them; no recording data is uploaded or stored in
 browser settings. Only sequential bounded chunks are read during playback.
 
+To reuse an IQ capture stored on this device, stop the receiver and open
+**Library**. **Replay spectrum** loads the entire recorded band. Supported
+decoders also have a replay button that selects the decoder and recorded
+tuning. The IQ and SigMF files are available in the shared replay controls
+afterward. **Export IQ** and **SigMF** download the two original files. The
+library copy persists across reloads until deleted or site data is cleared.
+**New note** creates an editable log entry with a link to that capture.
+
 | View / decoder | Formats | Complex sample rate | Playback |
 | --- | --- | --- | --- |
 | Spectrum only | CU8, CS16 LE, CF32 LE | 48 kSPS–20 MSPS | 1× or fast |

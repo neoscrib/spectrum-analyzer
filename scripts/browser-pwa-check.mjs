@@ -187,12 +187,25 @@ try {
   await notes.click();
   await page.getByRole("button", { name: "New note" }).click();
   await page.getByLabel("Note title").fill("Offline note");
+  await page
+    .getByLabel("Attach files", { exact: true })
+    .setInputFiles({
+      name: "offline.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Test offline attachment"),
+    });
+  await expect(
+    page.getByRole("button", { name: "Detach offline.txt" }),
+  ).toBeVisible();
   await page.getByLabel("Note Markdown").fill("**99.5 MHz (WFM)**");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(page.locator(".note-markdown strong button")).toBeVisible();
   await page.reload();
   await notes.click();
-  await expect(page.locator(".note-markdown strong button")).toContainText("99.5 MHz WFM");
+  await expect(page.locator(".note-markdown strong button")).toContainText(
+    "99.5 MHz WFM",
+  );
+  await expect(page.locator(".note-file-name")).toHaveText("offline.txt");
   await page.getByRole("button", { name: "Close notes" }).click();
   assert(await page.evaluate(() => !!navigator.usb));
   const decoded = [];

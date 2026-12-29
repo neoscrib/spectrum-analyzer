@@ -166,9 +166,9 @@ try {
   await page.getByLabel("CENTER FREQUENCY", { exact: true }).fill("433.8000");
   await page.getByRole("button", { name: "Tune", exact: true }).click();
   await expect(recordStatus).toHaveText("Ready to download");
-  await expect(page.getByLabel("IQ recording", { exact: true })).toContainText(
-    "configuration changed",
-  );
+  await expect(
+    page.getByRole("region", { name: "IQ recording", exact: true }),
+  ).toContainText("configuration changed");
   await saveDownload(
     "Download SigMF metadata",
     "artifacts/recorded-retune.sigmf-meta",
@@ -202,9 +202,9 @@ try {
     .getByRole("button", { name: "Stop test signal", exact: true })
     .click();
   await expect(recordStatus).toHaveText("Ready to download");
-  await expect(page.getByLabel("IQ recording", { exact: true })).toContainText(
-    "Receiver stopped",
-  );
+  await expect(
+    page.getByRole("region", { name: "IQ recording", exact: true }),
+  ).toContainText("Receiver stopped");
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 1120 });
     assert(
@@ -274,9 +274,9 @@ try {
   await expect(page.getByTestId("iq-recording-size")).toHaveText(
     "2.000 s · 9.6 MB",
   );
-  await expect(page.getByLabel("IQ recording", { exact: true })).toContainText(
-    "467.3875 MHz",
-  );
+  await expect(
+    page.getByRole("region", { name: "IQ recording", exact: true }),
+  ).toContainText("467.3875 MHz");
   await page
     .getByRole("button", { name: "Stop test signal", exact: true })
     .click();

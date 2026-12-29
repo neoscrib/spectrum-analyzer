@@ -169,6 +169,24 @@ try {
     .locator(".meteor-channel")
     .screenshot({ path: "artifacts/meteor-image.png" });
   await page.getByLabel("Enhance display contrast", { exact: true }).uncheck();
+  await page.getByRole("button", { name: "Save pass to notes" }).click();
+  const notes = page.getByRole("dialog", { name: "Operator's Notes" });
+  await expect(notes.getByLabel("Folder", { exact: true })).toHaveValue(
+    "Meteor-M",
+  );
+  await expect(notes.getByLabel("Note Markdown")).toHaveValue(
+    /image strips[\s\S]*!\[meteor-apid-/,
+  );
+  await notes.getByRole("button", { name: "Save note" }).click();
+  await expect
+    .poll(() =>
+      notes
+        .locator(".note-markdown img")
+        .first()
+        .evaluate((img) => img.naturalWidth),
+    )
+    .toBe(1568);
+  await notes.getByRole("button", { name: "Close notes" }).click();
   // Fresh replay must reset all DSP and image state, with identical pixels.
   await startReplay();
   await complete();

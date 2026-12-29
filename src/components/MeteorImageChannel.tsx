@@ -4,6 +4,32 @@ import type { ChannelImage } from "../meteor/types";
 import { CHANNEL_NAMES } from "../meteor/settings";
 import { download } from "../meteor/iq";
 import { contrastLevels } from "../meteor/images";
+export function meteorPng(image: ChannelImage) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext("2d")!,
+    rgba = ctx.createImageData(image.width, image.height);
+  for (let n = 0; n < image.width * image.height; n++) {
+    rgba.data[n * 4] =
+      rgba.data[n * 4 + 1] =
+      rgba.data[n * 4 + 2] =
+        image.pixels[n];
+    rgba.data[n * 4 + 3] = 255;
+  }
+  ctx.putImageData(rgba, 0, 0);
+  return new Promise<File>((resolve, reject) =>
+    canvas.toBlob((blob) => {
+      if (blob)
+        resolve(
+          new File([blob], `meteor-apid-${image.apid}.png`, {
+            type: "image/png",
+          }),
+        );
+      else reject(Error("Unable to encode channel image."));
+    }, "image/png"),
+  );
+}
 export function MeteorImageChannel({
   image,
   enhance = false,
@@ -69,23 +95,9 @@ export function MeteorImageChannel({
     drawnHeight.current = image.height;
     previousLevels.current = levels;
   }, [image, enhance]);
-  const exportRaw = () => {
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const ctx = canvas.getContext("2d")!,
-      rgba = ctx.createImageData(image.width, image.height);
-    for (let n = 0; n < image.width * image.height; n++) {
-      rgba.data[n * 4] =
-        rgba.data[n * 4 + 1] =
-        rgba.data[n * 4 + 2] =
-          image.pixels[n];
-      rgba.data[n * 4 + 3] = 255;
-    }
-    ctx.putImageData(rgba, 0, 0);
-    canvas.toBlob((blob) => {
-      if (blob) download(blob, `meteor-apid-${image.apid}.png`);
-    });
+  const exportRaw = async () => {
+    const file = await meteorPng(image);
+    download(file, file.name);
   };
   return (
     <article className="meteor-channel">

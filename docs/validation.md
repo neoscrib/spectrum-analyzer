@@ -31,7 +31,8 @@ path. Desktop CPU throttling does not reproduce Pixel 5 hardware or thermals.
 
 `npm run test:release` runs frontend, Go API and bridge protocol/conversion tests,
 shipped WASM regressions, strict TypeScript/production build, decoder loading and
-disposal, responsive layout, shared replay, P25 Trunking failover, CS16/CF32 and legacy
+disposal, responsive layout, OPFS recording and replay, notebook migration,
+shared attachments, portable backups, P25 Trunking failover, CS16/CF32 and legacy
 CU8 bridge/browser checks, and offline installation/update behavior. It launches
 only generated local sources and owns its temporary servers. Install Go 1.26+,
 Playwright Chromium and `bridge/requirements.txt`. `CHROME_PATH` and `PYTHON` can select

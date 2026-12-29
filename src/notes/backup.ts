@@ -1,13 +1,18 @@
 import { decoders } from "../decoders";
 import type { Note } from "./store";
+import { ancestors, folderPath } from "./folders";
+import { assetId } from "../library/links";
 
 const format = "spectrum-operator-notes";
 
-export function exportBackup(notes: Note[]) {
-  return JSON.stringify({ format, version: 1, notes }, null, 2);
+export function exportBackup(notes: Note[], folders: string[] = []) {
+  return JSON.stringify({ format, version: 1, notes, folders }, null, 2);
 }
 
 export function parseBackup(text: string): Note[] {
+  return parseNotebook(text).notes;
+}
+export function parseNotebook(text: string) {
   let data;
   try {
     data = JSON.parse(text);
@@ -18,8 +23,18 @@ export function parseBackup(text: string): Note[] {
     throw Error("This file is not an Operator's Notes backup.");
   if (data.version !== 1) throw Error("Unsupported notebook backup version.");
 
+  const folders = new Set<string>();
+  function include(path: unknown) {
+    if (typeof path !== "string" || folderPath(path) !== path)
+      throw Error("Invalid folder in backup.");
+    ancestors(path).forEach((f) => folders.add(f));
+  }
+  if (data.folders !== undefined) {
+    if (!Array.isArray(data.folders)) throw Error("Invalid folders in backup.");
+    data.folders.forEach(include);
+  }
   const ids = new Set<string>();
-  return data.notes.map((row: unknown, index: number) => {
+  const notes: Note[] = data.notes.map((row: unknown, index: number) => {
     const note = row as Partial<Note> | null;
     if (
       typeof note?.id !== "string" ||
@@ -32,6 +47,12 @@ export function parseBackup(text: string): Note[] {
       !Number.isSafeInteger(note.updated) ||
       note.updated <= 0 ||
       !Number.isFinite(new Date(note.updated).getTime()) ||
+      (note.attachments !== undefined &&
+        (!Array.isArray(note.attachments) ||
+          note.attachments.some(
+            (id) => typeof id !== "string" || !assetId.test(id),
+          ) ||
+          new Set(note.attachments).size !== note.attachments.length)) ||
       (note.decoder !== undefined &&
         !decoders.some((d) => d.id === note.decoder))
     ) {
@@ -39,15 +60,23 @@ export function parseBackup(text: string): Note[] {
         `Invalid note at position ${index + 1}. No notes were imported.`,
       );
     }
-    const { id, title, body, decoder, updated } = note;
+    const { id, title, body, decoder, updated, folder, attachments } = note;
+    if (folder !== undefined && folder !== "") include(folder);
     ids.add(id);
-    return { id, title, body, decoder, updated };
+    return { id, title, body, decoder, updated, folder, attachments };
   });
+  return { notes, folders: [...folders] };
 }
 
 // Compare saved content, ignoring edits that only changed the timestamp.
 const content = (note: Note) =>
-  JSON.stringify([note.title, note.body, note.decoder]);
+  JSON.stringify([
+    note.title,
+    note.body,
+    note.decoder,
+    note.folder ?? "",
+    note.attachments ?? [],
+  ]);
 
 export function planImport(current: Note[], incoming: Note[]) {
   const ids = new Set(current.map((n) => n.id));

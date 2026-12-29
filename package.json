@@ -14,6 +14,7 @@
     "test:release": "node scripts/check-release.mjs",
     "test:browser": "node scripts/browser-check.mjs",
     "test:browser:notes": "node scripts/browser-notes-check.mjs",
+    "test:browser:library": "node scripts/browser-library-check.mjs",
     "test:browser:multiplex": "node scripts/browser-multiplex-check.mjs",
     "test:browser:rds": "node scripts/browser-multiplex-check.mjs",
     "test:browser:wwv": "node scripts/browser-wwv-check.mjs",

@@ -13,12 +13,31 @@ The decoder is receive-only. It sends no acknowledgments, queries or location re
 1. Tune **Decoder frequency** to a known downlink. The decoder looks for site status blocks, short link control, neighbor announcements and Motorola voice grants even when following is off. Look for **Detected**, the color code, the rest slot and, when broadcast, a site ID. Idle sites can transmit in short bursts.
 2. Expand **Capacity Plus trunk following**. Enter each known repeater downlink in MHz. R1 carries logical slot numbers (LSNs) 1 and 2, R2 carries 3 and 4, through R8 with 15 and 16. Odd LSNs are timeslot 1. Use the site's numbering, which can differ from frequency order. Leave gaps in the map for unknown repeaters.
 3. The **Use … for R…** shortcut suggests a mapping from the announced rest slot. Verify it before applying. For example, if a known rest carrier at 461.1500 MHz is carrying LSN 1, enter 461.1500 for R1. A transmitter can also announce the rest slot on another carrier. The LSN alone does not encode a frequency.
-4. Include the current decoder frequency, choose the site's color code or leave it on Auto, enable **Follow Capacity Plus**, then **Apply channel plan**. Applying starts a new session. The plan persists in browser settings. Tuning an unmapped frequency pauses following and restores conventional reception. Return to a mapped downlink to resume.
+4. Choose the site's color code or leave it on Auto, enable **Follow Capacity Plus**, then **Apply channel plan**. If the tuned frequency is missing from the plan, the button offers to tune to the first mapped downlink on a controllable receiver. Applying starts a new session and saves the plan in this browser. Tuning an unmapped frequency pauses following and restores conventional reception. Return to a mapped downlink to resume.
 5. Select **Play audio**. **Now Playing** labels each logical slot and highlights the rest channel. **Announced** means the status bitmap lists the destination. Audio requires a validated clear call, including a valid embedded grant for late entry. A radio target may also indicate data. Slot mixing and talkgroup listening preferences apply to following.
 
 Each in-band repeater uses an independent channelizer and receiver in the same decoder worker. They share a capture clock and a single history. Additional repeaters increase CPU load. Use fewer carriers if reception falls behind. The rest history shows changes across calls and retunes. The protocol inspector and diagnostics retain the frequency of each received burst.
 
 A live receiver holds a wanted clear call before moving to an out-of-band assignment or a new rest channel. It tries to fit the rest carrier and as many mapped channels as possible in one window. After 5.5 seconds without a confirmed control report it can search the other mapped windows. Auto color locks to the confirmed site's color for the session. A single receiver can miss calls outside its current window and the beginning of a transmission during a hop. Recording, IQ replay and sources without tuning control are limited to the current capture. The decoder never fills in missing downlinks from a license list.
+
+### Discover channel plan
+
+If you know the possible downlinks but need the repeater numbers, connect a tunable live receiver, expand **Capacity Plus trunk following** and select **Discover channel plan**. Finish any IQ recording first. Paste up to 32 downlinks for one site in MHz, separated by commas, spaces or lines. Remove any prefilled frequencies that belong to another site.
+
+Select **Start scan**. Each window monitors up to eight carriers together, using the receiver’s usable bandwidth and the existing CPU or WebGPU filters. The timer counts settled IQ after each retune. For a quiet site, try several minutes per window during a busy period. **Stop scan** keeps partial results. Scanning interrupts listening and clears DMR session history. The receiver returns to the original tuning with the prior plan when the scan ends.
+
+The cards show color codes (CC), site IDs when available, rest announcements and possible repeater numbers. Confidence describes the evidence for that particular downlink.
+
+| Confidence | Evidence |
+| --- | --- |
+| High | At least two distinct decoded group calls matched an announced talkgroup and logical slot. |
+| Medium | One matched call. Repeated bursts from that call count once. |
+| Low | Repeated rest beacons only. An idle transmitter can point elsewhere. During traffic the decoder also requires a matching rest announcement on a second carrier. |
+| Conflict | Multiple assignments disagree or multiple site IDs share a color code. Narrow the candidate list and scan again. |
+
+A call match requires the same CC, a known timeslot, and a unique matching assignment within 800 ms of voice activity in the same capture window. Color codes can be reused across sites. Separate windows cannot establish simultaneous activity. A missing match can mean a quiet carrier, a missing rest channel, or insufficient reception.
+
+Check the suggestions you trust and choose **Use selected mappings**. This fills the editable plan and color code below. Clear any conflicting draft entries before adding another mapping. Leave uncertain repeaters blank and review the plan before applying it.
 
 ## Listening to calls
 

@@ -38,6 +38,8 @@ import {
 export interface Settings {
   acceleration: Acceleration;
   dmr: DmrOptions;
+  /** Transient receiver inputs for one DMR discovery dwell. */
+  dmrScan?: number[];
   ais: AisOptions;
   gps: GpsOptions;
   gpsAlternate?: GpsOptions;
@@ -285,6 +287,7 @@ export function readSettings(): Settings {
         delete saved.gpsAlternate;
       }
     }
+    delete saved.dmrScan;
     saved.dmr = { ...dmrDefaults, ...saved.dmr };
     saved.ais = { ...aisDefaults, ...saved.ais };
     validateSettings(saved);

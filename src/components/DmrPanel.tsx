@@ -27,6 +27,8 @@ import {
 } from "../dmr/export";
 
 interface Props {
+  receiver: import("../sources/model").ReceiverInfo;
+  onAcquire: import("../dmr/discovery").AcquireSurvey;
   fixed: boolean;
   playing: boolean;
   onControls(controls: import("../dmr/model").DmrControls): void;
@@ -35,7 +37,10 @@ interface Props {
   active: boolean;
   busy: boolean;
   replay: ReplayState | null;
-  onApply(options: DmrOptions): Promise<boolean>;
+  onApply(
+    options: DmrOptions,
+    tune?: Pick<Settings, "center" | "channel">,
+  ): Promise<boolean>;
   onReplay(request: IqReplayRequest): Promise<void>;
   onStop(): Promise<void>;
 }
@@ -623,6 +628,8 @@ export default function DmrPanel(p: Props) {
       </div>
       <DmrCapacity
         key={JSON.stringify(o.capacity)}
+        receiver={p.receiver}
+        onAcquire={p.onAcquire}
         options={o}
         channel={p.settings.channel}
         batch={b}

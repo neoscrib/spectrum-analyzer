@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { DmrDiscovery } from "./DmrDiscovery";
 import {
+  captureCenter,
   mapped,
   repeaterOf,
   slotOf,
@@ -11,16 +13,23 @@ import type { DmrBatch, DmrOptions } from "../dmr/model";
 const mhz = (v: number) => (v / 1e6).toFixed(6).replace(/0{1,2}$/, "");
 const ids = Array.from({ length: 8 }, (_, i) => i + 1);
 interface Props {
+  receiver: import("../sources/model").ReceiverInfo;
+  onAcquire: import("../dmr/discovery").AcquireSurvey;
   options: DmrOptions;
   channel: number;
   batch: DmrBatch | null;
   active: boolean;
   fixed: boolean;
   disabled: boolean;
-  onApply(o: DmrOptions): Promise<boolean>;
+  onApply(
+    o: DmrOptions,
+    tune?: { center: number; channel: number },
+  ): Promise<boolean>;
 }
 
 export function DmrCapacity({
+  receiver,
+  onAcquire,
   options,
   channel,
   batch,
@@ -58,6 +67,14 @@ export function DmrCapacity({
   );
   const [color, setColor] = useState(plan?.color?.toString() ?? "");
   const [enabled, setEnabled] = useState(!!plan?.enabled);
+  const inputs = ids
+    .filter((n) => draft[n]?.trim())
+    .map((number) => ({
+      number,
+      hz: Math.round(Number(draft[number]) * 1e6),
+    }));
+  const retune =
+    enabled && !fixed && !inputs.some((r) => r.hz === channel) && inputs[0];
   const missing = c?.activity.filter(
     (a) => !labels.some((r) => r.number === repeaterOf(a.LSN)),
   );
@@ -196,21 +213,52 @@ export function DmrCapacity({
           Capacity Plus trunk following ·{" "}
           {following ? labels.length + " mapped" : "Off"}
         </summary>
+        <DmrDiscovery
+          receiver={receiver}
+          channel={channel}
+          live={active && !fixed}
+          disabled={disabled}
+          onAcquire={onAcquire}
+          inputs={inputs}
+          color={color}
+          onUse={(items) => {
+            setDraft({
+              ...draft,
+              ...Object.fromEntries(items.map((r) => [r.number, mhz(r.hz)])),
+            });
+            setColor(String(items[0].color));
+            setEnabled(true);
+            setError("");
+          }}
+        />
         <form
           onSubmit={async (e) => {
             e.preventDefault();
             const capacity: CapacityPlan = {
               enabled,
               color: color === "" ? null : Number(color),
-              repeaters: ids
-                .filter((n) => draft[n]?.trim())
-                .map((number) => ({ number, hz: Number(draft[number]) * 1e6 })),
+              repeaters: inputs,
             };
-            for (const r of capacity.repeaters)
-              if (Math.abs(Math.round(r.hz) - r.hz) < 0.0001)
-                r.hz = Math.round(r.hz);
             try {
               validatePlan(capacity);
+              if (retune) {
+                const center = captureCenter(
+                  capacity,
+                  retune.hz,
+                  undefined,
+                  receiver,
+                );
+                if (center === undefined)
+                  throw Error(
+                    "The first mapped frequency is outside the tuning range.",
+                  );
+                setError("");
+                await onApply(
+                  { ...options, capacity },
+                  { center, channel: retune.hz },
+                );
+                return;
+              }
               if (enabled && !mapped(capacity, channel))
                 throw Error(
                   "Include the tuned decoder frequency in the map or tune a mapped downlink first.",
@@ -285,7 +333,9 @@ export function DmrCapacity({
                 </button>
               )}
             <button className="button" disabled={disabled}>
-              Apply channel plan
+              {retune
+                ? "Tune " + mhz(retune.hz) + " MHz & apply channel plan"
+                : "Apply channel plan"}
             </button>
             {error && <span role="alert">{error}</span>}
           </div>

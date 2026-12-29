@@ -10,6 +10,7 @@ import { applyGpsOptions } from "./model";
 import { gpsFrequency, type GpsBatch } from "./gps/model";
 import { captureCenter, downlink, nextTune } from "./dmr/capacity";
 import type { DmrBatch, DmrControls } from "./dmr/model";
+import type { AcquireSurvey, ScanReport } from "./dmr/discovery";
 import { AIS_CENTER, AIS_CHANNELS, type AisBatch } from "./ais/model";
 import { GOES_HZ } from "./goes/model";
 import { addBatch, type Archive } from "./goes/archive";
@@ -275,10 +276,11 @@ export default function App() {
     "idle",
   );
   const [receiverBusy, setBusy] = useState(false);
-  const [findLocked, setFindLocked] = useState(false);
+  const [searchMode, setSearchMode] = useState<"frequency" | "dmr" | null>(null);
+  const surveySink = useRef<((report: ScanReport) => void) | null>(null);
   const [findCandidates, setFindCandidates] = useState<Candidate[]>([]);
   const findLock = useRef(false);
-  const busy = receiverBusy || findLocked;
+  const busy = receiverBusy || !!searchMode;
   const [audioBusy, setAudioBusy] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(50);
@@ -370,7 +372,7 @@ export default function App() {
     };
   }, []);
   const active = source !== "idle";
-  function acquireFrequencySearch(gain: number): SearchPort {
+  function lockForSearch(mode: "frequency" | "dmr") {
     if (
       sourceRef.current !== "live" ||
       receiverBusy ||
@@ -382,16 +384,50 @@ export default function App() {
         "Finish the current receiver operation or IQ recording before searching.",
       );
     const previous = structuredClone(settingsRef.current);
+    findLock.current = true;
+    setSearchMode(mode);
+    setError("");
+    audio.current!.clear();
+    return previous;
+  }
+  function unlockSearch(previous: Settings) {
+    settingsRef.current = previous;
+    setSettings(previous);
+    fft.current = null;
+    findLock.current = false;
+    setSearchMode(null);
+  }
+  const acquireSurvey: AcquireSurvey = (report) => {
+    const previous = lockForSearch("dmr");
+    setDmr(null);
+    surveySink.current = report;
+    return {
+      tune: async ({ center, frequencies }) => {
+        const tuned = { ...previous, center, channel: frequencies[0] };
+        await radio.current!.update({ ...tuned, dmrScan: frequencies });
+        fft.current = null;
+        setSettings(tuned);
+      },
+      restore: async () => {
+        surveySink.current = null;
+        try {
+          if (sourceRef.current === "live")
+            await radio.current!.update(previous);
+        } finally {
+          audio.current!.clear();
+          unlockSearch(previous);
+        }
+      },
+    };
+  };
+  function acquireFrequencySearch(gain: number): SearchPort {
+    const previous = lockForSearch("frequency");
     const monitor = appliedMonitor;
     const draft = { ...rfDraft };
-    findLock.current = true;
-    setFindLocked(true);
     setFrozen(false);
     setSpectrumVisible(true);
     setSpectrumOpen(true);
-    setError("");
     audio.current!.pause();
-    audio.current!.clear();
     setPlaying(false);
     setAppliedMonitor(null);
     return {
@@ -417,12 +453,8 @@ export default function App() {
           setAppliedMonitor(monitor);
         } finally {
           // Preserve the saved configuration even when the USB device vanished.
-          settingsRef.current = previous;
-          setSettings(previous);
+          unlockSearch(previous);
           setRfDraft(draft);
-          fft.current = null;
-          findLock.current = false;
-          setFindLocked(false);
         }
       },
     };
@@ -564,8 +596,10 @@ export default function App() {
         }
         if (event.type === "telemetry" && event.protocol === "goes")
           setGoes((old) => addBatch(old, event.batch));
-        if (event.type === "telemetry" && event.protocol === "dmr")
-          setDmr(event.batch);
+        if (event.type === "telemetry" && event.protocol === "dmr") {
+          if (event.batch.discovery) surveySink.current?.(event.batch.discovery);
+          else if (!surveySink.current) setDmr(event.batch);
+        }
         if (event.type === "telemetry" && event.protocol === "ais")
           setAis(event.batch);
         if (event.type === "telemetry" && event.protocol === "gps")
@@ -1533,8 +1567,10 @@ export default function App() {
             </div>
             <div className={`connection-pill ${active ? "connected" : ""}`}>
               <span />
-              {findLocked
-                ? "Finding frequency…"
+              {searchMode
+                ? searchMode === "dmr"
+                  ? "Discovering DMR channels…"
+                  : "Finding frequency…"
                 : busy
                   ? "Applying…"
                   : source === "live"
@@ -1826,6 +1862,8 @@ export default function App() {
               <Suspense fallback={<p className="caption">Loading DMR…</p>}>
                 <DmrPanel
                   batch={dmr}
+                  receiver={receiver}
+                  onAcquire={acquireSurvey}
                   fixed={
                     recordLocked || source === "replay" || source === "test" ||
                     receiver.canControl === false
@@ -1836,8 +1874,8 @@ export default function App() {
                   active={active}
                   busy={busy || recordLocked}
                   replay={replay}
-                  onApply={(options) =>
-                    apply({ ...settingsRef.current, dmr: options })
+                  onApply={(options, tune) =>
+                    apply({ ...settingsRef.current, ...tune, dmr: options })
                   }
                   onReplay={startIqReplay}
                   onStop={stop}
@@ -2862,7 +2900,8 @@ export default function App() {
           receiver={receiver}
           live={source === "live"}
           disabled={
-            receiverBusy || recordLocked || (active && source !== "live")
+            receiverBusy || searchMode === "dmr" || recordLocked ||
+            (active && source !== "live")
           }
           onAcquire={acquireFrequencySearch}
           onCandidates={setFindCandidates}

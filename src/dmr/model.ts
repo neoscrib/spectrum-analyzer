@@ -134,6 +134,7 @@ export interface Observation extends ReceiverLocation {
   validated: true;
 }
 export interface DmrBatch {
+  discovery?: import("./discovery").ScanReport;
   capacity?: CapacityStatus;
   calls?: DmrCall[];
   fast?: boolean;

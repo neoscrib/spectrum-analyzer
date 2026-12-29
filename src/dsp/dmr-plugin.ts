@@ -1,4 +1,5 @@
 import { ChannelBank } from "../gpu/bank";
+import { SiteSurvey } from "../dmr/discovery";
 import {
   CapacityTracker,
   channelSet,
@@ -70,7 +71,8 @@ export async function dmrPlugin(
         info?.nativeRate ?? 2400000,
         info?.usableBandwidthHz ?? 2400000,
       );
-  const following = mapped(o.capacity, s.channel);
+  const survey = s.dmrScan ? new SiteSurvey() : undefined;
+  const following = !survey && mapped(o.capacity, s.channel);
   const site = new CapacityTracker(following, o.capacity?.color ?? null);
   const taps = 1201,
     decimation = 50,
@@ -89,7 +91,7 @@ export async function dmrPlugin(
   let monitored: Repeater[] = [];
   let channels: { front: Channelizer; repeater: Repeater }[] = [];
   let generation = 0,
-    settleUntil = 0;
+    settleUntil = survey ? 0.15 : 0;
   let bank: ChannelBank | undefined;
   function release() {
     bank?.dispose();
@@ -100,7 +102,15 @@ export async function dmrPlugin(
     call("close", "", 0, 0);
   }
   function open() {
-    monitored = channelSet(o.capacity, s.channel, s.center, width);
+    monitored =
+      s.dmrScan?.map((hz, i) => ({ hz, number: i + 1 })) ??
+      channelSet(o.capacity, s.channel, s.center, width);
+    if (
+      survey &&
+      (monitored.length > 8 ||
+        monitored.some((r) => Math.abs(r.hz - s.center) + 6250 > width / 2))
+    )
+      throw Error("DMR discovery window exceeds usable capture.");
     if (!monitored.length)
       throw Error("No DMR repeater in the usable capture.");
     for (const repeater of monitored) {
@@ -159,6 +169,10 @@ export async function dmrPlugin(
         0,
         e.At + (origin ?? 0) - (e.Burst === "Assembly" ? 0 : delay),
       );
+      if (survey) {
+        survey.receive(e, r.hz);
+        continue;
+      }
       if (following) e.Frequency = r.hz;
       if (!site.accepts(e.Color)) continue;
       if (e.Control) site.receive(e, r.hz);
@@ -196,6 +210,10 @@ export async function dmrPlugin(
         protocol: "dmr",
         batch: {
           seconds: now,
+          discovery: survey && {
+            seconds: now - (origin ?? now),
+            carriers: survey.snapshot(),
+          },
           calls: voice.snapshot(now, end),
           fast,
           frequency: s.channel,

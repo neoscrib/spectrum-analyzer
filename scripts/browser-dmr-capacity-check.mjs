@@ -67,9 +67,13 @@ try {
                 () => {
                   const remote = center > 442000000;
                   const state =
-                    window.phase === "request" && !remote
-                      ? "calls"
-                      : window.phase;
+                    window.phase === "survey"
+                      ? remote
+                        ? "remote"
+                        : "calls"
+                      : window.phase === "request" && !remote
+                        ? "calls"
+                        : window.phase;
                   if (state !== phase) {
                     phase = state;
                     signals = (
@@ -135,9 +139,73 @@ try {
     .click();
   await expect(cap).toContainText("Detected", { timeout: 15000 });
   await cap.locator("summary").click();
-  await cap.getByRole("button", { name: "Use 438.5000 for R1" }).click();
-  await cap.getByLabel("Repeater 2 downlink MHz").fill("438.8");
-  await cap.getByLabel("Repeater 3 downlink MHz").fill("445.5");
+  await expect(
+    cap.getByRole("button", { name: "Use 438.5000 for R1" }),
+  ).toBeVisible();
+  const discover = cap.getByRole("button", { name: "Discover channel plan" });
+  await discover.click();
+  const start = cap.getByRole("button", { name: "Start scan" });
+  const downlinks = cap.getByLabel("Candidate downlinks (MHz)");
+  await downlinks.fill("445.5");
+  await phase("remote");
+  await start.click();
+  await expect(cap).toContainText("R3 · CC 3 · Low", { timeout: 8000 });
+  await cap.getByRole("button", { name: "Stop scan" }).click();
+  await expect(start).toBeEnabled();
+  assert.equal(await page.evaluate(() => window.tunes.at(-1)), 438400000);
+  await expect(cap.getByLabel("Repeater 3 downlink MHz")).toHaveValue("");
+  // Include a silent lower downlink so receiver indices differ from the
+  // site numbering, a duplicate and a rest beacon in a second RF window.
+  await phase("survey");
+  await downlinks.fill("438.8000 MHz, 438.5\n438.5 438.2 445.5");
+  await cap.getByLabel("Listen per window").selectOption("10");
+  await start.click();
+  await expect(cap).toContainText("R1 · CC 3 · High", { timeout: 8500 });
+  await expect(cap).toContainText("R2 · CC 3 · High");
+  await expect(cap).toContainText("Window 2 of 2", { timeout: 15000 });
+  await expect(cap).toContainText("Scan complete", { timeout: 16000 });
+  await expect(cap).toContainText("No valid DMR heard");
+  await expect(cap).toContainText("R3 · CC 3 · Low");
+  await expect(cap.locator(".dmr-discovery .dmr-map-list > div")).toHaveCount(
+    4,
+  );
+  await expect(cap).toContainText("Last TG 42 on LSN 1");
+  await expect(cap).toContainText("Last TG 7 on LSN 4");
+  await cap.getByRole("checkbox", { name: /R1 · CC 3/ }).check();
+  await cap.getByRole("checkbox", { name: /R2 · CC 3/ }).check();
+  await cap.getByRole("checkbox", { name: /R3 · CC 3/ }).check();
+  await cap.getByLabel("Repeater 1 downlink MHz").fill("432.1");
+  await expect(
+    cap.getByRole("button", { name: "Use selected mappings" }),
+  ).toBeDisabled();
+  await cap.getByLabel("Repeater 1 downlink MHz").fill("");
+  await cap.getByRole("button", { name: "Use selected mappings" }).click();
+  await expect(cap.getByLabel("Repeater 1 downlink MHz")).toHaveValue(
+    "438.5000",
+  );
+  await expect(cap.getByLabel("Repeater 2 downlink MHz")).toHaveValue(
+    "438.8000",
+  );
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("spectrum-settings")),
+  );
+  assert.equal(saved.center, 438400000);
+  assert.equal(saved.dmrScan, undefined);
+  assert.equal(saved.dmr.capacity, undefined);
+  await cap.screenshot({ path: dir + "/discover.png" });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await cap.screenshot({ path: dir + "/discover-mobile.png" });
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.setViewportSize({ width: 1440, height: 1120 });
+  await phase("idle");
+  await page.evaluate(() => (window.tunes = []));
+  await expect(cap.getByLabel("Repeater 3 downlink MHz")).toHaveValue(
+    "445.5000",
+  );
   await cap.getByRole("button", { name: "Apply channel plan" }).click();
   await expect(cap).toContainText("Following", { timeout: 10000 });
   await step(1);
@@ -181,6 +249,11 @@ try {
 } catch (e) {
   const [page] = browser.contexts()[0].pages();
   console.error(
+    await page
+      .locator(".dmr-capacity")
+      .innerText({ timeout: 2000 })
+      .catch(() => ""),
+    errors,
     await page.evaluate(() => ({
       body: document.body.innerText.slice(0, 1700),
       tunes: window.tunes,

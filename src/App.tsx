@@ -16,6 +16,7 @@ import { GOES_HZ } from "./goes/model";
 import { addBatch, type Archive } from "./goes/archive";
 const GoesPanel = lazy(() => import("./components/GoesPanel"));
 const DmrPanel = lazy(() => import("./components/DmrPanel"));
+const OperatorNotes = lazy(() => import("./notes/OperatorNotes"));
 const AisPanel = lazy(() => import("./components/AisPanel"));
 const GpsPanel = lazy(() => import("./components/GpsPanel"));
 const AdsbPanel = lazy(() =>
@@ -52,6 +53,7 @@ import {
   Cpu,
   FlaskConical,
   Headphones,
+  NotebookPen,
   Minus,
   Plus,
   Power,
@@ -146,6 +148,7 @@ import {
   type ReceiverInfo,
   type SourceOptions,
 } from "./sources/model";
+import { selectDecoder } from "./decoder-settings";
 import { AppAccess } from "./components/AppAccess";
 
 const mhz = (hz: number) => (hz / 1e6).toFixed(4);
@@ -288,6 +291,8 @@ export default function App() {
   useEffect(() => setP25Mix(DEFAULT_P25_MIX), [primary]);
   const [error, setError] = useState("");
   const [help, setHelp] = useState(false);
+  // Load the editor on first open. Keep a draft when the drawer closes.
+  const [notesOpen, setNotesOpen] = useState<boolean | null>(null);
   const [frozen, setFrozen] = useState(false);
   const [spectrumVisible, setSpectrumVisible] = useState(() => {
     try {
@@ -1545,6 +1550,18 @@ export default function App() {
           <span className="local-badge">
             <span /> Decoding stays in this browser
           </span>
+          <button
+            type="button"
+            className="app-access-button notes-launch"
+            aria-label="Operator's Notes"
+            title="Operator's Notes"
+            aria-haspopup="dialog"
+            aria-expanded={!!notesOpen}
+            onClick={() => setNotesOpen(true)}
+          >
+            <NotebookPen size={17} aria-hidden />
+            <span>Operator's Notes</span>
+          </button>
           <AppAccess canUpdate={!active && !busy && !recordLocked} />
           <button
             className="icon-button help-button"
@@ -1556,6 +1573,35 @@ export default function App() {
           </button>
         </div>
       </header>
+      {notesOpen !== null && (
+        <Suspense fallback={<p role="status">Opening notes…</p>}>
+          <OperatorNotes
+            open={notesOpen}
+            onDismiss={() => setNotesOpen(false)}
+            settings={displaySettings}
+            receiver={
+              source === "live"
+                ? receiver
+                : {
+                    ...sourceDefaults(sourceOptions.kind, sourceOptions.iqFormat),
+                    nativeRate: settings.sampleRate,
+                    sampleRate: settings.sampleRate,
+                  }
+            }
+            blocked={
+              source === "replay"
+                ? "Stop IQ replay before tuning."
+                : recordLocked || recordIntent.current
+                  ? "Finish the IQ recording before tuning."
+                  : busy
+                    ? "Tuning is paused during receiver changes and scans."
+                    : undefined
+            }
+            receiverError={error}
+            onTune={(next) => apply(next)}
+          />
+        </Suspense>
+      )}
 
       <main>
         {!phoneLayout && (
@@ -2106,66 +2152,9 @@ export default function App() {
                   disabled={busy || source === "replay"}
                   onChange={(e) => {
                     const decoder = e.target.value as Settings["decoder"];
-                    const manifest = decoders.find((d) => d.id === decoder)!;
-                    void apply({
-                      ...settings,
-                      decoder,
-                      bandwidth:
-                        decoder === "none"
-                          ? settings.bandwidth
-                          : manifest.requirements.bandwidthHz,
-                      ...(decoder === "ais"
-                        ? {
-                            center: AIS_CENTER,
-                            channel:
-                              settings.ais.channels === "both"
-                                ? AIS_CENTER
-                                : AIS_CHANNELS[settings.ais.channels],
-                            bandwidth:
-                              settings.ais.channels === "both" ? 75000 : 25000,
-                            span: Math.min(600000, settings.sampleRate),
-                          }
-                        : decoder === "gps"
-                          ? {
-                              center: gpsFrequency(settings.gps),
-                              channel: gpsFrequency(settings.gps),
-                              span: settings.sampleRate,
-                            }
-                          : decoder === "adsb"
-                            ? {
-                                center: 1090000000,
-                                channel: 1090000000,
-                                span: SAMPLE_RATE,
-                              }
-                            : decoder === "meteor"
-                              ? {
-                                  center: 137750000,
-                                  channel: 137900000,
-                                  span: 600000,
-                                }
-                              : decoder === "wwv"
-                                ? {
-                                    center: 25050000,
-                                    channel: 25000000,
-                                    span: 150000,
-                                  }
-                                : decoder === "p25"
-                                  ? {
-                                      channel:
-                                        profiles.lastControl ??
-                                        (validControl(settings.channel)
-                                          ? settings.channel
-                                          : settings.center),
-                                      span: SAMPLE_RATE,
-                                    }
-                                  : decoder === "goes"
-                                    ? {
-                                        center: GOES_HZ,
-                                        channel: GOES_HZ,
-                                        span: settings.sampleRate,
-                                      }
-                                    : {}),
-                    });
+                    void apply(
+                      selectDecoder(settings, decoder, profiles.lastControl),
+                    );
                   }}
                 >
                   {decoders.map((d) => (

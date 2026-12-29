@@ -1,0 +1,102 @@
+import Markdown from "react-markdown";
+import { useMemo, useRef } from "react";
+import gfm from "remark-gfm";
+import type { Root, Element, ElementContent } from "hast";
+import type { DecoderId } from "../model";
+import { decoderLabel, tuningLinks, type Tuning } from "./tuning";
+
+// Transform only visible prose after parsing. Never touch link destinations,
+// existing links, code examples or raw HTML. Markdown itself cannot create buttons.
+function frequencies() {
+  function visit(node: Root | Element) {
+    if (node.type === "element" && ["code", "pre", "a"].includes(node.tagName))
+      return;
+    node.children = node.children.flatMap((child): ElementContent[] => {
+      if (child.type === "element") visit(child);
+      if (child.type !== "text") return child.type === "doctype" ? [] : [child];
+      const links = tuningLinks(child.value);
+      if (!links.length) return [child];
+      let at = 0;
+      const result: ElementContent[] = [];
+      for (const link of links) {
+        if (link.start > at)
+          result.push({
+            type: "text",
+            value: child.value.slice(at, link.start),
+          });
+        result.push({
+          type: "element",
+          tagName: "button",
+          properties: { value: String(link.hz), name: link.decoder ?? "" },
+          children: [{ type: "text", value: link.label }],
+        });
+        at = link.end;
+      }
+      if (at < child.value.length)
+        result.push({ type: "text", value: child.value.slice(at) });
+      return result;
+    });
+  }
+  return visit;
+}
+
+interface Props {
+  body: string;
+  decoder: DecoderId;
+  disabled: boolean;
+  onTune(tune: Tuning): void;
+}
+
+export function NoteMarkdown({ body, decoder, disabled, onTune }: Props) {
+  // RF telemetry updates frequently. Reuse the parsed Markdown and keep
+  // focused buttons mounted while tuning against the latest receiver state.
+  const tune = useRef(onTune);
+  tune.current = onTune;
+  return useMemo(
+    () => (
+      <article className="note-markdown">
+        <Markdown
+          skipHtml
+          remarkPlugins={[gfm]}
+          rehypePlugins={[frequencies]}
+          components={{
+            button: ({ children, value, name }) => {
+              const mode = (name || decoder) as DecoderId;
+              return (
+                <button
+                  type="button"
+                  className="note-frequency"
+                  disabled={disabled}
+                  title={"Tune " + children + " · " + decoderLabel(mode)}
+                  onClick={() =>
+                    tune.current({ hz: Number(value), decoder: mode })
+                  }
+                >
+                  {children} <span>{decoderLabel(mode)}</span>
+                </button>
+              );
+            },
+            // Keep notes local even if pasted Markdown embeds a tracking pixel.
+            img: ({ alt }) => <em>{alt || "Image"}</em>,
+            a: ({ href, children }) =>
+              href && /^https?:\/\//i.test(href) ? (
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  {children}
+                </a>
+              ) : (
+                <>{children}</>
+              ),
+            table: ({ children }) => (
+              <div className="note-table">
+                <table>{children}</table>
+              </div>
+            ),
+          }}
+        >
+          {body}
+        </Markdown>
+      </article>
+    ),
+    [body, decoder, disabled],
+  );
+}

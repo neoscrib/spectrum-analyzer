@@ -181,6 +181,19 @@ try {
   ).toContainText("You’re offline");
   await page.screenshot({ path: "artifacts/pwa-offline-desktop.png" });
   await closeOptions();
+  // Cold-load the editor without a network, then read the stored note
+  // through a second offline launch.
+  const notes = page.getByRole("button", { name: "Operator's Notes" });
+  await notes.click();
+  await page.getByRole("button", { name: "New note" }).click();
+  await page.getByLabel("Note title").fill("Offline note");
+  await page.getByLabel("Note Markdown").fill("**99.5 MHz (WFM)**");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(page.locator(".note-markdown strong button")).toBeVisible();
+  await page.reload();
+  await notes.click();
+  await expect(page.locator(".note-markdown strong button")).toContainText("99.5 MHz WFM");
+  await page.getByRole("button", { name: "Close notes" }).click();
   assert(await page.evaluate(() => !!navigator.usb));
   const decoded = [];
   for (const decoder of [

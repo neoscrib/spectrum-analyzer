@@ -3232,6 +3232,19 @@ h1 {
 .app-access-button .error {
   background: #e9a1a8;
 }
+@media (max-width: 960px) {
+  .app-header .local-badge { display: none; }
+}
+@media (max-width: 680px) {
+  .notes-launch span { display: none; }
+  .app-header .header-right { gap: 7px; }
+}
+@media (max-width: 370px) {
+  .app-header .header-right { gap: 3px; }
+  .app-header .app-access-button:not(.notes-launch) span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}
 .app-access-dialog {
   width: min(470px, calc(100vw - 32px));
   max-height: calc(100dvh - 40px);

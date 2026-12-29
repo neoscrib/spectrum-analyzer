@@ -170,6 +170,28 @@ Spectrum, GPS, AIS, GOES, ADS-B and the analog EAS/SAME panel. Metadata keeps it
 timestamp precision and source fields; each decoder retains explicit format/rate
 limits. Spectrum replay accepts CU8, CS16 and CF32 through 20 MSPS.
 
+## Operator's Notes
+
+Open **Operator's Notes** from the header and choose **New note**. Give it a
+title, write in Markdown, and switch between **Write** and **Preview**. Use
+**Save note** or Ctrl/⌘+S to save. Closing the drawer keeps a draft until you
+reload or close the app. Search matches titles, note text and default decoders.
+
+In a saved note or preview, click a frequency to tune and return to the
+analyzer. The button shows which decoder it will use.
+
+- `461.1500 MHz` uses the note's **Default decoder**, which starts at **Keep current decoder**.
+- `162.425 MHz (NFM)` switches to NFM even in a note with DMR as its default.
+- **Insert tuning** writes the current frequency and decoder at the cursor.
+
+Include units (Hz, kHz, MHz or GHz). Code samples and existing Markdown links
+stay untouched. Tuning respects receiver limits and is disabled during IQ
+recording and replay. You can still read and edit notes.
+
+Saved notes work offline in this browser on this site. Clearing site data
+removes them. **Download Markdown** saves a copy of the title and text,
+including any inline decoder tags. The note's default decoder stays in the app.
+
 ## RDS / RBDS station information
 
 **Decode RDS/RBDS** is enabled by default for WFM. The station panel shows the
@@ -539,6 +561,7 @@ npm run test:browser:gps # GPS controls, generated RF and optional real/position
 npm run test:ais         # Actual dual-channel AIS WASM, impairment tests and bounded-memory benchmark
 npm run test:dmr         # Go protocol, link and reference tests plus go vet
 npm run test:browser:dmr # DMR voice, Capacity Plus, fleet, exports, mobile, replay and optional tcpdump
+npm run test:browser:notes # Local Markdown notes, tuning, recording and replay guards, mobile layout
 npm run test:browser:ais # AIS RF → registry/map, offline, exports, mobile, replay and UI CPU stress
 npm run test:browser:goes # GOES IQ through WASM, image and file downloads, loop, mobile and replay
 npm run test:browser:goes-live # Real-time 2.4 MSPS virtual RTL-SDR through the live GOES receiver

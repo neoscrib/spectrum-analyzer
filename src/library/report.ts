@@ -13,7 +13,7 @@ import type { Settings } from "../model";
 const satelliteName = (id: number) =>
   SATELLITES.find((s) => s.id === id)?.name ?? "Meteor-M";
 export function assetTitle(a: Asset) {
-  const info = a.recording?.info;
+  const info = a.recording?.info ?? a.audio?.info;
   if (!info) return a.name;
   const s = info.settings;
   return (
@@ -21,11 +21,18 @@ export function assetTitle(a: Asset) {
       ? satelliteName(s.meteor.satellite)
       : decoderLabel(s.decoder)) +
     " · " +
-    (s.center / 1e6).toFixed(4) +
+    ((a.audio ? s.channel : s.center) / 1e6).toFixed(4) +
     " MHz"
   );
 }
 export function assetStats(a: Asset) {
+  if (a.audio)
+    return [
+      a.audio.seconds.toFixed(2) + " s",
+      a.audio.info.opus ? "Ogg Opus" : "WAV PCM",
+      "48 kHz stereo",
+      fileSize(a.size),
+    ].join(" · ");
   const info = a.recording?.info;
   if (!info) return fileSize(a.size);
   const rate = recordingRate(info);
@@ -36,8 +43,8 @@ export function assetStats(a: Asset) {
     fileSize(a.size),
   ].join(" · ");
 }
-export function recordingNote(item: Asset): NoteTarget {
-  const info = item.recording?.info;
+export function recordingNote(item: Asset) {
+  const info = item.recording?.info ?? item.audio?.info;
   const date = new Date(item.created).toISOString();
   return {
     title:
@@ -49,8 +56,9 @@ export function recordingNote(item: Asset): NoteTarget {
         info &&
           "**" +
             (info.source === "test" || info.receiver?.generated
-              ? "Generated IQ"
-              : "Recorded IQ") +
+              ? "Generated "
+              : "Recorded ") +
+            (item.audio ? "audio" : "IQ") +
             "** · " +
             date,
         info && tuningText(info.settings),

@@ -22,6 +22,7 @@ export interface Asset {
   created: number;
   description?: string;
   recording?: { info: CaptureInfo; metadata: string };
+  audio?: { info: CaptureInfo; seconds: number };
 }
 export type NoteTarget =
   | { id: string }

@@ -24,7 +24,9 @@ import type { NfmMonitorConfig } from "./presets/model";
 import { decoders } from "./decoders";
 import type { SearchDwell } from "./find-frequency/model";
 
-import { IqRecorder } from "./recording/recorder";
+import { CaptureRecorder } from "./recording/recorder";
+import { AudioTimeline } from "./recording/wav";
+import { opusSink } from "./recording/opus";
 import {
   idleRecording,
   type RecordingSink,
@@ -196,29 +198,44 @@ export class RadioSession {
   }
   onError: (message: string) => void = () => {};
   onRecording: (state: RecordingState) => void = () => {};
-  private recorder?: IqRecorder;
+  private recorder?: CaptureRecorder;
+  private audioCapture?: AudioTimeline;
   private recordingId = 0;
   private recentering = false;
-  startRecording(sink: RecordingSink, seconds: number) {
+  startRecording(
+    sink: RecordingSink,
+    seconds: number,
+    onFinish?: (state: RecordingState) => void,
+  ) {
     if (
       !this.running ||
       !this.settings ||
       this.commands.length ||
       this.recentering
     )
-      throw Error("Start a source and finish tuning before recording IQ.");
+      throw Error("Start a source and finish tuning before recording.");
     if (
       this.recorder &&
       ["recording", "saving"].includes(this.recorder.state.phase)
     )
-      throw Error("Finish the current IQ recording first.");
+      throw Error("Finish the current recording first.");
     if (this.source === "replay")
       throw Error(
         "Replay reads the original IQ file; stop replay before recording a source.",
       );
-    const recorder = new IqRecorder(
-      sink,
+    const opus = sink.filename.endsWith(".opus");
+    const audio = opus || sink.filename.endsWith(".wav");
+    if (
+      audio &&
+      !decoders
+        .find((d) => d.id === this.settings?.decoder)
+        ?.outputs.includes("audio")
+    )
+      throw Error("Choose a decoder with audio output.");
+    const recorder = new CaptureRecorder(
+      opus ? opusSink(sink) : sink,
       {
+        ...(audio ? { audio, opus } : {}),
         filename: sink.filename,
         source: this.source,
         receiver:
@@ -244,20 +261,33 @@ export class RadioSession {
         if (state.phase !== "recording")
           this.post({ type: "recording", id: 0 });
         this.onRecording(state);
+        if (state.phase === "complete" || state.phase === "error") {
+          this.audioCapture = undefined;
+          onFinish?.(state);
+        }
       },
     );
     this.recorder = recorder;
+    if (audio)
+      this.audioCapture = new AudioTimeline(
+        this.settings.sampleRate,
+        ["p25", "dmr"].includes(this.settings.decoder),
+        seconds,
+        (bytes) => recorder.push(bytes),
+      );
     this.onRecording({
       ...recorder.state,
       info: structuredClone(recorder.state.info),
     });
-    this.post({ type: "recording", id: ++this.recordingId });
+    this.recordingId++;
+    if (!audio) this.post({ type: "recording", id: this.recordingId });
   }
   async stopRecording(reason = "Stopped by user") {
     const recorder = this.recorder;
     if (!recorder || ["complete", "error"].includes(recorder.state.phase))
       return;
     this.post({ type: "recording", id: 0 });
+    this.audioCapture?.flush();
     await recorder.finish(reason);
   }
   clearRecording() {
@@ -273,6 +303,9 @@ export class RadioSession {
   onReceiver: (info: ReceiverInfo) => void = () => {};
   private worker?: Worker;
   private running = false;
+  get isRunning() {
+    return this.running;
+  }
   private source: "live" | "test" | "replay" = "live";
   private settings?: Settings;
   private revision = 0;
@@ -463,6 +496,8 @@ export class RadioSession {
               );
             else this.gpsDiagnostics.skipped(data.samples);
           }
+          if (this.recorder?.state.phase === "recording")
+            this.audioCapture?.push(data);
           this.speechFrame(data);
           this.onFrame(data, this.queue.length);
         }
@@ -648,9 +683,17 @@ export class RadioSession {
       throw Error("Stop the current source before replaying IQ.");
     if (
       settings.decoder !== "meteor" &&
-      !["none", "am", "nfm", "wfm", "adsb", "gps", "goes", "dmr", "ais"].includes(
-        settings.decoder,
-      )
+      ![
+        "none",
+        "am",
+        "nfm",
+        "wfm",
+        "adsb",
+        "gps",
+        "goes",
+        "dmr",
+        "ais",
+      ].includes(settings.decoder)
     )
       throw Error(
         "Select Spectrum only, Meteor-M, AM, NFM, WFM, ADS-B, GPS, GOES, DMR or AIS for IQ replay.",

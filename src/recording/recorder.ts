@@ -8,9 +8,11 @@ import {
   type RecordingSink,
   type RecordingState,
 } from "./model";
+import { PCM_BYTES, WAV_LIMIT, wavHeader } from "./wav";
+import { OPUS_BYTES } from "./opus";
 /** Owns every input buffer. Writes are serialized, never awaited by RF/DSP.
  * Queue overflow ends at a contiguous prefix; no skip-and-resume behavior. */
-export class IqRecorder {
+export class CaptureRecorder {
   state: RecordingState;
   private queue: Uint8Array[] = [];
   private draining = false;
@@ -26,9 +28,13 @@ export class IqRecorder {
     private changed: (state: RecordingState) => void,
     private limits = { memory: MEMORY_LIMIT, queue: QUEUE_LIMIT },
   ) {
-    if (!Number.isFinite(seconds) || seconds < 0 || seconds > 3600)
+    if (
+      !Number.isFinite(seconds) ||
+      seconds < 0 ||
+      seconds > (info.audio ? 21600 : 3600)
+    )
       throw Error(
-        "Recording duration must be 0–3600 seconds (0 means until stopped).",
+        "Choose up to 6 hours for audio or 1 hour for IQ. Use 0 to record until stopped.",
       );
     this.maxBytes = seconds
       ? Math.floor(seconds * recordingRate(info)) * recordingStride(info)
@@ -49,13 +55,20 @@ export class IqRecorder {
     if (this.state.phase !== "recording") return;
     const stride = recordingStride(this.state.info!);
     if (buffer.byteLength % stride) {
-      void this.finish("Invalid incomplete IQ pair");
+      void this.finish(
+        this.state.info?.audio
+          ? "Incomplete audio frame"
+          : "Invalid incomplete IQ pair",
+      );
       return;
     }
-    const memory =
+    const capacity =
       this.sink.mode === "download"
         ? this.limits.memory
         : (this.sink.capacity ?? Infinity);
+    const memory = this.state.info?.opus
+      ? Math.max(0, ((capacity - 1024) * PCM_BYTES) / OPUS_BYTES)
+      : Math.min(this.state.info?.audio ? WAV_LIMIT : Infinity, capacity);
     const available = Math.max(
       0,
       Math.min(this.maxBytes, memory) - this.state.bytes,
@@ -82,9 +95,11 @@ export class IqRecorder {
     if (this.state.bytes + stride > Math.min(this.maxBytes, memory))
       void this.finish(
         memory <= this.maxBytes
-          ? this.sink.mode === "library"
-            ? "Estimated library space limit reached"
-            : "Download memory limit reached"
+          ? memory === WAV_LIMIT
+            ? "WAV size limit reached"
+            : this.sink.mode === "library"
+              ? "Estimated library space limit reached"
+              : "Download memory limit reached"
           : "Requested duration reached",
       );
     else this.notify();
@@ -120,20 +135,32 @@ export class IqRecorder {
         this.notify();
       }
       if (this.state.phase === "saving") {
-        this.state.blob = await this.sink.close();
-        this.state.dataSaved = true;
-        this.state.metadata = captureMetadata(
-          this.state.info!,
-          this.state.written,
-          this.state.reason,
+        const audio = this.state.info!.audio;
+        if (audio && !this.state.written)
+          throw Error("No audio samples were received.");
+        this.state.blob = await this.sink.close(
+          audio && !this.state.info?.opus
+            ? wavHeader(this.state.written)
+            : undefined,
         );
+        this.state.dataSaved = true;
+        this.state.metadata = audio
+          ? undefined
+          : captureMetadata(
+              this.state.info!,
+              this.state.written,
+              this.state.reason,
+            );
         try {
-          await this.sink.saveMetadata(
-            this.state.metadata,
-            this.state.info!,
-            this.state.written,
-          );
-          this.state.metadataSaved = this.sink.mode !== "download";
+          if (!audio || this.sink.mode === "library") {
+            const warning = await this.sink.saveMetadata(
+              this.state.metadata ?? "",
+              this.state.info!,
+              this.state.written,
+            );
+            if (warning) this.state.reason += " · " + warning;
+          }
+          this.state.metadataSaved = !audio && this.sink.mode !== "download";
           this.state.phase = "complete";
         } catch (error) {
           if (this.sink.mode === "library") {
@@ -152,8 +179,8 @@ export class IqRecorder {
       this.state.phase = "error";
       this.state.reason =
         (this.sink.mode === "library"
-          ? "IQ recording was not added to the library. "
-          : "IQ recording could not be saved; the file may be incomplete. ") +
+          ? "Recording was not added to the library. "
+          : "Recording could not be saved. The file may be incomplete. ") +
         (error instanceof Error ? error.message : String(error));
       try {
         await this.sink.abort();

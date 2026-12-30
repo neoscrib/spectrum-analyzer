@@ -72,6 +72,7 @@ try {
   await run("test:browser:mobile-layout");
   await run("test:browser:notes");
   await run("test:browser:library");
+  await run("test:browser:schedules");
   await run("test:browser:replay");
   await run("test:browser:goes");
   await run("test:browser:dmr");

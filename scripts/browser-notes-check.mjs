@@ -245,13 +245,14 @@ try {
   // A link must never end a recording or move the tuner during replay.
   await page.setViewportSize({ width: 1280, height: 880 });
   await page.getByRole("button", { name: "Try NFM test signal" }).click();
+  await page.getByLabel("Recording format").selectOption("iq");
   await page.getByLabel("Save destination").selectOption("download");
   await page.getByLabel("Recording duration").selectOption("0");
   await page.getByRole("button", { name: "Record IQ", exact: true }).click();
   await expect(page.getByTestId("iq-recording-status")).toHaveText("Recording");
   await open();
   await expect(panel.locator(".note-frequency")).toBeDisabled();
-  await expect(panel).toContainText("Finish the IQ recording");
+  await expect(panel).toContainText("Finish the recording");
   await button("Close notes").click();
   await page.getByRole("button", { name: "Stop IQ recording" }).click();
   await expect(page.getByTestId("iq-recording-status")).toHaveText(

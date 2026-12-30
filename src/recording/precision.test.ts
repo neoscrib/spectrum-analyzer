@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { defaults } from "../model";
 import { sourceDefaults, validateSourceDecoder } from "../sources/model";
-import { IqRecorder } from "./recorder";
+import { CaptureRecorder } from "./recorder";
 import { captureName, metadataName } from "./model";
 import { downloadSink } from "./storage";
 
@@ -22,7 +22,7 @@ it.each(["cs16", "cf32"] as const)(
       { length: stride * 32 },
       (_, index) => (index * 17) & 255,
     );
-    const recorder = new IqRecorder(
+    const recorder = new CaptureRecorder(
       downloadSink(filename),
       {
         filename,
@@ -56,7 +56,7 @@ it.each(["cs16", "cf32"] as const)(
   },
 );
 it("keeps high-resolution memory limits aligned to complete complex samples", async () => {
-  const recorder = new IqRecorder(
+  const recorder = new CaptureRecorder(
     downloadSink("small.cf32"),
     {
       filename: "small.cf32",

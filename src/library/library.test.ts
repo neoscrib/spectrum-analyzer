@@ -7,7 +7,7 @@ import { parseNotebook, exportBackup } from "../notes/backup";
 import { notebookDownload, readBackup } from "../notes/bundle";
 import { supportsReplay } from "./replay";
 import { passNote } from "./report";
-import { IqRecorder } from "../recording/recorder";
+import { CaptureRecorder } from "../recording/recorder";
 import type { RecordingSink } from "../recording/model";
 
 const image: Asset = {
@@ -125,7 +125,7 @@ describe("Library IQ", () => {
   }
   it("caps the contiguous prefix at estimated space, independently of the download limit", async () => {
     const storage = sink();
-    const rec = new IqRecorder(storage, info, 0, () => {}, {
+    const rec = new CaptureRecorder(storage, info, 0, () => {}, {
       memory: 2,
       queue: 30,
     });
@@ -149,7 +149,7 @@ describe("Library IQ", () => {
     storage.saveMetadata = async () => {
       throw Error("out of space");
     };
-    const rec = new IqRecorder(storage, info, 0, () => {});
+    const rec = new CaptureRecorder(storage, info, 0, () => {});
     rec.push(new ArrayBuffer(4));
     await rec.finish("done");
     expect(storage.abort).toHaveBeenCalledOnce();

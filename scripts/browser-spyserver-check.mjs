@@ -161,6 +161,7 @@ try {
     .toBeGreaterThan(0.005);
   assert(Math.abs((await probe()).frequency - 1000) < 10);
   await expect(page.getByRole("alert")).not.toBeVisible();
+  await page.getByLabel("Recording format").selectOption("iq");
   await page
     .getByLabel("Save destination", { exact: true })
     .selectOption("download");

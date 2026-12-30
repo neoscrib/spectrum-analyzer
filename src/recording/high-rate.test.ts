@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { defaults, binRange, validateSettings } from "../model";
 import { decoders, compatibility } from "../decoders";
 import { sourceDefaults } from "../sources/model";
-import { IqRecorder } from "./recorder";
+import { CaptureRecorder } from "./recorder";
 import { captureName } from "./model";
 import { inspectCu8Replay } from "./replay";
 const settings = {
@@ -64,7 +64,7 @@ it("uses actual 20 MSPS for duration limits, filename, sample count and SigMF", 
   };
   const filename = captureName(settings, "live");
   expect(filename).toContain("20000k");
-  const recorder = new IqRecorder(
+  const recorder = new CaptureRecorder(
     {
       filename,
       mode: "disk",

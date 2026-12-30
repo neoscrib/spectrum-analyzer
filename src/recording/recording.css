@@ -1,0 +1,231 @@
+.record-field,
+.record-note,
+.schedule-form,
+.schedule-preview {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.record-field {
+  color: #abbac7;
+  font-size: 12px;
+}
+.record-field small {
+  font-size: 11px;
+  color: #92a5b4;
+}
+.record-note {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.record-note label:first-child {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.record-note input[type="checkbox"] {
+  accent-color: var(--green);
+}
+.record-field input,
+.record-field select {
+  padding: 9px;
+  border: 1px solid #34414d;
+  border-radius: 6px;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  color: #e1eaf0;
+  background: #111820;
+  font-size: 13px;
+}
+.schedule-section {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  margin-top: 16px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.schedule-section p {
+  color: #a4b4c1;
+  line-height: 1.55;
+  margin: 10px 0 0;
+}
+.schedule-section p.iq-error {
+  color: #efad98;
+}
+.schedule-section strong {
+  color: #cce7da;
+  font-weight: 600;
+}
+.schedule-section article {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.55;
+  color: #aebdca;
+}
+.schedule-section article small {
+  grid-column: 1/-1;
+  font-size: 11px;
+}
+.schedule-actions,
+.schedule-head,
+.schedule-modes,
+.schedule-foot,
+.schedule-line,
+.schedule-days {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.schedule-actions {
+  gap: 0;
+}
+.schedule-actions button,
+.schedule-head button,
+.schedule-modes button,
+.schedule-days button {
+  display: grid;
+  place-items: center;
+  color: #adc1cd;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  min-width: 30px;
+  min-height: 34px;
+  padding: 5px;
+}
+.schedule-actions button:hover,
+.schedule-head button:hover,
+.schedule-modes button:hover,
+.schedule-days button:hover {
+  background: #2a3842;
+}
+.schedule-dialog {
+  width: min(570px, 96vw);
+  max-width: none;
+  max-height: 93dvh;
+  color: #dce4eb;
+  background: #1a222a;
+  padding: 22px;
+  border-radius: 14px;
+  border: 1px solid #374552;
+  box-shadow: 0 12px 60px #0007;
+  overscroll-behavior: contain;
+}
+.schedule-dialog::backdrop {
+  background: #05090ddd;
+}
+.schedule-head {
+  justify-content: space-between;
+}
+.schedule-head h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.schedule-form {
+  margin-top: 16px;
+  gap: 16px;
+}
+.schedule-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.schedule-tuning,
+.schedule-preview {
+  padding: 12px;
+  border-radius: 7px;
+  border: 1px solid #31443e;
+  background: #172924;
+  line-height: 1.55;
+  color: #c4dacd;
+}
+.schedule-preview {
+  gap: 1px;
+  font-size: 12px;
+}
+.schedule-preview time {
+  font-variant-numeric: tabular-nums;
+}
+.schedule-tuning {
+  background: #141c24;
+  border-color: #313e4a;
+  color: #c0cdd9;
+}
+.schedule-tuning small {
+  font-size: 11px;
+}
+.schedule-tuning .button {
+  width: auto;
+  min-height: 28px;
+  padding: 6px 10px;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.schedule-line input {
+  flex: 1 1 64px;
+  min-width: 48px;
+}
+.schedule-line select {
+  flex: 2 1 108px;
+}
+.schedule-modes {
+  width: fit-content;
+  padding: 3px;
+  border-radius: 7px;
+  background: #10171d;
+}
+.schedule-modes button {
+  min-height: 29px;
+  padding: 5px 16px;
+  font-weight: 600;
+}
+.schedule-days button {
+  flex: 1;
+  border-color: #3a4856;
+}
+.schedule-days button[aria-pressed="true"],
+.schedule-modes button[aria-pressed="true"] {
+  background: #214437;
+  color: var(--green);
+  opacity: 1;
+}
+.schedule-spec,
+.schedule-form code {
+  font-family: var(--mono);
+}
+.schedule-form .record-note {
+  margin: 0;
+}
+.schedule-foot {
+  justify-content: flex-end;
+  gap: 10px;
+}
+.schedule-foot .button {
+  width: auto;
+  padding-inline: 18px;
+}
+@media (max-width: 570px) {
+  .schedule-dialog {
+    padding: 15px;
+  }
+  .schedule-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .schedule-days {
+    gap: 3px;
+  }
+  .schedule-days button {
+    font-size: 11px;
+    padding: 3px;
+  }
+  .schedule-actions button {
+    min-height: 40px;
+    min-width: 34px;
+  }
+}

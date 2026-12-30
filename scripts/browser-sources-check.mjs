@@ -65,6 +65,7 @@ try {
     .toBeGreaterThan(7200000);
   assert((await page.evaluate(() => window.__radio.audioPower)) > 100);
   await expect(page.getByRole("alert")).not.toBeVisible();
+  await page.getByLabel("Recording format").selectOption("iq");
   await page
     .getByLabel("Save destination", { exact: true })
     .selectOption("download");

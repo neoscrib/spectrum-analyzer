@@ -1,6 +1,7 @@
 import { openNotebook, type Asset } from "./db";
 import { assetId, referencedIds } from "./links";
 import type { RecordingSink } from "../recording/model";
+import { PCM_BYTES } from "../recording/wav";
 
 export const canStoreFiles = () =>
   typeof navigator.storage?.getDirectory === "function";
@@ -153,6 +154,7 @@ export async function uploadFile(file: File) {
 export async function librarySink(
   filename: string,
   expectedBytes: number,
+  options: { folder?: string; title?: string } = {},
 ): Promise<RecordingSink> {
   const space = await storageSpace().catch(() => undefined);
   // Leave room for the catalog and browser overhead, even for open-ended captures.
@@ -164,26 +166,72 @@ export async function librarySink(
       "Insufficient estimated browser storage for this capture. Free space or choose a folder.",
     );
   const obj = await createObject();
+  if (filename.endsWith(".wav")) {
+    try {
+      await obj.stream.seek(44);
+    } catch (e) {
+      await obj.abort();
+      throw e;
+    }
+  }
   return {
     filename,
     mode: "library",
     capacity,
     write: (data) => obj.stream.write(data as Uint8Array<ArrayBuffer>),
-    close: async () => {
+    close: async (header) => {
+      if (header) {
+        await obj.stream.seek(0);
+        await obj.stream.write(header);
+      }
       await obj.stream.close();
       return undefined;
     },
     abort: obj.abort,
-    async saveMetadata(metadata, info, size) {
+    async saveMetadata(metadata, info, size, encodedBytes) {
       if (!size) throw Error("No IQ samples were received.");
-      await publish({
+      const item = await publish({
         id: obj.id,
         name: filename,
-        type: "application/octet-stream",
-        size,
+        description: options.title,
+        type: info.audio
+          ? info.opus
+            ? "audio/ogg"
+            : "audio/wav"
+          : "application/octet-stream",
+        size: encodedBytes ?? (info.audio ? size + 44 : size),
         created: Date.parse(info.startedAt),
-        recording: { info, metadata },
+        ...(info.audio
+          ? {
+              audio: {
+                info,
+                seconds: size / PCM_BYTES,
+              },
+            }
+          : { recording: { info, metadata } }),
       });
+      // The catalog owns the file now. Never abort a published asset if the
+      // optional note fails (e.g. a storage quota change).
+      try {
+        if (options.folder !== undefined) {
+          const [{ writeNote }, { recordingNote }] = await Promise.all([
+            import("../notes/store"),
+            import("./report"),
+          ]);
+          const seed = recordingNote(item);
+          await writeNote({
+            ...seed,
+            title: (options.title ? options.title + " · " : "") + seed.title,
+            folder: options.folder,
+            id: crypto.randomUUID(),
+            updated: 0,
+          });
+        }
+      } catch (e) {
+        return "File saved but could not create note. " + storageError(e);
+      } finally {
+        window.dispatchEvent(new Event("spectrum-recorded"));
+      }
     },
   };
 }

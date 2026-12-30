@@ -7,6 +7,7 @@ interface CaptureDirectory {
   ): Promise<{
     createWritable(): Promise<{
       write(data: Uint8Array | string): Promise<void>;
+      seek(position: number): Promise<void>;
       close(): Promise<void>;
       abort(): Promise<void>;
     }>;
@@ -32,11 +33,23 @@ export async function folderSink(filename: string): Promise<RecordingSink> {
   });
   const file = await directory.getFileHandle(filename, { create: true });
   const stream = await file.createWritable();
+  if (filename.endsWith(".wav")) {
+    try {
+      await stream.seek(44);
+    } catch (e) {
+      await stream.abort();
+      throw e;
+    }
+  }
   return {
     mode: "disk",
     filename,
     write: (data) => stream.write(data),
-    close: async () => {
+    close: async (header) => {
+      if (header) {
+        await stream.seek(0);
+        await stream.write(header);
+      }
       await stream.close();
       return undefined;
     },
@@ -66,8 +79,15 @@ export function downloadSink(filename: string): RecordingSink {
     write: async (data) => {
       chunks.push(data as Uint8Array<ArrayBuffer>);
     },
-    close: async () => {
-      const blob = new Blob(chunks, { type: "application/octet-stream" });
+    close: async (header) => {
+      if (header) chunks.unshift(header);
+      const blob = new Blob(chunks, {
+        type: header
+          ? "audio/wav"
+          : filename.endsWith(".opus")
+            ? "audio/ogg"
+            : "application/octet-stream",
+      });
       chunks = [];
       return blob;
     },

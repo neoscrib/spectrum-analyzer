@@ -162,6 +162,7 @@ try {
   assert(Math.abs(live.peaks[1].hz - 6000000) < 5000);
   assert(live.peaks.every((p) => p.db > -25));
   await expect(page.getByRole("alert")).not.toBeVisible();
+  await page.getByLabel("Recording format").selectOption("iq");
   await page
     .getByLabel("Save destination", { exact: true })
     .selectOption("disk");

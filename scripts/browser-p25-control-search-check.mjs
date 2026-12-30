@@ -127,6 +127,7 @@ try {
     exact: true,
   });
   await expect(search).toBeChecked();
+  await page.getByLabel("Recording format").selectOption("iq");
   await page
     .getByLabel("Save destination", { exact: true })
     .selectOption("download");

@@ -2,16 +2,29 @@ import { SAMPLE_RATE, type Settings } from "../model";
 import type { ReceiverInfo } from "../sources/model";
 import type { IqFormat } from "../meteor/model";
 import { iqStride } from "../meteor/input";
+import { PCM_RATE, PCM_STRIDE } from "./wav";
+export type RecordingKind = "wav" | "opus" | "iq";
+export interface RecordingRequest {
+  mode: RecordingSink["mode"];
+  kind: RecordingKind;
+  seconds: number;
+  folder?: string;
+  title?: string;
+}
 export const BYTE_RATE = SAMPLE_RATE * 2;
 export const MEMORY_LIMIT = 64 * 1024 * 1024;
 export const QUEUE_LIMIT = 16 * 1024 * 1024;
 export const recordingRate = (info: CaptureInfo) =>
-  info.receiver?.sampleRate ?? info.settings.sampleRate ?? SAMPLE_RATE;
+  info.audio
+    ? PCM_RATE
+    : (info.receiver?.sampleRate ?? info.settings.sampleRate ?? SAMPLE_RATE);
 export const recordingFormat = (info: CaptureInfo): IqFormat =>
   info.receiver?.format ?? "cu8";
 export const recordingStride = (info: CaptureInfo) =>
-  iqStride(recordingFormat(info));
+  info.audio ? PCM_STRIDE : iqStride(recordingFormat(info));
 export interface CaptureInfo {
+  audio?: boolean;
+  opus?: boolean;
   filename: string;
   source: "live" | "test";
   settings: Settings;
@@ -141,11 +154,12 @@ export interface RecordingSink {
   capacity?: number;
   filename: string;
   write: (data: Uint8Array) => Promise<void>;
-  close: () => Promise<Blob | undefined>;
+  close: (header?: Uint8Array<ArrayBuffer>) => Promise<Blob | undefined>;
   abort: () => Promise<void>;
   saveMetadata: (
     text: string,
     info: CaptureInfo,
     bytes: number,
-  ) => Promise<void>;
+    encodedBytes?: number,
+  ) => Promise<void | string>;
 }

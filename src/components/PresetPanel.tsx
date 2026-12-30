@@ -448,7 +448,7 @@ export function PresetPanel({
         {pending
           ? "Applying capture window…"
           : scan
-            ? `${scanPaused ? "IQ recording holds RF window" : applied?.holdId ? "Holding channel" : status?.channels.some((c) => c.carrier) ? "Activity · holding RF window" : "Scanning"} · window ${windowIndex + 1} / ${windows.length} · ${applied?.presets.length ?? 0} parallel receivers${selected ? ` · selected ${selected.name}` : ""}`
+            ? `${scanPaused ? "Recording holds RF window" : applied?.holdId ? "Holding channel" : status?.channels.some((c) => c.carrier) ? "Activity · holding RF window" : "Scanning"} · window ${windowIndex + 1} / ${windows.length} · ${applied?.presets.length ?? 0} parallel receivers${selected ? ` · selected ${selected.name}` : ""}`
             : `${bank.presets.length} presets · ${windows.length} capture window${windows.length === 1 ? "" : "s"} for enabled NFM channels`}
       </div>
       <p className="caption">

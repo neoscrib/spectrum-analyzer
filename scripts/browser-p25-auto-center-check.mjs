@@ -93,6 +93,7 @@ try {
   await auto.uncheck();
   await center.fill("854.1000");
   await page.getByRole("button", { name: "Tune", exact: true }).click();
+  await page.getByLabel("Recording format").selectOption("iq");
   await page
     .getByLabel("Save destination", { exact: true })
     .selectOption("download");
@@ -102,7 +103,7 @@ try {
   await page.getByRole("button", { name: "Record IQ", exact: true }).click();
   await auto.check();
   await expect(
-    page.getByText("Auto-centering paused while recording IQ.", {
+    page.getByText("Auto-centering paused while recording.", {
       exact: true,
     }),
   ).toBeVisible();

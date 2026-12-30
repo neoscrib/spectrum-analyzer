@@ -95,12 +95,22 @@ export default function Library({
       if (focusId && !data.assets.some((i) => i.id === focusId))
         setError("This file is missing from this device.");
     });
-    return () => el.close();
+    const saved = () => void refresh().catch((e) => setError(storageError(e)));
+    window.addEventListener("spectrum-recorded", saved);
+    return () => {
+      window.removeEventListener("spectrum-recorded", saved);
+      el.close();
+    };
   }, [focusId]);
   const matches = items.filter(
     (item) =>
       (!selected || item.id === selected) &&
-      (filter === "all" || (filter === "iq") === !!item.recording) &&
+      (filter === "all" ||
+        (filter === "iq"
+          ? item.recording
+          : filter === "audio"
+            ? item.type.startsWith("audio/")
+            : !item.recording && !item.type.startsWith("audio/"))) &&
       [
         item.name,
         assetTitle(item),
@@ -208,6 +218,7 @@ export default function Library({
               }}
             >
               <option value="all">All files</option>
+              <option value="audio">Audio</option>
               <option value="iq">IQ recordings</option>
               <option value="files">Other files</option>
             </select>
@@ -264,11 +275,12 @@ export default function Library({
             <p className="library-empty">
               {items.length
                 ? "No matching files."
-                : "Choose Library as your IQ recording destination, or add files from this device."}
+                : "Choose Library as your recording destination, or add files from this device."}
             </p>
           )}
           {matches.map((item) => {
             const rec = item.recording;
+            const info = rec?.info ?? item.audio?.info;
             const linked = links.get(item.id) ?? [];
             const picture = isPicture(item);
             const playable = rec && supportsReplay(rec.info);
@@ -279,13 +291,12 @@ export default function Library({
                   <time>{new Date(item.created).toLocaleString()}</time>
                 </div>
                 <p>
-                  {rec &&
-                  (rec.info.source === "test" || rec.info.receiver?.generated)
+                  {info && (info.source === "test" || info.receiver?.generated)
                     ? "Generated · "
                     : ""}
                   {assetStats(item)}
                 </p>
-                {rec && <p className="library-filename">{item.name}</p>}
+                {info && <p className="library-filename">{item.name}</p>}
                 {edit === item.id ? (
                   <form
                     onSubmit={(e) => {

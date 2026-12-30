@@ -20,8 +20,8 @@ const OperatorNotes = lazy(() => import("./notes/OperatorNotes"));
 const Library = lazy(() => import("./library/Library"));
 import type { Asset, NoteTarget } from "./library/db";
 import { useReplayFiles } from "./recording/ReplayFiles";
-import { librarySink } from "./library/storage";
-import { iqStride } from "./meteor/input";
+import { destination } from "./recording/destination";
+import type { Schedule } from "./recording/schedules";
 const AisPanel = lazy(() => import("./components/AisPanel"));
 const GpsPanel = lazy(() => import("./components/GpsPanel"));
 const AdsbPanel = lazy(() =>
@@ -85,14 +85,13 @@ import type { RdsStatus } from "./rds/model";
 import { WwvPanel } from "./components/WwvPanel";
 import { P25Panel } from "./components/P25Panel";
 import { PresetPanel } from "./components/PresetPanel";
-import { IqRecordingPanel } from "./components/IqRecordingPanel";
+import { RecordingPanel } from "./components/RecordingPanel";
 import {
-  captureName,
+  type RecordingRequest,
   idleRecording,
   type RecordingState,
   type RecordingSink,
 } from "./recording/model";
-import { folderSink, downloadSink } from "./recording/storage";
 import { Rtl433Panel } from "./components/Rtl433Panel";
 import type {
   Rtl433Message,
@@ -217,6 +216,7 @@ export default function App() {
   const [recording, setRecording] = useState<RecordingState>(idleRecording);
   const [recordPreparing, setRecordPreparing] = useState(false);
   const recordIntent = useRef(false);
+  const temporaryTuning = useRef(false);
   const [rtlStatus, setRtlStatus] = useState<Rtl433Status | null>(null);
   const [rtlProtocols, setRtlProtocols] = useState<Rtl433Protocol[]>([]);
   const [rtlMessages, setRtlMessages] = useState<Rtl433Message[]>([]);
@@ -403,7 +403,7 @@ export default function App() {
       recordIntent.current
     )
       throw Error(
-        "Finish the current receiver operation or IQ recording before searching.",
+        "Finish the current receiver operation or recording before searching.",
       );
     const previous = structuredClone(settingsRef.current);
     findLock.current = true;
@@ -742,7 +742,7 @@ export default function App() {
     }
   }, [spectrumVisible, spectrumDisplayed]);
   useEffect(() => {
-    if (findLock.current) return;
+    if (findLock.current || temporaryTuning.current) return;
     try {
       localStorage.setItem("spectrum-settings", JSON.stringify(settings));
     } catch {
@@ -932,6 +932,7 @@ export default function App() {
     monitor: NfmMonitorConfig | null = null,
     automaticControl = false,
     importedSite?: P25Config,
+    temporary = false,
   ): Promise<boolean> {
     if (receiverBusy || findLock.current) return false;
     if (!automaticControl) {
@@ -949,6 +950,7 @@ export default function App() {
           throw Error("Enter a P25 control frequency from 24 to 1766 MHz.");
         next = { ...next, channel };
         if (
+          !temporary &&
           !automaticControl &&
           (channel !== settings.channel || settings.decoder !== "p25")
         ) {
@@ -966,7 +968,7 @@ export default function App() {
             next.center = Math.max(24e6, channel - 675000);
         }
       }
-      if (next.decoder === "meteor")
+      if (!temporary && next.decoder === "meteor")
         next = { ...next, meteor: defaultLiveDoppler(next.meteor) };
       validateSettings(next);
       if (source === "live") validateSourceDecoder(next, receiver);
@@ -1009,16 +1011,17 @@ export default function App() {
       setOokTest(source === "test");
       radio.current!.setTestSpeed(next.decoder === "wwv" ? testSpeed : 1);
       if (
-        !decoders
+        !temporary &&
+        (!decoders
           .find((d) => d.id === next.decoder)
           ?.outputs.includes("audio") ||
-        (source === "test" && next.decoder === "wwv" && testSpeed > 1)
+          (source === "test" && next.decoder === "wwv" && testSpeed > 1))
       ) {
         audio.current!.pause();
         setPlaying(false);
       }
       if (next.center !== settingsRef.current.center) fft.current = null;
-      if (next.decoder === "p25") {
+      if (!temporary && next.decoder === "p25") {
         const { channel } = next;
         // Failover uses the current site's broadcast alternates. A manual
         // retune to an unfamiliar control starts with an empty profile.
@@ -1365,52 +1368,140 @@ export default function App() {
     setLibraryId(undefined);
     setNotesOpen(false);
   }
-  async function startRecording(mode: RecordingSink["mode"], seconds: number) {
-    if (recordPreparing || busy || findLock.current || !active) return;
+  async function startRecording(
+    request: RecordingRequest,
+    plan?: Schedule,
+  ): Promise<string> {
+    if (
+      recordIntent.current ||
+      recordLocked ||
+      busy ||
+      findLock.current ||
+      !active ||
+      source === "replay"
+    )
+      throw Error("Receiver busy or unavailable.");
+    if (
+      plan &&
+      (recording.blob || (recording.metadata && !recording.metadataSaved))
+    )
+      throw Error("Download or discard the previous capture first.");
+    const session = radio.current!;
+    const previous = settingsRef.current;
+    const current = plan
+      ? { ...plan.settings, acceleration: previous.acceleration }
+      : previous;
+    if (current.sampleRate !== previous.sampleRate)
+      throw Error(
+        "The saved tuning requires " + current.sampleRate / 1e6 + " MSPS.",
+      );
+    const originalSource = sourceRef.current;
+    const retune =
+      !!plan &&
+      (JSON.stringify(current) !== JSON.stringify(previous) ||
+        JSON.stringify(plan.monitor) !== JSON.stringify(appliedMonitor));
     recordIntent.current = true;
     setError("");
     setRecordPreparing(true);
-    const current = settingsRef.current,
-      originalSource = sourceRef.current;
-    const filename = captureName(
-      current,
-      originalSource === "test" || receiver.generated ? "test" : "live",
-      new Date(),
-      originalSource === "live" ? receiver.format : "cu8",
-    );
-    let sink;
+    let sink: RecordingSink | undefined;
+    let restore = false;
+    let status = "";
     try {
-      // Invoke the directory picker in the original button gesture.
-      sink =
-        mode === "disk"
-          ? await folderSink(filename)
-          : mode === "library"
-            ? await librarySink(
-                filename,
-                seconds *
-                  current.sampleRate *
-                  iqStride(originalSource === "live" ? receiver.format : "cu8"),
-              )
-            : downloadSink(filename);
+      sink = await destination(
+        request,
+        current,
+        source === "test" || !!receiver.generated,
+        source === "live" ? receiver.format : "cu8",
+      );
       if (
         sourceRef.current !== originalSource ||
-        settingsRef.current.center !== current.center
+        settingsRef.current !== previous ||
+        !session.isRunning
       )
         throw Error(
           "Receiver changed while preparing storage. Start the recording again.",
         );
-      radio.current!.startRecording(sink, seconds);
-    } catch (error) {
-      if (sink)
+      if (retune) {
+        temporaryTuning.current = true;
+        if (!(await apply(current, plan.monitor, false, undefined, true)))
+          throw Error("Could not apply saved tuning.");
+        restore = true;
+        setRfDraft({
+          gain: current.gain ?? 25.4,
+          auto: current.gain === null,
+          ppm: String(current.ppm),
+        });
+      }
+      const finished = new Promise<RecordingState>((resolve, reject) => {
         try {
-          await sink.abort();
-        } catch {}
-      if (!(error instanceof DOMException && error.name === "AbortError"))
-        setError(error instanceof Error ? error.message : String(error));
+          session.startRecording(sink!, request.seconds, resolve);
+          sink = undefined;
+        } catch (e) {
+          reject(e);
+        }
+      });
+      setRecordPreparing(false);
+      // Normal completion follows the sample clock. Bound a stalled scheduled
+      // stream so it cannot hold the receiver indefinitely.
+      const timer = plan
+        ? window.setTimeout(
+            () => void session.stopRecording("Scheduled capture timed out"),
+            (request.seconds + 3) * 1000,
+          )
+        : undefined;
+      if (!plan) recordIntent.current = false;
+      let result: RecordingState;
+      try {
+        result = await finished;
+      } finally {
+        clearTimeout(timer);
+      }
+      if (result.reason === "Receiver or decoder configuration changed")
+        restore = false;
+      status =
+        result.phase === "error"
+          ? result.reason
+          : (result.reason === "Requested duration reached"
+              ? "Saved"
+              : "Saved · " + result.reason) +
+            " · " +
+            result.info!.filename;
     } finally {
+      if (sink) await sink.abort().catch(() => {});
+      if (restore && temporaryTuning.current) {
+        if (session.isRunning && sourceRef.current === originalSource) {
+          if (!(await apply(previous, appliedMonitor, false, undefined, true)))
+            status += " · Could not restore tuning";
+        } else {
+          setSettings(previous);
+        }
+        setRfDraft(rfDraft);
+      }
+      temporaryTuning.current = false;
       recordIntent.current = false;
       setRecordPreparing(false);
     }
+    return status;
+  }
+  async function recordNow(request: RecordingRequest) {
+    try {
+      await startRecording(request);
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError"))
+        setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+  function scheduledRecording(plan: Schedule) {
+    return startRecording(
+      {
+        kind: plan.kind,
+        seconds: plan.interval.seconds,
+        folder: plan.folder,
+        title: plan.name,
+        mode: "library",
+      },
+      plan,
+    );
   }
   async function toggleAudio() {
     if (playing) {
@@ -1664,7 +1755,7 @@ export default function App() {
               source === "replay"
                 ? "Stop IQ replay before tuning."
                 : recordLocked || recordIntent.current
-                  ? "Finish the IQ recording before tuning."
+                  ? "Finish the recording before tuning."
                   : busy
                     ? "Tuning is paused during receiver changes and scans."
                     : undefined
@@ -2596,7 +2687,7 @@ export default function App() {
                     </label>
                     <p className="caption">
                       {recordLocked && p25Config.autoCenter !== false
-                        ? "Auto-centering paused while recording IQ."
+                        ? "Auto-centering paused while recording."
                         : "Fits more enabled voice channels alongside the control channel. Channels too far apart cannot share the 2.4 MHz capture. Retunes can briefly interrupt audio."}
                     </p>
                     <label className="checkbox-label p25-auto-center">
@@ -2619,7 +2710,7 @@ export default function App() {
                       data-testid="p25-control-search"
                     >
                       {recordLocked && p25Config.autoControl
-                        ? "Control-channel search paused while recording IQ."
+                        ? "Control-channel search paused while recording."
                         : controlSearchMessage ||
                           "When enabled, loss of control lock for 5 seconds starts a search through learned site controls and saved frequencies. Search pauses during receiver changes or stalled input."}
                     </p>
@@ -2847,15 +2938,21 @@ export default function App() {
               </p>
             </CollapsibleSection>
 
-            <IqRecordingPanel
+            <RecordingPanel
               format={source === "live" ? receiver.format : "cu8"}
               sampleRate={settings.sampleRate}
               receiver={receiver}
               state={recording}
               active={active && source !== "replay"}
-              busy={busy}
+              busy={busy || source === "replay"}
               preparing={recordPreparing}
-              onStart={startRecording}
+              target={{
+                settings,
+                monitor: appliedMonitor,
+                generated: source === "test" || !!receiver.generated,
+              }}
+              onScheduled={scheduledRecording}
+              onStart={recordNow}
               onLibrary={() => setLibraryId("")}
               onStop={() => radio.current!.stopRecording()}
               onClear={() => radio.current!.clearRecording()}

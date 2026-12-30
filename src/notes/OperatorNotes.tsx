@@ -164,7 +164,19 @@ export default function OperatorNotes({
       .finally(() => {
         if (active) setLoading(false);
       });
+    const saved = () =>
+      void readNotebook()
+        .then((data) => {
+          if (active) {
+            setItems(data.assets);
+            setFolders(data.folders);
+            setNotes(data.notes);
+          }
+        })
+        .catch((e) => setError(message(e)));
+    window.addEventListener("spectrum-recorded", saved);
     return () => {
+      window.removeEventListener("spectrum-recorded", saved);
       active = false;
       panel.close();
     };

@@ -304,6 +304,7 @@ try {
           { timeout: 6000 },
         )
         .toBeGreaterThan(0.02);
+      await page.getByLabel("Recording format").selectOption("iq");
       await page
         .getByLabel("Save destination", { exact: true })
         .selectOption("download");

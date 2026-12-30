@@ -284,9 +284,45 @@ An independent [redsea MPX recording](https://github.com/windytan/redsea/blob/b1
 also recovers its expected PI `6201` and PTY 14 through the actual WASM.
 Live RDS reception with the attached receiver has not been tested for this change.
 
+## Record audio or schedule a capture
+
+Tune a channel and choose **Recording** below **RF settings**. Select a format, duration and destination, then press **Record audio** or **Record IQ**. You can stop early. A data-only decoder defaults to IQ.
+
+| Format | Approximate storage per minute | Use |
+| --- | ---: | --- |
+| WAV · signed 16-bit PCM | 11.52 MB | Default for audio decoders. Uncompressed stereo at 48 kHz |
+| Ogg Opus · 96 kbps | 0.73 MB | Smaller stereo files with the browser's [WebCodecs encoder](https://developer.mozilla.org/en-US/docs/Web/API/AudioEncoder). Available when supported |
+| Raw IQ + SigMF | 288 MB at 2.4 MSPS CU8 | Full RF window for later analysis or decoding |
+
+Audio comes directly from WFM, NFM, AM, WWV, P25 or DMR. Speaker volume and **Play audio** have no effect. The file preserves decoder squelch and quiet gaps. Simultaneous decoded P25 or DMR calls share one timeline before playback-only mute, solo, gain and pan. Scanning and automatic retuning pause on the selected RF window while recording.
+
+**Library** is the default where available. Recordings stay in this browser's origin private file system (OPFS). Choose **Open library** to preview or download audio. **Create notebook entry** automatically links each completed file to a new note with its tuning, time and duration. Set **Notebook folder** to a path such as `Radio/Weather`, leave it blank for the notebook root, or uncheck the option to save the file alone. Missing folders are created. Export important files or back up notes with their attachments before clearing site data. For manual recordings, a local folder and a bounded in-memory download are also available.
+
+### Scheduled recordings
+
+1. Tune the receiver and select **Schedule recording**. Check **Saved tuning** and name the schedule. A test signal creates a test schedule. A live schedule needs a live receiver at the saved sample rate.
+2. Enter a start time and duration in **Calendar**. Choose a one-time recording or **Repeat**, select weekdays for a weekly schedule, then choose **Never** or a number of runs. **ISO 8601** edits the same interval as text. Check upcoming times and estimated storage per run. Timed audio supports up to six hours and IQ up to one hour per run.
+3. Save the schedule. Keep Spectrum open, the device awake and the source streaming. The recording panel can be collapsed and playback can be off. Each run saves to the library and restores the previous tuning. A manual retune ends the capture and keeps your new tuning. Use the schedule list to edit, pause, resume or delete. **Use current tuning** replaces the saved tuning when editing.
+
+Schedules live in this browser's IndexedDB and survive reloads. A closed app cannot wake the device or connect a receiver. Browser suspension and [background timer throttling](https://developer.mozilla.org/en-US/docs/Web/API/Window/setTimeout#timeouts_in_inactive_tabs) can delay or prevent starts. Check the last run in the schedule list. Missed starts are skipped. Conflicts with another recording, a busy receiver or an undismissed download skip the run. Clear downloaded captures before leaving a schedule unattended.
+
+The editor supports a subset of [ISO 8601-2](https://www.iso.org/standard/70908.html) repeating intervals. The duration controls the length of each file and the F rule sets the time between starts.
+
+| Example | Meaning |
+| --- | --- |
+| `2027-01-06T11:00:00/PT15M` | One 15-minute recording in local time |
+| `R4/2027-01-06T11:00:00/PT15M/F1W` | Four weekly recordings of 15 minutes each |
+| `R/2027-01-06T11:00:00Z/PT30S/F300S` | Record 30 seconds every five minutes indefinitely, anchored to UTC |
+| `R/2027-01-04T11:00:00/PT2M/F1WL{1,3,5}KN` | Mondays, Wednesdays and Fridays for two minutes |
+
+Use whole seconds, minutes or hours for duration. Cadences support seconds, hours, days, weeks, months and years. F1M means one month. Weekly selections include the start day. Monthly and yearly dates clamp to the last day of short months and return to the original day when possible. Local calendar rules follow the browser's time zone, including seasonal clock changes. Add Z or an explicit offset to keep a fixed UTC schedule.
+
+Run `npm run test:browser:schedules` against a running development server for generated audio, calendar and ISO entry, retuning, persistence, notebook links and mobile layout checks.
+
+
 ## Record IQ
 
-Start the receiver (or a generated test source), then use the **IQ recording** panel. Choose a duration and press **Record IQ**. Recording saves the full selected capture before channel filtering, as headerless interleaved I, Q. RTL-SDR normally produces **2.4 MSPS CU8** (`.cu8`, zero near 127.5): **4.8 MB/s / 288 MB/min**. The SoapySDR bridge can instead provide signed 16-bit little-endian (`.cs16`) or float32 little-endian (`.cf32`); the panel shows the actual format, rate and data volume. Decoder audio, spectrum display zoom, and view freeze continue independently. Squelch does not gate recording; quiet and active portions are both retained.
+Start the receiver (or a generated test source), then choose **Raw IQ + SigMF** in the **Recording** panel. Choose a duration and press **Record IQ**. Recording saves the full selected capture before channel filtering, as headerless interleaved I, Q. RTL-SDR normally produces **2.4 MSPS CU8** (`.cu8`, zero near 127.5): **4.8 MB/s / 288 MB/min**. The SoapySDR bridge can instead provide signed 16-bit little-endian (`.cs16`) or float32 little-endian (`.cf32`); the panel shows the actual format, rate and data volume. Decoder audio, spectrum display zoom, and view freeze continue independently. Squelch does not gate recording; quiet and active portions are both retained.
 
 - **Library · on this device** streams IQ into the browser's origin private file system (OPFS) and stores its SigMF metadata and decoder settings in IndexedDB. Wait for **Saved to library**. Open **Library** from the header to search, describe, replay or export recordings, view linked notes, add files and check estimated site space. **Request persistence** asks the browser to protect site data from automatic eviction. Available space can change during a capture. Export important files before clearing site data.
 - **Folder · stream to disk** uses Chrome/Edge's [File System Access API](https://developer.chrome.com/docs/capabilities/web-apis/file-system-access). Select a folder for the capture; samples stream to a new uniquely named file without holding the whole capture in RAM. Stop manually, choose an automatic RF duration, or record until stopped. IQ and metadata are finalized in that folder; wait for **Saved to chosen folder** before closing the tab. Browser folder access can be canceled without interrupting reception.
@@ -516,7 +552,7 @@ This helper temporarily unbinds only `dvb_usb_rtl28xxu` interfaces on matching R
 - `src/radio.ts`: WebUSB lifecycle, continuously replenished reads (eight for RTL-SDR with GPS or P25 Trunking, two otherwise), ordered configuration after draining pending transfers, and a bounded worker queue. Overload stops reception explicitly instead of silently dropping IQ continuity. Configuration revisions discard old queued results.
 - `src/decoders.ts`: discoverable manifests declaring bandwidth, sample-rate and input-format requirements plus typed output capabilities and hardware compatibility checks. Fixed-rate audio/data pipelines use 2.4 MSPS CU8. Spectrum, GPS, AIS, GOES and Meteor additionally accept live/replayed CS16/CF32 at their declared rates. Incompatible formats are rejected explicitly.
 - `src/dsp/plugins.ts`: lazy decoder factory registry, with per-decoder adapters in `src/dsp/*-plugin.ts`. These create worker-owned decoder instances with `process()` and `dispose()`. Configuration creates a fresh instance. Each returns a list of typed events; audio is optional. `src/types.ts` declares audio, protocol telemetry, time-code, and synchronization events. Meteor emits owned image patches, constellation/decoder diagnostics and lifecycle reset events. Audio specifies 48 kHz interleaved stereo, source sample position, and transfer ownership. AM emits audio alone; WWV emits AM audio and structured time-code/status; WFM emits stereo audio and pilot telemetry. P25 Trunking emits audio, control/call messages, and receiver telemetry, with a live policy-update method that retains control synchronization.
-- `src/recording/`: bounded ordered IQ writer, folder/download sinks, and SigMF metadata. While recording, the worker transfers the original input buffer back after DSP; the recorder owns it through the write. Capture IDs reject stale buffers across recordings. Normal operation does not return IQ to the main thread.
+- `src/recording/`: local scheduling, PCM and Ogg Opus writing, bounded IQ capture, library, folder and download destinations, and SigMF metadata. For IQ recording, the worker transfers the original input buffer back after DSP; the recorder owns it through the write. Capture IDs reject stale buffers across recordings. Normal operation does not return IQ to the main thread.
 - `src/dsp/capture.worker.ts`: format-aware FFT, power/clipping, source sample clock and recording-buffer ownership. It transfers each original IQ buffer to the decoder worker and back without cloning it. During a new decoder download, live buffers continue through spectrum/recording without decoding; synthetic generation waits for its decoder to load.
 - `src/dsp/decoder-host.ts` / `decoder.worker.ts`: disposable child worker and lazy plugin loading. Changing protocols terminates the old decoder worker, making its WASM instances, memory and JS caches eligible for reclamation, while retaining capture. Same-protocol settings changes reuse the worker but recreate native state. P25 Trunking center-only moves and live policy changes preserve native state; NFM hold updates also retain it. Stop terminates capture and its child. Optional synthetic sources load only when requested. Browser tests observe old workers closing and ensure they do not accumulate.
 - To add a decoder, add its manifest, feature-isolated native build (or external engine), plugin adapter and dynamic factory import. UI/metadata modules must not import native glue. Binary events own their buffers and never reference freed WASM memory.

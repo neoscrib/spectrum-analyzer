@@ -6,7 +6,7 @@ import {
   metadataName,
   type RecordingSink,
 } from "./model";
-import { IqRecorder } from "./recorder";
+import { CaptureRecorder } from "./recorder";
 import { downloadSink } from "./storage";
 const info = {
   filename: "test.cu8",
@@ -27,7 +27,7 @@ function disk(overrides: Partial<RecordingSink> = {}): RecordingSink {
   };
 }
 it("saves an exact contiguous byte prefix, full IQ pairs, and SigMF metadata", async () => {
-  const recorder = new IqRecorder(
+  const recorder = new CaptureRecorder(
     downloadSink("test.cu8"),
     info,
     6 / BYTE_RATE,
@@ -63,7 +63,7 @@ it("bounds download memory and serializes disk writes without blocking the sampl
   });
   const writes: number[][] = [];
   let closes = 0;
-  const recorder = new IqRecorder(
+  const recorder = new CaptureRecorder(
     disk({
       write: async (data) => {
         writes.push([...data]);
@@ -95,7 +95,7 @@ it("bounds download memory and serializes disk writes without blocking the sampl
   expect(closes).toBe(1);
   expect(recorder.state.reason).toContain("could not keep up");
   expect(recorder.state.dataSaved).toBe(true);
-  const mem = new IqRecorder(downloadSink("test.cu8"), info, 0, () => {}, {
+  const mem = new CaptureRecorder(downloadSink("test.cu8"), info, 0, () => {}, {
     memory: 6,
     queue: 100,
   });
@@ -106,7 +106,7 @@ it("bounds download memory and serializes disk writes without blocking the sampl
 });
 it("reports write failures and preserves downloadable metadata if only the sidecar fails", async () => {
   let aborted = false;
-  const recorder = new IqRecorder(
+  const recorder = new CaptureRecorder(
     disk({
       write: async () => {
         throw Error("Disk full");
@@ -125,7 +125,7 @@ it("reports write failures and preserves downloadable metadata if only the sidec
   expect(recorder.state.dataSaved).toBe(false);
   expect(recorder.state.reason).toContain("Disk full");
   expect(aborted).toBe(true);
-  const sidecar = new IqRecorder(
+  const sidecar = new CaptureRecorder(
     disk({
       saveMetadata: async () => {
         throw Error("Permission revoked");
@@ -146,7 +146,7 @@ it("reports write failures and preserves downloadable metadata if only the sidec
 });
 it("captures immutable RF settings and rejects malformed IQ or invalid limits", async () => {
   const settings = { ...defaults };
-  const recorder = new IqRecorder(
+  const recorder = new CaptureRecorder(
     downloadSink("test.cu8"),
     { ...info, source: "live", settings },
     0,
@@ -161,8 +161,8 @@ it("captures immutable RF settings and rejects malformed IQ or invalid limits", 
   const meta = JSON.parse(recorder.state.metadata!);
   expect(meta.captures[0]["core:frequency"]).toBe(defaults.center);
   expect(meta.global["core:description"]).toContain("Live RTL-SDR");
-  expect(() => new IqRecorder(disk(), info, -1, () => {})).toThrow();
-  expect(() => new IqRecorder(disk(), info, Infinity, () => {})).toThrow();
+  expect(() => new CaptureRecorder(disk(), info, -1, () => {})).toThrow();
+  expect(() => new CaptureRecorder(disk(), info, Infinity, () => {})).toThrow();
   expect(JSON.parse(captureMetadata(info, 0, "No samples")).captures).toEqual(
     [],
   );

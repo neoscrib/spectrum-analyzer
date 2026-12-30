@@ -43,8 +43,10 @@ try {
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
   await page.locator("#decoder").selectOption("nfm");
   await btn("Try NFM test signal").click();
+  await page.getByLabel("Recording format").selectOption("iq");
   await page.getByLabel("Save destination").selectOption("library");
   await page.getByLabel("Recording duration").selectOption("2");
+  await page.getByLabel("Create notebook entry").uncheck();
   await btn("Record IQ").click();
   await expect(status).toHaveText("Saved to library", { timeout: 12000 });
   await btn("Open library").click();

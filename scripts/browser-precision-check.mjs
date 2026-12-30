@@ -130,6 +130,7 @@ try {
     ).toBeDisabled();
     const input = await page.evaluate(() => window.__precision.input);
     assert.equal(input.format, format);
+    await page.getByLabel("Recording format").selectOption("iq");
     await page
       .getByLabel("Save destination", { exact: true })
       .selectOption("download");

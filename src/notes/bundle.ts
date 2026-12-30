@@ -66,11 +66,27 @@ function validateEntry(item: Asset, ids: Set<string>) {
   )
     throw Error("Invalid file in notes archive.");
   ids.add(item.id);
+  if (item.audio !== undefined) {
+    const { info, seconds } = item.audio;
+    validateSettings(info.settings);
+    if (
+      item.recording ||
+      !info.audio ||
+      !Number.isFinite(seconds) ||
+      seconds <= 0 ||
+      !["live", "test"].includes(info.source) ||
+      !Number.isFinite(Date.parse(info.startedAt)) ||
+      info.filename !== item.name ||
+      item.type !== (info.opus ? "audio/ogg" : "audio/wav")
+    )
+      throw Error("Invalid audio entry in notes archive.");
+  }
   if (item.recording !== undefined) {
     const { info, metadata } = item.recording;
     validateSettings(info.settings);
     const sig = JSON.parse(metadata);
     if (
+      info.audio ||
       typeof metadata !== "string" ||
       metadata.length > 1024 * 1024 ||
       !Number.isFinite(Date.parse(info.startedAt)) ||

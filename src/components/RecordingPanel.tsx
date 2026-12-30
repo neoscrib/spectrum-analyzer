@@ -1,11 +1,14 @@
 import { CollapsibleSection } from "./CollapsibleSection";
 import { Circle, Download, Square, LibraryBig } from "lucide-react";
 import { canStoreFiles } from "../library/storage";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   MEMORY_LIMIT,
   metadataName,
   recordingRate,
+  recordingStride,
+  type RecordingKind,
+  type RecordingRequest,
   recordingFormat,
   type RecordingState,
   type RecordingSink,
@@ -13,10 +16,16 @@ import {
 import { canStreamToFolder, downloadBlob } from "../recording/storage";
 import type { ReceiverInfo } from "../sources/model";
 import type { IqFormat } from "../meteor/model";
-import { iqStride } from "../meteor/input";
+import { FormatField, NoteField } from "../recording/Options";
+import { hasAudio, type Schedule, type Target } from "../recording/schedules";
+import { Schedules } from "../recording/Schedules";
+import { opusAvailable } from "../recording/opus";
+import { byteRate as bytesPerSecond } from "../recording/destination";
 const size = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
-export function IqRecordingPanel({
+export function RecordingPanel({
   state,
+  target,
+  onScheduled,
   active,
   busy,
   preparing,
@@ -28,6 +37,8 @@ export function IqRecordingPanel({
   sampleRate = 2400000,
   format = "cu8",
 }: {
+  target: Target;
+  onScheduled: (s: Schedule) => Promise<string>;
   sampleRate?: number;
   format?: IqFormat;
   receiver?: ReceiverInfo;
@@ -35,31 +46,43 @@ export function IqRecordingPanel({
   active: boolean;
   busy: boolean;
   preparing: boolean;
-  onStart: (mode: RecordingSink["mode"], seconds: number) => Promise<void>;
+  onStart: (request: RecordingRequest) => Promise<void>;
   onLibrary: () => void;
   onStop: () => Promise<void>;
   onClear: () => void;
 }) {
   const folderAvailable = canStreamToFolder();
   const [mode, setMode] = useState<RecordingSink["mode"]>(
-    folderAvailable ? "disk" : canStoreFiles() ? "library" : "download",
+    canStoreFiles() ? "library" : folderAvailable ? "disk" : "download",
   );
+  const [preference, choose] = useState<RecordingKind>("wav");
+  const [folder, setFolder] = useState<string | undefined>("Recordings");
+  const [opus, setOpus] = useState(false);
+  useEffect(() => {
+    void opusAvailable().then(setOpus);
+  }, []);
   const [seconds, setSeconds] = useState(10);
   const locked =
     preparing || state.phase === "recording" || state.phase === "saving";
   const result = state.phase === "complete" || state.phase === "error";
-  const rate = locked && state.info ? recordingRate(state.info) : sampleRate;
-  const currentFormat =
-    locked && state.info ? recordingFormat(state.info) : format;
-  const byteRate = rate * iqStride(currentFormat);
+  const audio = hasAudio(target);
+  const savedKind = state.info?.audio
+    ? state.info.opus
+      ? "opus"
+      : "wav"
+    : "iq";
+  const kind = locked && state.info ? savedKind : audio ? preference : "iq";
+  const currentFormat = kind === "iq" ? format : kind;
+  const byteRate = bytesPerSecond(kind, sampleRate, format);
   const savedRate = state.info
-    ? recordingRate(state.info) * iqStride(recordingFormat(state.info))
+    ? recordingRate(state.info) * recordingStride(state.info)
     : byteRate;
+  const label = kind === "iq" ? "IQ" : "audio";
   return (
     <CollapsibleSection
       className="panel iq-panel"
-      aria-label="IQ recording"
-      title="IQ recording"
+      aria-label="Recording"
+      title="Recording"
       header={
         <div className="panel-title">
           <h2>
@@ -67,18 +90,34 @@ export function IqRecordingPanel({
               size={16}
               className={state.phase === "recording" ? "iq-rec-dot" : ""}
             />{" "}
-            IQ recording
+            Recording
           </h2>
           <span className="chip">{currentFormat.toUpperCase()}</span>
         </div>
       }
     >
-      <p className="caption">
-        {currentFormat.toUpperCase()} at {rate / 1e6} MSPS · {size(byteRate)}/s
-        ({size(byteRate * 60)}
-        /min).
-        {receiver?.transport === "WebSocket" &&
-          ` Records bridge output after any resampling${currentFormat === "cu8" ? " and 8-bit conversion" : currentFormat === "cs16" ? " and 16-bit conversion" : ", retaining float32 precision"}; native source details are retained in SigMF metadata.`}
+      <FormatField
+        value={kind}
+        change={choose}
+        audio={audio}
+        opus={opus}
+        disabled={locked}
+      />
+      <p className="caption iq-storage-note">
+        {kind === "iq" ? (
+          <>
+            Raw {format.toUpperCase()} at {sampleRate / 1e6} MSPS ·{" "}
+            {size(byteRate)}/s ({size(byteRate * 60)}/min).
+            {receiver?.transport === "WebSocket" &&
+              " Records bridge output. Native source details are retained in SigMF."}
+            {!audio && " Select an audio decoder to record sound."}
+          </>
+        ) : (
+          <>
+            48 kHz stereo · {kind === "wav" ? "16-bit PCM" : "96 kbps Opus"} · ~
+            {size(byteRate * 60)}/min. Records even with playback off.
+          </>
+        )}
       </p>
       <label className="field-label" htmlFor="iq-storage">
         Save destination
@@ -106,7 +145,7 @@ export function IqRecordingPanel({
         disabled={locked}
         onChange={(e) => setSeconds(Number(e.target.value))}
       >
-        {[2, 5, 10, 30, 60, 300, 900].map((duration) => (
+        {[2, 5, 10, 30, 60, 300, 900, 1800, 3600].map((duration) => (
           <option key={duration} value={duration}>
             {duration < 60
               ? `${duration} seconds`
@@ -116,23 +155,26 @@ export function IqRecordingPanel({
         ))}
         <option value="0">Until stopped</option>
       </select>
+      {mode === "library" && (
+        <NoteField folder={folder} change={setFolder} disabled={locked} />
+      )}
       <p className="caption iq-storage-note">
         {mode === "disk"
-          ? "Choose a folder once for this capture. IQ and SigMF metadata are saved together when recording finishes."
+          ? "Choose a folder once for this recording."
           : mode === "library"
-            ? "Stream IQ and save SigMF locally for offline replay. Clearing site data deletes these recordings."
+            ? "Saved locally in browser storage. Clearing site data deletes these recordings."
             : `Kept in memory until downloaded. Stops at ${size(MEMORY_LIMIT)} (about ${(MEMORY_LIMIT / byteRate).toFixed(1)} seconds), even if a longer duration is selected.`}
       </p>
       {state.phase === "recording" ? (
         <button className="button stop-button" onClick={() => void onStop()}>
           <Square size={14} fill="currentColor" />
-          Stop IQ recording
+          Stop {savedKind === "iq" ? "IQ" : "audio"} recording
         </button>
       ) : (
         <button
           className="button"
           disabled={!active || busy || locked}
-          onClick={() => void onStart(mode, seconds)}
+          onClick={() => void onStart({ mode, seconds, kind, folder })}
         >
           <Circle size={14} />
           {preparing
@@ -140,16 +182,16 @@ export function IqRecordingPanel({
               ? "Choosing folder…"
               : "Preparing…"
             : state.phase === "saving"
-              ? "Saving IQ…"
+              ? "Saving…"
               : result
-                ? "New IQ recording"
-                : "Record IQ"}
+                ? "New " + label + " recording"
+                : "Record " + label}
         </button>
       )}
       <div className="iq-progress" role="status" aria-live="polite">
         <strong data-testid="iq-recording-status">
           {preparing
-            ? "Choosing save destination"
+            ? "Preparing recording"
             : state.phase === "recording"
               ? "Recording"
               : state.phase === "saving"
@@ -170,12 +212,25 @@ export function IqRecordingPanel({
           <>
             <span>
               {state.info.source === "test" || state.info.receiver?.generated
-                ? "GENERATED TEST IQ"
-                : "Live RF IQ"}{" "}
-              · {(state.info.settings.center / 1e6).toFixed(4)} MHz
+                ? "GENERATED TEST"
+                : "Live RF"}{" "}
+              {savedKind.toUpperCase()} ·{" "}
+              {(
+                (state.info.audio
+                  ? state.info.settings.channel
+                  : state.info.settings.center) / 1e6
+              ).toFixed(4)}{" "}
+              MHz
             </span>
             <span data-testid="iq-recording-size">
-              {(state.bytes / savedRate).toFixed(3)} s · {size(state.bytes)}
+              {(state.bytes / savedRate).toFixed(3)} s ·{" "}
+              {state.info.opus
+                ? "~" +
+                  size(
+                    (state.bytes / savedRate) *
+                      bytesPerSecond("opus", sampleRate, format),
+                  )
+                : size(state.bytes)}
               {state.phase === "recording" || state.phase === "saving"
                 ? ` · ${size(state.queued)} pending`
                 : ""}
@@ -198,8 +253,10 @@ export function IqRecordingPanel({
                 className="button"
                 onClick={() => downloadBlob(state.info!.filename, state.blob!)}
               >
-                <Download size={14} /> Download IQ (.
-                {recordingFormat(state.info!)})
+                <Download size={14} /> Download{" "}
+                {state.info?.audio
+                  ? "audio (." + savedKind + ")"
+                  : "IQ (." + recordingFormat(state.info!) + ")"}
               </button>
             )}
             {state.metadata && (
@@ -223,20 +280,32 @@ export function IqRecordingPanel({
           </div>
           {state.blob && (
             <p className="caption">
-              Download both files before starting another capture or closing
-              this tab.
+              Download {state.info?.audio ? "the file" : "both files"} before
+              starting another capture or closing this tab.
             </p>
           )}
         </>
       )}
+      <Schedules
+        target={target}
+        kind={kind}
+        active={active}
+        busy={busy || preparing}
+        opus={opus}
+        folder={folder}
+        format={format}
+        seconds={seconds}
+        onRun={onScheduled}
+      />
       <button className="button iq-open-library" onClick={onLibrary}>
         <LibraryBig size={15} /> Open library
       </button>
       <p className="caption iq-scope">
-        Records raw I/Q before decoder filtering. Display zoom, view freeze, and
-        audio playback do not affect it. Scanning pauses on the current RF
-        window while recording. Applying receiver or decoder settings finishes
-        this file. Stop recording and wait for saving before closing this tab.
+        {kind === "iq"
+          ? "Records the full RF window before filtering."
+          : "Records decoder output before volume and playback mixing."}{" "}
+        Scanning pauses during recording. Retuning finishes the file. Wait for
+        saving before closing this tab.
       </p>
     </CollapsibleSection>
   );

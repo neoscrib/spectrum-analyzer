@@ -70,7 +70,7 @@ try {
     "Signal monitor",
     "Decode as…",
     "RF settings",
-    "IQ recording",
+    "Recording",
     "Find Frequency",
   ];
   for (const name of primary)

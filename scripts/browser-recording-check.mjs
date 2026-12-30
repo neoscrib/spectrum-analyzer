@@ -49,6 +49,8 @@ const saveDownload = async (button, path) => {
 };
 try {
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
+  await page.getByLabel("Recording format").selectOption("iq");
+  await page.getByLabel("Save destination").selectOption("disk");
   await expect(
     page.getByRole("button", { name: "Record IQ", exact: true }),
   ).toBeDisabled();
@@ -167,7 +169,7 @@ try {
   await page.getByRole("button", { name: "Tune", exact: true }).click();
   await expect(recordStatus).toHaveText("Ready to download");
   await expect(
-    page.getByRole("region", { name: "IQ recording", exact: true }),
+    page.getByRole("region", { name: "Recording", exact: true }),
   ).toContainText("configuration changed");
   await saveDownload(
     "Download SigMF metadata",
@@ -203,7 +205,7 @@ try {
     .click();
   await expect(recordStatus).toHaveText("Ready to download");
   await expect(
-    page.getByRole("region", { name: "IQ recording", exact: true }),
+    page.getByRole("region", { name: "Recording", exact: true }),
   ).toContainText("Receiver stopped");
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 1120 });
@@ -263,7 +265,7 @@ try {
   await start();
   await expect(recordStatus).toHaveText("Recording");
   await expect(page.getByTestId("preset-monitor-status")).toContainText(
-    "IQ recording holds RF window",
+    "Recording holds RF window",
   );
   await expect(
     page.getByRole("button", { name: "Next window", exact: true }),
@@ -275,7 +277,7 @@ try {
     "2.000 s · 9.6 MB",
   );
   await expect(
-    page.getByRole("region", { name: "IQ recording", exact: true }),
+    page.getByRole("region", { name: "Recording", exact: true }),
   ).toContainText("467.3875 MHz");
   await page
     .getByRole("button", { name: "Stop test signal", exact: true })

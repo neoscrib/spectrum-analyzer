@@ -1,10 +1,14 @@
 import {RTL2832U_Provider} from "@jtarrio/webrtlsdr/rtlsdr.js";
 import rtlUsbIds from "./rtl-usb-ids.json";
 import {sourceDefaults, validateReceiver, type RadioSource} from "./model";
+
 // The upstream bulk helper returns the entire backing buffer for a DataView
 // and silently substitutes zeros for a stalled endpoint. Neither is valid IQ.
 // Use its configured/claimed device, preserving only complete delivered pairs.
-export async function rtlTransfer(device: USBDevice, count: number) {
+export const rtlTransfer = async (
+  device: USBDevice,
+  count: number
+): Promise<{data: ArrayBuffer}> => {
   const requested = count * 2;
   const result = await device.transferIn(1, requested);
   const view = result.data;
@@ -27,10 +31,10 @@ export async function rtlTransfer(device: USBDevice, count: number) {
       ? view.buffer
       : view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength);
   return {data: data as ArrayBuffer};
-}
+};
 /** Keep the library's tuner driver. Device selection still runs
  * synchronously inside the click gesture. Other hardware uses its own driver. */
-export async function openRtl(): Promise<RadioSource> {
+export const openRtl = async (): Promise<RadioSource> => {
   let selected: USBDevice | undefined;
   const webusb = new Proxy(navigator.usb, {
     get(target, property) {
@@ -105,4 +109,4 @@ export async function openRtl(): Promise<RadioSource> {
       selected ? rtlTransfer(selected, count) : device.readSamples(count),
     close: () => device.close()
   };
-}
+};

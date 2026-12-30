@@ -1,10 +1,12 @@
-import {own} from "../own";
-import {
-  type AisFields,
-  type AisMessage,
-  type AisOptions,
-  type Vessel
+import type {
+  AisPosition,
+  AisFields,
+  AisMessage,
+  AisOptions,
+  Vessel
 } from "./model";
+import {own} from "../own";
+
 const dynamic = new Set([
   "position",
   "sog",
@@ -23,12 +25,12 @@ const dynamic = new Set([
   "offPosition",
   "virtual"
 ]);
-export function aisField<K extends keyof AisFields>(
+export const aisField = <K extends keyof AisFields>(
   v: Vessel,
   key: K,
   now: number,
   options: AisOptions
-): AisFields[K] | undefined {
+): AisFields[K] | undefined => {
   const f = own(v.fields, String(key));
   let ttl;
   if (key === "position") {
@@ -41,12 +43,16 @@ export function aisField<K extends keyof AisFields>(
   return f && now - f.at >= 0 && now - f.at <= ttl
     ? (f.value as AisFields[K])
     : undefined;
-}
-export function aisPosition(v: Vessel, now: number, options: AisOptions) {
+};
+export const aisPosition = (
+  v: Vessel,
+  now: number,
+  options: AisOptions
+): AisPosition | undefined => {
   return v.position && aisField(v, "position", now, options)
     ? v.position
     : undefined;
-}
+};
 /** Source sample time controls merging, field freshness and expiration in both
  * live capture and replay. Late frames cannot overwrite newer field values. */
 export class VesselTracker {
@@ -61,10 +67,10 @@ export class VesselTracker {
   constructor(options: AisOptions) {
     this.options = options;
   }
-  get unique() {
+  get unique(): number {
     return this.seen.size;
   }
-  clear() {
+  clear(): void {
     this.entries.clear();
     this.seen.clear();
     this.messages.length = 0;
@@ -75,7 +81,7 @@ export class VesselTracker {
     this.malformed = 0;
     this.uniqueCapped = false;
   }
-  discontinuity() {
+  discontinuity(): void {
     // Keep historical static reports, but invalidate current navigation/trails.
     for (const v of this.entries.values()) {
       v.position = undefined;
@@ -85,7 +91,7 @@ export class VesselTracker {
       }
     }
   }
-  ingest(m: AisMessage) {
+  ingest(m: AisMessage): void {
     this.byType[m.type] = (this.byType[m.type] ?? 0) + 1;
     this.messages.push(m);
     if (this.messages.length > 128) {
@@ -110,7 +116,9 @@ export class VesselTracker {
         const oldest = [...this.entries.values()].sort(
           (a, b) => a.lastSeen - b.lastSeen
         )[0];
-        this.entries.delete(oldest.mmsi);
+        if (oldest) {
+          this.entries.delete(oldest.mmsi);
+        }
         this.evicted++;
       }
       v = {
@@ -179,7 +187,7 @@ export class VesselTracker {
       }
     }
   }
-  snapshot(now: number) {
+  snapshot(now: number): Vessel[] {
     this.expire(now);
     for (const v of this.entries.values()) {
       this.pruneTrail(v, now);

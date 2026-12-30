@@ -34,9 +34,11 @@ async function run(script) {
   running = undefined;
 }
 try {
+  await run("check:standards");
   await run("lint");
   await run("test");
   await run("test:api");
+  await run("test:dmr");
   await run("test:bridge");
   await run("test:wasm-artifacts");
   await run("build");

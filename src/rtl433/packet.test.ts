@@ -1,3 +1,4 @@
+import {required} from "../required.ts";
 import {expect, it} from "vitest";
 import type {Rtl433Raw} from "./model";
 import {byteMask, groupRows, packetFields, readRaw} from "./packet";
@@ -24,14 +25,14 @@ const nexusRaw: Rtl433Raw = {
 };
 it("maps only the matching Nexus repetitions, including flags, shared nibbles and the partial last byte", () => {
   const fields = packetFields(nexusData, nexusRaw);
-  expect(fields.id.spans.map((span) => span.row)).toEqual([0, 2]);
-  expect(byteMask(fields.id, 1, 0)).toBe(0);
-  expect(byteMask(fields.battery_ok, 0, 1)).toBe(0x80);
-  expect(byteMask(fields.channel, 0, 1)).toBe(0x30);
-  expect(byteMask(fields.temperature_C, 0, 1)).toBe(0x0f);
-  expect(byteMask(fields.temperature_C, 0, 2)).toBe(0xff);
-  expect(byteMask(fields.humidity, 0, 3)).toBe(0x0f);
-  expect(byteMask(fields.humidity, 0, 4)).toBe(0xf0);
+  expect(required(fields.id).spans.map((span) => span.row)).toEqual([0, 2]);
+  expect(byteMask(required(fields.id), 1, 0)).toBe(0);
+  expect(byteMask(required(fields.battery_ok), 0, 1)).toBe(0x80);
+  expect(byteMask(required(fields.channel), 0, 1)).toBe(0x30);
+  expect(byteMask(required(fields.temperature_C), 0, 1)).toBe(0x0f);
+  expect(byteMask(required(fields.temperature_C), 0, 2)).toBe(0xff);
+  expect(byteMask(required(fields.humidity), 0, 3)).toBe(0x0f);
+  expect(byteMask(required(fields.humidity), 0, 4)).toBe(0xf0);
   expect(fields.model).toBeUndefined();
   expect(fields.protocol).toBeUndefined();
   expect(groupRows(nexusRaw).map((group) => group.indexes)).toEqual([
@@ -46,12 +47,13 @@ it("verifies scaled signed temperatures instead of searching for their decimal t
     rows: [{index: 0, bits: 36, sourceBits: 36, hex: "428F85F380"}]
   };
   expect(
-    packetFields({...nexusData, temperature_C: -12.3}, raw).temperature_C
-      .spans[0]
+    required(
+      packetFields({...nexusData, temperature_C: -12.3}, raw).temperature_C
+    ).spans[0]
   ).toEqual({row: 0, start: 12, length: 12});
   expect(packetFields(nexusData, raw)).toEqual({});
 });
-function crc16(bytes: number[]) {
+const crc16 = (bytes: number[]) => {
   let crc = 0xffff;
   for (const byte of bytes) {
     crc ^= byte << 8;
@@ -60,8 +62,8 @@ function crc16(bytes: number[]) {
     }
   }
   return crc;
-}
-function gen3(length: number, prefix: string) {
+};
+const gen3 = (length: number, prefix: string) => {
   const encrypted = Array.from({length: length - 12}, (_, i) => 0xa0 + i);
   const payload = [
     length,
@@ -110,7 +112,7 @@ function gen3(length: number, prefix: string) {
     rssi: -23
   };
   return {raw, data, start: prefix.length + 40};
-}
+};
 it.each([21, 22, 24])(
   "maps all SimpliSafe Gen 3 fields with length %i and a non-byte-aligned sync",
   (length) => {
@@ -124,15 +126,17 @@ it.each([21, 22, 24])(
       "mic",
       "msg_type"
     ]);
-    expect(fields.ctr.spans).toEqual([{row: 0, start: start + 48, length: 24}]);
-    expect(fields.encr.spans).toEqual([
+    expect(required(fields.ctr).spans).toEqual([
+      {row: 0, start: start + 48, length: 24}
+    ]);
+    expect(required(fields.encr).spans).toEqual([
       {row: 0, start: start + 104, length: (length - 12) * 8}
     ]);
-    expect(fields.mic.spans).toEqual([
+    expect(required(fields.mic).spans).toEqual([
       {row: 0, start: start + (length + 1) * 8, length: 16}
     ]);
-    expect(byteMask(fields.id, 0, 7)).toBe(0x1f);
-    expect(byteMask(fields.id, 0, 11)).toBe(0xe0);
+    expect(byteMask(required(fields.id), 0, 7)).toBe(0x1f);
+    expect(byteMask(required(fields.id), 0, 11)).toBe(0xe0);
     expect(fields.rssi).toBeUndefined();
     expect(fields.model).toBeUndefined();
   }
@@ -147,20 +151,20 @@ it("does not map unrelated, incomplete or corrupt packets even when their bytes 
       ...raw,
       rows: [
         {
-          ...raw.rows[0],
+          ...required(raw.rows[0]),
           bits: 128,
-          sourceBits: raw.rows[0].bits,
-          hex: raw.rows[0].hex.slice(0, 32)
+          sourceBits: required(raw.rows[0]).bits,
+          hex: required(raw.rows[0]).hex.slice(0, 32)
         }
       ],
       truncated: true
     })
   ).toEqual({});
   const corrupt = {
-    ...raw.rows[0],
+    ...required(raw.rows[0]),
     hex:
-      raw.rows[0].hex.slice(0, -2) +
-      (parseInt(raw.rows[0].hex.slice(-2), 16) ^ 1)
+      required(raw.rows[0]).hex.slice(0, -2) +
+      (parseInt(required(raw.rows[0]).hex.slice(-2), 16) ^ 1)
         .toString(16)
         .padStart(2, "0")
   };

@@ -1,5 +1,6 @@
 import {SAMPLE_RATE} from "../model";
 import {RdsTestEncoder} from "./rds-synthetic";
+
 // The audio tones, stereo pilot/difference carrier and RDS carrier repeat every
 // millisecond. Cache those fixed waveforms instead of evaluating five trig
 // functions per 2.4 MSPS sample; keep test generation comfortably real-time.
@@ -29,10 +30,10 @@ export class TestSignal {
   private seed = 12345;
   private rds = new RdsTestEncoder(SAMPLE_RATE);
   private center: number | undefined;
-  private a = [1, 0];
-  private b = [1, 0];
-  private stepA = [1, 0];
-  private stepB = [1, 0];
+  private a: [number, number] = [1, 0];
+  private b: [number, number] = [1, 0];
+  private stepA: [number, number] = [1, 0];
+  private stepB: [number, number] = [1, 0];
   process(center: number, count = 65536): Uint8Array {
     const iq = new Uint8Array(count * 2);
     if (this.center !== center) {
@@ -52,7 +53,7 @@ export class TestSignal {
       const position = this.n % PERIOD;
       const multiplex =
         // oxlint-disable-next-line security/detect-object-injection -- The sample counter wraps modulo the oscillator period.
-        mpx[position] + 0.045 * this.rds.sample() * rdsCarrier[position];
+        mpx[position]! + 0.045 * this.rds.sample() * rdsCarrier[position]!;
       this.phase +=
         (2 * Math.PI * (100_100_000 - center + 75_000 * multiplex)) /
         SAMPLE_RATE;

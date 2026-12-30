@@ -8,6 +8,7 @@ import {
   type SearchDwell,
   type SearchUpdate
 } from "./model";
+
 /** Consecutive short FFTs retain brief bursts. Runs only in the capture worker
  * during a requested dwell; state/partial FFTs never cross a tuning revision. */
 export class SearchSampler {
@@ -97,16 +98,16 @@ export class SearchSampler {
           /* oxlint-disable security/detect-object-injection -- GPU results are indexed by FFT bin and noise sample number. */
           for (let k = 0; k < 64; k++) {
             this.noise[k] =
-              power[offset + ((1 + k * 31 + SEARCH_FFT / 2) % SEARCH_FFT)];
+              power[offset + ((1 + k * 31 + SEARCH_FFT / 2) % SEARCH_FFT)]!;
           }
           this.noise.sort();
-          const threshold = Math.max(this.noise[32] * 10, 1e-9);
+          const threshold = Math.max(this.noise[32]! * 10, 1e-9);
           for (let k = 0; k < SEARCH_FFT; k++) {
-            const p = power[offset + k];
-            this.sum[k] += p;
-            this.peak[k] = Math.max(this.peak[k], p);
+            const p = power[offset + k]!;
+            this.sum[k]! += p;
+            this.peak[k] = Math.max(this.peak[k]!, p);
             if (p > threshold) {
-              this.hits[k]++;
+              this.hits[k]!++;
             }
           }
           /* oxlint-enable security/detect-object-injection */
@@ -161,16 +162,16 @@ export class SearchSampler {
     for (let n = start; n < count; n++) {
       const a =
         this.format === "cu8"
-          ? (iq[2 * n] - 127.5) / 127.5
+          ? (iq[2 * n]! - 127.5) / 127.5
           : iqValue(view, 2 * n, this.format);
       const b =
         this.format === "cu8"
-          ? (iq[2 * n + 1] - 127.5) / 127.5
+          ? (iq[2 * n + 1]! - 127.5) / 127.5
           : iqValue(view, 2 * n + 1, this.format);
       this.clipped +=
         Number(a <= -1 || a >= (this.format === "cs16" ? 32767 / 32768 : 1)) +
         Number(b <= -1 || b >= (this.format === "cs16" ? 32767 / 32768 : 1));
-      const w = this.window[this.position];
+      const w = this.window[this.position]!;
       this.re[this.position] = a * w;
       this.im[this.position] = b * w;
       if (++this.position !== SEARCH_FFT) {
@@ -184,17 +185,18 @@ export class SearchSampler {
       for (let j = 0; j < 64; j++) {
         const k = 1 + j * 31;
         this.noise[j] =
-          (this.re[k] ** 2 + this.im[k] ** 2) / (SEARCH_FFT * 0.5) ** 2;
+          (this.re[k]! ** 2 + this.im[k]! ** 2) / (SEARCH_FFT * 0.5) ** 2;
       }
       this.noise.sort();
-      const threshold = Math.max(this.noise[32] * 10, 1e-9);
+      const threshold = Math.max(this.noise[32]! * 10, 1e-9);
       for (let i = 0; i < SEARCH_FFT; i++) {
         const k = (i + SEARCH_FFT / 2) % SEARCH_FFT;
-        const p = (this.re[k] ** 2 + this.im[k] ** 2) / (SEARCH_FFT * 0.5) ** 2;
-        this.sum[i] += p;
-        this.peak[i] = Math.max(this.peak[i], p);
+        const p =
+          (this.re[k]! ** 2 + this.im[k]! ** 2) / (SEARCH_FFT * 0.5) ** 2;
+        this.sum[i]! += p;
+        this.peak[i] = Math.max(this.peak[i]!, p);
         if (p > threshold) {
-          this.hits[i]++;
+          this.hits[i]!++;
         }
       }
       /* oxlint-enable security/detect-object-injection */

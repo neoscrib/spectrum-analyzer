@@ -1,3 +1,4 @@
+import type {DecoderId} from "../decoders";
 import type {Asset, NoteTarget} from "./db";
 import {assetMarkdown, fileSize} from "./links";
 import {
@@ -10,9 +11,17 @@ import {tuningText, decoderLabel} from "../notes/tuning";
 import type {MeteorStatus} from "../meteor/model";
 import type {Settings} from "../model";
 
+export interface RecordingNoteResult {
+  title: string;
+  body: string;
+  decoder: DecoderId | undefined;
+  attachments: string[];
+  folder: string | undefined;
+}
+
 const satelliteName = (id: number) =>
   SATELLITES.find((s) => s.id === id)?.name ?? "Meteor-M";
-export function assetTitle(a: Asset) {
+export const assetTitle = (a: Asset): string => {
   const info = a.recording?.info ?? a.audio?.info;
   if (!info) {
     return a.name;
@@ -26,8 +35,8 @@ export function assetTitle(a: Asset) {
     ((a.audio ? s.channel : s.center) / 1e6).toFixed(4) +
     " MHz"
   );
-}
-export function assetStats(a: Asset) {
+};
+export const assetStats = (a: Asset): string => {
   if (a.audio) {
     return [
       a.audio.seconds.toFixed(2) + " s",
@@ -47,8 +56,8 @@ export function assetStats(a: Asset) {
     recordingFormat(info).toUpperCase(),
     fileSize(a.size)
   ].join(" · ");
-}
-export function recordingNote(item: Asset) {
+};
+export const recordingNote = (item: Asset): RecordingNoteResult => {
   const info = item.recording?.info ?? item.audio?.info;
   const date = new Date(item.created).toISOString();
   return {
@@ -76,14 +85,14 @@ export function recordingNote(item: Asset) {
     attachments: [item.id],
     folder: info?.settings.decoder === "meteor" ? "Meteor-M" : undefined
   };
-}
-export function passNote(
+};
+export const passNote = (
   settings: Settings,
   status: MeteorStatus | null,
   pictures: Asset[],
   recording?: Asset,
   source?: string
-): NoteTarget {
+): NoteTarget => {
   const info = recording?.recording?.info;
   const time = info?.startedAt ?? status?.captureTimeUtc;
   const when = time ?? new Date().toISOString();
@@ -133,4 +142,4 @@ export function passNote(
       .filter(Boolean)
       .join("\n\n")
   };
-}
+};

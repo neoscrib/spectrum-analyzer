@@ -115,6 +115,9 @@ try {
   ).toBeVisible();
   await page.getByRole("button", {name: "Stop receiver", exact: true}).click();
   await page.setViewportSize({width: 390, height: 844});
+  await expect(
+    page.getByRole("button", {name: "Receiver", exact: true})
+  ).toHaveAttribute("aria-expanded", "true");
   await expect
     .poll(() =>
       page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)

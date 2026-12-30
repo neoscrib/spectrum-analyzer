@@ -1,6 +1,7 @@
 import {TrackingMap, type MapEntity} from "./TrackingMap";
 import {field, type Aircraft, type ReceiverLocation} from "../adsb/model";
-interface Props {
+
+interface IAdsbMapProps {
   aircraft: Aircraft[];
   now: number;
   receiver: ReceiverLocation | null;
@@ -12,7 +13,7 @@ interface Props {
   trailSeconds: number;
   fit: number;
 }
-export function AdsbMap(p: Props) {
+export const AdsbMap: React.FC<IAdsbMapProps> = (p) => {
   const entities: MapEntity[] = p.aircraft.flatMap((a) => {
     const pos = a.position;
     if (!pos || p.now - pos.at > 15 || p.now - a.lastSeen > 60) {
@@ -47,6 +48,7 @@ export function AdsbMap(p: Props) {
       }
     ];
   });
+
   return (
     <TrackingMap
       entities={entities}
@@ -60,4 +62,4 @@ export function AdsbMap(p: Props) {
       label="Aircraft map"
     />
   );
-}
+};

@@ -2,7 +2,7 @@
  * Nexus-TH: ID 66, channel 1, 21.5 C / 56% RH. Gen3 FSK: fabricated opaque
  * bytes with a valid wire CRC, not real ciphertext or an authenticated command.
  * Nothing in this module transmits RF. */
-function crc16(bytes: number[]) {
+const crc16 = (bytes: number[]) => {
   let crc = 0xffff;
   for (const byte of bytes) {
     crc ^= byte << 8;
@@ -11,7 +11,7 @@ function crc16(bytes: number[]) {
     }
   }
   return crc;
-}
+};
 const frame = [
   0x16, 2, 0x12, 0x34, 0x56, 0x78, 1, 0, 0, 0x11, 0x22, 0x33, 0x44, 0x10, 0x20,
   0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xa0

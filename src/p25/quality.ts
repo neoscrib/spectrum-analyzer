@@ -30,11 +30,11 @@ export class ControlQualityWindow {
     }
     while (
       this.snapshots.length > 2 &&
-      this.snapshots[1].seconds <= stats.seconds - 5
+      this.snapshots[1]!.seconds <= stats.seconds - 5
     ) {
       this.snapshots.shift();
     }
-    const first = this.snapshots[0];
+    const first = this.snapshots[0]!;
     const seconds = stats.seconds - first.seconds;
     const valid = stats.valid - first.valid;
     const invalid = stats.invalid - first.invalid;

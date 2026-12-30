@@ -12,6 +12,7 @@ import {
   type SearchDwell,
   type SearchRange
 } from "./model";
+
 export type SearchStage =
   | "setup"
   | "baseline"
@@ -29,7 +30,7 @@ export interface SearchState {
   completed: number;
   total: number;
   candidates: Candidate[];
-  currentId?: number;
+  currentId?: number | undefined;
   clipping: number;
 }
 export const initialSearch: SearchState = {
@@ -55,7 +56,7 @@ export interface SearchPort {
 export class FrequencySearch {
   state: SearchState = {...initialSearch};
   private controller = new AbortController();
-  private operation?: Promise<void>;
+  private operation: Promise<void> | undefined;
   private restoration?: Promise<void>;
   private skip = false;
   readonly windows: number[];
@@ -162,7 +163,7 @@ export class FrequencySearch {
   private restore() {
     return (this.restoration ??= this.port.restore());
   }
-  baseline() {
+  baseline(): Promise<void> {
     return this.execute(async () => {
       this.emit({
         stage: "baseline",
@@ -184,7 +185,7 @@ export class FrequencySearch {
       });
     });
   }
-  discover() {
+  discover(): Promise<void> {
     return this.execute(async () => {
       this.evidence.clearDiscovery();
       this.emit({
@@ -223,7 +224,7 @@ export class FrequencySearch {
     for (let pass = 0; pass < passes; pass++) {
       for (const center of orderWindows(this.windows, pass, () => start)) {
         this.emit({
-          detail: `Pass ${pass + 1} of ${passes} · measuring ${(Math.max(center - this.usableRate * 0.38, this.ranges[0].low) / 1e6).toFixed(4)}–${(Math.min(center + this.usableRate * 0.38, this.ranges.at(-1)!.high) / 1e6).toFixed(4)} MHz`
+          detail: `Pass ${pass + 1} of ${passes} · measuring ${(Math.max(center - this.usableRate * 0.38, this.ranges[0]!.low) / 1e6).toFixed(4)}–${(Math.min(center + this.usableRate * 0.38, this.ranges.at(-1)!.high) / 1e6).toFixed(4)} MHz`
         });
         const d = await this.observe(center, seconds, prompt);
         this.evidence.add(stage, d);
@@ -234,10 +235,10 @@ export class FrequencySearch {
       }
     }
   }
-  skipCandidate() {
+  skipCandidate(): void {
     this.skip = true;
   }
-  confirm() {
+  confirm(): Promise<void> {
     return this.execute(async () => {
       this.emit({
         stage: "confirmation",
@@ -308,7 +309,7 @@ export class FrequencySearch {
       });
     });
   }
-  async cancel() {
+  async cancel(): Promise<void> {
     this.controller.abort();
     if (this.operation) {
       await this.operation;
@@ -329,7 +330,7 @@ export class FrequencySearch {
       }
     }
   }
-  async finish() {
+  async finish(): Promise<void> {
     await this.restore();
   }
 }

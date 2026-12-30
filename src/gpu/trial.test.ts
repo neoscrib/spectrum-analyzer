@@ -1,11 +1,13 @@
+import type * as runtimeModule from "./runtime";
 import {it, expect, vi, afterEach} from "vitest";
-import {Trial} from "./trial";
+import {Trial, type TransformTrial} from "./trial";
 import {drainReports, hardware} from "./runtime";
 import {SearchSampler} from "../find-frequency/sampler";
-import type {TransformTrial} from "./trial";
+
 import {dimensions} from "./gps";
+
 vi.mock("./runtime", async (original) => ({
-  ...(await original<typeof import("./runtime")>()),
+  ...(await original<typeof runtimeModule>()),
   hardware: vi.fn<() => Promise<object>>(async () => ({}))
 }));
 afterEach(() => {
@@ -38,7 +40,7 @@ it.each([
       trial.record("gpu", 0, cost);
     }
     expect(!!trial.ready).toBe(keep);
-    expect(drainReports()?.[0].backend).toBe(keep ? "WebGPU" : "CPU");
+    expect(drainReports()?.[0]?.backend).toBe(keep ? "WebGPU" : "CPU");
     trial.dispose();
     expect(kernel.dispose).toHaveBeenCalledOnce();
   }

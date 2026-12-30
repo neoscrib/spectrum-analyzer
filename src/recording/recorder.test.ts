@@ -8,6 +8,7 @@ import {
 } from "./model";
 import {CaptureRecorder} from "./recorder";
 import {downloadSink} from "./storage";
+
 const info = {
   filename: "test.cu8",
   source: "test" as const,
@@ -15,7 +16,7 @@ const info = {
   startedAt: "2026-11-20T18:00:00Z"
 };
 const buffer = (...bytes: number[]) => new Uint8Array(bytes).buffer;
-function disk(overrides: Partial<RecordingSink> = {}): RecordingSink {
+const disk = (overrides: Partial<RecordingSink> = {}): RecordingSink => {
   return {
     filename: "test.cu8",
     mode: "disk",
@@ -25,7 +26,7 @@ function disk(overrides: Partial<RecordingSink> = {}): RecordingSink {
     saveMetadata: async () => {},
     ...overrides
   };
-}
+};
 it("saves an exact contiguous byte prefix, full IQ pairs, and SigMF metadata", async () => {
   const recorder = new CaptureRecorder(
     downloadSink("test.cu8"),

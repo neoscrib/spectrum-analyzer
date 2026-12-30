@@ -3,8 +3,9 @@ import type {ReceiverInfo} from "../sources/model";
 import type {IqFormat} from "../meteor/model";
 import {iqStride} from "../meteor/input";
 import {PCM_RATE, PCM_STRIDE} from "./wav";
+
 export type RecordingKind = "wav" | "opus" | "iq";
-function sigmfType(format: IqFormat) {
+const sigmfType = (format: IqFormat) => {
   switch (format) {
     case "cu8":
       return "cu8";
@@ -13,24 +14,24 @@ function sigmfType(format: IqFormat) {
     case "cf32":
       return "cf32_le";
   }
-}
+};
 export interface RecordingRequest {
   mode: RecordingSink["mode"];
   kind: RecordingKind;
   seconds: number;
-  folder?: string;
+  folder?: string | undefined;
   title?: string;
 }
 export const BYTE_RATE = SAMPLE_RATE * 2;
 export const MEMORY_LIMIT = 64 * 1024 * 1024;
 export const QUEUE_LIMIT = 16 * 1024 * 1024;
-export const recordingRate = (info: CaptureInfo) =>
+export const recordingRate = (info: CaptureInfo): number =>
   info.audio
     ? PCM_RATE
     : (info.receiver?.sampleRate ?? info.settings.sampleRate ?? SAMPLE_RATE);
 export const recordingFormat = (info: CaptureInfo): IqFormat =>
   info.receiver?.format ?? "cu8";
-export const recordingStride = (info: CaptureInfo) =>
+export const recordingStride = (info: CaptureInfo): 2 | 4 | 8 =>
   info.audio ? PCM_STRIDE : iqStride(recordingFormat(info));
 export interface CaptureInfo {
   audio?: boolean;
@@ -39,20 +40,20 @@ export interface CaptureInfo {
   source: "live" | "test";
   settings: Settings;
   startedAt: string;
-  receiver?: ReceiverInfo;
+  receiver?: ReceiverInfo | undefined;
 }
 export interface RecordingState {
   phase: "idle" | "recording" | "saving" | "complete" | "error";
   mode?: RecordingSink["mode"];
-  info?: CaptureInfo;
+  info?: CaptureInfo | undefined;
   bytes: number;
   written: number;
   queued: number;
   reason: string;
   dataSaved: boolean;
   metadataSaved: boolean;
-  metadata?: string;
-  blob?: Blob;
+  metadata?: string | undefined;
+  blob?: Blob | undefined;
 }
 export const idleRecording: RecordingState = {
   phase: "idle",
@@ -63,24 +64,24 @@ export const idleRecording: RecordingState = {
   dataSaved: false,
   metadataSaved: false
 };
-export function captureName(
+export const captureName = (
   settings: Settings,
   source: "live" | "test",
   date = new Date(),
   format: IqFormat = "cu8"
-): string {
+): string => {
   return `spectrum-${source === "test" ? "GENERATED-" : ""}${(settings.center / 1e6).toFixed(6)}M-${(settings.sampleRate ?? SAMPLE_RATE) / 1000}k-${date.toISOString().replace(/[:.]/g, "-")}-${crypto.randomUUID().slice(0, 8)}.${format}`;
-}
-export function metadataName(filename: string): string {
+};
+export const metadataName = (filename: string): string => {
   return filename.replace(/\.(cu8|cs16|cf32)$/i, "") + ".sigmf-meta";
-}
+};
 /** Core-only SigMF 1.2.6, referencing the raw non-conforming dataset by
  * name. Time is host receipt time, not a calibrated hardware timestamp. */
-export function captureMetadata(
+export const captureMetadata = (
   info: CaptureInfo,
   bytes: number,
   reason: string
-): string {
+): string => {
   const s = info.settings;
   const format = recordingFormat(info);
   const samples = bytes / recordingStride(info);
@@ -177,7 +178,7 @@ export function captureMetadata(
       2
     ) + "\n"
   );
-}
+};
 export interface RecordingSink {
   mode: "disk" | "download" | "library";
   capacity?: number;

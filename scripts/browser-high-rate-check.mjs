@@ -275,6 +275,9 @@ try {
   await bp.getByRole("button", {name: "Stop receiver", exact: true}).click();
   results.bridge = {generatedIq: true, ...bridge};
   await bp.setViewportSize({width: 390, height: 844});
+  await expect(
+    bp.getByRole("button", {name: "Receiver", exact: true})
+  ).toHaveAttribute("aria-expanded", "true");
   await expect
     .poll(() =>
       bp.evaluate(() => document.documentElement.scrollWidth <= innerWidth)

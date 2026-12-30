@@ -64,8 +64,9 @@ try {
   await page.getByLabel("Control profile").selectOption("minnesota");
   await expect(page.getByLabel("Listen to unlisted talkgroups")).toBeChecked();
   await expect(page.getByLabel("Listen to 6620", {exact: true})).toBeChecked();
+  // Changing sites preserves the existing 100 kHz offset from the RF center.
   await expect(page.getByLabel("CENTER FREQUENCY", {exact: true})).toHaveValue(
-    "852.4000"
+    "852.9750"
   );
   await expect(page.getByLabel("Control frequency", {exact: true})).toHaveValue(
     "853.0750"
@@ -73,6 +74,10 @@ try {
   await page
     .getByRole("button", {name: "Try P25 Trunking test signal"})
     .click();
+  // The generated signal supplies its own center and control frequency.
+  await expect(page.getByLabel("CENTER FREQUENCY", {exact: true})).toHaveValue(
+    "852.4000"
+  );
   await expect(page.getByText("Control locked", {exact: true})).toBeVisible({
     timeout: 10000
   });

@@ -8,7 +8,7 @@ export class GpsSearchScheduler {
   limited = false;
   cells = 0;
   budgetMs = 0;
-  reset() {
+  reset(): void {
     this.credit = 0;
     this.estimate = 0.5;
     this.limited = false;
@@ -19,7 +19,7 @@ export class GpsSearchScheduler {
     maximum: number,
     search: () => void,
     clock = () => performance.now()
-  ) {
+  ): number {
     const budget = Math.min(6, Math.max(0, rfMs * 0.35 - mandatoryMs));
     this.budgetMs = budget;
     this.cells = 0;

@@ -3,21 +3,24 @@ import type {Settings} from "../model";
 import type {ReplayState} from "../radio";
 import type {IqReplayRequest} from "../recording/replay";
 import {IqReplayControls} from "./IqReplayControls";
-export function SpectrumReplay({
-  settings,
-  active,
-  busy,
-  replay,
-  onReplay,
-  onStop
-}: {
+
+interface ISpectrumReplayProps {
   settings: Settings;
   active: boolean;
   busy: boolean;
   replay: ReplayState | null;
   onReplay: (request: IqReplayRequest) => Promise<void>;
   onStop: () => Promise<void>;
-}) {
+}
+
+export const SpectrumReplay: React.FC<ISpectrumReplayProps> = ({
+  settings,
+  active,
+  busy,
+  replay,
+  onReplay,
+  onStop
+}) => {
   return (
     <CollapsibleSection
       className="panel receiver-source"
@@ -40,4 +43,4 @@ export function SpectrumReplay({
       />
     </CollapsibleSection>
   );
-}
+};

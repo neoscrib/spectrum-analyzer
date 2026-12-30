@@ -1,5 +1,6 @@
 import {expect, it} from "vitest";
 import {mergeImage, contrastLevels} from "./images";
+
 it("ignores missing black strips when calculating display contrast, and leaves constant images alone", () => {
   const pixels = new Uint8Array(1000);
   pixels.set([36, 38, 40, 42, 44, 46, 48, 50, 51], 990);

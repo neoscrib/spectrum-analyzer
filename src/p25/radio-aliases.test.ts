@@ -1,3 +1,4 @@
+import {required} from "../required.ts";
 import {own} from "../own";
 import {beforeEach, afterEach, expect, it, vi} from "vitest";
 import {DOMParser} from "@xmldom/xmldom";
@@ -60,7 +61,7 @@ it("resolves exact IDs before ranges and narrower ranges before broader ones", (
   expect(exported).toHaveLength(5);
   for (let i = 1; i < exported.length; i++) {
     expect(exported.at(i)!.id).toBeGreaterThan(
-      exported[i - 1].max ?? exported[i - 1].id
+      required(exported[i - 1]).max ?? required(exported[i - 1]).id
     );
   }
   const resolvedExport = radioAliasResolver(exported);
@@ -73,7 +74,7 @@ it("merges explicit imports and ID edits without deleting other radio aliases or
   const merged = mergeRadioAliases(original, [alias(42, "New & <name>")]);
   expect(merged).toHaveLength(3);
   expect(radioAliasResolver(merged)(42)?.name).toBe("New & <name>");
-  expect(original[1].name).toBe("Old");
+  expect(required(original[1]).name).toBe("Old");
 });
 it("imports native SDRTrunk radio and radioRange IDs under the selected alias list", () => {
   const xml = `<playlist version="4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
@@ -87,9 +88,12 @@ it("imports native SDRTrunk radio and radioRange IDs under the selected alias li
     {id: 1000042, name: 'Deputy & "42"', group: "Patrol"},
     {id: 2000000, max: 2999999, name: "Fleet", group: "Units"}
   ]);
-  expect(imported.radioLists.Other[0].name).toBe("Other network");
+  expect(required(imported.radioLists.Other)[0]?.name).toBe("Other network");
   expect(imported.lists.County).toHaveLength(1);
-  expect(imported.lists.County[0]).toMatchObject({id: 42, listen: false});
+  expect(required(imported.lists.County)[0]).toMatchObject({
+    id: 42,
+    listen: false
+  });
 });
 it.each(["__proto__", "constructor", "toString"])(
   "keeps %s as an ordinary imported list name",
@@ -117,7 +121,7 @@ it("round-trips escaped radio aliases and overlapping ranges without affecting t
   expect(xml).toContain('type="radioRange" protocol="APCO25"');
   expect(xml).toContain("Deputy &amp; &lt;42&gt;");
   const parsed = parseSdrtrunk(xml);
-  const list = parsed.sites[0].aliasList;
+  const list = required(parsed.sites[0]).aliasList;
   const resolve = radioAliasResolver(own(parsed.radioLists, list)!);
   expect(resolve(42)).toMatchObject({
     id: 42,
@@ -145,14 +149,14 @@ it("loads saved radio aliases and migrates configurations created before they ex
     getItem: (key: string) =>
       key === "spectrum-armer-v1" ? JSON.stringify(old) : null
   });
-  expect(loadProfiles(defaults).sites[0].radioAliases).toEqual([]);
+  expect(required(loadProfiles(defaults).sites[0]).radioAliases).toEqual([]);
   vi.stubGlobal("localStorage", {
     getItem: (key: string) =>
       key === "spectrum-armer-v1"
         ? JSON.stringify({...old, radioAliases: [alias(1000042, "Deputy")]})
         : null
   });
-  expect(loadProfiles(defaults).sites[0].radioAliases).toEqual([
+  expect(required(loadProfiles(defaults).sites[0]).radioAliases).toEqual([
     alias(1000042, "Deputy")
   ]);
 });

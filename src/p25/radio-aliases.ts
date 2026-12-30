@@ -4,9 +4,9 @@ export interface RadioAlias {
   name: string;
   group: string;
 }
-export const validRadioId = (id: number) =>
+export const validRadioId = (id: number): boolean =>
   Number.isInteger(id) && id >= 1 && id <= 0xffffff;
-export const radioAliasKey = (alias: RadioAlias) =>
+export const radioAliasKey = (alias: RadioAlias): string =>
   `${alias.id}:${alias.max ?? alias.id}`;
 export function validateRadioAliases(
   aliases: unknown
@@ -37,7 +37,9 @@ export function validateRadioAliases(
     keys.add(key);
   }
 }
-export function radioAliasResolver(aliases: readonly RadioAlias[]) {
+export const radioAliasResolver = (
+  aliases: readonly RadioAlias[]
+): ((id: number) => RadioAlias | undefined) => {
   const exact = new Map(
     aliases
       .filter((a) => a.max === undefined || a.max === a.id)
@@ -48,11 +50,11 @@ export function radioAliasResolver(aliases: readonly RadioAlias[]) {
     .sort((a, b) => a.max! - a.id - (b.max! - b.id));
   return (id: number) =>
     exact.get(id) ?? ranges.find((a) => a.id <= id && id <= a.max!);
-}
-export function mergeRadioAliases(
+};
+export const mergeRadioAliases = (
   existing: RadioAlias[],
   incoming: RadioAlias[]
-): RadioAlias[] {
+): RadioAlias[] => {
   validateRadioAliases(existing);
   validateRadioAliases(incoming);
   const map = new Map(existing.map((a) => [radioAliasKey(a), a]));
@@ -62,10 +64,10 @@ export function mergeRadioAliases(
   const aliases = [...map.values()];
   validateRadioAliases(aliases);
   return aliases;
-}
+};
 /** Split overlaps at their endpoints rather than iterating the 24-bit ID space.
  * SDRTrunk must receive unambiguous identifiers with our exact/range precedence. */
-export function exportRadioAliases(aliases: RadioAlias[]): RadioAlias[] {
+export const exportRadioAliases = (aliases: RadioAlias[]): RadioAlias[] => {
   validateRadioAliases(aliases);
   const resolve = radioAliasResolver(aliases);
   const endpoints = [
@@ -74,7 +76,7 @@ export function exportRadioAliases(aliases: RadioAlias[]): RadioAlias[] {
   const result: RadioAlias[] = [];
   for (let i = 0; i < endpoints.length - 1; i++) {
     const start = endpoints.at(i)!;
-    const end = endpoints[i + 1] - 1;
+    const end = endpoints[i + 1]! - 1;
     const alias = resolve(start);
     if (!alias) {
       continue;
@@ -98,4 +100,4 @@ export function exportRadioAliases(aliases: RadioAlias[]): RadioAlias[] {
   }
   validateRadioAliases(result);
   return result;
-}
+};

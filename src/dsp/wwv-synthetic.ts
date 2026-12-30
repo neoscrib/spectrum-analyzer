@@ -1,5 +1,6 @@
 import {SAMPLE_RATE} from "../model";
 import {WwvAudioFixture} from "./wwv-fixture";
+
 /** Real CU8 AM IQ fed through the normal WASM DDC and decoder. */
 export class WwvTestSignal {
   private n = 0;

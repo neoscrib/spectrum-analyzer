@@ -1,4 +1,11 @@
-import type {TranscriptionResult} from "./types";
+import {isRecord} from "../json";
+import type {
+  TranscriptionResult,
+  InferenceRequest,
+  InferenceReply,
+  ProviderRuntime
+} from "./types";
+
 interface Native {
   HEAPU8: Uint8Array;
   HEAPF32: Float32Array;
@@ -23,35 +30,47 @@ interface Native {
   PThread?: {terminateAllThreads(): void};
 }
 let native: Native | undefined;
-async function dispose() {
+const dispose = async () => {
   await native?._stt_free();
   native?.PThread?.terminateAllThreads();
   native = undefined;
-}
-function allocate(bytes: Uint8Array) {
+};
+const allocate = (bytes: Uint8Array) => {
   const p = native!._malloc(bytes.byteLength);
   if (!p) {
     throw Error("Insufficient WASM memory; choose a smaller model.");
   }
   native!.HEAPU8.set(bytes, p);
   return p;
+};
+interface WhisperFactoryOptions {
+  inferenceThreads: number;
+  print: () => void;
+  printErr: (line: string) => void;
 }
-self.onmessage = async ({data}) => {
+type Factory = (options: WhisperFactoryOptions) => Promise<Native>;
+const isFactory = (value: unknown): value is Factory =>
+  typeof value === "function";
+const reply = (message: InferenceReply): void => postMessage(message);
+self.onmessage = async ({data}: MessageEvent<InferenceRequest>) => {
   try {
     if (data.type === "initialize") {
       await dispose();
-      let engine = "simd-single";
+      let engine: ProviderRuntime["engine"] = "simd-single";
       let threads = 1;
       let fallback: string | undefined;
       const start = performance.now();
       let gpuActive = false;
-      async function load(mode: string) {
+      const load = async (mode: string) => {
         const url = new URL(
           `${import.meta.env.BASE_URL}whisper/whisper-${mode}.js`,
           self.location.origin
         ).href;
-        const factory = (await import(/* @vite-ignore */ url)).default;
-        return (await factory({
+        const module: unknown = await import(/* @vite-ignore */ url);
+        if (!isRecord(module) || !isFactory(module.default)) {
+          throw Error("Whisper runtime did not load.");
+        }
+        return module.default({
           inferenceThreads: data.threads,
           print: () => {},
           printErr: (line: string) => {
@@ -59,8 +78,8 @@ self.onmessage = async ({data}) => {
               gpuActive = true;
             }
           }
-        })) as Native;
-      }
+        });
+      };
       if (data.gpu) {
         native = await load("webgpu");
         engine = "webgpu";
@@ -109,12 +128,12 @@ self.onmessage = async ({data}) => {
           native._free(v);
         }
       }
-      postMessage({
+      reply({
         id: data.id,
         result: {
           engine,
           threads,
-          fallback,
+          ...(fallback ? {fallback} : {}),
           initializationMs: performance.now() - start,
           memoryBytes: native.HEAPU8.byteLength
         }
@@ -123,7 +142,7 @@ self.onmessage = async ({data}) => {
       if (!native) {
         throw Error("Initialize the speech model first.");
       }
-      const samples = data.audio as Float32Array;
+      const samples = data.audio;
       const prompt = new TextEncoder().encode(data.prompt + "\0");
       let p = 0;
       let t = 0;
@@ -142,7 +161,7 @@ self.onmessage = async ({data}) => {
           .map((s) => s.text)
           .join("")
           .trim();
-        postMessage({id: data.id, result});
+        reply({id: data.id, result});
       } finally {
         if (p) {
           native._free(p);
@@ -153,10 +172,10 @@ self.onmessage = async ({data}) => {
       }
     } else if (data.type === "dispose") {
       await dispose();
-      postMessage({id: data.id, result: null});
+      reply({id: data.id, result: null});
     }
   } catch (error) {
-    postMessage({
+    reply({
       id: data.id,
       error: error instanceof Error ? error.message : String(error)
     });

@@ -1,6 +1,8 @@
+import {parseRecord} from "../json";
 import type {Settings} from "../model";
 import type {IqFormat} from "../meteor/model";
 import {compatibility, decoders} from "../decoders";
+
 export type SourceKind = "rtl" | "hackrf" | "soapy" | "spyserver";
 export const CAPTURE_RATES = [
   2400000, 4000000, 6000000, 8000000, 10000000, 12000000, 16000000, 20000000
@@ -9,9 +11,9 @@ export interface SourceOptions {
   kind: SourceKind;
   url: string;
   args: string;
-  token?: string;
+  token?: string | undefined;
   spyBandwidth?: number;
-  iqFormat?: IqFormat;
+  iqFormat?: IqFormat | undefined;
 }
 export interface ReceiverInfo {
   name: string;
@@ -59,18 +61,22 @@ export const defaultSource: SourceOptions = {
   url: "ws://127.0.0.1:8092",
   args: ""
 };
-export function readSourceOptions(): SourceOptions {
+export const readSourceOptions = (): SourceOptions => {
   try {
-    const saved = JSON.parse(localStorage.getItem("spectrum-source") ?? "{}");
+    const saved = parseRecord(localStorage.getItem("spectrum-source") ?? "{}");
     return {
-      kind: ["rtl", "hackrf", "soapy", "spyserver"].includes(saved.kind)
-        ? saved.kind
-        : "rtl",
+      kind:
+        saved.kind === "hackrf" ||
+        saved.kind === "soapy" ||
+        saved.kind === "spyserver"
+          ? saved.kind
+          : "rtl",
       url: typeof saved.url === "string" ? saved.url : defaultSource.url,
       args: typeof saved.args === "string" ? saved.args : "",
-      iqFormat: ["cu8", "cs16", "cf32"].includes(saved.iqFormat)
-        ? saved.iqFormat
-        : "cu8",
+      iqFormat:
+        saved.iqFormat === "cs16" || saved.iqFormat === "cf32"
+          ? saved.iqFormat
+          : "cu8",
       spyBandwidth:
         typeof saved.spyBandwidth === "number" &&
         [
@@ -83,11 +89,11 @@ export function readSourceOptions(): SourceOptions {
   } catch {
     return {...defaultSource};
   }
-}
-export function sourceDefaults(
+};
+export const sourceDefaults = (
   kind: SourceKind,
   format: IqFormat = "cu8"
-): ReceiverInfo {
+): ReceiverInfo => {
   const radioLabel = () => {
     if (kind === "rtl") {
       return "RTL-SDR";
@@ -143,8 +149,11 @@ export function sourceDefaults(
       : [...CAPTURE_RATES],
     maxNativeRate: kind === "rtl" ? 2400000 : 20000000
   };
-}
-export function validateReceiver(s: ReceiverSettings, info: ReceiverInfo) {
+};
+export const validateReceiver = (
+  s: ReceiverSettings,
+  info: ReceiverInfo
+): void => {
   if (
     s.sampleRate !== undefined &&
     !(info.sampleRates ?? [info.sampleRate]).includes(s.sampleRate)
@@ -174,8 +183,11 @@ export function validateReceiver(s: ReceiverSettings, info: ReceiverInfo) {
   if (!info.ppm && s.ppm !== 0) {
     throw Error(`${info.name} does not offer PPM correction; set it to zero.`);
   }
-}
-export function validateSourceDecoder(s: Settings, info: ReceiverInfo) {
+};
+export const validateSourceDecoder = (
+  s: Settings,
+  info: ReceiverInfo
+): void => {
   validateReceiver(s, info);
   if (s.sampleRate !== info.sampleRate) {
     throw Error(
@@ -209,4 +221,4 @@ export function validateSourceDecoder(s: Settings, info: ReceiverInfo) {
       `Keep the decoder channel inside ${info.name}'s ${(usable / 1e6).toFixed(3)} MHz usable capture.`
     );
   }
-}
+};

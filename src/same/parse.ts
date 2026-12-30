@@ -2,6 +2,7 @@ import {own} from "../own";
 import counties from "./counties.json";
 import events from "./events.json";
 import type {SameHeader, SameLocation, SameCategory} from "./model";
+
 const countyNames: Record<string, string> = counties;
 const eventNames: Record<string, string> = events;
 const states: Record<string, string> = Object.fromEntries(
@@ -76,13 +77,13 @@ const subdivisions = [
   "South",
   "Southeast"
 ];
-export function parseLocation(code: string): SameLocation {
+export const parseLocation = (code: string): SameLocation => {
   if (!/^\d{6}$/.test(code)) {
     throw Error("A SAME location must contain six digits.");
   }
   const stateCode = code.slice(1, 3);
   const countyCode = code.slice(3);
-  const subdivision = subdivisions[Number(code[0])];
+  const subdivision = subdivisions[Number(code[0])]!;
   const nationwide = code === "000000";
   const state = nationwide
     ? "United States"
@@ -110,8 +111,8 @@ export function parseLocation(code: string): SameLocation {
       (stateCode in states &&
         (countyCode === "000" || code.slice(1) in countyNames))
   };
-}
-export function eventCategory(code: string): SameCategory {
+};
+export const eventCategory = (code: string): SameCategory => {
   const name = own(eventNames, code);
   if (!name) {
     return "unknown";
@@ -132,23 +133,23 @@ export function eventCategory(code: string): SameCategory {
     return "statement";
   }
   return "information";
-}
+};
 /** Year is absent on air. Resolve the nearest valid year to the capture reference,
  * explicitly retaining that inference. Purge is measured from issuance, not receipt. */
 const headerPattern =
   /^ZCZC-([A-Z]{3})-([A-Z]{3})-([\d-]{6,216})\+(\d{4})-(\d{3})(\d{2})(\d{2})-([\x20-\x7e]{8})-/;
-function matchHeader(raw: string) {
+const matchHeader = (raw: string) => {
   const match = headerPattern.exec(raw);
   // SAME allows at most 31 six-digit areas, with 30 separators.
-  return match && match[3].split("-").every((code) => /^\d{6}$/.test(code))
+  return match?.[3]?.split("-").every((code) => /^\d{6}$/.test(code))
     ? match
     : null;
-}
+};
 // A burst framer may append a few noise bytes while detecting carrier loss.
 // Retain those raw bytes as evidence; only parse an actually complete prefix.
 export const headerPrefix = (raw: string): string | undefined =>
   matchHeader(raw)?.[0];
-export function parseSame(raw: string, reference: Date): SameHeader {
+export const parseSame = (raw: string, reference: Date): SameHeader => {
   if (!Number.isFinite(reference.getTime())) {
     throw Error("Invalid capture reference date.");
   }
@@ -157,7 +158,14 @@ export function parseSame(raw: string, reference: Date): SameHeader {
     throw Error("Incomplete or malformed SAME header.");
   }
   const [, originator, event, areas, purge, d, h, m, sender] = match;
-  if (/[-+]/.test(sender)) {
+  if (
+    !originator ||
+    !event ||
+    !areas ||
+    !purge ||
+    !sender ||
+    /[-+]/.test(sender)
+  ) {
     throw Error("Invalid sender identifier.");
   }
   const hours = Number(purge.slice(0, 2));
@@ -216,9 +224,9 @@ export function parseSame(raw: string, reference: Date): SameHeader {
     inferredYear: issued.getUTCFullYear(),
     sender
   };
-}
+};
 /** 0 county/state/national codes are wildcards, including subdivision matching. */
-export function matchesLocation(alert: string, wanted: string): boolean {
+export const matchesLocation = (alert: string, wanted: string): boolean => {
   const a = parseLocation(alert);
   const b = parseLocation(wanted);
   return (
@@ -230,4 +238,4 @@ export function matchesLocation(alert: string, wanted: string): boolean {
         a.countyCode === b.countyCode) &&
       (alert[0] === "0" || wanted[0] === "0" || alert[0] === wanted[0]))
   );
-}
+};

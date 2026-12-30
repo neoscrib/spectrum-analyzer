@@ -6,10 +6,11 @@ import type {Settings} from "../model";
 import type {DecoderInput} from "../meteor/model";
 import type {DecoderEvent} from "../types";
 import type {DecoderPlugin} from "./plugins";
-export async function adsbPlugin(
+
+export const adsbPlugin = async (
   s: Settings,
   input?: DecoderInput
-): Promise<DecoderPlugin> {
+): Promise<DecoderPlugin> => {
   if (input && (input.format !== "cu8" || input.sampleRate !== 2400000)) {
     throw Error("ADS-B requires CU8 at 2.4 MSPS.");
   }
@@ -46,15 +47,15 @@ export async function adsbPlugin(
   let lastValid = 0;
   let lastTime = 0;
   let now = 0;
-  function ingest() {
+  const ingest = () => {
     const frames: ModeSFrame[] = JSON.parse(
       native.UTF8ToString(native._adsb_take())
     );
     for (const m of frames) {
       tracker.ingest(m);
     }
-  }
-  function publish(force = false): DecoderEvent[] {
+  };
+  const publish = (force = false): DecoderEvent[] => {
     if (!force && now - lastPublished < 0.5) {
       return [];
     }
@@ -95,7 +96,7 @@ export async function adsbPlugin(
         }
       }
     ];
-  }
+  };
   return {
     process(iq, firstSample) {
       const start = performance.now();
@@ -129,4 +130,4 @@ export async function adsbPlugin(
       native._free(pointer);
     }
   };
-}
+};

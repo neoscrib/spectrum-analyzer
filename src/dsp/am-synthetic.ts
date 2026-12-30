@@ -1,4 +1,5 @@
 import {SAMPLE_RATE} from "../model";
+
 /** Two explicitly synthetic AM stations: 1 kHz at 120.100 MHz, 3 kHz at
  * 120.140 MHz. This exercises carrier selection and adjacent-channel rejection. */
 export class AmTestSignal {

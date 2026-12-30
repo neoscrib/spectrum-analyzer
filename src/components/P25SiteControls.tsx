@@ -1,3 +1,4 @@
+import {required} from "../required.ts";
 import {useState} from "react";
 import {ChevronDown} from "lucide-react";
 import {
@@ -9,7 +10,7 @@ import {
 } from "../p25/profiles";
 import type {P25Config} from "../p25/model";
 
-interface Props {
+interface IP25SiteControlsProps {
   sites: P25Config[];
   config: P25Config;
   control: number;
@@ -17,19 +18,20 @@ interface Props {
   onSave: (site: P25Config) => void;
 }
 
-export function P25SiteControls({
+export const P25SiteControls: React.FC<IP25SiteControlsProps> = ({
   sites,
   config,
   control,
   onTune,
   onSave
-}: Props) {
+}) => {
   const [alternate, setAlternate] = useState("");
-  const primary = config.controls[0];
+  const primary = required(config.controls[0], "P25 control channel");
   const saved = siteFor(sites, primary);
   const taken = minnesotaArmer.controls.some((hz) => siteFor(sites, hz));
   const hz = Math.round(Number(alternate) * 1e6);
   const owner = siteFor(sites, hz);
+
   return (
     <div className="p25-sites">
       <label className="field-label" htmlFor="p25-site">
@@ -42,7 +44,7 @@ export function P25SiteControls({
           onChange={(e) => {
             const value = e.target.value;
             if (value === "minnesota") {
-              void onTune(minnesotaArmer.controls[0], minnesotaArmer);
+              void onTune(required(minnesotaArmer.controls[0]), minnesotaArmer);
             } else if (value) {
               void onTune(Number(value));
             }
@@ -52,7 +54,7 @@ export function P25SiteControls({
           {sites.map((site) => (
             <option key={site.controls[0]} value={site.controls[0]}>
               {site.siteName || site.systemName || "Saved site"} ·{" "}
-              {mhz(site.controls[0])} MHz
+              {mhz(required(site.controls[0], "P25 control channel"))} MHz
             </option>
           ))}
           {!taken && (
@@ -154,4 +156,4 @@ export function P25SiteControls({
       </details>
     </div>
   );
-}
+};

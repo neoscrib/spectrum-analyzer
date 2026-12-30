@@ -1,5 +1,12 @@
 import {useEffect, useRef} from "react";
-export function MeteorConstellation({data}: {data: Float32Array | null}) {
+
+interface IMeteorConstellationProps {
+  data: Float32Array | null;
+}
+
+export const MeteorConstellation: React.FC<IMeteorConstellationProps> = ({
+  data
+}) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const draw = () => {
@@ -20,11 +27,11 @@ export function MeteorConstellation({data}: {data: Float32Array | null}) {
       ctx.fillStyle = "#83ddbd90";
       const points = data;
       if (points) {
-        for (let i = 0; i < points.length; i += 2) {
+        for (let i = 0; i + 1 < points.length; i += 2) {
           ctx.beginPath();
           ctx.arc(
             80 + points.at(i)! / 5,
-            80 - points[i + 1] / 5,
+            80 - points[i + 1]! / 5,
             1.2,
             0,
             Math.PI * 2
@@ -35,6 +42,7 @@ export function MeteorConstellation({data}: {data: Float32Array | null}) {
     };
     draw();
   }, [data]);
+
   return (
     <canvas
       ref={ref}
@@ -44,4 +52,4 @@ export function MeteorConstellation({data}: {data: Float32Array | null}) {
       aria-label="Demodulated IQ constellation"
     />
   );
-}
+};

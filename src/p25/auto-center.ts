@@ -12,13 +12,13 @@ export interface CenterProposal {
   current: number;
   groups: number[];
 }
-export function chooseP25Center(
+export const chooseP25Center = (
   center: number,
   control: number,
   calls: ActiveCall[],
   policy: P25Policy,
   protectedFrequency?: number | readonly number[]
-): CenterProposal | null {
+): CenterProposal | null => {
   if (!Number.isFinite(center) || !Number.isFinite(control)) {
     return null;
   }
@@ -79,7 +79,7 @@ export function chooseP25Center(
   }
   const sorted = [...seeds].sort((a, b) => a - b);
   for (let i = 1; i < sorted.length; i++) {
-    seeds.add(clamp((sorted[i - 1] + sorted.at(i)!) / 2));
+    seeds.add(clamp((sorted[i - 1]! + sorted.at(i)!) / 2));
   }
   // For each coverage interval, balance its outer signals and avoid placing a
   // real channel on the tuner's DC spike when an equally good offset is possible.
@@ -155,16 +155,16 @@ export function chooseP25Center(
     }
   }
   return best?.proposal ?? null;
-}
+};
 
 export class AutoCenterTiming {
   private candidate: {key: string; since: number} | null = null;
   private blockedUntil = 0;
-  reset() {
+  reset(): void {
     this.candidate = null;
     this.blockedUntil = 0;
   }
-  defer(now: number) {
+  defer(now: number): void {
     this.candidate = null;
     this.blockedUntil = now + 5000;
   }

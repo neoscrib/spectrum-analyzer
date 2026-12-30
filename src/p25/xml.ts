@@ -10,6 +10,7 @@ import {
   validateRadioAliases,
   type RadioAlias
 } from "./radio-aliases";
+
 const xml = (text: string) =>
   Array.from(text)
     .filter((c) => c.charCodeAt(0) >= 32 || "\t\n\r".includes(c))
@@ -41,7 +42,7 @@ const type = (e: Element) =>
   "";
 // Playlist names are arbitrary XML strings. Define own data properties
 // even for a list named "__proto__" or "constructor".
-function aliasList<T>(lists: Record<string, T[]>, name: string): T[] {
+const aliasList = <T>(lists: Record<string, T[]>, name: string): T[] => {
   const existing = own(lists, name);
   if (existing) {
     return existing;
@@ -54,8 +55,8 @@ function aliasList<T>(lists: Record<string, T[]>, name: string): T[] {
     writable: true
   });
   return list;
-}
-export function parseSdrtrunk(xmlText: string): ImportedPlaylist {
+};
+export const parseSdrtrunk = (xmlText: string): ImportedPlaylist => {
   if (
     xmlText.length > 10 * 1024 * 1024 ||
     /<!\s*(DOCTYPE|ENTITY)\b/i.test(xmlText)
@@ -150,14 +151,14 @@ export function parseSdrtrunk(xmlText: string): ImportedPlaylist {
     };
   });
   return {sites, lists, radioLists};
-}
+};
 /** Non-overlapping identifiers preserve mute exceptions in native SDRTrunk,
  * including imported overlapping ranges with exact-ID precedence. */
-export function exportSdrtrunk(
+export const exportSdrtrunk = (
   config: P25Config,
   control: number,
   discovered: number[] = []
-): string {
+): string => {
   validateRules(config.rules);
   if (!Number.isInteger(control) || control < 24e6 || control > 1766e6) {
     throw Error("Invalid control frequency.");
@@ -212,4 +213,4 @@ export function exportSdrtrunk(
     );
   }
   return `<?xml version="1.0" encoding="UTF-8"?>\n<playlist version="4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n${aliases.join("\n")}\n  <channel system="${xml(system)}" enabled="true" site="${xml(config.siteName)}" order="1" name="${xml(config.siteName || system)}">\n    <event_log_configuration><logger>CALL_EVENT</logger></event_log_configuration>\n    <source_configuration type="sourceConfigTunerMultipleFrequency" frequency_rotation_delay="1000" source_type="TUNER_MULTIPLE_FREQUENCIES">\n${frequencies.map((n) => `      <frequency>${n}</frequency>`).join("\n")}\n    </source_configuration>\n    <alias_list_name>${list}</alias_list_name>\n    <aux_decode_configuration/>\n    <decode_configuration type="decodeConfigP25Phase1" modulation="C4FM" ignore_data_calls="true" traffic_channel_pool_size="6"/>\n    <record_configuration/>\n  </channel>\n</playlist>\n`;
-}
+};

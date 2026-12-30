@@ -1,3 +1,4 @@
+import type * as sameModule from "../wasm/same";
 import type {
   SameOptions,
   SameNativeEvent,
@@ -6,26 +7,27 @@ import type {
 } from "../same/model";
 import type {DecoderEvent} from "../types";
 import type {SameDecoder} from "../wasm/same";
-let loaded: Promise<typeof import("../wasm/same")> | undefined;
-function loadSame() {
+
+let loaded: Promise<typeof sameModule> | undefined;
+const loadSame = () => {
   return (loaded ??= (async () => {
     const module = await import("../wasm/same");
     await module.default();
     return module;
   })());
-}
+};
 
 /** One optional, separately loaded audio modem per continuous demodulator stream.
  * No IQ, speaker gain, squelch state or RF resampling enters the SAME module. */
 export class SameAudio {
-  private native?: SameDecoder;
+  private native: SameDecoder | undefined;
   private revision = 0;
-  private failure?: string;
-  get active() {
+  private failure: string | undefined;
+  get active(): boolean {
     return !!this.native;
   }
   private elapsed = 0;
-  private origin?: number;
+  private origin: number | undefined;
   private samples = 0;
   private reported = 0;
   constructor(
@@ -33,7 +35,7 @@ export class SameAudio {
     private stream: string,
     private frequency: number | null
   ) {}
-  async configure(options: SameOptions) {
+  async configure(options: SameOptions): Promise<void> {
     const revision = ++this.revision;
     if (!options.enabled) {
       this.dispose();
@@ -122,7 +124,7 @@ export class SameAudio {
     this.elapsed = 0;
     return [{type: "same", batch}];
   }
-  dispose() {
+  dispose(): void {
     ++this.revision;
     this.native?.free();
     this.native = undefined;

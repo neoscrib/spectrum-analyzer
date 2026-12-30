@@ -12,7 +12,7 @@ const save = (
   signal: GpsSignal,
   cacheUpdates: Record<string, string[] | null>
 ) => persistGpsCache({signal, source: "live", cacheUpdates});
-function storage() {
+const storage = () => {
   const entries = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => entries.get(key) ?? null,
@@ -20,7 +20,7 @@ function storage() {
     removeItem: (key: string) => entries.delete(key)
   });
   return entries;
-}
+};
 afterEach(() => vi.unstubAllGlobals());
 
 it("migrates legacy LNAV on live L1 startup, preserving zeroes and nibble order", () => {

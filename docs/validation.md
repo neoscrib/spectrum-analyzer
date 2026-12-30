@@ -29,12 +29,25 @@ path. Desktop CPU throttling does not reproduce Pixel 5 hardware or thermals.
 
 ## Software quality gates
 
-`npm run test:release` runs frontend, Go API and bridge protocol/conversion tests,
-shipped WASM regressions, strict TypeScript/production build, decoder loading and
+`npm run check:standards` checks for matching tests in `src/`, `backend/` and
+`wasm/dmr/`. It uses the TypeScript syntax tree to skip type-only modules and
+check the component name, props type and block-bodied arrow in each component
+file. The app entry point is tested separately from component conventions.
+Test helpers, fixtures and generated bindings are outside the pairing check.
+Reviewers still need to check the assertions and the design of each extraction.
+
+`npm run typecheck` checks strict TypeScript, including indexed reads and
+optional properties. `npm run lint` enforces the 250-line TSX and 400-line TS
+limits alongside type-aware, security and formatting rules. The smaller file,
+function and nesting targets in [AGENTS.md](../AGENTS.md) guide code review.
+
+`npm run test:release` starts with the standards check and lint. It runs frontend,
+Go API, DMR and bridge protocol/conversion tests, Go vet, the Go decoder in a
+Node WASM runtime, shipped WASM regressions, strict TypeScript/production build, decoder loading and
 disposal, responsive layout, OPFS recording and replay, notebook migration,
 shared attachments, portable backups, P25 Trunking failover, CS16/CF32 and legacy
 CU8 bridge/browser checks, and offline installation/update behavior. It launches
-only generated local sources and owns its temporary servers. Install Go 1.26+,
+only generated local sources and owns its temporary servers. Install Go 1.26.8+,
 Playwright Chromium and `bridge/requirements.txt`. `CHROME_PATH` and `PYTHON` can select
 existing installations. No USB hardware, RadioReference credentials, private RF
 or internet TLE lookup is needed by these fixtures.
@@ -45,6 +58,23 @@ running tests. Check Actions and Flux separately to verify deployment.
 `npm run test:wasm` includes native Rust tests. Public and private RF regressions
 remain explicit commands in the decoder guides. Optional fixtures are reported
 as skipped when absent.
+
+### Standards refactor verification, December 2026
+
+The local run checked 406 frontend module/test pairs, 12 Go pairs and 176 React
+components. All 764 Vitest tests passed across 416 files with the optional
+METEOR recordings enabled. Native Rust tests passed with one benchmark
+excluded. The Go server, Go DMR decoder, bridge and shipped WASM checks passed.
+
+| Area | Regression checks |
+| --- | --- |
+| UI and receiver | Checked widths from 320 to 1440 px, including 580 and 581 px. Folding panels preserved settings and audio. A simulated receiver found both prompted signals and restored tuning after cancellation and disconnect. |
+| Storage and scheduling | Tested notebook migration and restore, OPFS attachments, IQ replay, scheduled audio, one-time IQ and an IndexedDB open completing after unmount. The production Go server delivered offline audio without caching API responses. |
+| Decoder events | Checked P25 control lock, radio aliases, XML round trip and audio. DMR exercised voice, packets, position fixes and Capacity Plus following. GPS exercised L1/L2C switching, acquisition and replay. |
+| Acceleration | Chrome with hardware WebGPU matched CPU DMR audio across 156 clips. The largest WFM multiplex bin difference was under 0.00008 dB. Whisper recovered from a simulated GPU worker failure on CPU and ran offline with cached models. |
+
+These checks used simulated receivers, generated signals and stored fixtures.
+They did not exercise a live USB receiver or measure phone thermals.
 
 ## Next input needed
 

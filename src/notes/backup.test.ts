@@ -1,3 +1,4 @@
+import {required} from "../required.ts";
 import {describe, expect, it} from "vitest";
 import {exportBackup, parseBackup, planImport} from "./backup";
 import type {Note} from "./store";
@@ -61,7 +62,7 @@ describe("Operator's Notes backups", () => {
       id: expect.any(String),
       title: "Récepteurs 📻 (imported)"
     });
-    expect(additions[0].id).not.toBe(first.id);
+    expect(required(additions[0]).id).not.toBe(first.id);
     expect(additions[1]).toEqual(second);
     expect(planImport([local, ...additions], incoming)).toEqual({
       additions: [],

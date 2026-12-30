@@ -1,14 +1,6 @@
 import type {MeteorBiasCommand, MeteorBiasStatus} from "../meteor/bias";
-export function MeteorBiasControls({
-  status,
-  active,
-  busy,
-  automatic,
-  doppler,
-  onCommand,
-  canEstimateFile,
-  onEstimateFile
-}: {
+
+interface IMeteorBiasControlsProps {
   status: MeteorBiasStatus | undefined;
   active: boolean;
   busy: boolean;
@@ -17,7 +9,18 @@ export function MeteorBiasControls({
   onCommand: (command: MeteorBiasCommand) => void;
   canEstimateFile: boolean;
   onEstimateFile: () => void;
-}) {
+}
+
+export const MeteorBiasControls: React.FC<IMeteorBiasControlsProps> = ({
+  status,
+  active,
+  busy,
+  automatic,
+  doppler,
+  onCommand,
+  canEstimateFile,
+  onEstimateFile
+}) => {
   const adjusting = automatic && doppler;
   const ready =
     status?.hz !== null &&
@@ -69,6 +72,7 @@ export function MeteorBiasControls({
     }
     return "Estimate from several signal windows before applying a correction.";
   };
+
   return (
     <section className="meteor-bias" aria-label="Frequency bias estimation">
       <div className="meteor-image-heading">
@@ -180,4 +184,4 @@ export function MeteorBiasControls({
       </p>
     </section>
   );
-}
+};

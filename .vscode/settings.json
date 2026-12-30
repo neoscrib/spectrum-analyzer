@@ -1,3 +1,6 @@
 {
-    "js/ts.tsdk.path": "node_modules/typescript"
+  "js/ts.tsdk.path": "node_modules/typescript",
+  "editor.codeActionsOnSave": {
+    "source.fixAll.oxc": "explicit"
+  }
 }

@@ -7,17 +7,19 @@ import {
   type Decision
 } from "../gpu/runtime";
 
-export function AccelerationControl({
-  value,
-  disabled,
-  speechEnabled,
-  onChange
-}: {
+interface IAccelerationControlProps {
   value: Acceleration;
   disabled: boolean;
   speechEnabled: boolean;
   onChange: (mode: Acceleration) => void;
-}) {
+}
+
+export const AccelerationControl: React.FC<IAccelerationControlProps> = ({
+  value,
+  disabled,
+  speechEnabled,
+  onChange
+}) => {
   const [capability, setCapability] = useState("");
   const [checks, setChecks] = useState<Decision[]>([]);
   useEffect(() => {
@@ -60,6 +62,7 @@ export function AccelerationControl({
     }
     return "";
   };
+
   return (
     <div className="acceleration-control">
       <label className="field-label" htmlFor="dsp-acceleration">
@@ -107,4 +110,4 @@ export function AccelerationControl({
       )}
     </div>
   );
-}
+};

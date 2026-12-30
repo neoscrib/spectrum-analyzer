@@ -8,7 +8,7 @@ export class SameHistory {
   records: SameRecord[] = [];
   private nextId = 0;
   private lastHeader = new Map<string, number>();
-  ingest(batch: SameBatch, received = new Date(), reference = received) {
+  ingest(batch: SameBatch, received = new Date(), reference = received): void {
     for (const event of [...batch.events].sort(
       (a, b) => a.seconds - b.seconds
     )) {
@@ -204,11 +204,11 @@ export class SameHistory {
     }
   }
 }
-export function matchesFilters(
+export const matchesFilters = (
   record: SameRecord,
   locations: string[],
   events: string[]
-) {
+): boolean => {
   if (!record.header) {
     return true;
   }
@@ -219,4 +219,4 @@ export function matchesFilters(
         locations.some((b) => matchesLocation(a.code, b))
       ))
   );
-}
+};

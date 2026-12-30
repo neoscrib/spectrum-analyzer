@@ -1,9 +1,10 @@
+import {required} from "../required.ts";
 import {expect, it} from "vitest";
 import {defaults} from "../model";
 import {inspectIqReplay} from "./replay";
 
 const file = new File([new Uint8Array(32768)], "capture.sigmf-data");
-function metadata(datatype: string) {
+const metadata = (datatype: string) => {
   return {
     global: {
       "core:datatype": datatype,
@@ -18,7 +19,7 @@ function metadata(datatype: string) {
       }
     ]
   };
-}
+};
 const metaFile = (value: unknown) =>
   new File([JSON.stringify(value)], "capture.sigmf-meta");
 it.each(["cu8", "ci16_le", "cf32_le"])(
@@ -31,7 +32,7 @@ it.each(["cu8", "ci16_le", "cf32_le"])(
     });
     expect(request.source.sampleRate).toBe(4000000);
     expect(request.source.referenceTime).toBe(
-      meta.captures[0]["core:datetime"]
+      required(meta.captures[0])["core:datetime"]
     );
     expect(request.source.metadata).toEqual(meta);
     expect(request.settings.center).toBe(1575420000);
@@ -46,7 +47,9 @@ it("retains complete provenance for fixed-rate audio replay as well", async () =
     decoder: "am"
   });
   expect(request.source.metadata).toEqual(meta);
-  expect(request.source.referenceTime).toBe(meta.captures[0]["core:datetime"]);
+  expect(request.source.referenceTime).toBe(
+    required(meta.captures[0])["core:datetime"]
+  );
 });
 it.each([
   {datatype: "constructor"},

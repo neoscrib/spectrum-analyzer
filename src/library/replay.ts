@@ -1,3 +1,9 @@
+import {
+  type IqReplayRequest,
+  inspectIqReplay,
+  replayLimits
+} from "../recording/replay";
+import type {MeteorReplayRequest} from "../components/MeteorPanel";
 import type {Settings} from "../model";
 import type {Asset} from "./db";
 import {assetFile} from "./storage";
@@ -7,9 +13,12 @@ import {
   recordingRate,
   type CaptureInfo
 } from "../recording/model";
-import {inspectIqReplay, replayLimits} from "../recording/replay";
 
-export function supportsReplay(info: CaptureInfo) {
+export type LibraryReplay =
+  | (IqReplayRequest & {metadata: File; options?: never})
+  | (MeteorReplayRequest & {metadata: File});
+
+export const supportsReplay = (info: CaptureInfo): boolean => {
   const id = info.settings.decoder;
   if (id === "meteor") {
     return true;
@@ -24,15 +33,15 @@ export function supportsReplay(info: CaptureInfo) {
     rate >= limits.minRate &&
     rate <= limits.maxRate
   );
-}
+};
 
 // Restore just this channel and decoder. Keep the operator's current hardware,
 // acceleration preferences and all unrelated decoder configurations.
-export async function prepareReplay(
+export const prepareReplay = async (
   item: Asset,
   current: Settings,
   spectrum: boolean
-) {
+): Promise<LibraryReplay> => {
   if (!item.recording) {
     throw Error("Choose an IQ recording.");
   }
@@ -105,4 +114,4 @@ export async function prepareReplay(
   }
   const request = await inspectIqReplay(file, meta, settings);
   return {...request, metadata: meta};
-}
+};

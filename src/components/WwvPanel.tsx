@@ -2,17 +2,19 @@ import {CollapsibleSection} from "./CollapsibleSection";
 import {Clock3, Radio} from "lucide-react";
 import type {WwvStatus} from "../types";
 
-export function WwvPanel({
-  status,
-  active,
-  test,
-  testSpeed
-}: {
+interface IWwvPanelProps {
   status: WwvStatus | null;
   active: boolean;
   test: boolean;
   testSpeed: number;
-}) {
+}
+
+export const WwvPanel: React.FC<IWwvPanelProps> = ({
+  status,
+  active,
+  test,
+  testSpeed
+}) => {
   const frame = status?.frame;
   const epoch = frame
     ? new Date(
@@ -78,6 +80,7 @@ export function WwvPanel({
     }
     return "—";
   };
+
   return (
     <CollapsibleSection
       className="wwv-panel"
@@ -210,4 +213,4 @@ export function WwvPanel({
       </p>
     </CollapsibleSection>
   );
-}
+};

@@ -51,10 +51,10 @@ export const speechModels = [
   }
 ] as const;
 export type SpeechModel = (typeof speechModels)[number];
-export function speechModel(id: string): SpeechModel {
+export const speechModel = (id: string): SpeechModel => {
   const m = speechModels.find((m) => m.id === id);
   if (!m) {
     throw Error("Unknown Whisper model");
   }
   return m;
-}
+};

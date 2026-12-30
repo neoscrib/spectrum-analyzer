@@ -1,4 +1,5 @@
-import {openDB, type DBSchema} from "idb";
+import {type IDBPDatabase, openDB, type DBSchema} from "idb";
+
 import type {DecoderId} from "../model";
 import type {CaptureInfo} from "../recording/model";
 
@@ -6,10 +7,10 @@ export interface Note {
   id: string;
   title: string;
   body: string;
-  decoder?: DecoderId;
+  decoder?: DecoderId | undefined;
   updated: number;
-  folder?: string;
-  attachments?: string[];
+  folder?: string | undefined;
+  attachments?: string[] | undefined;
 }
 
 export interface Asset {
@@ -20,7 +21,7 @@ export interface Asset {
   type: string;
   size: number;
   created: number;
-  description?: string;
+  description?: string | undefined;
   recording?: {info: CaptureInfo; metadata: string};
   audio?: {info: CaptureInfo; seconds: number};
 }
@@ -29,9 +30,9 @@ export type NoteTarget =
   | {
       title: string;
       body: string;
-      decoder?: DecoderId;
+      decoder?: DecoderId | undefined;
       attachments: string[];
-      folder?: string;
+      folder?: string | undefined;
     };
 
 interface Notebook extends DBSchema {
@@ -40,7 +41,7 @@ interface Notebook extends DBSchema {
   assets: {key: string; value: Asset};
 }
 
-export function openNotebook() {
+export const openNotebook = (): Promise<IDBPDatabase<Notebook>> => {
   return openDB<Notebook>("spectrum-operator-notes", 2, {
     upgrade(db, old) {
       if (old < 1) {
@@ -50,4 +51,4 @@ export function openNotebook() {
       db.createObjectStore("assets", {keyPath: "id"});
     }
   });
-}
+};

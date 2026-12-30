@@ -6,11 +6,11 @@ import {validControl} from "./p25/profiles";
 
 // Shared by Decode as… and tuning links. Only reset the settings specific
 // to decoder selection. The caller still applies the usual receiver checks.
-export function selectDecoder(
+export const selectDecoder = (
   s: Settings,
   decoder: DecoderId,
   lastControl?: number
-): Settings {
+): Settings => {
   const manifest = decoders.find((d) => d.id === decoder)!;
   const next = {
     ...s,
@@ -59,7 +59,7 @@ export function selectDecoder(
     default:
       return next;
   }
-}
+};
 
 function aisFrequency(mode: "A" | "B" | "both") {
   if (mode === "both") {

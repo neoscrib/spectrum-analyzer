@@ -2,25 +2,14 @@ import {useState} from "react";
 import type {Settings} from "../model";
 import type {ReplayState} from "../radio";
 import type {IqFormat} from "../meteor/model";
-import {useReplayFiles} from "../recording/ReplayFiles";
+import {useReplayFiles} from "../recording/useReplayFiles";
 import {
   inspectIqReplay,
   replayLimits,
   type IqReplayRequest
 } from "../recording/replay";
 
-export function IqReplayControls({
-  label,
-  settings,
-  active,
-  busy,
-  replay,
-  onReplay,
-  onStop,
-  className,
-  startLabel,
-  referenceTime
-}: {
+interface IIqReplayControlsProps {
   label: string;
   settings: Settings;
   active: boolean;
@@ -31,7 +20,20 @@ export function IqReplayControls({
   className: string;
   startLabel?: string;
   referenceTime?: () => string | undefined;
-}) {
+}
+
+export const IqReplayControls: React.FC<IIqReplayControlsProps> = ({
+  label,
+  settings,
+  active,
+  busy,
+  replay,
+  onReplay,
+  onStop,
+  className,
+  startLabel,
+  referenceTime
+}) => {
   const {files, update} = useReplayFiles();
   const [error, setError] = useState("");
   const [preparing, setPreparing] = useState(false);
@@ -52,6 +54,7 @@ export function IqReplayControls({
     }
     return "Replay stopped";
   };
+
   return (
     <>
       <p className="caption">
@@ -164,27 +167,31 @@ export function IqReplayControls({
         <button
           className="button"
           disabled={!files.file || disabled}
-          onClick={async () => {
-            if (!files.file || disabled) {
-              return;
-            }
-            setPreparing(true);
-            setError("");
-            try {
-              const request = await inspectIqReplay(
-                files.file,
-                files.metadata,
-                {...settings, sampleRate: Number(rate)},
-                referenceTime?.(),
-                files.format
-              );
-              await onReplay({...request, fast: allowFast && files.fast});
-            } catch (error) {
-              setError(error instanceof Error ? error.message : String(error));
-            } finally {
-              setPreparing(false);
-            }
-          }}
+          onClick={() =>
+            void (async () => {
+              if (!files.file || disabled) {
+                return;
+              }
+              setPreparing(true);
+              setError("");
+              try {
+                const request = await inspectIqReplay(
+                  files.file,
+                  files.metadata,
+                  {...settings, sampleRate: Number(rate)},
+                  referenceTime?.(),
+                  files.format
+                );
+                await onReplay({...request, fast: allowFast && files.fast});
+              } catch (error) {
+                setError(
+                  error instanceof Error ? error.message : String(error)
+                );
+              } finally {
+                setPreparing(false);
+              }
+            })()
+          }
         >
           {preparing
             ? "Preparing replay…"
@@ -221,4 +228,4 @@ export function IqReplayControls({
       )}
     </>
   );
-}
+};

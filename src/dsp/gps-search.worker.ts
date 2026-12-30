@@ -1,11 +1,11 @@
+import type * as gpsModule from "../gpu/gps";
 import {drainReports} from "../gpu/runtime";
 import {Trial} from "../gpu/trial";
 import type {GpsOptions} from "../gps/model";
 import type {SearchInit, SearchRequest, SearchReply} from "./gps-search";
 import type {GpsSearch} from "../wasm/gps";
 
-let trial:
-  Trial<Awaited<ReturnType<typeof import("../gpu/gps").gpsKernel>>> | undefined;
+let trial: Trial<Awaited<ReturnType<typeof gpsModule.gpsKernel>>> | undefined;
 let bin = 0;
 let bins = 0;
 let upload = true;

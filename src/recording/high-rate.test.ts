@@ -5,6 +5,7 @@ import {sourceDefaults} from "../sources/model";
 import {CaptureRecorder} from "./recorder";
 import {captureName} from "./model";
 import {inspectCu8Replay} from "./replay";
+
 const settings = {
   ...defaults,
   decoder: "none" as const,

@@ -9,10 +9,10 @@ export const DEFAULT_REPLAY: ReplayOptions = {
   frequencyOffsetHz: 0,
   autoBias: true
 };
-export function validateReplay(
+export const validateReplay = (
   options: ReplayOptions,
   settings: Settings
-): string | undefined {
+): string | undefined => {
   if (
     options.estimateBias !== undefined &&
     typeof options.estimateBias !== "boolean"
@@ -73,8 +73,11 @@ export function validateReplay(
       return e instanceof Error ? e.message : String(e);
     }
   }
-}
-export function replayRange(source: IqSource, options: ReplayOptions) {
+};
+export function replayRange(
+  source: IqSource,
+  options: ReplayOptions
+): {offset: number; length: number; stride: number} {
   let stride;
   if (source.format === "cu8") {
     stride = 2;
@@ -99,7 +102,14 @@ export function replayRange(source: IqSource, options: ReplayOptions) {
   }
   return {offset: source.offset + first, length, stride};
 }
-export function importReplayProfile(value: unknown, current: Settings) {
+export const importReplayProfile = (
+  value: unknown,
+  current: Settings
+): {
+  settings: Settings;
+  options: ReplayOptions;
+  expectedBytes: number | undefined;
+} => {
   if (!value || typeof value !== "object") {
     throw Error("Unrecognized capture or recovery metadata.");
   }
@@ -166,4 +176,4 @@ export function importReplayProfile(value: unknown, current: Settings) {
     options,
     expectedBytes: bytes === undefined ? undefined : Number(bytes)
   };
-}
+};

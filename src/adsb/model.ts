@@ -1,4 +1,5 @@
 import {own} from "../own";
+
 export interface ReceiverLocation {
   lat: number;
   lon: number;
@@ -15,7 +16,7 @@ export const adsbDefaults: AdsbOptions = {
   localCpr: false,
   rangeNm: 180
 };
-export function validateAdsb(o: AdsbOptions) {
+export const validateAdsb = (o: AdsbOptions): void => {
   if (
     !o ||
     typeof o.correction !== "boolean" ||
@@ -39,7 +40,7 @@ export function validateAdsb(o: AdsbOptions) {
       "Receiver coordinates must be within ±85° latitude and ±180° longitude."
     );
   }
-}
+};
 export interface Cpr {
   lat: number;
   lon: number;
@@ -133,7 +134,7 @@ export interface AdsbBatch {
   aircraft: Aircraft[];
   stats: AdsbDiagnostics;
   source: "live" | "test" | "replay";
-  referenceTime?: string;
+  referenceTime?: string | undefined;
 }
 export const FIELD_TTL: Partial<Record<keyof ModeSFrame, number>> = {
   callsign: 300,
@@ -151,15 +152,18 @@ export const FIELD_TTL: Partial<Record<keyof ModeSFrame, number>> = {
   ias: 15,
   tas: 15
 };
-export function field<K extends keyof ModeSFrame>(
+export const field = <K extends keyof ModeSFrame>(
   a: Aircraft,
   key: K,
   now: number
-): ModeSFrame[K] | undefined {
+): ModeSFrame[K] | undefined => {
   const f = own(a.fields, key);
   return f && now - f.at <= (own(FIELD_TTL, key) ?? 30) ? f.value : undefined;
-}
-export function distanceBearing(a: ReceiverLocation, b: ReceiverLocation) {
+};
+export const distanceBearing = (
+  a: ReceiverLocation,
+  b: ReceiverLocation
+): {distance: number; bearing: number} => {
   const r = Math.PI / 180;
   const p = a.lat * r;
   const q = b.lat * r;
@@ -178,4 +182,4 @@ export function distanceBearing(a: ReceiverLocation, b: ReceiverLocation) {
         360) %
       360
   };
-}
+};

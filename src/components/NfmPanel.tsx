@@ -1,15 +1,13 @@
 import {CollapsibleSection} from "./CollapsibleSection";
-import type {NfmTelemetry} from "../presets/model";
-import {toneLabel} from "../presets/model";
-export function NfmPanel({
-  status,
-  test,
-  active
-}: {
+import {type NfmTelemetry, toneLabel} from "../presets/model";
+
+interface INfmPanelProps {
   status: NfmTelemetry | null;
   test: boolean;
   active: boolean;
-}) {
+}
+
+export const NfmPanel: React.FC<INfmPanelProps> = ({status, test, active}) => {
   const selected =
     status?.channels.find((c) => c.id === status.selectedId) ??
     status?.channels[0];
@@ -25,6 +23,7 @@ export function NfmPanel({
     }
     return "Squelch closed";
   };
+
   return (
     <CollapsibleSection
       className="nfm-panel"
@@ -85,4 +84,4 @@ export function NfmPanel({
       </p>
     </CollapsibleSection>
   );
-}
+};

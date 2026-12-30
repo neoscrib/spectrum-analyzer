@@ -1,3 +1,4 @@
+import type {Transform} from "./fft";
 import {
   choose,
   fallback,
@@ -13,7 +14,7 @@ interface Kernel {
 /** Compile outside the capture loop. Collect steady-state timings on real
  * blocks, so the benchmark doesn't double the work while streaming. */
 export class Trial<T extends Kernel> {
-  private kernel?: T;
+  private kernel: T | undefined;
   private cpu: number[] = [];
   private gpu: number[] = [];
   private closed = false;
@@ -41,17 +42,17 @@ export class Trial<T extends Kernel> {
       })
       .catch((e) => this.fail(e));
   }
-  get available() {
+  get available(): boolean {
     return !this.closed;
   }
-  get ready() {
+  get ready(): T | undefined {
     return this.cpu.length >= 6 ? this.kernel : undefined;
   }
   record(
     backend: "cpu" | "gpu",
     start: number,
     elapsed = performance.now() - start
-  ) {
+  ): void {
     const measurements = backend === "cpu" ? this.cpu : this.gpu;
     if (this.closed || measurements.length >= 6) {
       return;
@@ -69,29 +70,32 @@ export class Trial<T extends Kernel> {
     }
     measurements.push(elapsed);
     if (backend === "gpu" && measurements.length === 6) {
-      const mid = (a: number[]) => a.slice(1).sort((x, y) => x - y)[2];
+      const mid = (a: number[]) => a.slice(1).sort((x, y) => x - y)[2]!;
       if (!choose(this.mode, this.label, mid(this.cpu), mid(this.gpu))) {
         this.dispose();
       }
     }
   }
-  fail(error: unknown) {
+  fail(error: unknown): void {
     if (!this.closed) {
       fallback(this.label, error);
     }
     this.dispose();
   }
-  dispose() {
+  dispose(): void {
     this.closed = true;
     this.kernel?.dispose();
     this.kernel = undefined;
   }
 }
 
-export function transformTrial(
+export const transformTrial = (
   mode: Acceleration,
-  kind: import("./fft").Transform
-) {
+  kind: Transform
+): Trial<{
+  dispose: () => void;
+  run(data: Uint8Array | Float32Array): Promise<Float32Array<ArrayBuffer>>;
+}> => {
   const {[kind]: label} = {
     display: "Spectrum FFT",
     search: "Find Frequency FFTs",
@@ -100,5 +104,5 @@ export function transformTrial(
   return new Trial(mode, label, async (hw) =>
     (await import("./fft")).fftKernel(hw, kind)
   );
-}
+};
 export type TransformTrial = ReturnType<typeof transformTrial>;

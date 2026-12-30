@@ -13,7 +13,7 @@ export interface PacketField {
 export type PacketFields = Record<string, PacketField>;
 
 /** Bound owned sidecars separately from the unchanged upstream JSON object. */
-export function readRaw(value: unknown): Rtl433Raw | undefined {
+export const readRaw = (value: unknown): Rtl433Raw | undefined => {
   const raw = value as Rtl433Raw | undefined;
   if (
     !raw ||
@@ -61,20 +61,20 @@ export function readRaw(value: unknown): Rtl433Raw | undefined {
     ...raw,
     rows: raw.rows.map((row) => ({...row, hex: row.hex.toUpperCase()}))
   };
-}
+};
 
-export function rowBytes(row: Rtl433RawRow): Uint8Array {
+export const rowBytes = (row: Rtl433RawRow): Uint8Array => {
   return Uint8Array.from(row.hex.match(/../g) ?? [], (hex) =>
     parseInt(hex, 16)
   );
-}
-function signed(value: number, width: number) {
+};
+const signed = (value: number, width: number) => {
   return value & (2 ** (width - 1)) ? value - 2 ** width : value;
-}
-function matches(
+};
+const matches = (
   data: Record<string, unknown>,
   expected: Record<string, number>
-) {
+) => {
   return Object.entries(expected).every(([key, value]) => {
     const actual = own(data, key);
     return (
@@ -82,8 +82,8 @@ function matches(
       (typeof actual === "number" && Math.abs(actual - value) < 0.0001)
     );
   });
-}
-function add(
+};
+const add = (
   fields: PacketFields,
   data: Record<string, unknown>,
   row: number,
@@ -91,7 +91,7 @@ function add(
   start: number,
   length: number,
   description: string
-) {
+) => {
   if (own(data, key) === undefined) {
     return;
   }
@@ -101,12 +101,12 @@ function add(
     Object.assign(fields, {[key]: field});
   }
   field.spans.push({row, start, length});
-}
+};
 
 // Layouts verified against the bundled rtl_433 25.12 devices/nexus.c and
 // devices/simplisafe_gen3.c. Never infer offsets by searching for output values:
 // scaled numbers, flags and repeated bytes would give misleading matches.
-function nexus(data: Record<string, unknown>, raw: Rtl433Raw): PacketFields {
+const nexus = (data: Record<string, unknown>, raw: Rtl433Raw): PacketFields => {
   const fields: PacketFields = {};
   const sauna = data.model === "Nexus-Sauna";
   for (const row of raw.rows) {
@@ -114,12 +114,12 @@ function nexus(data: Record<string, unknown>, raw: Rtl433Raw): PacketFields {
       continue;
     }
     const b = rowBytes(row);
-    const channel = ((b[1] >> 4) & 3) + 1;
-    const humidity = ((b[3] & 15) << 4) | (b[4] >> 4);
+    const channel = ((b[1]! >> 4) & 3) + 1;
+    const humidity = ((b[3]! & 15) << 4) | (b[4]! >> 4);
     if (
       sauna
-        ? (b[1] & 15) !== 15 || channel !== 4 || b[4] >> 4 !== 1
-        : b[3] >> 4 !== 15 || channel === 4
+        ? (b[1]! & 15) !== 15 || channel !== 4 || b[4]! >> 4 !== 1
+        : b[3]! >> 4 !== 15 || channel === 4
     ) {
       continue;
     }
@@ -128,13 +128,13 @@ function nexus(data: Record<string, unknown>, raw: Rtl433Raw): PacketFields {
     }
     if (
       !matches(data, {
-        id: b[0],
+        id: b[0]!,
         channel,
-        battery_ok: (b[1] >> 7) & 1,
-        test: (b[1] >> 6) & 1,
+        battery_ok: (b[1]! >> 7) & 1,
+        test: (b[1]! >> 6) & 1,
         temperature_C: sauna
-          ? signed((b[2] << 8) | b[3], 16) / 10
-          : signed(((b[1] & 15) << 8) | b[2], 12) / 10,
+          ? signed((b[2]! << 8) | b[3]!, 16) / 10
+          : signed(((b[1]! & 15) << 8) | b[2]!, 12) / 10,
         ...(!sauna ? {humidity} : {})
       })
     ) {
@@ -174,18 +174,18 @@ function nexus(data: Record<string, unknown>, raw: Rtl433Raw): PacketFields {
     }
   }
   return fields;
-}
-function bit(bytes: Uint8Array, position: number) {
-  return (bytes[position >> 3] >> (7 - (position & 7))) & 1;
-}
-function word(bytes: Uint8Array, start: number, length: number) {
+};
+const bit = (bytes: Uint8Array, position: number) => {
+  return (bytes[position >> 3]! >> (7 - (position & 7))) & 1;
+};
+const word = (bytes: Uint8Array, start: number, length: number) => {
   let value = 0;
   for (let i = 0; i < length; i++) {
     value = value * 2 + bit(bytes, start + i);
   }
   return value;
-}
-function crc16(bytes: Uint8Array) {
+};
+const crc16 = (bytes: Uint8Array) => {
   let crc = 0xffff;
   for (const byte of bytes) {
     crc ^= byte << 8;
@@ -194,11 +194,11 @@ function crc16(bytes: Uint8Array) {
     }
   }
   return crc;
-}
-function simplisafe(
+};
+const simplisafe = (
   data: Record<string, unknown>,
   raw: Rtl433Raw
-): PacketFields {
+): PacketFields => {
   const fields: PacketFields = {};
   // The upstream decoder searches row 0 only. Preserve the bit offset: the
   // packet can begin between bytes after the FSK demodulator's sync search.
@@ -227,9 +227,9 @@ function simplisafe(
   );
   const u32 = (at: number) =>
     frame.at(at)! * 2 ** 24 +
-    (frame[at + 1] << 16) +
-    (frame[at + 2] << 8) +
-    frame[at + 3];
+    (frame[at + 1]! << 16) +
+    (frame[at + 2]! << 8) +
+    frame[at + 3]!;
   const encrypted = Array.from(frame.subarray(13, length + 1), (b) =>
     b.toString(16).padStart(2, "0")
   ).join("");
@@ -238,7 +238,7 @@ function simplisafe(
     Number(data.id) >>> 0 !== u32(2) ||
     Number(data.cmac) >>> 0 !== u32(9) ||
     data.msg_type !== frame[1] ||
-    data.ctr !== frame[6] + (frame[7] << 8) + (frame[8] << 16) ||
+    data.ctr !== frame[6]! + (frame[7]! << 8) + (frame[8]! << 16) ||
     String(data.encr).toLowerCase() !== encrypted
   ) {
     return fields;
@@ -290,11 +290,11 @@ function simplisafe(
     "CRC-16 check bytes; the decoder validated the CRC"
   );
   return fields;
-}
-export function packetFields(
+};
+export const packetFields = (
   data: Record<string, unknown>,
   raw?: Rtl433Raw
-): PacketFields {
+): PacketFields => {
   if (!raw || (data.protocol !== undefined && data.protocol !== raw.protocol)) {
     return {};
   }
@@ -308,14 +308,14 @@ export function packetFields(
     default:
       return {};
   }
-}
+};
 
 /** Mask in the source byte, where bit zero is the byte's most significant bit. */
-export function byteMask(
+export const byteMask = (
   field: PacketField,
   row: number,
   byte: number
-): number {
+): number => {
   let mask = 0;
   for (const span of field.spans) {
     if (span.row !== row) {
@@ -330,8 +330,10 @@ export function byteMask(
     }
   }
   return mask;
-}
-export function groupRows(raw: Rtl433Raw) {
+};
+export const groupRows = (
+  raw: Rtl433Raw
+): {row: Rtl433RawRow; indexes: number[]}[] => {
   const groups = new Map<string, {row: Rtl433RawRow; indexes: number[]}>();
   for (const row of raw.rows) {
     const key = `${row.bits}:${row.sourceBits}:${row.hex}`;
@@ -343,4 +345,4 @@ export function groupRows(raw: Rtl433Raw) {
     }
   }
   return [...groups.values()];
-}
+};

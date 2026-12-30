@@ -1,6 +1,7 @@
 import {GOES_BAND} from "./goes/model";
 /** Discoverable decoder manifests. Only implemented modules appear in Decode as. */
 import type {IqFormat} from "./meteor/model";
+
 export type DecoderId =
   | "goes"
   | "dmr"

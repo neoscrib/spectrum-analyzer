@@ -4,7 +4,7 @@ import {bounded, type Hardware} from "./runtime";
  * single staging buffer can be reused across blocks without mapping IQ. */
 export class Buffers {
   private buffers: GPUBuffer[] = [];
-  private staging?: GPUBuffer;
+  private staging: GPUBuffer | undefined;
   readonly device: GPUDevice;
   constructor(readonly hw: Hardware) {
     hw.check();
@@ -15,16 +15,16 @@ export class Buffers {
     usage = GPUBufferUsage.STORAGE |
       GPUBufferUsage.COPY_DST |
       GPUBufferUsage.COPY_SRC
-  ) {
-    const size = Math.ceil(bytes / 4) * 4;
-    if (!size || size > this.device.limits.maxStorageBufferBindingSize) {
-      throw Error("Unsupported GPU buffer size");
-    }
+  ): GPUBuffer {
+    const size = alignedBytes(
+      bytes,
+      this.device.limits.maxStorageBufferBindingSize
+    );
     const b = this.device.createBuffer({size, usage});
     this.buffers.push(b);
     return b;
   }
-  upload(data: GPUAllowSharedBufferSource & {byteLength: number}) {
+  upload(data: GPUAllowSharedBufferSource & {byteLength: number}): GPUBuffer {
     const b = this.buffer(data.byteLength);
     this.device.queue.writeBuffer(b, 0, data);
     return b;
@@ -32,7 +32,7 @@ export class Buffers {
   bind(
     pipeline: GPUComputePipeline | GPURenderPipeline,
     buffers: Record<number, GPUBuffer>
-  ) {
+  ): GPUBindGroup {
     return this.device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: Object.entries(buffers).map(([key, buffer]) => ({
@@ -45,11 +45,11 @@ export class Buffers {
     module: GPUShaderModule,
     entryPoint: string,
     constants?: Record<string, number>
-  ) {
+  ): Promise<GPUComputePipeline> {
     return bounded(
       this.device.createComputePipelineAsync({
         layout: "auto",
-        compute: {module, entryPoint, constants}
+        compute: {module, entryPoint, constants: constants ?? {}}
       }),
       5000
     );
@@ -60,7 +60,7 @@ export class Buffers {
     group: GPUBindGroup,
     x: number,
     y = 1
-  ) {
+  ): void {
     const pass = encoder.beginComputePass();
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
@@ -72,7 +72,7 @@ export class Buffers {
     result: GPUBuffer,
     count: number,
     timeout = 100
-  ) {
+  ): Promise<Float32Array<ArrayBuffer>> {
     this.hw.check();
     const bytes = count * 4;
     this.staging ??= this.buffer(
@@ -92,7 +92,7 @@ export class Buffers {
       target.unmap();
     }
   }
-  dispose() {
+  dispose(): void {
     for (const b of this.buffers) {
       b.destroy();
     }
@@ -100,3 +100,11 @@ export class Buffers {
     this.staging = undefined;
   }
 }
+
+export const alignedBytes = (bytes: number, limit: number): number => {
+  const size = Math.ceil(bytes / 4) * 4;
+  if (!Number.isSafeInteger(bytes) || bytes <= 0 || size > limit) {
+    throw Error("Unsupported GPU buffer size");
+  }
+  return size;
+};

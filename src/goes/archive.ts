@@ -11,21 +11,24 @@ export type Archive = {
   files: GoesFile[];
 };
 const MB = 1024 * 1024;
-function recent<T>(
+const recent = <T>(
   items: T[],
   count: number,
   limit: number,
   bytes: (item: T) => number
-) {
+) => {
   let total = 0;
   return items
     .slice(0, count)
     .filter((item) => (total += bytes(item)) <= limit);
-}
+};
 
 // Apply every worker delta even when React batches multiple events on replay.
 // Only changed row maps are copied. Missing pixels remain transparent on export.
-export function addBatch(previous: Archive | null, batch: GoesBatch): Archive {
+export const addBatch = (
+  previous: Archive | null,
+  batch: GoesBatch
+): Archive => {
   const {strips, products, ...status} = batch;
   const changed = new Map<string, Scan>();
   const scans = previous?.scans ?? [];
@@ -71,4 +74,4 @@ export function addBatch(previous: Archive | null, batch: GoesBatch): Archive {
         )
       : (previous?.files ?? [])
   };
-}
+};

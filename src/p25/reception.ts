@@ -2,10 +2,10 @@ import {useEffect, useRef, useState} from "react";
 import type {P25Status} from "./model";
 
 /** RF-time lock expires in the worker; this also catches a stalled transport. */
-export function useP25Reception(
+export const useP25Reception = (
   active: boolean,
   status: P25Status | null
-): boolean {
+): boolean => {
   const receipt = useRef({status, time: performance.now()});
   const [, tick] = useState(0);
   if (receipt.current.status !== status) {
@@ -21,4 +21,4 @@ export function useP25Reception(
   return (
     active && status !== null && performance.now() - receipt.current.time < 2500
   );
-}
+};

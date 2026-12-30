@@ -1,3 +1,7 @@
+import type {GoesBatch} from "./goes/model";
+import type {DmrBatch, DmrAudioChunk} from "./dmr/model";
+import type {Decision} from "./gpu/runtime";
+import type {GpsBlock} from "./gps/diagnostics";
 import type {MeteorBiasCommand} from "./meteor/bias";
 import type {GpsBatch} from "./gps/model";
 import type {AisBatch} from "./ais/model";
@@ -54,14 +58,15 @@ export interface MultiplexSpectrum {
  * the main thread, which transfers audio onward to its AudioWorklet exactly once.
  * firstSample is the CU8 source sample index within the current revision. */
 import type {SpeechAudio} from "./transcription/types";
+
 export type DecoderEvent =
   | {
       type: "telemetry";
       protocol: "goes";
-      batch: import("./goes/model").GoesBatch;
+      batch: GoesBatch;
     }
   | ({type: "speech-audio"} & Omit<SpeechAudio, "epoch" | "referenceMs">)
-  | {type: "telemetry"; protocol: "dmr"; batch: import("./dmr/model").DmrBatch}
+  | {type: "telemetry"; protocol: "dmr"; batch: DmrBatch}
   | {type: "telemetry"; protocol: "ais"; batch: AisBatch}
   | {type: "telemetry"; protocol: "gps"; batch: GpsBatch}
   | {type: "telemetry"; protocol: "adsb"; batch: AdsbBatch}
@@ -79,7 +84,7 @@ export type DecoderEvent =
       type: "message";
       protocol: "rtl433";
       data: Record<string, unknown>;
-      raw?: Rtl433Raw;
+      raw?: Rtl433Raw | undefined;
     }
   | {type: "telemetry"; protocol: "rtl433"; status: Rtl433Status}
   | {type: "telemetry"; protocol: "ook"; status: OokStatus}
@@ -96,14 +101,14 @@ export type DecoderEvent =
       channels: 2;
       firstSample: number;
       p25?: P25AudioChunk;
-      dmr?: import("./dmr/model").DmrAudioChunk;
+      dmr?: DmrAudioChunk;
     }
   | {
       type: "telemetry";
       protocol: "wfm";
       stereo: boolean;
       pilotLevel: number;
-      rds?: RdsStatus;
+      rds?: RdsStatus | undefined;
     }
   | {type: "timecode"; protocol: "wwv"; status: WwvStatus}
   | {
@@ -132,7 +137,7 @@ export type WorkerIn =
       monitor?: NfmMonitorConfig | null;
       multiplex?: boolean;
       speech?: boolean;
-      spectrum?: boolean;
+      spectrum?: boolean | undefined;
       input?: DecoderInput;
     }
   | {type: "p25-policy"; policy: P25Policy; revision: number}
@@ -153,13 +158,13 @@ export type WorkerOut =
   | {type: "error"; message: string}
   | {
       type: "processed";
-      acceleration?: import("./gpu/runtime").Decision[];
+      acceleration?: Decision[] | undefined;
       /** Original CU8 input returned only while recording; ownership transfers
        * worker -> main -> recorder. Never detach or mutate it after enqueue. */
-      recording?: {id: number; data: ArrayBuffer};
-      gps?: import("./gps/diagnostics").GpsBlock;
-      spectrum?: Float32Array;
-      search?: SearchUpdate;
+      recording?: {id: number; data: ArrayBuffer} | undefined;
+      gps?: GpsBlock | undefined;
+      spectrum?: Float32Array | undefined;
+      search?: SearchUpdate | undefined;
       events: DecoderEvent[];
       rms: number;
       clipping: number;

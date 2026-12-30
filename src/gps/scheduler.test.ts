@@ -1,6 +1,7 @@
 import {expect, it} from "vitest";
 import {GpsSearchScheduler} from "./scheduler";
 import {gpsSimdSupported} from "../dsp/gps-wasm";
+
 it("validates the fixed-width SIMD probe on supported engines", () => {
   expect(gpsSimdSupported()).toBe(true);
 });

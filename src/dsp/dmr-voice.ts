@@ -7,7 +7,7 @@ interface Stream {
   call: DmrCall;
   codec?: DmrVocoder;
   next?: number;
-  previous?: number;
+  previous?: number | undefined;
 }
 
 export class VoiceTracker {
@@ -99,7 +99,7 @@ export class VoiceTracker {
       }
     };
   }
-  snapshot(now: number, end: boolean) {
+  snapshot(now: number, end: boolean): DmrCall[] {
     for (const [lane, s] of this.streams) {
       if (end || now - s.call.last > 0.72) {
         this.end(lane);
@@ -111,7 +111,7 @@ export class VoiceTracker {
       .slice(0, Math.min(60, this.limit));
     return this.calls.map((c) => ({...c}));
   }
-  dispose() {
+  dispose(): void {
     for (const slot of this.streams.keys()) {
       this.end(slot);
     }

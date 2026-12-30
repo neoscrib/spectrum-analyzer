@@ -15,26 +15,26 @@ export const emptyInformation = (): ControlInformation => ({
   lastSeenByOpcode: {}
 });
 export const BROADCAST_HEARTBEAT_MS = 450;
-export const opcodeKey = (control: {opcode: number; mfid: number}) =>
+export const opcodeKey = (control: {opcode: number; mfid: number}): string =>
   `${control.mfid}:${control.opcode}`;
-export function sortAnnouncements(
+export const sortAnnouncements = (
   announcements: readonly ControlAnnouncement[]
-): ControlAnnouncement[] {
+): ControlAnnouncement[] => {
   return [...announcements].sort(
     (a, b) =>
       a.event.control!.opcode - b.event.control!.opcode ||
       a.event.control!.mfid - b.event.control!.mfid ||
       a.key.localeCompare(b.key)
   );
-}
+};
 const broadcastOpcodes = new Set([
   0x29, 0x30, 0x33, 0x34, 0x35, 0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d
 ]);
-export function updateInformation(
+export const updateInformation = (
   previous: ControlInformation,
   events: P25Event[],
   receivedAt = Date.now()
-): ControlInformation {
+): ControlInformation => {
   const announcements = [...previous.announcements];
   const lastSeenByOpcode = {...previous.lastSeenByOpcode};
   for (const event of events) {
@@ -51,9 +51,9 @@ export function updateInformation(
     const key = `${c.mfid}:${c.opcode}:${event.message}`;
     lastSeenByOpcode[opcodeKey(c)] = receivedAt;
     const index = announcements.findIndex((a) => a.key === key);
-    const count = index < 0 ? 1 : announcements.splice(index, 1)[0].count + 1;
+    const count = index < 0 ? 1 : announcements.splice(index, 1)[0]!.count + 1;
     announcements.unshift({key, event, count});
     announcements.length = Math.min(announcements.length, 24);
   }
   return {announcements, lastSeenByOpcode};
-}
+};

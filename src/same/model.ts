@@ -87,7 +87,7 @@ export interface SameRecord {
   frequency: number | null;
   kind: "alert" | "candidate" | "eom" | "tone" | "rejected";
   verification: "single" | "agreed" | "recovered" | "unverified";
-  header?: SameHeader;
+  header?: SameHeader | undefined;
   raw: string[];
   observations: number;
   retransmissions: number;
@@ -96,7 +96,7 @@ export interface SameRecord {
   seconds: number;
   lastSeconds: number;
   ended?: string;
-  reason?: string;
+  reason?: string | undefined;
   voted?: number;
   errors?: number;
   tone?: "noaa1050" | "easDual";

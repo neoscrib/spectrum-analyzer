@@ -1,15 +1,21 @@
-import type {
-  RadioSource,
-  ReceiverInfo,
-  ReceiverSettings,
-  SourceOptions
+import {
+  type RadioSource,
+  type ReceiverInfo,
+  type ReceiverSettings,
+  type SourceOptions,
+  validateReceiver
 } from "./model";
-import {validateReceiver} from "./model";
+
 import {iqStride} from "../meteor/input";
-export interface BridgeReceiver {
-  label: string;
-  args: string;
-}
+import {
+  checkedInfo,
+  bridgeMessage,
+  bridgeReceivers,
+  configuration,
+  type BridgeReceiver
+} from "./bridge-protocol";
+
+export type {BridgeReceiver} from "./bridge-protocol";
 export class BridgeConnection {
   onInfo?: (info: ReceiverInfo) => void;
   private socket: WebSocket;
@@ -17,7 +23,7 @@ export class BridgeConnection {
   private requests = new Map<
     number,
     {
-      resolve: (value: any) => void;
+      resolve: (value: unknown) => void;
       reject: (error: Error) => void;
       timer: ReturnType<typeof setTimeout>;
     }
@@ -73,15 +79,9 @@ export class BridgeConnection {
     this.socket.onmessage = ({data}) => {
       try {
         if (typeof data === "string") {
-          if (data.length > 32768) {
-            throw Error("SDR bridge response is too large.");
-          }
-          const message = JSON.parse(data);
-          if (message.type === "error") {
-            throw Error(String(message.error).slice(0, 500));
-          }
+          const message = bridgeMessage(data);
           if (message.type === "info") {
-            const info = checkedInfo(message.info);
+            const info = message.info;
             if (this.generation && iqStride(info.format) !== this.stride) {
               throw Error(
                 "Bridge IQ format changed during reception; reconnect before changing formats."
@@ -97,7 +97,7 @@ export class BridgeConnection {
           clearTimeout(request.timer);
           this.requests.delete(message.id);
           if (message.error) {
-            request.reject(Error(String(message.error).slice(0, 500)));
+            request.reject(Error(message.error));
           } else {
             request.resolve(message.result);
           }
@@ -160,7 +160,7 @@ export class BridgeConnection {
   async request(
     type: string,
     fields: Record<string, unknown> = {}
-  ): Promise<any> {
+  ): Promise<unknown> {
     await this.ready;
     if (this.failure) {
       throw this.failure;
@@ -181,8 +181,9 @@ export class BridgeConnection {
     });
   }
   async configure(settings: ReceiverSettings): Promise<ReceiverInfo> {
-    const result = await this.request("configure", {...settings});
-    const info = checkedInfo(result.info);
+    const {info, generation} = configuration(
+      await this.request("configure", {...settings})
+    );
     if (this.generation && iqStride(info.format) !== this.stride) {
       const error = Error(
         "Bridge IQ format changed during reception; reconnect before changing formats."
@@ -190,7 +191,7 @@ export class BridgeConnection {
       this.fail(error);
       throw error;
     }
-    this.generation = result.generation;
+    this.generation = generation;
     this.sequence = 0;
     this.queue = [];
     this.stride = iqStride(info.format);
@@ -212,7 +213,7 @@ export class BridgeConnection {
       this.reads.push({resolve, reject, timer});
     });
   }
-  async close() {
+  async close(): Promise<void> {
     if (!this.failure) {
       try {
         await this.request("close");
@@ -223,66 +224,11 @@ export class BridgeConnection {
     this.fail(Error("Receiver stopped."));
   }
 }
-function checkedInfo(info: ReceiverInfo): ReceiverInfo {
-  if (
-    !info ||
-    typeof info.name !== "string" ||
-    info.name.length > 160 ||
-    !["cu8", "cs16", "cf32"].includes(info.format) ||
-    !Number.isFinite(info.sampleRate) ||
-    info.sampleRate < 48000 ||
-    info.sampleRate > 20000000 ||
-    (info.sampleRates !== undefined &&
-      (!Array.isArray(info.sampleRates) ||
-        info.sampleRates.length > 100 ||
-        !info.sampleRates.every(
-          (rate) => Number.isFinite(rate) && rate >= 48000 && rate <= 20000000
-        ))) ||
-    (info.maxNativeRate !== undefined &&
-      (!Number.isFinite(info.maxNativeRate) ||
-        info.maxNativeRate < 48000 ||
-        info.maxNativeRate > 20000000)) ||
-    !Number.isFinite(info.nativeRate) ||
-    info.nativeRate < 48000 ||
-    info.nativeRate > 20e6 ||
-    !Number.isFinite(info.minHz) ||
-    !Number.isFinite(info.maxHz) ||
-    info.minHz > info.maxHz ||
-    !info.gain ||
-    !Number.isFinite(info.gain.min) ||
-    !Number.isFinite(info.gain.max) ||
-    info.gain.min > info.gain.max ||
-    !Number.isFinite(info.gain.step) ||
-    info.gain.step <= 0 ||
-    typeof info.nativeFormat !== "string" ||
-    info.nativeFormat.length > 16 ||
-    (info.frequencyRanges !== undefined &&
-      (!Array.isArray(info.frequencyRanges) ||
-        info.frequencyRanges.length > 32 ||
-        !info.frequencyRanges.every(
-          (range) =>
-            Array.isArray(range) &&
-            range.length === 2 &&
-            range.every(Number.isFinite) &&
-            range[0] <= range[1]
-        ))) ||
-    typeof info.gain.auto !== "boolean" ||
-    typeof info.ppm !== "boolean" ||
-    (info.usableBandwidthHz !== undefined &&
-      (!Number.isFinite(info.usableBandwidthHz) ||
-        info.usableBandwidthHz <= 0 ||
-        info.usableBandwidthHz > info.nativeRate)) ||
-    (info.gain.unit !== undefined && info.gain.unit !== "index")
-  ) {
-    throw Error("SDR bridge returned incompatible receiver capabilities.");
-  }
-  return {...info, transport: "WebSocket"};
-}
-export async function openBridge(
+export const openBridge = async (
   options: SourceOptions,
   sampleRate = 2400000,
   extra: Record<string, number> = {}
-): Promise<RadioSource> {
+): Promise<RadioSource> => {
   const connection = new BridgeConnection(options);
   try {
     const source: RadioSource = {
@@ -321,26 +267,17 @@ export async function openBridge(
     await connection.close();
     throw error;
   }
-}
-export async function discoverBridge(
+};
+export const discoverBridge = async (
   options: SourceOptions
-): Promise<BridgeReceiver[]> {
+): Promise<BridgeReceiver[]> => {
   const connection = new BridgeConnection(options);
   try {
     const result = await connection.request("list", {
       token: options.token ?? ""
     });
-    if (
-      !Array.isArray(result) ||
-      result.length > 100 ||
-      !result.every(
-        (r) => typeof r.label === "string" && typeof r.args === "string"
-      )
-    ) {
-      throw Error("Invalid bridge device list.");
-    }
-    return result;
+    return bridgeReceivers(result);
   } finally {
     await connection.close();
   }
-}
+};

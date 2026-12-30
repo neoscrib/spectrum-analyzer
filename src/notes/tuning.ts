@@ -12,10 +12,10 @@ import {validateSourceDecoder, type ReceiverInfo} from "../sources/model";
 
 export interface Tuning {
   hz: number;
-  decoder?: DecoderId;
+  decoder?: DecoderId | undefined;
 }
 
-export function decoderLabel(id: DecoderId) {
+export const decoderLabel = (id: DecoderId): string => {
   switch (id) {
     case "none":
       return "Spectrum";
@@ -28,19 +28,19 @@ export function decoderLabel(id: DecoderId) {
     default:
       return id.toUpperCase();
   }
-}
+};
 
-export const frequencyText = (hz: number) =>
+export const frequencyText = (hz: number): string =>
   (hz / 1e6).toFixed(6).replace(/0{1,2}$/, "") + " MHz";
 
-export function tuningText(s: Settings) {
+export const tuningText = (s: Settings): string => {
   return (
     frequencyText(s.decoder === "none" ? s.center : s.channel) +
     " (" +
     decoderLabel(s.decoder) +
     ")"
   );
-}
+};
 
 const units: Record<string, number> = {hz: 1, khz: 1e3, mhz: 1e6, ghz: 1e9};
 const ids = new Map(
@@ -56,10 +56,17 @@ const pattern =
   /(?<![\p{L}\p{N}_.+−-])(?<!\d,)(\d{1,12}(?:|\.\d{1,9})[ \t]*(ghz|mhz|khz|hz))\b/giu;
 const modeSuffix = /[ \t]*\(([\w-]+)\)|[ \t]+([\w-]+)\b/iy;
 // Only match explicit units. Bare numbers are often IDs, dates or talkgroups.
-export function tuningLinks(text: string) {
+export const tuningLinks = (
+  text: string
+): (Tuning & {start: number; end: number; label: string})[] => {
   const links: (Tuning & {start: number; end: number; label: string})[] = [];
   for (const m of text.matchAll(pattern)) {
-    const value = parseFloat(m[1]) * units[m[2].toLowerCase()];
+    const label = m[1];
+    const scale = m[2] && units[m[2].toLowerCase()];
+    if (!label || !scale) {
+      continue;
+    }
+    const value = parseFloat(label) * scale;
     const hz = Math.round(value);
     if (hz <= 0 || hz > 100e9 || Math.abs(hz - value) > 0.0001) {
       continue;
@@ -67,31 +74,30 @@ export function tuningLinks(text: string) {
     const end = m.index + m[0].length;
     modeSuffix.lastIndex = end;
     const suffix = modeSuffix.exec(text);
-    const decoder = suffix
-      ? ids.get((suffix[1] ?? suffix[2]).toLowerCase())
-      : undefined;
+    const mode = suffix?.[1] ?? suffix?.[2];
+    const decoder = mode ? ids.get(mode.toLowerCase()) : undefined;
     links.push({
       start: m.index,
       end: decoder ? modeSuffix.lastIndex : end,
-      label: m[1],
+      label,
       hz,
       decoder
     });
   }
   return links;
-}
+};
 
 export function noteSettings(
   s: Settings,
   {hz, decoder = s.decoder}: Tuning,
   receiver: ReceiverInfo
-) {
+): Settings {
   if (!Number.isSafeInteger(hz) || hz <= 0) {
     throw Error("Invalid frequency.");
   }
   // A shared server can pin its tuner to a single center but still allow
   // local demodulation anywhere inside the received IQ window.
-  const ranges =
+  const ranges: [number, number][] =
     receiver.canControl === false
       ? [[0, Infinity]]
       : (receiver.frequencyRanges ?? [[receiver.minHz, receiver.maxHz]]);

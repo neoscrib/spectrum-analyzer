@@ -5,6 +5,7 @@ import {
 } from "./settings";
 import type {Settings as ReferenceSettings, ReplayOptions} from "./types";
 import type {Settings} from "../model";
+
 export type MeteorOptions = Pick<
   ReferenceSettings,
   | "satellite"
@@ -28,10 +29,10 @@ export type MeteorOptions = Pick<
 };
 export type IqFormat = "cu8" | "cs16" | "cf32";
 export interface DecoderInput {
-  receiverId?: string;
-  gpsCache?: {current: string; other?: string};
-  metadata?: Record<string, unknown>;
-  referenceTime?: string;
+  receiverId?: string | undefined;
+  gpsCache?: {current: string; other?: string} | undefined;
+  metadata?: Record<string, unknown> | undefined;
+  referenceTime?: string | undefined;
   sampleRate: number;
   format: IqFormat;
   replay?: ReplayOptions;
@@ -55,10 +56,10 @@ export const meteorDefaults: MeteorOptions = {
   autoBias: true,
   autoBiasDefaultVersion: 1
 };
-export function referenceSettings(
+export const referenceSettings = (
   s: Settings,
   input: DecoderInput = liveInput
-): ReferenceSettings {
+): ReferenceSettings => {
   return {
     ...DEFAULT_SETTINGS,
     ...s.meteor,
@@ -69,8 +70,8 @@ export function referenceSettings(
     gain: s.gain ?? 0,
     ppm: s.ppm
   };
-}
-export function validateMeteor(options: MeteorOptions): void {
+};
+export const validateMeteor = (options: MeteorOptions): void => {
   if (
     options.dopplerPreference !== undefined &&
     !["auto", "on", "off"].includes(options.dopplerPreference)
@@ -91,7 +92,7 @@ export function validateMeteor(options: MeteorOptions): void {
   ) {
     throw Error("Meteor reacquisition timeout must be 0–60 seconds.");
   }
-}
+};
 export interface MeteorStatus {
   bias?: MeteorBiasStatus;
   samples: number;
@@ -113,6 +114,6 @@ export interface MeteorStatus {
   decodeMs: number;
   bufferedSoftBits: number;
   memoryBytes: number;
-  captureTimeUtc?: string;
+  captureTimeUtc?: string | undefined;
 }
 export type {ChannelImage} from "./types";

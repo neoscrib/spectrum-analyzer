@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"io/fs"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func main() {
+func configuredServer() (*http.Server, error) {
 	address := os.Getenv("LISTEN_ADDR")
 	if address == "" {
 		address = "127.0.0.1:8081"
@@ -23,9 +23,25 @@ func main() {
 	}
 	handler, err := webHandler(newHandler(os.Getenv("RR_APP_KEY"), client), files)
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
-	server := &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 25 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
+	return &http.Server{
+		Addr:              address,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      25 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 * 1024,
+	}, nil
+}
+
+func main() {
+	server, err := configuredServer()
+	if err != nil {
+		slog.Error("Cannot configure Spectrum server", "error", err)
+		os.Exit(1)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	stopped := make(chan struct{})
@@ -36,9 +52,10 @@ func main() {
 		_ = server.Shutdown(shutdown)
 		close(stopped)
 	}()
-	log.Printf("Spectrum server listening on %s", address)
+	slog.Info("Spectrum server listening", "address", server.Addr)
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		log.Fatal(err)
+		slog.Error("Cannot serve Spectrum", "error", err)
+		os.Exit(1)
 	}
 	<-stopped
 }

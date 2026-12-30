@@ -10,6 +10,40 @@ import {
 } from "./runtime";
 import code from "./plot.wgsl?raw";
 
+export interface MultiplexPlot {
+  readonly busy: boolean;
+  draw(
+    ctx: CanvasRenderingContext2D,
+    left: number,
+    top: number,
+    data: Float32Array,
+    floor: number,
+    range: number
+  ): void;
+  dispose(): void;
+}
+
+export interface SpectrumPlot {
+  seed(
+    average: Float32Array,
+    peaks: Float32Array,
+    history: CanvasRenderingContext2D
+  ): void;
+  readonly testing: boolean;
+  readonly busy: boolean;
+  draw(
+    ctx: CanvasRenderingContext2D,
+    left: number,
+    top: number,
+    data: Float32Array,
+    changed: boolean,
+    floor: number,
+    hold: boolean,
+    cpu: number[]
+  ): boolean;
+  dispose(): void;
+}
+
 const workload = "Spectrum and waterfall";
 export interface Geometry {
   width: number;
@@ -23,11 +57,11 @@ export interface Geometry {
   count: number;
 }
 
-export async function openPlot(
+export const openPlot = async (
   mode: Acceleration,
   g: Geometry,
-  palette: number[][]
-) {
+  palette: readonly (readonly [number, number, number])[]
+): Promise<SpectrumPlot | undefined> => {
   const hw = await hardware(mode, workload);
   if (!hw) {
     return;
@@ -156,7 +190,8 @@ export async function openPlot(
         if (changed && trial.length < 8) {
           trial.push(performance.now() - start);
           if (trial.length === 8) {
-            const median = (a: number[]) => a.slice(1).sort((a, b) => a - b)[3];
+            const median = (a: number[]) =>
+              a.slice(1).sort((a, b) => a - b)[3]!;
             if (!choose(mode, workload, median(cpu), median(trial))) {
               return false;
             }
@@ -173,7 +208,7 @@ export async function openPlot(
     pool.dispose();
     fallback(workload, e);
   }
-}
+};
 
 /** Shared transparent WebGPU canvas, composited with the axes and labels.
  * Bound outstanding submissions so a stalled device cannot grow a queue. */
@@ -204,7 +239,7 @@ async function plotSurface(
   hw.check();
   context.configure({device: d, format, alphaMode: "premultiplied"});
   let pending = false;
-  let error: unknown;
+  let error: Error | undefined;
   return {
     render,
     get busy() {
@@ -241,7 +276,9 @@ async function plotSurface(
       pending = true;
       void bounded(d.queue.onSubmittedWorkDone(), 1000).then(
         () => (pending = false),
-        (e) => (error = e)
+        (e: unknown) => {
+          error = e instanceof Error ? e : Error("GPU plot failed", {cause: e});
+        }
       );
     },
     dispose() {
@@ -250,14 +287,14 @@ async function plotSurface(
   };
 }
 
-export async function multiplexPlot(
+export const multiplexPlot = async (
   hw: Hardware,
   width: number,
   height: number,
   dpr: number,
   count: number,
   binsForPixel: (x: number) => [number, number]
-) {
+): Promise<MultiplexPlot> => {
   const pool = new Buffers(hw);
   const d = hw.device;
   const module = d.createShaderModule({code});
@@ -317,4 +354,4 @@ export async function multiplexPlot(
     pool.dispose();
     throw e;
   }
-}
+};

@@ -1,8 +1,8 @@
 /** One device per JS realm. No IQ or speech data leaves the browser. */
 export type Acceleration = "auto" | "cpu" | "gpu";
-export function isAcceleration(value: unknown): value is Acceleration {
+export const isAcceleration = (value: unknown): value is Acceleration => {
   return value === "auto" || value === "cpu" || value === "gpu";
-}
+};
 
 export interface Decision {
   workload: string;
@@ -16,19 +16,19 @@ export interface Decision {
 // last decision for each workload so reopening the receiver panel is cheap.
 const pending = new Map<string, Decision>();
 let listener: ((d: Decision) => void) | undefined;
-export function report(d: Decision) {
+export const report = (d: Decision): void => {
   pending.set(d.workload, d);
   listener?.(d);
-}
-export function drainReports() {
+};
+export const drainReports = (): Decision[] | undefined => {
   if (!pending.size) {
     return;
   }
   const changed = Array.from(pending.values());
   pending.clear();
   return changed;
-}
-export function observe(listenerFn: (d: Decision) => void) {
+};
+export const observe = (listenerFn: (d: Decision) => void): (() => void) => {
   listener = listenerFn;
   pending.forEach(listenerFn);
   return () => {
@@ -36,16 +36,16 @@ export function observe(listenerFn: (d: Decision) => void) {
       listener = undefined;
     }
   };
-}
-export function fallback(workload: string, error: unknown) {
+};
+export const fallback = (workload: string, error: unknown): void => {
   const reason = error instanceof Error ? error.message : String(error);
   report({workload, backend: "CPU", reason: reason.slice(0, 140)});
-}
-export async function bounded<T>(
+};
+export const bounded = async <T>(
   job: Promise<T>,
   ms: number,
   message = "GPU timed out"
-): Promise<T> {
+): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
@@ -57,9 +57,9 @@ export async function bounded<T>(
   } finally {
     clearTimeout(timer);
   }
-}
+};
 
-async function adapter() {
+const adapter = async () => {
   if (!globalThis.navigator?.gpu) {
     throw Error("WebGPU unavailable");
   }
@@ -74,13 +74,13 @@ async function adapter() {
     throw Error("Only a software GPU is available");
   }
   return a;
-}
-export async function probe() {
+};
+export const probe = async (): Promise<string> => {
   const a = await adapter();
   return ["WebGPU available", a.info?.vendor, a.info?.architecture]
     .filter(Boolean)
     .join(" · ");
-}
+};
 
 export class Hardware {
   failed?: Error;
@@ -91,12 +91,12 @@ export class Hardware {
       this.fail("WebGPU operation failed")
     );
   }
-  check() {
+  check(): void {
     if (this.failed) {
       throw this.failed;
     }
   }
-  onFailure(fn: (e: Error) => void) {
+  onFailure(fn: (e: Error) => void): () => boolean {
     this.check();
     this.callbacks.add(fn);
     return () => this.callbacks.delete(fn);
@@ -114,10 +114,10 @@ export class Hardware {
 }
 
 let opening: Promise<Hardware> | undefined;
-export async function hardware(
+export const hardware = async (
   mode: Acceleration,
   workload: string
-): Promise<Hardware | undefined> {
+): Promise<Hardware | undefined> => {
   if (mode === "cpu") {
     return;
   }
@@ -132,11 +132,14 @@ export async function hardware(
     fallback(workload, error);
     return;
   }
-}
+};
 
 // Compare steady-state latency, including transfer costs. Ignore the initial
 // compilation/warmup and require headroom to switch an automatic workload.
-export async function medianMs(run: () => unknown, rounds = 5) {
+export const medianMs = async (
+  run: () => unknown,
+  rounds = 5
+): Promise<number | undefined> => {
   await run();
   const samples = [];
   for (let i = 0; i < rounds; i++) {
@@ -145,13 +148,13 @@ export async function medianMs(run: () => unknown, rounds = 5) {
     samples.push(performance.now() - start);
   }
   return samples.sort((a, b) => a - b)[Math.floor(rounds / 2)];
-}
-export function choose(
+};
+export const choose = (
   mode: Acceleration,
   workload: string,
   cpuMs: number,
   gpuMs: number
-) {
+): boolean => {
   const valid =
     Number.isFinite(cpuMs) &&
     Number.isFinite(gpuMs) &&
@@ -179,4 +182,4 @@ export function choose(
     reason: decisionReason()
   });
   return gpu;
-}
+};

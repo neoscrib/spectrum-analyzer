@@ -6,8 +6,12 @@ import {clientsClaim} from "workbox-core";
 // chunks. Workbox owns revision keys, incremental downloads and stale cleanup.
 const precache = new PrecacheController({cacheName: "spectrum-precache-v1"});
 precache.addToCacheList(self.__WB_MANIFEST);
-self.addEventListener("install", (event) => precache.install(event));
-self.addEventListener("activate", (event) => precache.activate(event));
+self.addEventListener("install", (event) => {
+  void precache.install(event);
+});
+self.addEventListener("activate", (event) => {
+  void precache.activate(event);
+});
 clientsClaim();
 registerRoute(new PrecacheRoute(precache));
 registerRoute(
@@ -16,7 +20,7 @@ registerRoute(
   })
 );
 
-async function status() {
+const status = async () => {
   const saved = new Set(
     (await (await caches.open(precache.strategy.cacheName)).keys()).map(
       (request) => request.url
@@ -24,7 +28,7 @@ async function status() {
   );
   const keys = [...precache.getURLsToCacheKeys().values()];
   return {ready: keys.every((key) => saved.has(key)), files: keys.length};
-}
+};
 // Only application-specific coordination remains here. No automatic reloads,
 // runtime API caches, or cache entries for captured IQ/credentials.
 self.addEventListener("message", (event) => {

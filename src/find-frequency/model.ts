@@ -1,17 +1,10 @@
-/** Search measurements use linear FFT power, never the smoothed display trace. */
-export const SEARCH_FFT = 2048;
-export const EDGE = 0.38;
-export const DC = 0.015;
-/** Bound retained search statistics, rather than restricting useful RF ranges. */
-export function searchBinHz(ranges: SearchRange[], sampleRate: number) {
-  const resolution = sampleRate / SEARCH_FFT;
-  const width = ranges.reduce((sum, r) => sum + r.high - r.low, 0);
-  return resolution * Math.max(1, Math.ceil(width / (resolution * 200000)));
-}
+import {validFrequency} from "./windows";
+
 export interface SearchRange {
   low: number;
   high: number;
 }
+
 export interface SearchDwell {
   center: number;
   sampleRate: number;
@@ -23,6 +16,7 @@ export interface SearchDwell {
   hits: Uint32Array;
   clipping: number;
 }
+
 export interface SearchCommand {
   id: number;
   revision: number;
@@ -30,11 +24,13 @@ export interface SearchCommand {
   seconds: number;
   reactionSeconds: number;
 }
+
 export interface SearchUpdate {
   id: number;
   settled: boolean;
   result?: SearchDwell;
 }
+
 export interface Candidate {
   id: number;
   frequency: number;
@@ -52,127 +48,9 @@ export interface Candidate {
   stableFrequency: boolean | null;
   confirmed: boolean;
 }
-export function normalizeRanges(
-  ranges: SearchRange[],
-  limits: [number, number][]
-) {
-  if (!ranges.length) {
-    throw Error("Add at least one frequency range.");
-  }
-  const sorted = ranges
-    .map((r) => {
-      if (
-        !Number.isFinite(r.low) ||
-        !Number.isFinite(r.high) ||
-        r.high <= r.low
-      ) {
-        throw Error(
-          "Each range needs a start frequency below its end frequency."
-        );
-      }
-      if (!limits.some(([lo, hi]) => r.low >= lo && r.high <= hi)) {
-        throw Error(
-          "Keep each search range within a supported receiver tuning range."
-        );
-      }
-      return {...r};
-    })
-    .sort((a, b) => a.low - b.low);
-  const out: SearchRange[] = [];
-  for (const r of sorted) {
-    const last = out.at(-1);
-    if (
-      last &&
-      r.low <= last.high &&
-      limits.some(
-        ([lo, hi]) => last.low >= lo && Math.max(last.high, r.high) <= hi
-      )
-    ) {
-      last.high = Math.max(last.high, r.high);
-    } else {
-      out.push(r);
-    }
-  }
-  return out;
-}
-/** Overlap leaves a second view of DC holes; also observe both ends of tiny ranges. */
-export function planWindows(
-  ranges: SearchRange[],
-  rate: number,
-  limits: [number, number][]
-) {
-  const centers = new Set<number>();
-  for (const r of ranges) {
-    const [min, max] = limits.find(([lo, hi]) => r.low >= lo && r.high <= hi)!;
-    const add = (c: number) =>
-      centers.add(Math.round(Math.max(min, Math.min(max, c))));
-    add(r.low - rate * 0.25);
-    for (
-      let c = r.low + rate * 0.21;
-      c < r.high + rate * 0.38;
-      c += rate * 0.32
-    ) {
-      add(c);
-    }
-    add(r.high + rate * 0.25);
-  }
-  return [...centers].filter((c) =>
-    ranges.some(
-      (r) =>
-        (r.high >= c - EDGE * rate && r.low <= c - DC * rate) ||
-        (r.high >= c + DC * rate && r.low <= c + EDGE * rate)
-    )
-  );
-}
-export function validFrequency(
-  hz: number,
-  d: Pick<SearchDwell, "center" | "usableRate">
-) {
-  const offset = Math.abs(hz - d.center);
-  return offset <= d.usableRate * EDGE && offset >= d.usableRate * DC;
-}
-export function orderWindows(
-  windows: number[],
-  pass: number,
-  random = Math.random
-) {
-  // A new random starting point and alternating direction prevent periodic triggers
-  // from always falling into the same dwell in consecutive passes.
-  const offset =
-    (Math.floor(random() * windows.length) + pass) % windows.length;
-  return windows.map(
-    (_, i) =>
-      windows[(offset + (pass % 2 ? -i : i) + windows.length) % windows.length]
-  );
-}
+
 const db = (p: number) => 10 * Math.log10(Math.max(p, 1e-12));
-/** At receiver limits use two distinct offsets on the available side. */
-export function confirmationCenters(
-  frequency: number,
-  rate: number,
-  binHz: number,
-  limits: [number, number][]
-) {
-  const [min, max] = limits.find(
-    ([lo, hi]) => frequency >= lo && frequency <= hi
-  )!;
-  const centers: number[] = [];
-  for (const offset of [-0.22, 0.24, 0.12, -0.12, 0.32, -0.32, 0.06, -0.06]) {
-    const center = Math.round(
-      Math.max(min, Math.min(max, frequency + offset * rate))
-    );
-    if (
-      validFrequency(frequency, {center, usableRate: rate}) &&
-      centers.every((c) => Math.abs(center - c) >= 4 * binHz)
-    ) {
-      centers.push(center);
-    }
-    if (centers.length === 2) {
-      break;
-    }
-  }
-  return centers;
-}
+
 interface Cell {
   sum: number;
   frames: number;
@@ -182,6 +60,7 @@ interface Cell {
   activeVisits: number;
   frequency: number;
 }
+
 export class SearchEvidence {
   readonly baseline = new Map<number, Cell>();
   readonly discovery = new Map<number, Cell>();
@@ -192,7 +71,7 @@ export class SearchEvidence {
     readonly ranges: SearchRange[],
     readonly binHz: number
   ) {}
-  key(hz: number) {
+  key(hz: number): number {
     return Math.round(hz / this.binHz);
   }
   private localNoise(key: number) {
@@ -212,7 +91,7 @@ export class SearchEvidence {
     this.noises.set(key, noise);
     return noise;
   }
-  threshold(hz: number) {
+  threshold(hz: number): number {
     const key = this.key(hz);
     const b = this.baseline.get(key);
     return Math.max(
@@ -221,7 +100,7 @@ export class SearchEvidence {
       1e-9
     );
   }
-  add(stage: "baseline" | "discovery", d: SearchDwell) {
+  add(stage: "baseline" | "discovery", d: SearchDwell): void {
     if (stage === "baseline") {
       this.noises.clear();
     }
@@ -285,7 +164,7 @@ export class SearchEvidence {
       }
     }
   }
-  clearDiscovery() {
+  clearDiscovery(): void {
     this.discovery.clear();
     this.eligible.clear();
   }
@@ -339,7 +218,7 @@ export class SearchEvidence {
       .map((g) => {
         const weight = g.reduce((s, c) => s + c.weight, 0);
         const strongest = g.reduce((a, b) => (a.weight > b.weight ? a : b));
-        const low = (g[0].key - 0.5) * this.binHz;
+        const low = (g[0]!.key - 0.5) * this.binHz;
         const high = (g.at(-1)!.key + 0.5) * this.binHz;
         const riseDb = Math.max(...g.map((c) => c.rise));
         const consistency = strongest.cell.activeVisits / strongest.cell.visits;
@@ -365,7 +244,7 @@ export class SearchEvidence {
       .sort((a, b) => b.score - a.score)
       .slice(0, 8);
   }
-  activity(candidate: Candidate, d: SearchDwell) {
+  activity(candidate: Candidate, d: SearchDwell): number | null {
     let weighted = 0;
     let weight = 0;
     for (let i = 0; i < d.peak.length; i++) {
@@ -387,21 +266,35 @@ export class SearchEvidence {
     return weight ? weighted / weight : null;
   }
 }
-export function assessCandidate(
+
+export const assessCandidate = (
   c: Candidate,
   frequencies: number[][],
   binHz: number
-) {
+): void => {
   const med = (values: number[]) =>
-    [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-  c.stableFrequency = frequencies.every((f) => f.length)
-    ? Math.abs(med(frequencies[0]) - med(frequencies[1])) <=
-      Math.max(2.5 * binHz, c.bandwidth * 0.1)
-    : null;
+    [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
+  c.stableFrequency =
+    frequencies[0]?.length && frequencies[1]?.length
+      ? Math.abs(med(frequencies[0]) - med(frequencies[1])) <=
+        Math.max(2.5 * binHz, c.bandwidth * 0.1)
+      : null;
   c.confirmed =
     c.triggerTrials >= 5 &&
     c.idleTrials >= 5 &&
     c.triggerHits / c.triggerTrials >= 0.8 &&
     c.idleHits / c.idleTrials <= 0.2 &&
     c.stableFrequency === true;
-}
+};
+
+export {
+  SEARCH_FFT,
+  DC,
+  EDGE,
+  searchBinHz,
+  normalizeRanges,
+  planWindows,
+  validFrequency,
+  orderWindows,
+  confirmationCenters
+} from "./windows";

@@ -1,13 +1,16 @@
+import {required} from "../required.ts";
 import {afterEach, expect, it, vi} from "vitest";
 import {openSpyServer, spyServerAddress} from "./spyserver";
 import {
   defaultSource,
   sourceDefaults,
   validateReceiver,
-  validateSourceDecoder
+  validateSourceDecoder,
+  type ReceiverInfo
 } from "./model";
 import {defaults} from "../model";
 import {captureMetadata} from "../recording/model";
+
 afterEach(() => vi.unstubAllGlobals());
 it("records network sample-rate provenance without labeling gain indexes as dB", () => {
   const metadata = JSON.parse(
@@ -54,7 +57,7 @@ it("accepts SpyServer URIs, including IPv6 and the default port, without accepti
 });
 it("uses a same-origin WebSocket relay and preserves negotiated receiver capabilities", async () => {
   vi.stubGlobal("location", new URL("https://spectrumsdr.com/"));
-  const requests: any[] = [];
+  const requests: unknown[] = [];
   const urls: string[] = [];
   const sockets: Socket[] = [];
   class Socket {
@@ -127,9 +130,9 @@ it("uses a same-origin WebSocket relay and preserves negotiated receiver capabil
   const hf = {center: 7200000, gain: 12, ppm: 0};
   expect(() => validateReceiver(hf, source.info)).toThrow(/tuning range/);
   const updated = {...source.info, minHz: 330000};
-  const onInfo = vi.fn<(info: import("./model").ReceiverInfo) => void>();
+  const onInfo = vi.fn<(info: ReceiverInfo) => void>();
   source.onInfo = onInfo;
-  sockets[0].onmessage?.({
+  required(sockets[0]).onmessage?.({
     data: JSON.stringify({type: "info", info: updated})
   });
   expect(onInfo).toHaveBeenCalledWith(updated);

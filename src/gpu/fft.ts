@@ -3,7 +3,13 @@ import {Buffers} from "./compute";
 import {type Hardware} from "./runtime";
 
 export type Transform = "display" | "search" | "meteor";
-export async function fftKernel(hw: Hardware, kind: Transform) {
+export const fftKernel = async (
+  hw: Hardware,
+  kind: Transform
+): Promise<{
+  dispose: () => void;
+  run(data: Uint8Array | Float32Array): Promise<Float32Array<ArrayBuffer>>;
+}> => {
   const {pool, encode, result, n} = await prepare(hw, kind);
   return {
     dispose: () => pool.dispose(),
@@ -12,17 +18,20 @@ export async function fftKernel(hw: Hardware, kind: Transform) {
       return pool.read(encoder, result, n * batch);
     }
   };
-}
+};
 
 /** Keep the running mean on the GPU. Only read the visible one-sided
  * power bins once per batch, also giving the CPU a fallback checkpoint. */
-export async function multiplexKernel(
+export const multiplexKernel = async (
   hw: Hardware,
   size: number,
   windows: number,
   alpha: number,
   history: Float64Array
-) {
+): Promise<{
+  dispose: () => void;
+  run(samples: Float32Array): Promise<Float32Array<ArrayBuffer>>;
+}> => {
   const {pool, module, encode, result} = await prepare(
     hw,
     "multiplex",
@@ -63,7 +72,7 @@ export async function multiplexKernel(
     pool.dispose();
     throw e;
   }
-}
+};
 
 async function prepare(
   hw: Hardware,
@@ -73,26 +82,15 @@ async function prepare(
 ) {
   const pool = new Buffers(hw);
   const d = hw.device;
-  const {
-    [kind]: {mode, n, max}
-  } = {
-    display: {mode: 0, n: 8192, max: 1},
-    search: {mode: 1, n: 2048, max: 64},
-    meteor: {mode: 2, n: 32768, max: 2},
-    multiplex: {mode: 3, n: size, max: windows}
-  };
-  const rb = Math.ceil(Math.log2(n) / 2);
-  const cb = Math.log2(n) - rb;
-  const r = 2 ** rb;
-  const c = 2 ** cb;
+  const {mode, n, max, rb, cb, r, c} = transformShape(kind, size, windows);
   const module = d.createShaderModule({code});
   const constants = {N: n, R: r, C: c, RB: rb, CB: cb, MODE: mode};
   try {
-    const [avg, rows, cols] = await Promise.all(
-      ["average", "rows", "cols"].map((fn) =>
-        pool.kernel(module, fn, constants)
-      )
-    );
+    const [avg, rows, cols] = await Promise.all([
+      pool.kernel(module, "average", constants),
+      pool.kernel(module, "rows", constants),
+      pool.kernel(module, "cols", constants)
+    ]);
     const table = new Float32Array(n * 4);
     for (let k = 0; k < n; k++) {
       const a = (-2 * Math.PI * k) / n;
@@ -154,3 +152,39 @@ async function prepare(
     throw e;
   }
 }
+
+export const transformShape = (
+  kind: Transform | "multiplex",
+  size = 4096,
+  windows = 1
+): {
+  mode: number;
+  n: number;
+  max: number;
+  rb: number;
+  cb: number;
+  r: number;
+  c: number;
+} => {
+  const {
+    [kind]: {mode, n, max}
+  } = {
+    display: {mode: 0, n: 8192, max: 1},
+    search: {mode: 1, n: 2048, max: 64},
+    meteor: {mode: 2, n: 32768, max: 2},
+    multiplex: {mode: 3, n: size, max: windows}
+  };
+  if (
+    !Number.isInteger(Math.log2(n)) ||
+    n < 2 ||
+    !Number.isSafeInteger(max) ||
+    max < 1
+  ) {
+    throw Error("Invalid GPU FFT dimensions");
+  }
+  const rb = Math.ceil(Math.log2(n) / 2);
+  const cb = Math.log2(n) - rb;
+  const r = 2 ** rb;
+  const c = 2 ** cb;
+  return {mode, n, max, rb, cb, r, c};
+};

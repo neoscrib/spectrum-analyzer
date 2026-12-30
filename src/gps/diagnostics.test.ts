@@ -4,7 +4,7 @@ import {gpsDefaults, type GpsBatch} from "./model";
 
 const fs = 8_000_000;
 const size = 65536;
-function recorder() {
+const recorder = () => {
   return new GpsDiagnostics({
     source: "live",
     transport: "WebUSB",
@@ -17,8 +17,8 @@ function recorder() {
     options: gpsDefaults,
     reason: "started"
   });
-}
-function lost(prn: number, sample: number, confirmed = true): Loss {
+};
+const lost = (prn: number, sample: number, confirmed = true): Loss => {
   const observation = {sample, prn, state: "lost", confirmed, dopplerHz: 25};
   return {
     firstAbnormal: {
@@ -29,14 +29,14 @@ function lost(prn: number, sample: number, confirmed = true): Loss {
     declaration: observation,
     reason: "bad score exceeded 700"
   };
-}
-function add(
+};
+const add = (
   log: GpsDiagnostics,
   n: number,
   losses: Loss[] = [],
   resetExpectedSample: number | null = null,
   batch?: GpsBatch
-) {
+) => {
   log.record(
     {
       firstSample: n * size,
@@ -70,7 +70,7 @@ function add(
     undefined,
     batch
   );
-}
+};
 it("freezes a sample-timed trigger through ring wrap with different integration boundaries and 5 s post-roll", () => {
   const log = recorder();
   for (let n = 0; n < 3500; n++) {
@@ -92,7 +92,7 @@ it("freezes a sample-timed trigger through ring wrap with different integration 
   expect(report.event?.preSeconds).toBeGreaterThanOrEqual(10);
   expect(report.event?.postSeconds).toBeGreaterThanOrEqual(5);
   expect(report.event?.postSeconds).toBeLessThan(5 + size / fs);
-  expect(report.event?.losses[0].firstAbnormal.sample).toBe(at - 0.7 * fs);
+  expect(report.event?.losses[0]?.firstAbnormal.sample).toBe(at - 0.7 * fs);
   expect(report.latencyMs.capture.p99).toBe(5);
   expect(log.report(true).blocks.length).toBeLessThan(3500);
 });

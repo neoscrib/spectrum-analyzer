@@ -6,10 +6,10 @@ import * as native from "../wasm/goes";
 import {Assembler} from "../goes/assembler";
 import {iqFormatCode, iqStride} from "../meteor/input";
 
-export async function goesPlugin(
+export const goesPlugin = async (
   s: Settings,
   input?: DecoderInput
-): Promise<DecoderPlugin> {
+): Promise<DecoderPlugin> => {
   await native.default();
   const rate = input?.sampleRate ?? s.sampleRate;
   const format = input?.format ?? "cu8";
@@ -22,7 +22,7 @@ export async function goesPlugin(
   let seconds = 0;
   let last = -1;
   let constellation = new Float32Array(0) as Float32Array;
-  function decode(data: Uint8Array): DecoderEvent[] {
+  const decode = (data: Uint8Array): DecoderEvent[] => {
     assembler.push(rx.process(data), seconds);
     if (data.length && !assembler.hasFiles && seconds - last < 0.25) {
       return [];
@@ -51,7 +51,7 @@ export async function goesPlugin(
         }
       }
     ];
-  }
+  };
   return {
     process(iq, first) {
       seconds = (first + iq.length / iqStride(format)) / rate;
@@ -60,4 +60,4 @@ export async function goesPlugin(
     finish: () => decode(new Uint8Array()),
     dispose: () => rx.free()
   };
-}
+};

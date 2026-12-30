@@ -1,3 +1,6 @@
+import type {ScanReport} from "./discovery";
+import type {P25AudioChunk} from "../p25/model";
+import type {P25Mix} from "../p25/audio";
 import {
   validatePlan,
   type CapacityPlan,
@@ -25,7 +28,7 @@ export const dmrDefaults: DmrOptions = {
   groupNetwork: 0,
   receiver: null
 };
-export function validateDmr(o: DmrOptions) {
+export const validateDmr = (o: DmrOptions): void => {
   if (o?.capacity !== undefined) {
     validatePlan(o.capacity);
   }
@@ -59,7 +62,7 @@ export function validateDmr(o: DmrOptions) {
   ) {
     throw Error("Check receiver coordinates (latitude ±85°, longitude ±180°).");
   }
-}
+};
 export type Position = {
   Lat: number;
   Lon: number;
@@ -82,22 +85,24 @@ export interface DmrEvent {
   State: string;
   Errors: number;
   SyncDistance: number;
-  Header?: {
-    Format: string;
-    SAP: number;
-    Service: string;
-    Source: number;
-    Destination: number;
-    Group: boolean;
-    Blocks: number;
-    Sequence?: number;
-    FSN?: number;
-    UDT?: number;
-    Detail?: string;
-  };
+  Header?:
+    | {
+        Format: string;
+        SAP: number;
+        Service: string;
+        Source: number;
+        Destination: number;
+        Group: boolean;
+        Blocks: number;
+        Sequence?: number;
+        FSN?: number;
+        UDT?: number;
+        Detail?: string;
+      }
+    | undefined;
   Reason?: string;
   PayloadBytes?: number;
-  IP?: string;
+  IP?: string | undefined;
   Transport?: {
     Kind: string;
     ID?: number;
@@ -124,28 +129,28 @@ export interface Observation extends ReceiverLocation {
   protocol: string;
   radio: number;
   at: number;
-  receivedUTC?: string;
-  positionUTC?: string;
-  elapsedCode?: number;
+  receivedUTC?: string | undefined;
+  positionUTC?: string | undefined;
+  elapsedCode?: number | undefined;
   frequency: number;
   slot: number;
-  color?: number;
-  speed?: number;
-  heading?: number;
-  altitude?: number;
-  accuracy?: string;
-  radius?: number;
+  color?: number | undefined;
+  speed?: number | undefined;
+  heading?: number | undefined;
+  altitude?: number | undefined;
+  accuracy?: string | undefined;
+  radius?: number | undefined;
   status: string;
   validated: true;
 }
 export interface DmrBatch {
-  discovery?: import("./discovery").ScanReport;
+  discovery?: ScanReport | undefined;
   capacity?: CapacityStatus;
-  calls?: DmrCall[];
+  calls?: DmrCall[] | undefined;
   fast?: boolean;
   seconds: number;
   source: "live" | "test" | "replay";
-  referenceTime?: string;
+  referenceTime?: string | undefined;
   frequency: number;
   events: DmrEvent[];
   observations: Observation[];
@@ -157,7 +162,10 @@ export interface DmrBatch {
   unsupported: number;
   processingMs: number;
 }
-export function receiveUTC(reference: string | undefined, at: number) {
+export const receiveUTC = (
+  reference: string | undefined,
+  at: number
+): string | undefined => {
   if (reference === undefined) {
     return;
   }
@@ -165,12 +173,12 @@ export function receiveUTC(reference: string | undefined, at: number) {
   if (Number.isFinite(ms) && Math.abs(ms) <= 8640000000000000) {
     return new Date(ms).toISOString();
   }
-}
-export function observation(
+};
+export const observation = (
   e: DmrEvent,
   frequency: number,
   reference?: string
-): Observation | undefined {
+): Observation | undefined => {
   const a = e.App;
   const p = a?.Position;
   const h = e.Header;
@@ -207,7 +215,7 @@ export function observation(
     status: a.Message ?? a.Protocol,
     validated: true
   };
-}
+};
 export class History {
   events: DmrEvent[] = [];
   observations: Observation[] = [];
@@ -222,7 +230,7 @@ export class History {
     private o: DmrOptions,
     private freq: number
   ) {}
-  add(e: DmrEvent, reference?: string) {
+  add(e: DmrEvent, reference?: string): void {
     if (e.Burst !== "Assembly") {
       this.bursts++;
     }
@@ -253,13 +261,13 @@ export class History {
     this.hexChars += e.IP?.length ?? 0;
     this.trim(e.At);
   }
-  trim(now: number) {
+  trim(now: number): void {
     const cutoff = now - this.o.retention;
     // A small limit on retained IP bytes also caps the size of cross-worker snapshots.
     while (
       this.events.length &&
       (this.events.length > this.o.limit ||
-        this.events[0].At <= cutoff ||
+        this.events[0]!.At <= cutoff ||
         this.hexChars > 2 * 1024 * 1024)
     ) {
       this.hexChars -= this.events.shift()!.IP?.length ?? 0;
@@ -267,17 +275,17 @@ export class History {
     while (
       this.observations.length &&
       (this.observations.length > this.o.limit ||
-        this.observations[0].at <= cutoff)
+        this.observations[0]!.at <= cutoff)
     ) {
       this.observations.shift();
     }
   }
 }
-export function groupFleet(
+export const groupFleet = (
   history: Observation[],
   now: number,
   options: DmrOptions
-) {
+): {latest: Observation; trail: Observation[]; stale: boolean}[] => {
   const groups = new Map<string, Observation[]>();
   for (const v of history) {
     if (now - v.at >= options.retention) {
@@ -321,21 +329,21 @@ export function groupFleet(
           options.stale
     };
   });
-}
+};
 
 export const suppressionLabels = {
   privacy: "Privacy indicated",
   protected: "Protected",
   unsupported: "Unsupported"
 };
-export function eventLabel(state: string) {
+export const eventLabel = (state: string): string => {
   if (state === "clear") {
     return "Unencrypted";
   }
   return Object.hasOwn(suppressionLabels, state)
     ? suppressionLabels[state as keyof typeof suppressionLabels]
     : state;
-}
+};
 export interface VoiceInfo {
   ID: number;
   Target: number;
@@ -353,16 +361,16 @@ export interface DmrCall extends VoiceInfo {
   start: number;
   last: number;
   slot: number;
-  color?: number;
+  color?: number | undefined;
   bursts: number;
   concealed: number;
 }
-export type DmrAudioChunk = import("../p25/model").P25AudioChunk & {
+export type DmrAudioChunk = P25AudioChunk & {
   dmrSlot: number;
   group: boolean;
 };
 export interface DmrControls {
-  mix: import("../p25/audio").P25Mix;
+  mix: P25Mix;
   listen: Record<number, boolean>;
   defaultListen: boolean;
   privateCalls: boolean;

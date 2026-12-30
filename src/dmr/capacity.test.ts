@@ -44,12 +44,12 @@ const call: DmrCall = {
   concealed: 0
 };
 
-function report(
+const report = (
   At: number,
   Rest: number,
   extra: Partial<CapacityMessage> = {},
   Color = 8
-): DmrEvent {
+): DmrEvent => {
   return {
     At,
     Color,
@@ -60,8 +60,8 @@ function report(
     Burst: "CSBK",
     Control: {Rest, Kind: "Site status", ...extra}
   };
-}
-function live(rest: number): DmrBatch {
+};
+const live = (rest: number): DmrBatch => {
   const rx = new CapacityTracker(true, 8);
   rx.receive(report(1, rest), a.hz);
   rx.receive(report(1.2, rest, {Activity: activity}), a.hz);
@@ -80,7 +80,7 @@ function live(rest: number): DmrBatch {
     unsupported: 0,
     processingMs: 1
   };
-}
+};
 
 describe("Capacity Plus channel plan", () => {
   it("keeps slot numbers stable on sparse maps and stays conventional elsewhere", () => {

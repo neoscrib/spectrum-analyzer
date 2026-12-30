@@ -1,12 +1,15 @@
-import type {ControlChannel, SystemInformation} from "../p25/model";
+import type {SystemInformation} from "../p25/model";
+import {frequency, channelName} from "./p25-format";
+import {P25Channels} from "./P25Channels";
 
-export const hexDecimal = (value: number | undefined | null, width: number) =>
+export const hexDecimal = (
+  value: number | undefined | null,
+  width: number
+): string =>
   value == null
     ? "—"
     : `${value.toString(16).toUpperCase().padStart(width, "0")} [${value}]`;
-const frequency = (hz: number | null) =>
-  hz === null ? "Unresolved" : (hz / 1e6).toFixed(6);
-const channelName = (id: number) => `${id >> 12}-${id & 0xfff}`;
+
 const flags = (value: number) =>
   [
     value & 8 && "Conventional",
@@ -16,46 +19,14 @@ const flags = (value: number) =>
   ]
     .filter(Boolean)
     .join(" · ") || "No status flags";
-function Channels({
-  primary,
-  secondary
-}: Pick<SystemInformation, "primary" | "secondary">) {
-  const row = (name: string, c: ControlChannel) => (
-    <tr key={`${name}:${c.id}`}>
-      <td>{name}</td>
-      <td>{channelName(c.id)}</td>
-      <td title={c.downlink === null ? undefined : `${c.downlink} Hz`}>
-        {frequency(c.downlink)}
-      </td>
-      <td title={c.uplink === null ? undefined : `${c.uplink} Hz`}>
-        {frequency(c.uplink)}
-      </td>
-    </tr>
-  );
-  return (
-    <div className="p25-table-scroll">
-      <table aria-label="Site control channels">
-        <thead>
-          <tr>
-            <th>Role</th>
-            <th>Channel</th>
-            <th>Downlink (MHz)</th>
-            <th>Uplink (MHz)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {primary && row("Primary", primary)}
-          {secondary.map((c) => row("Secondary", c))}
-        </tbody>
-      </table>
-    </div>
-  );
+
+interface IP25SystemSummaryProps {
+  information?: SystemInformation | undefined;
 }
-export function P25SystemSummary({
+
+export const P25SystemSummary: React.FC<IP25SystemSummaryProps> = ({
   information: i
-}: {
-  information?: SystemInformation;
-}) {
+}) => {
   const n = i?.network;
   const s = i?.site;
   const station = i?.station;
@@ -77,6 +48,7 @@ export function P25SystemSummary({
     }
     return station.callsign || "No callsign in latest ID";
   };
+
   return (
     <div className="p25-system-summary" data-testid="p25-system-summary">
       <h4>Network</h4>
@@ -123,7 +95,7 @@ export function P25SystemSummary({
       </dl>
       <p className="p25-site-status">{networkState()}</p>
       {i?.primary ? (
-        <Channels primary={i.primary} secondary={i.secondary} />
+        <P25Channels primary={i.primary} secondary={i.secondary} />
       ) : (
         <p className="caption">
           Waiting for a primary control-channel announcement.
@@ -251,4 +223,4 @@ export function P25SystemSummary({
       </p>
     </div>
   );
-}
+};

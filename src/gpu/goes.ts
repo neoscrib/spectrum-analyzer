@@ -2,6 +2,16 @@ import type {Scan} from "../goes/archive";
 import {Buffers} from "./compute";
 import {bounded, type Hardware} from "./runtime";
 
+export type ImagePreviewResult = {
+  dispose(): void;
+  draw(
+    ctx: CanvasRenderingContext2D,
+    scan: Scan,
+    y0: number,
+    height: number
+  ): void;
+};
+
 // Each row begins with a presence flag. Preserve valid black pixels and
 // leave holes transparent, using the same nearest-neighbor sampling as PNG.
 const shader = `
@@ -17,7 +27,9 @@ const shader = `
   return vec4f(vec3f(f32(gray)/255.),1.);
 }`;
 
-export async function imagePreview(hw: Hardware) {
+export const imagePreview = async (
+  hw: Hardware
+): Promise<ImagePreviewResult> => {
   const d = hw.device;
   const module = d.createShaderModule({code: shader});
   const format = navigator.gpu.getPreferredCanvasFormat();
@@ -64,17 +76,7 @@ export async function imagePreview(hw: Hardware) {
         buffer = pool.buffer(packed.byteLength);
         group = pool.bind(pipeline, {0: buffer});
       }
-      packed.set([stride, scan.width, w]);
-      const bytes = new Uint8Array(packed.buffer);
-      const rows = new DataView(packed.buffer);
-      for (let j = 0; j < h; j++) {
-        const source = scan.rows.get(y0 + Math.floor((j * height) / h));
-        const at = 3 + j * stride;
-        rows.setUint32(at * 4, Number(!!source), true);
-        if (source) {
-          bytes.set(source, (at + 1) * 4);
-        }
-      }
+      packRows(packed, scan, y0, height, w, h);
       d.queue.writeBuffer(buffer, 0, packed, 0, size);
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
@@ -98,4 +100,26 @@ export async function imagePreview(hw: Hardware) {
       ctx.drawImage(canvas, 0, 0);
     }
   };
-}
+};
+
+export const packRows = (
+  packed: Uint32Array,
+  scan: Pick<Scan, "width" | "rows">,
+  y0: number,
+  height: number,
+  w: number,
+  h: number
+): void => {
+  const stride = 1 + Math.ceil(scan.width / 4);
+  packed.set([stride, scan.width, w]);
+  const bytes = new Uint8Array(packed.buffer);
+  const rows = new DataView(packed.buffer);
+  for (let j = 0; j < h; j++) {
+    const source = scan.rows.get(y0 + Math.floor((j * height) / h));
+    const at = 3 + j * stride;
+    rows.setUint32(at * 4, Number(!!source), true);
+    if (source) {
+      bytes.set(source, (at + 1) * 4);
+    }
+  }
+};

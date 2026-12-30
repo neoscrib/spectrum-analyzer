@@ -26,13 +26,13 @@ export const callLabels: Record<CallState, string> = {
   network: "Waiting for network identity",
   unknown: "Encryption pending"
 };
-export function callState(
+export const callState = (
   call: ActiveCall,
   audioStreams: readonly P25AudioStream[] | number,
   playing: boolean,
   listening: boolean,
   mix: P25Mix = DEFAULT_P25_MIX
-): CallState {
+): CallState => {
   if (call.encrypted === true) {
     return "encrypted";
   }
@@ -67,4 +67,4 @@ export function callState(
     return playing ? "playing" : "paused";
   }
   return call.selected ? "receiving" : "active";
-}
+};

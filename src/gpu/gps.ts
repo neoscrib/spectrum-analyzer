@@ -3,7 +3,20 @@ import {Buffers} from "./compute";
 import type {Hardware} from "./runtime";
 import type {GpsOptions} from "../gps/model";
 
-function factors(length: number) {
+export type GpsKernelResult = {
+  limit: number;
+  dispose: () => void;
+  run(
+    bin: number,
+    count: number,
+    values?: Float32Array
+  ): Promise<Float32Array<ArrayBuffer>>;
+};
+
+const factors = (length: number): number[] => {
+  if (!Number.isSafeInteger(length) || length < 1) {
+    throw Error("GPS FFT requires a positive integer length");
+  }
   const list: number[] = [];
   for (const base of [4, 2, 3, 5, 7]) {
     while (length % base === 0) {
@@ -15,10 +28,10 @@ function factors(length: number) {
     throw Error("Using native GPS FFT at this sample rate");
   }
   return list;
-}
+};
 // Keep each row local to one workgroup. Each pass reads one of two
 // scratch pages and writes the other, avoiding a global barrier per radix.
-function passes(n: number, size: number, axis: string) {
+const passes = (n: number, size: number, axis: string) => {
   let span = 1;
   let from = 0;
   let body = "";
@@ -41,8 +54,8 @@ function passes(n: number, size: number, axis: string) {
     body: body + "workgroupBarrier();",
     constant: `const ${axis}END=${from}u;\n`
   };
-}
-export function dimensions(n: number) {
+};
+export const dimensions = (n: number): [number, number] => {
   factors(n);
   let r = Math.floor(Math.sqrt(n));
   while (n % r !== 0) {
@@ -52,9 +65,13 @@ export function dimensions(n: number) {
     throw Error("GPS FFT exceeds workgroup memory");
   }
   return [r, n / r];
-}
+};
 
-export async function gpsKernel(hw: Hardware, fs: number, config: GpsOptions) {
+export const gpsKernel = async (
+  hw: Hardware,
+  fs: number,
+  config: GpsOptions
+): Promise<GpsKernelResult> => {
   const cm = config.signal === "l2c";
   const n = Math.round(fs / 1000) * (cm ? 40 : 1);
   const [r, c] = dimensions(n);
@@ -131,4 +148,4 @@ export async function gpsKernel(hw: Hardware, fs: number, config: GpsOptions) {
     pool.dispose();
     throw e;
   }
-}
+};

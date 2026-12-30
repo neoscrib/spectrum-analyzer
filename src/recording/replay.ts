@@ -17,7 +17,13 @@ export interface IqReplayRequest {
   source: IqSource;
   settings: Settings;
 }
-export function replayLimits(decoder: Settings["decoder"]) {
+export const replayLimits = (
+  decoder: Settings["decoder"]
+): {
+  formats: IqFormat[];
+  minRate: number;
+  maxRate: number;
+} => {
   const flexible = ["none", "gps", "ais", "goes"].includes(decoder);
   const minimumRate = () => {
     if (decoder === "goes") {
@@ -48,16 +54,16 @@ export function replayLimits(decoder: Settings["decoder"]) {
     minRate: minimumRate(),
     maxRate: maximumRate()
   };
-}
+};
 /** Shared bounded raw/SigMF import. Multi-capture
  * retunes must be implemented explicitly, never silently treated as one band. */
-export async function inspectIqReplay(
+export const inspectIqReplay = async (
   file: File,
   metaFile: File | undefined,
   settings: Settings,
   referenceTime?: string,
   rawFormat: IqFormat = "cu8"
-): Promise<IqReplayRequest> {
+): Promise<IqReplayRequest> => {
   const limits = replayLimits(settings.decoder);
   const flexibleFormat = limits.formats.length > 1;
   if (!file.size || file.size % 2) {
@@ -246,7 +252,7 @@ export async function inspectIqReplay(
       ...(settings.decoder === "none" ? {channel: center} : {})
     }
   };
-}
+};
 // Retain the existing import for external callers; new controls support all
 // declared formats through inspectIqReplay rather than assuming unsigned bytes.
 export const inspectCu8Replay = inspectIqReplay;

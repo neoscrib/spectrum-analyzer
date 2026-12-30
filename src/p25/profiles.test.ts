@@ -1,3 +1,4 @@
+import {required} from "../required.ts";
 import {afterEach, expect, it, vi} from "vitest";
 import {defaults, readSettings} from "../model";
 import {
@@ -11,17 +12,16 @@ import {
   seenKey,
   siteFor
 } from "./profiles";
-import type {ImportedPlaylist} from "./xml";
-import {exportSdrtrunk} from "./xml";
+import {type ImportedPlaylist, exportSdrtrunk} from "./xml";
 
 afterEach(() => vi.unstubAllGlobals());
 
-function storage(saved: Record<string, unknown>) {
+const storage = (saved: Record<string, unknown>) => {
   vi.stubGlobal("localStorage", {
     getItem: (key: string) =>
       Object.hasOwn(saved, key) ? JSON.stringify(Reflect.get(saved, key)) : null
   });
-}
+};
 
 it("starts without a Minnesota profile even for a matching control frequency", () => {
   storage({});
@@ -35,7 +35,7 @@ it("starts without a Minnesota profile even for a matching control frequency", (
     siteName: ""
   });
   expect(blank.directoryId).toBeUndefined();
-  expect(exportSdrtrunk(blank, blank.controls[0])).not.toMatch(
+  expect(exportSdrtrunk(blank, required(blank.controls[0]))).not.toMatch(
     /ARMER|Ogilvie|Kanabec/
   );
   const {
@@ -92,11 +92,11 @@ it("migrates saved tuning and the legacy profile once, leaving history on the pr
   expect(loadSeen(853075000, true)).toEqual([]);
   Object.assign(saved, {
     [PROFILE_KEY]: saveSite(profiles, {
-      ...profiles.sites[0],
+      ...required(profiles.sites[0]),
       siteName: "Edited after migration"
     })
   });
-  expect(loadProfiles(settings).sites[0].siteName).toBe(
+  expect(required(loadProfiles(settings).sites[0]).siteName).toBe(
     "Edited after migration"
   );
 });
@@ -124,8 +124,10 @@ it("isolates imports, rejects overlapping sites and preserves the original prima
   const xml = exportSdrtrunk(imported, 155543750);
   expect(xml).toContain('system="Public &amp; Safety"');
   expect(xml).not.toMatch(/ARMER|Kanabec/);
-  playlist.sites[0].frequencies.push(853075000);
+  required(playlist.sites[0]).frequencies.push(853075000);
   expect(() => importSite(sites, playlist, 0)).toThrow(/more than one/);
+  required(playlist.sites[0]).frequencies = [];
+  expect(() => importSite(sites, playlist, 0)).toThrow(/supported P25/);
   expect(() =>
     saveSite({sites}, {...site, controls: [155531250, 853875000]})
   ).toThrow(/another/);

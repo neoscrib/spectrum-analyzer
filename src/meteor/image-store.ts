@@ -1,4 +1,5 @@
 import type {ChannelImage} from "./types";
+
 /** Grow in scan-row blocks; accumulate every patch before React can coalesce renders. */
 export class MeteorImageStore {
   private channels = new Map<
@@ -42,12 +43,12 @@ export class MeteorImageStore {
     this.channels.set(patch.apid, {storage, image});
     return image;
   }
-  images() {
+  images(): ChannelImage[] {
     return [...this.channels.values()]
       .map(({image}) => image)
       .sort((a, b) => a.apid - b.apid);
   }
-  clear() {
+  clear(): void {
     this.channels.clear();
   }
 }

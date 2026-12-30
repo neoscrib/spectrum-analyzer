@@ -1,3 +1,5 @@
+import type {MultiplexSpectrum} from "../types";
+import type * as fftModule from "../gpu/fft";
 import {Trial} from "../gpu/trial";
 import type {Acceleration} from "../gpu/runtime";
 import {MultiplexAnalyzer} from "./multiplex-spectrum";
@@ -8,14 +10,14 @@ import {defaultPlots, type MultiplexOptions} from "../plot-settings";
  * along with the next decoder reply. */
 export class MultiplexStream extends MultiplexAnalyzer {
   private readonly trial: Trial<
-    Awaited<ReturnType<typeof import("../gpu/fft").multiplexKernel>>
+    Awaited<ReturnType<typeof fftModule.multiplexKernel>>
   >;
   private readonly windows: number;
   private batch: Float32Array;
-  private spare?: Float32Array;
+  private spare: Float32Array | undefined;
   private used = 0;
-  private pending?: Float32Array;
-  private queued?: Float32Array;
+  private pending: Float32Array | undefined;
+  private queued: Float32Array | undefined;
   private changed = false;
 
   constructor(
@@ -40,7 +42,7 @@ export class MultiplexStream extends MultiplexAnalyzer {
   /** The GPU specializes on batch length and EMA weight. Finish any unsaved
    * windows once on CPU before handing history and the partial window to
    * the new trial. A late readback from the old trial is ignored. */
-  reconfigure(options: MultiplexOptions) {
+  reconfigure(options: MultiplexOptions): MultiplexStream {
     this.flushPending();
     this.dispose();
     const complete = this.used - (this.used % this.fftSize);
@@ -52,7 +54,7 @@ export class MultiplexStream extends MultiplexAnalyzer {
     return next;
   }
 
-  process(samples: Float32Array) {
+  process(samples: Float32Array): MultiplexSpectrum | undefined {
     for (let offset = 0; offset < samples.length;) {
       const count = Math.min(
         samples.length - offset,
@@ -137,7 +139,7 @@ export class MultiplexStream extends MultiplexAnalyzer {
     this.pending = this.queued = undefined;
   }
 
-  dispose() {
+  dispose(): void {
     this.pending = this.queued = undefined;
     this.trial.dispose();
   }

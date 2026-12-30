@@ -1,15 +1,17 @@
 import {InlineSelect} from "./InlineSelect";
 import {multiplexRates, spectrumRates} from "../plot-settings";
 
-export function PlotRefresh({
-  multiplex = false,
-  fps,
-  onChange
-}: {
+interface IPlotRefreshProps {
   multiplex?: boolean;
   fps: number;
   onChange: (value: number) => void;
-}) {
+}
+
+export const PlotRefresh: React.FC<IPlotRefreshProps> = ({
+  multiplex = false,
+  fps,
+  onChange
+}) => {
   return (
     <label className="plot-refresh">
       Refresh
@@ -35,4 +37,4 @@ export function PlotRefresh({
       </InlineSelect>
     </label>
   );
-}
+};

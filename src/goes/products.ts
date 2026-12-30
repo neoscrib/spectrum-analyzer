@@ -3,9 +3,9 @@ import type {GoesFile, Product, Strip} from "./model";
 const decoder = new TextDecoder();
 const MAX_FILE = 8 * 1024 * 1024;
 export const MAX_PIXELS = 32 * 1024 * 1024;
-export function u16(b: Uint8Array, i: number) {
-  return b.at(i)! * 256 + b[i + 1];
-}
+export const u16 = (b: Uint8Array, i: number): number => {
+  return b.at(i)! * 256 + b[i + 1]!;
+};
 const nameOf = (bytes: Uint8Array) =>
   decoder
     .decode(bytes)
@@ -38,7 +38,7 @@ interface Header {
     flags: number;
   };
 }
-function header(b: Uint8Array): Header {
+const header = (b: Uint8Array): Header => {
   const reader = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const bytes = Math.ceil(Number(reader.getBigUint64(8)) / 8);
   if (
@@ -48,7 +48,7 @@ function header(b: Uint8Array): Header {
   ) {
     throw Error("Invalid primary header");
   }
-  const h: Header = {name: "", type: b[3], product: 0, bytes, zip: false};
+  const h: Header = {name: "", type: b[3]!, product: 0, bytes, zip: false};
   const records = new Map<number, Uint8Array>();
   for (let i = 16; i < b.length;) {
     const size = u16(b, i + 1);
@@ -70,7 +70,7 @@ function header(b: Uint8Array): Header {
   const info = records.get(1);
   const segment = records.get(128);
   const rice = records.get(131);
-  if (h.type === 0 && info?.length === 6 && info[0] === 8 && info[5] <= 1) {
+  if (h.type === 0 && info?.length === 6 && info[0] === 8 && info[5]! <= 1) {
     const width = u16(info, 1);
     const rows = u16(info, 3);
     const height = segment ? u16(segment, 12) : rows;
@@ -100,14 +100,14 @@ function header(b: Uint8Array): Header {
       height,
       y,
       id: segment ? u16(segment, 0) : 0,
-      block: info[5] ? rice![2] : 0,
+      block: info[5] ? rice![2]! : 0,
       flags: rice ? u16(rice, 0) : 0
     };
   }
   return h;
-}
+};
 
-function crc32(data: Uint8Array) {
+const crc32 = (data: Uint8Array) => {
   let v = -1;
   for (const b of data) {
     v ^= b;
@@ -116,11 +116,11 @@ function crc32(data: Uint8Array) {
     }
   }
   return ~v >>> 0;
-}
+};
 
 // EMWIN sends a single member per ZIP. Its local header often has zero
 // lengths (data descriptor), so use the central directory and verify the CRC.
-function extract(data: Uint8Array, codecs: Codecs) {
+const extract = (data: Uint8Array, codecs: Codecs) => {
   const b = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const word = (i: number) => b.getUint16(i, true);
   const long = (i: number) => b.getUint32(i, true);
@@ -165,9 +165,11 @@ function extract(data: Uint8Array, codecs: Codecs) {
     data: body,
     name: nameOf(data.subarray(c + 46, c + 46 + word(c + 28)))
   };
-}
+};
 
-export function graphicType(data: Uint8Array) {
+export const graphicType = (
+  data: Uint8Array
+): "image/gif" | "image/jpeg" | "image/png" | undefined => {
   if (data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) {
     return "image/jpeg";
   }
@@ -177,15 +179,15 @@ export function graphicType(data: Uint8Array) {
   if (data[0] === 71 && data[1] === 73 && data[2] === 70 && data[3] === 56) {
     return "image/gif";
   }
-}
+};
 
-export function payload(
+export const payload = (
   info: Product,
   type: number,
   data: Uint8Array,
   zip: boolean,
   codecs: Codecs
-): GoesFile {
+): GoesFile => {
   let name = info.name.replace(/\.lrit$/i, "");
   if (zip) {
     try {
@@ -213,7 +215,7 @@ export function payload(
     name += ".txt";
   }
   return {...info, kind, name, data};
-}
+};
 
 // File length is the *decompressed* data size. Preserve the HRIT headers in
 // recovered raster files, as in NOAA's downloadable .lrit products.
@@ -233,10 +235,10 @@ export class Session {
   ) {
     this.sequence = sequence;
   }
-  get allocation() {
+  get allocation(): number {
     return this.body.length;
   }
-  get rows() {
+  get rows(): number {
     return this.h?.image ? this.position / this.h.image.width : 0;
   }
   append(

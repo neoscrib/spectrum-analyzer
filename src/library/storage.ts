@@ -3,9 +3,9 @@ import {assetId, referencedIds} from "./links";
 import type {RecordingSink} from "../recording/model";
 import {PCM_BYTES} from "../recording/wav";
 
-export const canStoreFiles = () =>
+export const canStoreFiles = (): boolean =>
   typeof navigator.storage?.getDirectory === "function";
-export const storageError = (e: unknown) => {
+export const storageError = (e: unknown): string => {
   if (e instanceof DOMException && e.name === "QuotaExceededError") {
     return "Browser storage is full. Free space in the library or choose a folder.";
   }
@@ -15,7 +15,7 @@ export const storageError = (e: unknown) => {
   return String(e);
 };
 
-async function directory() {
+const directory = async () => {
   if (!canStoreFiles()) {
     throw Error(
       "This browser cannot store local files here. Use HTTPS or localhost with OPFS support."
@@ -25,24 +25,29 @@ async function directory() {
     "spectrum-blobs",
     {create: true}
   );
-}
-export async function storageSpace() {
+};
+export const storageSpace = async (): Promise<
+  {usage: number; quota: number; available: number} | undefined
+> => {
   const estimate = await navigator.storage?.estimate?.();
   if (estimate?.quota === undefined || estimate.usage === undefined) {
     return;
   }
   const {usage, quota} = estimate;
   return {usage, quota, available: Math.max(0, quota - usage)};
-}
-export async function listAssets() {
+};
+export const listAssets = async (): Promise<Asset[]> => {
   const db = await openNotebook();
   try {
     return (await db.getAll("assets")).sort((a, b) => b.created - a.created);
   } finally {
     db.close();
   }
-}
-export async function describeAsset(id: string, description: string) {
+};
+export const describeAsset = async (
+  id: string,
+  description: string
+): Promise<void> => {
   const db = await openNotebook();
   try {
     const tx = db.transaction("assets", "readwrite");
@@ -57,8 +62,8 @@ export async function describeAsset(id: string, description: string) {
   } finally {
     db.close();
   }
-}
-export async function assetFile(asset: Asset): Promise<File> {
+};
+export const assetFile = async (asset: Asset): Promise<File> => {
   if (!assetId.test(asset.id)) {
     throw Error("Invalid library ID.");
   }
@@ -75,8 +80,8 @@ export async function assetFile(asset: Asset): Promise<File> {
     type: asset.type,
     lastModified: asset.created
   });
-}
-export async function removeAsset(item: Asset) {
+};
+export async function removeAsset(item: Asset): Promise<void> {
   const db = await openNotebook();
   const dir = await directory();
   try {
@@ -107,7 +112,7 @@ export async function removeAsset(item: Asset) {
 }
 
 // A fresh, immutable key per object. The catalog only exposes committed files.
-async function createObject() {
+const createObject = async () => {
   const id = crypto.randomUUID();
   const dir = await directory();
   const handle = await dir.getFileHandle(id, {create: true});
@@ -131,8 +136,8 @@ async function createObject() {
     await discard();
     throw e;
   }
-}
-async function publish(item: Asset) {
+};
+const publish = async (item: Asset) => {
   const db = await openNotebook();
   try {
     await db.add("assets", item);
@@ -140,8 +145,13 @@ async function publish(item: Asset) {
   } finally {
     db.close();
   }
-}
-export async function stageFile(file: Blob) {
+};
+export const stageFile = async (
+  file: Blob
+): Promise<{
+  key: `${string}-${string}-${string}-${string}-${string}`;
+  discard: () => Promise<void>;
+}> => {
   const obj = await createObject();
   try {
     await file.stream().pipeTo(obj.stream);
@@ -150,8 +160,8 @@ export async function stageFile(file: Blob) {
     await obj.abort();
     throw e;
   }
-}
-export async function uploadFile(file: File) {
+};
+export const uploadFile = async (file: File): Promise<Asset> => {
   const staged = await stageFile(file);
   try {
     return await publish({
@@ -165,11 +175,11 @@ export async function uploadFile(file: File) {
     await staged.discard();
     throw e;
   }
-}
+};
 export async function librarySink(
   filename: string,
   expectedBytes: number,
-  options: {folder?: string; title?: string} = {}
+  options: {folder?: string | undefined; title?: string | undefined} = {}
 ): Promise<RecordingSink> {
   const space = await storageSpace().catch(() => undefined);
   // Leave room for the catalog and browser overhead, even for open-ended captures.

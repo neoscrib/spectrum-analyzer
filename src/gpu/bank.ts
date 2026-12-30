@@ -1,3 +1,4 @@
+import type * as filterModule from "./filter";
 import {Trial} from "./trial";
 import type {Acceleration} from "./runtime";
 
@@ -8,24 +9,22 @@ interface Channel {
 }
 
 /** Three 25-sample boxcars are the impulse response of NFM's CIC decimator. */
-export function cicTaps() {
+export const cicTaps = (): Float32Array<ArrayBuffer> => {
   const out = new Float32Array(73);
   for (let i = 0; i < 25; i++) {
     for (let j = 0; j < 25; j++) {
       for (let k = 0; k < 25; k++) {
-        out[i + j + k]++;
+        out[i + j + k]!++;
       }
     }
   }
   return out.map((x) => x / 15625);
-}
+};
 
 /** One bank per tuning revision. Only the mixer/decimator changes backend.
  * Preserve native discriminator, squelch, voice and protocol state. */
 export class ChannelBank {
-  private trial: Trial<
-    Awaited<ReturnType<typeof import("./filter").filterKernel>>
-  >;
+  private trial: Trial<Awaited<ReturnType<typeof filterModule.filterKernel>>>;
   private tail: Uint8Array;
   private samples = 0;
   private gpuActive = false;
@@ -45,7 +44,7 @@ export class ChannelBank {
         (await import("./filter")).filterKernel(hw, offsets, weights, step)
     );
   }
-  resume() {
+  resume(): void {
     if (!this.gpuActive) {
       return;
     }
@@ -58,7 +57,7 @@ export class ChannelBank {
       );
     }
   }
-  async run(iq: Uint8Array) {
+  async run(iq: Uint8Array): Promise<Float32Array<ArrayBufferLike>[]> {
     const start = performance.now();
     const gpu = this.trial.ready;
     let baseband: Float32Array[] | undefined;
@@ -87,7 +86,7 @@ export class ChannelBank {
     this.samples += iq.length / 2;
     return out;
   }
-  dispose() {
+  dispose(): void {
     this.trial.dispose();
   }
 }

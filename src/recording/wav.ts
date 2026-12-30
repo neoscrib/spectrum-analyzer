@@ -4,7 +4,7 @@ export const PCM_RATE = 48000;
 export const PCM_STRIDE = 4; // interleaved stereo, signed 16-bit little endian
 export const PCM_BYTES = PCM_RATE * PCM_STRIDE;
 export const WAV_LIMIT = 0xffffffff - 36;
-export function wavHeader(bytes: number) {
+export const wavHeader = (bytes: number): Uint8Array<ArrayBuffer> => {
   if (bytes > WAV_LIMIT) {
     throw Error("WAV exceeds the RIFF size limit.");
   }
@@ -25,9 +25,9 @@ export function wavHeader(bytes: number) {
   tag(36, "data");
   view.setUint32(40, bytes, true);
   return header;
-}
+};
 
-export function pcm16(samples: Float32Array) {
+export const pcm16 = (samples: Float32Array): ArrayBuffer => {
   const view = new DataView(new ArrayBuffer(samples.length * 2));
   for (const [i, sample] of samples.entries()) {
     view.setInt16(
@@ -37,7 +37,7 @@ export function pcm16(samples: Float32Array) {
     );
   }
   return view.buffer;
-}
+};
 
 // Digital voice bursts arrive after their RF timestamps. Keep a short tail
 // for late vocoder output and sum simultaneous calls on the same timeline.
@@ -57,7 +57,7 @@ export class AudioTimeline {
       this.ring = new Float32Array(PCM_RATE * 4);
     }
   }
-  push(frame: Pick<Frame, "samples" | "events">) {
+  push(frame: Pick<Frame, "samples" | "events">): void {
     this.inputSamples += frame.samples;
     const next = Math.round((this.inputSamples * PCM_RATE) / this.rate);
     if (!this.ring) {
@@ -88,7 +88,7 @@ export class AudioTimeline {
             i++
           ) {
             // oxlint-disable-next-line security/detect-object-injection -- The mix loop is bounded by the input sample count.
-            ring[(offset + i) % ring.length] += event.samples[i];
+            ring[(offset + i) % ring.length]! += event.samples[i]!;
           }
         }
       }
@@ -97,7 +97,7 @@ export class AudioTimeline {
     }
     this.end = next;
   }
-  flush() {
+  flush(): void {
     this.drain(this.end);
   }
   private drain(to: number) {
@@ -108,7 +108,7 @@ export class AudioTimeline {
     /* oxlint-disable security/detect-object-injection -- Drain PCM using numeric sample offsets modulo the ring length. */
     for (let i = 0; i < block.length; i++) {
       const at = (this.written * 2 + i) % this.ring.length;
-      block[i] = this.ring[at];
+      block[i] = this.ring[at]!;
       this.ring[at] = 0;
     }
     /* oxlint-enable security/detect-object-injection */

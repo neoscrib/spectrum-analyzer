@@ -1,7 +1,7 @@
 export const GPS_L1 = 1_575_420_000;
 export const GPS_L2 = 1_227_600_000;
 export type GpsSignal = "l1" | "l2c";
-export const gpsFrequency = (o: GpsOptions) =>
+export const gpsFrequency = (o: GpsOptions): 1227600000 | 1575420000 =>
   o.signal === "l2c" ? GPS_L2 : GPS_L1;
 export const GPS_BANDWIDTH = 2_046_000;
 export interface GpsOptions {
@@ -37,7 +37,7 @@ export const l2Defaults: GpsOptions = {
   noncoherent: 1,
   workBudget: 8
 };
-export function validateGps(o: GpsOptions) {
+export const validateGps = (o: GpsOptions): void => {
   const l2 = o?.signal === "l2c";
   if (
     !o ||
@@ -83,7 +83,7 @@ export function validateGps(o: GpsOptions) {
       "Choose valid GPS acquisition bounds, integrations and processing budget."
     );
   }
-}
+};
 export interface GpsPeak {
   sample: number;
   prn: number;
@@ -237,16 +237,16 @@ export interface GpsBatch {
   cacheUpdates?: Record<string, string[] | null>;
   runtime?: {
     engine: "simd" | "scalar";
-    restoredEphemerides?: number;
+    restoredEphemerides?: number | undefined;
     acquisitionMode?: "worker" | "fallback" | "replay";
-    acquisitionError?: string;
+    acquisitionError?: string | undefined;
     acquisitionLimited: boolean;
     acquisitionCells: number;
     acquisitionBudgetMs: number;
   };
   input?: Record<string, unknown>;
   source: "live" | "replay" | "test";
-  referenceTime?: string;
+  referenceTime?: string | undefined;
   sample: number;
   sampleRate: number;
   gaps: number;

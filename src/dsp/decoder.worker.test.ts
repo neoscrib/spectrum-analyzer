@@ -1,9 +1,11 @@
+import type * as pluginsModule from "./plugins";
 import {afterEach, expect, it, vi} from "vitest";
 import {defaults} from "../model";
 import type {DecoderRequest} from "./decoder-protocol";
+
 const created = vi.hoisted(() => ({count: 0, disposed: 0}));
 vi.mock("./plugins", () => ({
-  createDecoder: vi.fn<typeof import("./plugins").createDecoder>(async () => {
+  createDecoder: vi.fn<typeof pluginsModule.createDecoder>(async () => {
     created.count++;
     return {
       process: () => [],
@@ -26,7 +28,7 @@ it("preserves sequential Meteor buffers but creates fresh state after gaps and s
   vi.stubGlobal("postMessage", send);
   await import("./decoder.worker");
   let id = 0;
-  async function dispatch(data: DecoderRequest) {
+  const dispatch = async (data: DecoderRequest) => {
     const request = ++id;
     surface.onmessage!({data: {...data, id: request}});
     const transferList = expect.any(Array);
@@ -36,7 +38,7 @@ it("preserves sequential Meteor buffers but creates fresh state after gaps and s
         ...(data.type === "process" ? [transferList] : [])
       )
     );
-  }
+  };
   const configure: DecoderRequest = {
     type: "configure",
     settings: {...defaults, decoder: "meteor"},

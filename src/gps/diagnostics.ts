@@ -1,134 +1,34 @@
-import type {GpsBatch, GpsOptions} from "./model";
+import type {
+  DiagnosticsReport,
+  DiagnosticsStatus,
+  ReadTiming,
+  GpsBlock,
+  Loss,
+  Trace,
+  Row,
+  Configuration,
+  Anchor,
+  Capture
+} from "./diagnostic-types";
+import type {GpsBatch} from "./model";
+
+import {distribution, consensus} from "./timing-statistics.ts";
 
 // Cross-realm monotonic timeline. performance.now() alone has a different
 // origin in each worker. Never use these times to advance the RF clock.
-export const stamp = () => performance.timeOrigin + performance.now();
-
-export interface ReadTiming {
-  sequence: number;
-  submittedMs: number;
-  completedMs: number;
-  latencyMs: number;
-  interCompletionMs?: number;
-  requestedBytes: number;
-  actualBytes: number;
-  outstandingAfterSubmit: number;
-  outstandingAtCompletion: number;
-  hidden: boolean;
-  queueAtEnqueue?: number;
-}
-export interface GpsProcessing {
-  firstSample: number;
-  startMs: number;
-  workerGapMs?: number;
-  trackingMs: number;
-  searchStartMs: number;
-  acquisitionMs: number;
-  acquisitionWorker?: boolean;
-  acquisitionError?: string;
-  totalMs: number;
-  heapBytes: number;
-  heapGrowthBytes: number;
-  limited: boolean;
-  engine: string;
-  // Pass the native JSON through both workers without cloning a tree twice.
-  trace: string;
-}
-export interface GpsBlock extends GpsProcessing {
-  captureStartMs: number;
-  dcI: number;
-  dcQ: number;
-}
-interface Observation {
-  sample: number;
-  prn: number;
-  confirmed: boolean;
-  dopplerHz: number;
-  state: string;
-}
-export interface Loss {
-  firstAbnormal: Observation;
-  declaration: Observation;
-  reason: string;
-}
-interface Trace {
-  resetExpectedSample: number | null;
-  losses: Loss[];
-  observations: Observation[];
-  promptPower: [number, number, number][];
-  searches: {sample: number; prn: number; event: string}[];
-  omitted: number;
-}
-interface Row extends Omit<GpsBlock, "trace"> {
-  samples: number;
-  trace: Trace;
-  receivedMs: number;
-  dispatchMs?: number;
-  transfer?: ReadTiming;
-  queueDepth: number;
-  captureMs: number;
-  powerDbfs: number;
-  clippingPct: number;
-  powerChangeDb?: number;
-  deliveryDriftMs?: number;
-}
-interface Configuration {
-  source: "live" | "test" | "replay";
-  transport?: string;
-  revision: number;
-  sampleRate: number;
-  center: number;
-  format: string;
-  gain?: number | null;
-  ppm?: number;
-  options: GpsOptions;
-  reason: string;
-}
-interface Anchor {
-  sample: number;
-  tow: number;
-}
-interface ClockEvidence {
-  prn: number;
-  before: Anchor;
-  after: Anchor;
-  excessMs: number;
-}
-interface Capture {
-  triggerSample: number;
-  intervalMs: number;
-  losses: Loss[];
-  until: number;
-  rows: Row[];
-  evidence: ClockEvidence[];
-  complete: boolean;
-}
-function distribution(rows: Row[], value: (row: Row) => number | undefined) {
-  const sorted = rows
-    .map(value)
-    .filter((v): v is number => v !== undefined)
-    .sort((a, b) => a - b);
-  const at = (fraction: number) =>
-    sorted[Math.ceil(sorted.length * fraction) - 1];
-  return {
-    count: sorted.length,
-    p50: at(0.5),
-    p95: at(0.95),
-    p99: at(0.99),
-    max: at(1)
-  };
-}
+export const stamp = (): number => performance.timeOrigin + performance.now();
 
 // 25+ seconds at the maximum GPS rate (8 MSPS, 65,536 complex/block).
 // Ref-counted immutable rows; freezing a window copies only references.
 const capacity = 3072;
+
 export class GpsDiagnostics {
   private readonly ring = Array<Row>(capacity);
   private written = 0;
   private recent: Loss[] = [];
   private capture?: Capture;
-  private origin?: number;
-  private lastPower?: number;
+  private origin: number | undefined;
+  private lastPower: number | undefined;
   private lastSequence?: number;
   private anchors = new Map<number, Anchor>();
   private mainThread?: PerformanceObserver;
@@ -172,7 +72,7 @@ export class GpsDiagnostics {
       this.mainThread.observe({type: "longtask"});
     }
   }
-  get intervalMs() {
+  get intervalMs(): number {
     return this.interval;
   }
   set intervalMs(value: number) {
@@ -185,7 +85,7 @@ export class GpsDiagnostics {
       this.note(`Loss window changed to ${value} ms`);
     }
   }
-  get status() {
+  get status(): DiagnosticsStatus {
     const c = this.capture;
     const captureState = () => {
       if (!c) {
@@ -211,13 +111,13 @@ export class GpsDiagnostics {
       available: this.written > 0 || this.ended
     };
   }
-  note(reason: string) {
+  note(reason: string): void {
     this.changes.push({atMs: stamp(), sample: this.nextSample, reason});
     if (this.changes.length > 64) {
       this.changes.shift();
     }
   }
-  stop(reason: string, discarded = 0, overflow = false) {
+  stop(reason: string, discarded = 0, overflow = false): void {
     if (this.ended) {
       return;
     }
@@ -229,7 +129,7 @@ export class GpsDiagnostics {
     }
     this.note(reason);
   }
-  skipped(samples: number) {
+  skipped(samples: number): void {
     this.counters.skippedWhileLoading++;
     this.nextSample += samples;
   }
@@ -237,7 +137,7 @@ export class GpsDiagnostics {
     const n = Math.min(this.written, capacity);
     return Array.from(
       {length: n},
-      (_, i) => this.ring[(this.written - n + i) % capacity]
+      (_, i) => this.ring[(this.written - n + i) % capacity]!
     );
   }
   record(
@@ -250,7 +150,7 @@ export class GpsDiagnostics {
     dispatchMs?: number,
     transfer?: ReadTiming,
     batch?: GpsBatch
-  ) {
+  ): void {
     if (this.ended || !samples) {
       return;
     }
@@ -411,7 +311,7 @@ export class GpsDiagnostics {
       }
     }
   }
-  report(rolling = false) {
+  report(rolling = false): DiagnosticsReport {
     const capture = rolling ? undefined : this.capture;
     const rows = capture?.rows ?? this.rows();
     const {sampleRate: fs} = this.config;
@@ -457,9 +357,11 @@ export class GpsDiagnostics {
         losses: capture.losses,
         complete: capture.complete,
         preSeconds:
-          (Math.min(...capture.losses.map((l) => l.firstAbnormal.sample)) -
-            first) /
-          fs,
+          first === undefined
+            ? 0
+            : (Math.min(...capture.losses.map((l) => l.firstAbnormal.sample)) -
+                first) /
+              fs,
         postSeconds:
           end === undefined
             ? 0
@@ -486,14 +388,9 @@ export class GpsDiagnostics {
   }
 }
 
-// Require agreement on multiple independent PRNs. This is evidence only,
-// never an instruction to patch samples or alter the navigation clock.
-function consensus(pairs: ClockEvidence[]) {
-  const values = pairs.map((p) => p.excessMs).sort((a, b) => a - b);
-  const group = values.filter(
-    (x) => Math.abs(x - values[Math.floor(values.length / 2)]) < 0.5
-  );
-  if (group.length >= 2 && group.length > values.length / 2) {
-    return group.reduce((a, b) => a + b, 0) / group.length;
-  }
-}
+export type {
+  ReadTiming,
+  GpsProcessing,
+  GpsBlock,
+  Loss
+} from "./diagnostic-types";

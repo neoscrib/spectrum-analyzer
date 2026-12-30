@@ -6,9 +6,13 @@ import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./styles.css";
 import App from "./App";
-import {ReplayFilesProvider} from "./recording/ReplayFiles";
+import {ReplayFilesProvider} from "./recording/ReplayFilesProvider";
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root");
+if (!root) {
+  throw Error("Missing analyzer mount point.");
+}
+createRoot(root).render(
   <ReplayFilesProvider>
     <App />
   </ReplayFilesProvider>

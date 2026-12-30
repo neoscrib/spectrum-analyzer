@@ -2,6 +2,7 @@ import {describe, expect, it} from "vitest";
 import {callState} from "./now-playing";
 import type {ActiveCall} from "./model";
 import {DEFAULT_P25_MIX} from "./audio";
+
 const call: ActiveCall = {
   channel: 279,
   talkgroup: 6620,

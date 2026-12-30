@@ -1,6 +1,7 @@
 import {expect, it} from "vitest";
 import {SearchSampler} from "./sampler";
 import {SEARCH_FFT, type SearchDwell} from "./model";
+
 it.each(["cs16", "cf32"] as const)(
   "measures brief FFT activity using %s complex samples rather than byte pairs",
   (format) => {

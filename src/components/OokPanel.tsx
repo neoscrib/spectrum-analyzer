@@ -1,31 +1,11 @@
+import {downloadText} from "../download";
 import {CollapsibleSection} from "./CollapsibleSection";
-import {useEffect, useState} from "react";
-import {
-  ookText,
-  validateOok,
-  type OokOptions,
-  type OokCapture,
-  type OokStatus
-} from "../ook/model";
-import {OokBurstViewer} from "./OokBurstViewer";
-function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], {type}));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-export function OokPanel({
-  status,
-  captures,
-  options,
-  active,
-  test,
-  busy,
-  onApply,
-  onClear
-}: {
+import {useState} from "react";
+import type {OokOptions, OokCapture, OokStatus} from "../ook/model";
+import {OokSettings} from "./OokSettings";
+import {OokCaptureDetails} from "./OokCaptureDetails";
+
+interface IOokPanelProps {
   status: OokStatus | null;
   captures: OokCapture[];
   options: OokOptions;
@@ -34,18 +14,21 @@ export function OokPanel({
   busy: boolean;
   onApply: (o: OokOptions) => Promise<boolean>;
   onClear: () => void;
-}) {
-  const [draft, setDraft] = useState(options);
-  const [error, setError] = useState("");
+}
+
+export const OokPanel: React.FC<IOokPanelProps> = ({
+  status,
+  captures,
+  options,
+  active,
+  test,
+  busy,
+  onApply,
+  onClear
+}) => {
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  useEffect(() => {
-    setDraft(options);
-    setError("");
-  }, [options]);
   const selected = captures.find((c) => c.id === selectedId) ?? captures.at(-1);
   const [showBytes, setShowBytes] = useState(true);
-  const set = <K extends keyof OokOptions>(key: K, value: OokOptions[K]) =>
-    setDraft((d) => ({...d, [key]: value}));
   const pulseStatus = () => {
     if (!active) {
       return "Stopped";
@@ -55,18 +38,7 @@ export function OokPanel({
     }
     return "Listening for bursts";
   };
-  const tailDescription = () => {
-    if (!selected) {
-      return null;
-    }
-    if (selected.durations.length % 2) {
-      return "No following low gap was captured for the final high pulse.";
-    }
-    if (selected.gapLowerBound) {
-      return "The last gap is an observed lower bound.";
-    }
-    return "All listed pulse and gap durations were captured.";
-  };
+
   return (
     <CollapsibleSection
       className="ook-panel"
@@ -155,141 +127,7 @@ export function OokPanel({
           </p>
         </div>
       )}
-      <form
-        className="ook-config"
-        onSubmit={(e) => {
-          e.preventDefault();
-          try {
-            validateOok(draft);
-            setError("");
-            void onApply(draft);
-          } catch (e) {
-            setError(e instanceof Error ? e.message : String(e));
-          }
-        }}
-      >
-        <fieldset disabled={busy}>
-          <div className="ook-options">
-            <label>
-              Threshold mode
-              <select
-                aria-label="OOK threshold mode"
-                value={draft.threshold === null ? "auto" : "manual"}
-                onChange={(e) =>
-                  set("threshold", e.target.value === "auto" ? null : -25)
-                }
-              >
-                <option value="auto">Automatic · adaptive levels</option>
-                <option value="manual">Manual · dBFS</option>
-              </select>
-            </label>
-            {draft.threshold !== null && (
-              <label>
-                Threshold (dBFS)
-                <input
-                  aria-label="OOK threshold dBFS"
-                  type="number"
-                  min="-90"
-                  max="-5"
-                  step="1"
-                  value={draft.threshold}
-                  onChange={(e) => set("threshold", e.target.valueAsNumber)}
-                />
-              </label>
-            )}
-            <label>
-              Minimum pulse (µs)
-              <input
-                aria-label="OOK minimum pulse µs"
-                type="number"
-                min="25"
-                max="5000"
-                step="25"
-                value={draft.minPulseUs}
-                onChange={(e) => set("minPulseUs", e.target.valueAsNumber)}
-              />
-            </label>
-            <label>
-              Burst idle gap (µs)
-              <input
-                aria-label="OOK burst gap µs"
-                type="number"
-                min="1000"
-                max="100000"
-                step="100"
-                value={draft.gapUs}
-                onChange={(e) => set("gapUs", e.target.valueAsNumber)}
-              />
-            </label>
-            <label>
-              Interpretation
-              <select
-                aria-label="OOK bit interpretation"
-                value={draft.encoding}
-                onChange={(e) =>
-                  set("encoding", e.target.value as OokOptions["encoding"])
-                }
-              >
-                <option value="raw">Raw pulse timings</option>
-                <option value="pwm">PWM · short 0 / long 1 high</option>
-                <option value="ppm">PPM · short 0 / long 1 low</option>
-                <option value="nrz">NRZ · fixed bit clock</option>
-              </select>
-            </label>
-            {draft.encoding !== "raw" && (
-              <>
-                <label>
-                  {draft.encoding === "nrz"
-                    ? "Bit period (µs)"
-                    : "Short duration (µs)"}
-                  <input
-                    aria-label="OOK short duration µs"
-                    type="number"
-                    min="25"
-                    max="10000"
-                    value={draft.shortUs}
-                    onChange={(e) => set("shortUs", e.target.valueAsNumber)}
-                  />
-                </label>
-                {draft.encoding !== "nrz" && (
-                  <label>
-                    Long duration (µs)
-                    <input
-                      aria-label="OOK long duration µs"
-                      type="number"
-                      min="25"
-                      max="10000"
-                      value={draft.longUs}
-                      onChange={(e) => set("longUs", e.target.valueAsNumber)}
-                    />
-                  </label>
-                )}
-                <label className="checkbox-label ook-invert">
-                  <input
-                    aria-label="Invert OOK bits"
-                    type="checkbox"
-                    checked={draft.invert}
-                    onChange={(e) => set("invert", e.target.checked)}
-                  />
-                  Invert interpreted bits
-                </label>
-              </>
-            )}
-          </div>
-          <button className="button" type="submit">
-            Apply OOK settings
-          </button>
-          <span className="caption">
-            {" "}
-            Changes restart pulse acquisition; stored bursts stay available.
-          </span>
-        </fieldset>
-        {error && (
-          <p role="alert" className="error-banner">
-            {error}
-          </p>
-        )}
-      </form>
+      <OokSettings options={options} onApply={onApply} busy={busy} />
       <div className="ook-history-heading">
         <h3>
           Captured bursts <span>({captures.length} / 100)</span>
@@ -299,7 +137,7 @@ export function OokPanel({
             className="button"
             disabled={!captures.length}
             onClick={() =>
-              download(
+              downloadText(
                 "ook-captures.json",
                 JSON.stringify({version: 1, captures}, null, 2),
                 "application/json"
@@ -347,80 +185,13 @@ export function OokPanel({
           generated OOK test.
         </p>
       ) : (
-        <>
-          <div className="ook-burst-meta">
-            <strong>
-              {selected.test ? "GENERATED TEST" : "RF capture"} ·{" "}
-              {(selected.frequency / 1e6).toFixed(4)} MHz ·{" "}
-              {selected.bandwidth / 1000} kHz
-            </strong>
-            <span>
-              {Math.ceil(selected.durations.length / 2)} pulses ·{" "}
-              {((selected.endSeconds - selected.startSeconds) * 1000).toFixed(
-                2
-              )}{" "}
-              ms · {selected.receivedAt}
-            </span>
-          </div>
-          <OokBurstViewer
-            key={`${selected.id}:${options.encoding}:${options.shortUs}:${options.longUs}:${options.invert}`}
-            capture={selected}
-            options={options}
-            showBytes={showBytes}
-            onShowBytes={setShowBytes}
-          />
-          <div className="ook-actions">
-            <button
-              className="button"
-              onClick={() =>
-                download(
-                  `burst-${selected.id}-${selected.test ? "test" : "rf"}.ook`,
-                  ookText(selected),
-                  "text/plain"
-                )
-              }
-            >
-              Export pulse data (.ook)
-            </button>
-          </div>
-          <details>
-            <summary>Raw pulse / gap durations (µs)</summary>
-            <div className="ook-raw-scroll">
-              <table className="ook-raw">
-                <thead>
-                  <tr>
-                    <th>Pulse</th>
-                    <th>High (µs)</th>
-                    <th>Low (µs)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selected.durations
-                    .filter((_, i) => i % 2 === 0)
-                    .map((high, i) => (
-                      <tr key={i}>
-                        <td>{i + 1}</td>
-                        <td>{high.toFixed(1)}</td>
-                        <td>
-                          {i * 2 + 2 === selected.durations.length &&
-                          selected.gapLowerBound
-                            ? "≥ "
-                            : ""}
-                          {selected.durations[i * 2 + 1]?.toFixed(1) ?? "—"}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-          <p className="caption">
-            {tailDescription()} The newest 100 bursts are kept in memory; export
-            to save. Short glitches and oversized or unterminated bursts are
-            discarded.
-          </p>
-        </>
+        <OokCaptureDetails
+          selected={selected}
+          options={options}
+          showBytes={showBytes}
+          setShowBytes={setShowBytes}
+        />
       )}
     </CollapsibleSection>
   );
-}
+};

@@ -7,9 +7,9 @@ export interface InstallPrompt extends Event {
   prompt(): Promise<void>;
   userChoice: Promise<{outcome: "accepted" | "dismissed"}>;
 }
-export function activeWorker(
+export const activeWorker = (
   registration: ServiceWorkerRegistration
-): Promise<ServiceWorker> {
+): Promise<ServiceWorker> => {
   if (registration.active) {
     return Promise.resolve(registration.active);
   }
@@ -39,12 +39,12 @@ export function activeWorker(
     worker.addEventListener("statechange", finish);
     finish();
   });
-}
+};
 /** Message channels keep replies scoped to a request, including a waiting SW. */
-export function askWorker(
-  worker: ServiceWorker,
+export const askWorker = (
+  worker: Pick<ServiceWorker, "postMessage">,
   type: string
-): Promise<OfflineStatus> {
+): Promise<OfflineStatus> => {
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
     const timeout = setTimeout(
@@ -67,4 +67,4 @@ export function askWorker(
     };
     worker.postMessage({type}, [channel.port2]);
   });
-}
+};

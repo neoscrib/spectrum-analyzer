@@ -1,11 +1,35 @@
 import {
+  type DmrCall,
   receiveUTC,
   type DmrBatch,
   type DmrEvent,
   type Observation
 } from "./model";
 
-export function geojson(data: Observation[], labels: Record<string, string>) {
+export type DmrDiagnostics = Omit<DmrBatch, "calls" | "events"> & {
+  version: 1;
+  calls: (DmrCall & {Protected: boolean; Unsupported: boolean})[] | undefined;
+  events: ReturnType<typeof diagnostic>[];
+};
+
+export type EventDiagnostic = Omit<DmrEvent, "IP"> & {
+  receivedUTC: ReturnType<typeof receiveUTC>;
+  ipBytes: number | undefined;
+};
+
+export interface FleetGeoJson {
+  type: "FeatureCollection";
+  features: {
+    type: "Feature";
+    geometry: {type: "Point"; coordinates: [number, number]};
+    properties: Omit<Observation, "lat" | "lon"> & {label: string | undefined};
+  }[];
+}
+
+export const geojson = (
+  data: Observation[],
+  labels: Record<string, string>
+): FleetGeoJson => {
   return {
     type: "FeatureCollection",
     features: data.map(({lat, lon, ...properties}) => ({
@@ -14,18 +38,21 @@ export function geojson(data: Observation[], labels: Record<string, string>) {
       properties: {...properties, label: labels[properties.id]}
     }))
   };
-}
+};
 // Keep payloads (which can contain text and registration credentials) out of
 // the diagnostic file. Complete plaintext IP is a separate, explicit export.
-export function diagnostic(e: DmrEvent, reference?: string) {
+export const diagnostic = (
+  e: DmrEvent,
+  reference?: string
+): EventDiagnostic => {
   const {IP, ...fields} = e;
   return {
     ...fields,
     receivedUTC: receiveUTC(reference, e.At),
     ipBytes: IP?.length === undefined ? undefined : IP.length / 2
   };
-}
-export function diagnostics(b: DmrBatch) {
+};
+export const diagnostics = (b: DmrBatch): DmrDiagnostics => {
   const {observations, events, ...summary} = b;
   return {
     version: 1,
@@ -39,16 +66,16 @@ export function diagnostics(b: DmrBatch) {
     observations,
     events: events.map((e) => diagnostic(e, b.referenceTime))
   };
-}
-function micros(iso: string) {
+};
+const micros = (iso: string) => {
   const extra =
     iso
       .match(/\.(\d+)/)?.[1]
-      .slice(3, 6)
+      ?.slice(3, 6)
       .padEnd(3, "0") ?? "0";
   return Date.parse(iso) * 1000 + Number(extra);
-}
-export function canExport(e: DmrEvent, reference?: string) {
+};
+export const canExport = (e: DmrEvent, reference?: string): boolean => {
   if (
     !reference ||
     e.State !== "verified" ||
@@ -59,9 +86,9 @@ export function canExport(e: DmrEvent, reference?: string) {
   }
   const us = micros(reference) + Math.round(e.At * 1e6);
   return us >= 0 && us < 4294967296e6;
-}
+};
 // Classic little-endian microsecond PCAP, LINKTYPE_RAW (101). No L2 header.
-export function pcap(b: DmrBatch) {
+export const pcap = (b: DmrBatch): Blob => {
   const events = b.events.filter((e) => canExport(e, b.referenceTime));
   if (!events.length) {
     throw Error("No timestamped, verified IPv4 packets");
@@ -91,4 +118,4 @@ export function pcap(b: DmrBatch) {
     }
   }
   return new Blob([out], {type: "application/vnd.tcpdump.pcap"});
-}
+};

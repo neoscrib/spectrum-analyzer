@@ -4,7 +4,7 @@ export const TEST_HEADER = "ZCZC-WXR-RWT-027065-027095+0030-3281830-TEST    -";
 // NWS Instruction 10-1712 (2005), Appendix A.3.2: published code-only vector.
 export const NWS_REFERENCE_HEADER =
   "ZCZC-WXR-TOR-039173-039051-139069+0030-1591829-KCLE/NWS-";
-export function sameFixture(
+export const sameFixture = (
   rate = 48000,
   headers = [TEST_HEADER, TEST_HEADER, TEST_HEADER],
   options: {
@@ -17,7 +17,7 @@ export function sameFixture(
     prefixSeconds?: number;
     highPadding?: boolean;
   } = {}
-): Float32Array {
+): Float32Array => {
   const parts: number[] = [];
   let seed = 3456789;
   let phase = 0;
@@ -48,7 +48,7 @@ export function sameFixture(
     const count = Math.ceil((bytes.length * 8 * rate) / baud);
     for (let n = 0; n < count; n++) {
       const bit = Math.min(bytes.length * 8 - 1, Math.floor((n * baud) / rate));
-      const one = (bytes[bit >> 3] >> (bit % 8)) & 1;
+      const one = (bytes[bit >> 3]! >> (bit % 8)) & 1;
       phase +=
         (2 *
           Math.PI *
@@ -80,4 +80,4 @@ export function sameFixture(
   }
   silence(6);
   return Float32Array.from(parts);
-}
+};

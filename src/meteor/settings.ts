@@ -1,4 +1,6 @@
+import {parseRecord} from "../json";
 import type {Settings} from "./types";
+
 export const SATELLITES = [
   {
     id: 59051,
@@ -46,7 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tle: "",
   replayFormat: "cu8"
 };
-export function validateSettings(s: Settings): string | undefined {
+export const validateSettings = (s: Settings): string | undefined => {
   if (
     s.frequencyBiasHz !== undefined &&
     (!Number.isFinite(s.frequencyBiasHz) ||
@@ -133,19 +135,19 @@ export function validateSettings(s: Settings): string | undefined {
   if (s.minElevation < 0 || s.minElevation > 85) {
     return "Pass elevation threshold must be 0–85°.";
   }
-}
-export function loadSettings(): Settings {
+};
+export const loadSettings = (): Settings => {
   try {
     const s = {
       ...DEFAULT_SETTINGS,
-      ...JSON.parse(localStorage.getItem("meteor-settings-v1") ?? "{}")
+      ...parseRecord(localStorage.getItem("meteor-settings-v1") ?? "{}")
     };
     return validateSettings(s) ? {...DEFAULT_SETTINGS} : s;
   } catch {
     return {...DEFAULT_SETTINGS};
   }
-}
-export function saveSettings(s: Settings): void {
+};
+export const saveSettings = (s: Settings): void => {
   if (!validateSettings(s)) {
     try {
       localStorage.setItem("meteor-settings-v1", JSON.stringify(s));
@@ -153,7 +155,7 @@ export function saveSettings(s: Settings): void {
       /* Private browsing or full storage: current session still works. */
     }
   }
-}
+};
 export const CHANNEL_NAMES = [
   "Visible · 0.60 µm",
   "Near IR · 0.90 µm",

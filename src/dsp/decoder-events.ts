@@ -1,6 +1,7 @@
 import type {DecoderEvent} from "../types";
+
 /** Only owned outputs cross realms; input buffers return to capture unchanged. */
-export function decoderTransfers(events: DecoderEvent[]): ArrayBuffer[] {
+export const decoderTransfers = (events: DecoderEvent[]): ArrayBuffer[] => {
   return events.flatMap((e): ArrayBuffer[] => {
     if (e.type === "telemetry" && e.protocol === "goes") {
       return [
@@ -23,4 +24,4 @@ export function decoderTransfers(events: DecoderEvent[]): ArrayBuffer[] {
     }
     return [];
   });
-}
+};

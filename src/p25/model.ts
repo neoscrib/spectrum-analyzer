@@ -1,12 +1,13 @@
 import type {ControlQuality} from "./quality";
 import type {RadioAlias} from "./radio-aliases";
+
 export interface TalkgroupRule {
   id: number;
-  max?: number;
+  max?: number | undefined;
   name: string;
   group: string;
   /** Absent means inherit the default listen setting. */
-  listen?: boolean;
+  listen?: boolean | undefined;
   origin: "manual" | "local" | "radioreference" | "import";
 }
 export interface P25Policy {
@@ -16,13 +17,13 @@ export interface P25Policy {
   maxVoices?: number;
 }
 export const DEFAULT_VOICE_LIMIT = 4;
-export function voiceLimit(policy: P25Policy): number {
+export const voiceLimit = (policy: P25Policy): number => {
   return Number.isInteger(policy.maxVoices) &&
     policy.maxVoices! >= 1 &&
     policy.maxVoices! <= 8
     ? policy.maxVoices!
     : DEFAULT_VOICE_LIMIT;
-}
+};
 export interface P25AudioStream {
   id: number;
   talkgroup: number;
@@ -45,15 +46,15 @@ export interface P25AudioIssue {
 export interface P25Config extends P25Policy {
   autoControl?: boolean;
   autoCenter?: boolean;
-  systemName?: string;
-  directoryId?: number;
+  systemName?: string | undefined;
+  directoryId?: number | undefined;
   radioAliases?: RadioAlias[];
   siteName: string;
   controls: number[];
 }
 export interface P25Event {
   /** Receiver-session assignment ID, distinct across calls and TDMA slots. */
-  callId?: number;
+  callId?: number | undefined;
   kind: string;
   frequency: number;
   talkgroup: number;
@@ -95,7 +96,7 @@ export interface P25Status extends P25Stats {
   voiceLimit?: number;
   controlLocked: boolean;
   quality: ControlQuality;
-  information?: SystemInformation;
+  information?: SystemInformation | undefined;
   calls?: ActiveCall[];
 }
 export interface ActiveCall {
@@ -163,13 +164,13 @@ export interface SeenTalkgroup {
   count: number;
   lastSeen: number;
   frequency: number;
-  source: number;
-  encrypted: boolean | null;
-  message: string;
+  source?: number;
+  encrypted?: boolean | null;
+  message?: string;
 }
-export const ruleKey = (r: Pick<TalkgroupRule, "id" | "max">) =>
+export const ruleKey = (r: Pick<TalkgroupRule, "id" | "max">): string =>
   `${r.id}:${r.max ?? r.id}`;
-export const validId = (id: number) =>
+export const validId = (id: number): boolean =>
   Number.isInteger(id) && id >= 1 && id <= 65535;
 export function validateRules(
   rules: unknown
@@ -199,7 +200,9 @@ export function validateRules(
     keys.add(key);
   }
 }
-export function resolver(policy: P25Policy) {
+export const resolver = (
+  policy: P25Policy
+): ((id: number) => TalkgroupRule | undefined) => {
   const exact = new Map(
     policy.rules.filter((r) => r.max === undefined).map((r) => [r.id, r])
   );
@@ -208,11 +211,11 @@ export function resolver(policy: P25Policy) {
     .sort((a, b) => a.max! - a.id - (b.max! - b.id));
   return (id: number) =>
     exact.get(id) ?? ranges.find((r) => r.id <= id && id <= r.max!);
-}
-export function listens(id: number, policy: P25Policy): boolean {
+};
+export const listens = (id: number, policy: P25Policy): boolean => {
   return resolver(policy)(id)?.listen ?? policy.defaultListen;
-}
-export function policyBitmap(policy: P25Policy): Uint8Array {
+};
+export const policyBitmap = (policy: P25Policy): Uint8Array => {
   validateRules(policy.rules);
   const resolve = resolver(policy);
   const enabled = new Uint8Array(65536);
@@ -221,11 +224,11 @@ export function policyBitmap(policy: P25Policy): Uint8Array {
     enabled[id] = Number(resolve(id)?.listen ?? policy.defaultListen);
   }
   return enabled;
-}
-export function mergeAliases(
+};
+export const mergeAliases = (
   existing: TalkgroupRule[],
   incoming: TalkgroupRule[]
-): TalkgroupRule[] {
+): TalkgroupRule[] => {
   validateRules(incoming);
   const map = new Map(existing.map((r) => [ruleKey(r), r]));
   for (const item of incoming) {
@@ -258,4 +261,4 @@ export function mergeAliases(
   const result = [...map.values()];
   validateRules(result);
   return result;
-}
+};

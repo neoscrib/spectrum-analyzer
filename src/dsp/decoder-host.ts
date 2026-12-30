@@ -1,3 +1,4 @@
+import type {MultiplexOptions} from "../plot-settings";
 import type {DecoderInput} from "../meteor/model";
 import type {Settings} from "../model";
 import type {P25Policy} from "../p25/model";
@@ -11,8 +12,8 @@ import type {
 /** Capture owns this host. A protocol change terminates the whole decoder realm:
  * glue caches, WASM instances and linear memories. FFT and recording stay here. */
 export class DecoderHost {
-  private worker?: Worker;
-  private kind?: Settings["decoder"];
+  private worker: Worker | undefined;
+  private kind: Settings["decoder"] | undefined;
   private sequence = 0;
   private generation = 0;
   ready = false;
@@ -28,8 +29,8 @@ export class DecoderHost {
     multiplex = false,
     input?: DecoderInput,
     speech = false,
-    multiplexOptions?: import("../plot-settings").MultiplexOptions
-  ) {
+    multiplexOptions?: MultiplexOptions
+  ): Promise<void> {
     if (this.kind !== settings.decoder) {
       this.dispose();
     }
@@ -94,7 +95,7 @@ export class DecoderHost {
     });
   }
 
-  dispose(error = Error("The decoder was replaced.")) {
+  dispose(error = Error("The decoder was replaced.")): void {
     this.generation++;
     this.ready = false;
     this.worker?.terminate();

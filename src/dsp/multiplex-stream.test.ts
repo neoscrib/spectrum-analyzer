@@ -1,3 +1,4 @@
+import type * as runtimeModule from "../gpu/runtime";
 import {afterEach, expect, it, vi} from "vitest";
 import {drainReports, hardware} from "../gpu/runtime";
 import {multiplexKernel} from "../gpu/fft";
@@ -5,7 +6,7 @@ import {MultiplexAnalyzer} from "./multiplex-spectrum";
 import {MultiplexStream} from "./multiplex-stream";
 
 vi.mock("../gpu/runtime", async (original) => ({
-  ...(await original<typeof import("../gpu/runtime")>()),
+  ...(await original<typeof runtimeModule>()),
   hardware: vi.fn<() => Promise<object>>(async () => ({}))
 }));
 vi.mock("../gpu/fft", () => ({
@@ -18,12 +19,12 @@ afterEach(() => {
 });
 
 const rate = 240000;
-function batch(hz: number) {
+const batch = (hz: number) => {
   return Float32Array.from(
     {length: 6 * 4096},
     (_, i) => 0.15 + 0.08 * Math.sin((2 * Math.PI * i * hz) / rate)
   );
-}
+};
 
 it("keeps split windows and the publication cadence in CPU-only mode", () => {
   const stream = new MultiplexStream(rate, "cpu");
@@ -55,7 +56,7 @@ it.each([5, 10, 15, 20, 30])(
     expect(frames).toHaveLength(24 / Math.round(rate / (4096 * fps)));
     const before = frames.find((frame) => frame.averages === 12)!;
     const after = frames.at(-1)!;
-    expect(after.bins[324] - before.bins[324]).toBeCloseTo(
+    expect(after.bins[324]! - before.bins[324]!).toBeCloseTo(
       10 * Math.log10(Math.exp((-12 * 4096) / (rate * 0.2))),
       4
     );
@@ -76,7 +77,7 @@ it("carries partial samples and the running average across a live rate change", 
   next.dispose();
 });
 
-async function pendingRead() {
+const pendingRead = async () => {
   let finish!: (result: Float32Array<ArrayBuffer>) => void;
   let fail!: (error: Error) => void;
   const read = new Promise<Float32Array<ArrayBuffer>>((resolve, reject) => {
@@ -100,7 +101,7 @@ async function pendingRead() {
   expect(stream.process(rds)).toBeUndefined();
   expect(kernel.run).toHaveBeenCalledOnce();
   return {cpu, stream, pilot, rds, finish, fail, read, kernel};
-}
+};
 
 it("preserves pending samples across reconfiguration", async () => {
   const {cpu, stream, rds, finish, read, kernel} = await pendingRead();
@@ -113,7 +114,7 @@ it("preserves pending samples across reconfiguration", async () => {
   expect(next.snapshot()).toEqual(cpu.snapshot());
   const frame = next.process(new Float32Array(8192))!;
   expect(frame.averages).toBe(cpu.averages + 2);
-  expect(frame.bins[324] - cpu.snapshot().bins[324]).toBeCloseTo(
+  expect(frame.bins[324]! - cpu.snapshot().bins[324]!).toBeCloseTo(
     10 * Math.log10(Math.exp(-8192 / (rate * 0.1))),
     4
   );

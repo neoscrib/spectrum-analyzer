@@ -5,7 +5,7 @@ export class NfmTestSignal {
   private phases = [0, 0, 0];
   private dcs = 0;
   private seed = 12345;
-  process(center: number, count = 65536) {
+  process(center: number, count = 65536): Uint8Array<ArrayBuffer> {
     const iq = new Uint8Array(count * 2);
     const rate = 2400000;
     const frequencies = [462562500, 462587500, 467562500];
@@ -32,13 +32,13 @@ export class NfmTestSignal {
       /* oxlint-disable security/detect-object-injection -- Three fixed transmitters share the same numeric channel index. */
       for (let ch = 0; ch < 3; ch++) {
         this.phases[ch] =
-          (this.phases[ch] +
-            (2 * Math.PI * (frequencies[ch] - center + modulation[ch])) /
+          (this.phases[ch]! +
+            (2 * Math.PI * (frequencies[ch]! - center + modulation[ch]!)) /
               rate) %
           (2 * Math.PI);
-        if (active[ch] && Math.abs(frequencies[ch] - center) < 1150000) {
-          i += 42 * Math.cos(this.phases[ch]);
-          q += 42 * Math.sin(this.phases[ch]);
+        if (active[ch] && Math.abs(frequencies[ch]! - center) < 1150000) {
+          i += 42 * Math.cos(this.phases[ch]!);
+          q += 42 * Math.sin(this.phases[ch]!);
         }
       }
       /* oxlint-enable security/detect-object-injection */

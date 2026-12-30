@@ -2,6 +2,7 @@ import {expect, it, vi} from "vitest";
 import {defaultLiveDoppler} from "./live-doppler";
 import {defaults, readSettings, validateSettings} from "../model";
 import {importMeteorProfile} from "./profile";
+
 const tle =
   "METEOR-M2 4\n1 59051U 24039A   26323.63845458  .00000023  00000+0  30271-4 0  9998\n2 59051  98.7252 281.1433 0008139  81.1004 279.1095 14.22443947141360";
 const now = Date.parse("2026-11-25T15:38:28Z");

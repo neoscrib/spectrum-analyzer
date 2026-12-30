@@ -1,4 +1,5 @@
 import type {ReceiverLocation} from "../adsb/model";
+
 export const AIS_CENTER = 162000000;
 export const AIS_CHANNELS = {A: 161975000, B: 162025000} as const;
 export interface AisOptions {
@@ -19,7 +20,7 @@ export const aisDefaults: AisOptions = {
   historySeconds: 1200,
   rangeNm: 25
 };
-export function validateAis(o: AisOptions) {
+export const validateAis = (o: AisOptions): void => {
   if (
     !o ||
     !["both", "A", "B"].includes(o.channels) ||
@@ -54,7 +55,7 @@ export function validateAis(o: AisOptions) {
       "Receiver coordinates must be within ±85° latitude and ±180° longitude."
     );
   }
-}
+};
 export interface AisRawFrame {
   channel: "A" | "B";
   sample: number;
@@ -121,7 +122,7 @@ export interface Vessel {
   channel: "A" | "B";
   signalDbfs: number;
   fields: Record<string, {value: unknown; at: number; type: number}>;
-  position?: AisPosition;
+  position?: AisPosition | undefined;
   trail: AisPosition[];
   recent: AisMessage[];
 }
@@ -155,7 +156,7 @@ export interface AisBatch {
   messages: AisMessage[];
   stats: AisStats;
   source: "live" | "test" | "replay";
-  referenceTime?: string;
+  referenceTime?: string | undefined;
   input: Record<string, unknown>;
 }
 export const navStatuses = [
@@ -176,7 +177,7 @@ export const navStatuses = [
   "AIS-SART",
   "Not defined"
 ];
-export function vesselType(n: number | null | undefined): string {
+export const vesselType = (n: number | null | undefined): string => {
   if (n == null || n === 0) {
     return "Not reported";
   }
@@ -196,7 +197,7 @@ export function vesselType(n: number | null | undefined): string {
     return "Tanker";
   }
   return shipTypes.get(n) ?? `Other (${n})`;
-}
+};
 
 const shipTypes = new Map<number, string>([
   [30, "Fishing"],

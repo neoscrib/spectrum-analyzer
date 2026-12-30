@@ -4,13 +4,15 @@ import type {GpsBatch} from "../gps/model";
 
 const GpsPositionMap = lazy(() => import("./GpsPositionMap"));
 
-export function GpsPositionActions({
-  batch,
-  active
-}: {
+interface IGpsPositionActionsProps {
   batch: GpsBatch | null;
   active: boolean;
-}) {
+}
+
+export const GpsPositionActions: React.FC<IGpsPositionActionsProps> = ({
+  batch,
+  active
+}) => {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState("");
@@ -46,7 +48,7 @@ export function GpsPositionActions({
     }
   }, [valid]);
 
-  async function copy() {
+  const copy = async () => {
     if (!valid) {
       return;
     }
@@ -59,7 +61,7 @@ export function GpsPositionActions({
       setCopied(false);
       setManual(text);
     }
-  }
+  };
   const mapHint = () => {
     if (valid && !canPlot) {
       return "Outside the OpenStreetMap latitude range.";
@@ -69,13 +71,14 @@ export function GpsPositionActions({
     }
     return "Opening the map requests tiles for this area from OpenStreetMap.";
   };
+
   return (
     <div className="gps-position-actions">
       <div className="gps-position-buttons">
         <button
           type="button"
           className="button"
-          onClick={copy}
+          onClick={() => void copy()}
           disabled={!valid}
           aria-live="polite"
         >
@@ -121,4 +124,4 @@ export function GpsPositionActions({
       )}
     </div>
   );
-}
+};

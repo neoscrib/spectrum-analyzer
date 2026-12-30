@@ -31,6 +31,14 @@ export default defineConfig({
     // perf: "error"
   },
   rules: {
+    "typescript/explicit-module-boundary-types": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/return-await": "error",
     curly: "error",
     "no-nested-ternary": "error",
     "one-var": ["error", "never"],
@@ -51,6 +59,8 @@ export default defineConfig({
     "security/detect-unsafe-regex": "error"
   },
   overrides: [
+    {files: ["**/*.ts"], rules: {"max-lines": ["error", 400]}},
+    {files: ["**/*.tsx"], rules: {"max-lines": ["error", 250]}},
     {
       files: ["**/*.test.ts", "**/*.spec.ts"],
       rules: {

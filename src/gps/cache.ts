@@ -14,11 +14,11 @@ const serialize = (entries: Entries) =>
 
 // Each navigation page is exactly 300 bits, including leading zeros and
 // parity/CRC. The optional fourth L2 page carries a more recent clock.
-function valid(
+const valid = (
   signal: GpsSignal,
   prn: string,
   pages: unknown
-): pages is string[] {
+): pages is string[] => {
   return (
     /^[1-9]\d?$/.test(prn) &&
     Number(prn) <= (signal === "l1" ? 32 : 63) &&
@@ -26,9 +26,9 @@ function valid(
     (pages.length === 3 || (signal === "l2c" && pages.length === 4)) &&
     pages.every((p) => typeof p === "string" && /^[\da-f]{75}$/i.test(p))
   );
-}
+};
 
-function read(signal: GpsSignal, allowMigration = true): Entries {
+const read = (signal: GpsSignal, allowMigration = true): Entries => {
   const entries: Entries = new Map();
   const current = localStorage.getItem(keyFor(signal));
   const migrate = current == null && signal === "l1";
@@ -37,7 +37,7 @@ function read(signal: GpsSignal, allowMigration = true): Entries {
     return entries;
   }
   try {
-    const parsed = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return entries;
     }
@@ -70,13 +70,13 @@ function read(signal: GpsSignal, allowMigration = true): Entries {
     // leaves the original and the in-memory entries available.
   }
   return entries;
-}
+};
 
-export function liveGpsCache(
+export const liveGpsCache = (
   input: DecoderInput,
   connected: boolean,
   signal: GpsSignal
-) {
+): {current: string; other?: string} | undefined => {
   if (!connected || input.replay || generatedReceiver(input.metadata)) {
     return;
   }
@@ -95,13 +95,13 @@ export function liveGpsCache(
   } catch {
     return {current};
   }
-}
+};
 
-export function persistGpsCache({
+export const persistGpsCache = ({
   source,
   signal,
   cacheUpdates
-}: Pick<GpsBatch, "source" | "signal" | "cacheUpdates">) {
+}: Pick<GpsBatch, "source" | "signal" | "cacheUpdates">): void => {
   if (source !== "live" || !signal || !cacheUpdates) {
     return;
   }
@@ -122,4 +122,4 @@ export function persistGpsCache({
   } catch {
     // A quota error must never stop reception.
   }
-}
+};

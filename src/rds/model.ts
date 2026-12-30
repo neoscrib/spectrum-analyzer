@@ -91,7 +91,7 @@ const rbdsPty = [
   "Emergency"
 ];
 export type RdsRegion = "rds" | "rbds";
-export function ptyLabel(code: number | null, region: RdsRegion): string {
+export const ptyLabel = (code: number | null, region: RdsRegion): string => {
   if (code === null) {
     return "—";
   }
@@ -100,8 +100,8 @@ export function ptyLabel(code: number | null, region: RdsRegion): string {
       ? (region === "rbds" ? rbdsPty : rdsPty).at(code)
       : undefined;
   return `${label ?? "Unknown"} (${code})`;
-}
-export function broadcastClock(clock: RdsStatus["clock"]): string | null {
+};
+export const broadcastClock = (clock: RdsStatus["clock"]): string | null => {
   if (!clock) {
     return null;
   }
@@ -110,4 +110,4 @@ export function broadcastClock(clock: RdsStatus["clock"]): string | null {
   );
   const offset = clock.offsetMinutes;
   return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC · local UTC${offset < 0 ? "−" : "+"}${String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0")}:${String(Math.abs(offset) % 60).padStart(2, "0")}`;
-}
+};

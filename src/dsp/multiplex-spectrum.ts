@@ -66,18 +66,18 @@ export class MultiplexAnalyzer {
         this.input.reduce((sum, value) => sum + value, 0) / this.fftSize;
       /* oxlint-disable security/detect-object-injection -- Window and power loops use numeric sample and FFT bin offsets. */
       for (let i = 0; i < this.fftSize; i++) {
-        this.re[i] = (this.input[i] - mean) * this.window[i];
+        this.re[i] = (this.input[i]! - mean) * this.window[i]!;
         this.im[i] = 0;
       }
       fft(this.re, this.im);
       for (let i = 0; i < this.power.length; i++) {
         const scale = i === 0 || i === this.fftSize / 2 ? 1 : 4;
         const value =
-          (scale * (this.re[i] ** 2 + this.im[i] ** 2)) / this.sumWindow ** 2;
+          (scale * (this.re[i]! ** 2 + this.im[i]! ** 2)) / this.sumWindow ** 2;
         this.power[i] =
           this.averages === 0
             ? value
-            : this.power[i] + this.alpha * (value - this.power[i]);
+            : this.power[i]! + this.alpha * (value - this.power[i]!);
       }
       /* oxlint-enable security/detect-object-injection */
       this.averages++;

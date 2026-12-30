@@ -1,12 +1,12 @@
 /** Shared peak-preserving canvas trace for RF and multiplex plots. */
-export function spectrumPath(
-  ctx: CanvasRenderingContext2D,
+export const spectrumPath = (
+  ctx: Pick<CanvasRenderingContext2D, "beginPath" | "moveTo" | "lineTo">,
   values: Float32Array,
   left: number,
   width: number,
   binsForPixel: (pixel: number) => [number, number],
   yFor: (db: number) => number
-): void {
+): void => {
   ctx.beginPath();
   for (let px = 0; px < width; px++) {
     const [lo, hi] = binsForPixel(px);
@@ -21,4 +21,4 @@ export function spectrumPath(
       ctx.lineTo(left + px, y);
     }
   }
-}
+};

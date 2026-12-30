@@ -1,5 +1,7 @@
+import {parseRecord} from "../json";
 import type {TranscriptionConfig} from "./types";
 import {speechModels} from "./models";
+
 export const transcriptionDefaults: TranscriptionConfig = {
   model: "base.en",
   threads: 2,
@@ -18,7 +20,7 @@ export const transcriptionDefaults: TranscriptionConfig = {
   retentionHours: 168,
   storageMb: 10
 };
-export function validateTranscription(c: TranscriptionConfig) {
+export const validateTranscription = (c: TranscriptionConfig): void => {
   const bounded = (n: number, min: number, max: number) =>
     Number.isFinite(n) && n >= min && n <= max;
   if (
@@ -60,16 +62,16 @@ export function validateTranscription(c: TranscriptionConfig) {
       throw Error("Invalid receiver transcription preference.");
     }
   }
-}
-export function readTranscriptionConfig(): TranscriptionConfig {
+};
+export const readTranscriptionConfig = (): TranscriptionConfig => {
   try {
     const c = {
       ...transcriptionDefaults,
-      ...JSON.parse(localStorage.getItem("spectrum-transcription-v1") || "{}")
+      ...parseRecord(localStorage.getItem("spectrum-transcription-v1") || "{}")
     };
     validateTranscription(c);
     return c;
   } catch {
     return structuredClone(transcriptionDefaults);
   }
-}
+};

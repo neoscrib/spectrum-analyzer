@@ -26,7 +26,7 @@ it("real WFM WASM preserves PCM and raw multiplex across view and mono changes",
   let at = 0;
   let latest: MultiplexSpectrum | undefined;
   const frames: MultiplexSpectrum[] = [];
-  function input(count: number) {
+  const input = (count: number) => {
     const iq = new Uint8Array(count * 2);
     for (let n = 0; n < count; n++) {
       const t = (at + n) / SAMPLE_RATE;
@@ -49,8 +49,8 @@ it("real WFM WASM preserves PCM and raw multiplex across view and mono changes",
       iq[n * 2 + 1] = Math.round(127.5 + 80 * Math.sin(phase));
     }
     return iq;
-  }
-  function process(blocks: number, open: boolean, mono = false) {
+  };
+  const process = (blocks: number, open: boolean, mono = false) => {
     for (let block = 0; block < blocks; block++) {
       const iq = input(65536);
       const actual = observed.process(iq, at);
@@ -68,7 +68,7 @@ it("real WFM WASM preserves PCM and raw multiplex across view and mono changes",
         !checkMono ||
           audio.samples.every(
             (value, i, samples) =>
-              i % 2 === 0 || Math.abs(value - samples[i - 1]) < 0.002
+              i % 2 === 0 || Math.abs(value - samples[i - 1]!) < 0.002
           )
       ).toBe(true);
       const spectra = actual.filter((e) => e.type === "spectrum");
@@ -79,8 +79,8 @@ it("real WFM WASM preserves PCM and raw multiplex across view and mono changes",
       }
       at += iq.length / 2;
     }
-  }
-  function checkFrequencies(frame: MultiplexSpectrum) {
+  };
+  const checkFrequencies = (frame: MultiplexSpectrum) => {
     expect(frame.sampleRate).toBe(240000);
     expect(frame.sampleRate / 2).toBeGreaterThan(65000);
     for (const hz of [19000, 55800, 58200]) {
@@ -100,7 +100,7 @@ it("real WFM WASM preserves PCM and raw multiplex across view and mono changes",
       ).toBeLessThan(frame.sampleRate / frame.fftSize);
       expect(frame.bins.at(best)!).toBeGreaterThan(hz === 19000 ? -25 : -42);
     }
-  }
+  };
   try {
     process(5, false);
     observed.setMultiplexEnabled!(true);

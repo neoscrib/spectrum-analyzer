@@ -4,17 +4,7 @@ import {assetMarkdown, fileSize, isPicture} from "../library/links";
 import type {Asset} from "../library/db";
 import {canStoreFiles} from "../library/storage";
 
-export function Attachments({
-  ids,
-  items,
-  onBrowse,
-  editing,
-  disabled,
-  onRemove,
-  onInsert,
-  onFiles,
-  onLibrary
-}: {
+interface IAttachmentsProps {
   ids: string[];
   items: Map<string, Asset>;
   onBrowse: (id: string) => void;
@@ -24,11 +14,24 @@ export function Attachments({
   onInsert: (markdown: string) => void;
   onFiles: (files: File[]) => void;
   onLibrary: () => void;
-}) {
+}
+
+export const Attachments: React.FC<IAttachmentsProps> = ({
+  ids,
+  items,
+  onBrowse,
+  editing,
+  disabled,
+  onRemove,
+  onInsert,
+  onFiles,
+  onLibrary
+}) => {
   const input = useRef<HTMLInputElement>(null);
   if (!editing && !ids.length) {
     return null;
   }
+
   return (
     <div className="note-files">
       <div className="note-files-heading">
@@ -126,4 +129,4 @@ export function Attachments({
       )}
     </div>
   );
-}
+};

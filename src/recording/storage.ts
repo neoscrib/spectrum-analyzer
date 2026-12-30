@@ -1,4 +1,5 @@
 import {metadataName, type RecordingSink} from "./model";
+
 // A minimal boundary keeps the optional Chromium picker out of shared DOM types.
 interface CaptureDirectory {
   getFileHandle(
@@ -19,11 +20,11 @@ type PickerWindow = Window & {
     mode: "readwrite";
   }) => Promise<CaptureDirectory>;
 };
-export function canStreamToFolder(): boolean {
+export const canStreamToFolder = (): boolean => {
   return typeof (window as PickerWindow).showDirectoryPicker === "function";
-}
+};
 /** Invoke directly inside the button gesture, before any await in the caller. */
-export async function folderSink(filename: string): Promise<RecordingSink> {
+export const folderSink = async (filename: string): Promise<RecordingSink> => {
   const picker = (window as PickerWindow).showDirectoryPicker;
   if (!picker) {
     throw Error("Folder saving is unavailable. Choose Download instead.");
@@ -71,8 +72,8 @@ export async function folderSink(filename: string): Promise<RecordingSink> {
       }
     }
   };
-}
-export function downloadSink(filename: string): RecordingSink {
+};
+export const downloadSink = (filename: string): RecordingSink => {
   let chunks: BlobPart[] = [];
   return {
     mode: "download",
@@ -104,12 +105,5 @@ export function downloadSink(filename: string): RecordingSink {
     },
     saveMetadata: async () => {}
   };
-}
-export function downloadBlob(filename: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+};
+export {downloadBlob} from "../download.ts";

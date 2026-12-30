@@ -1,11 +1,21 @@
 import type {Pass, Look} from "../meteor/tracking";
-function xy(p: Look) {
+
+const xy = (p: Look) => {
   const r = ((90 - Math.max(0, p.elevation)) / 90) * 80;
   const a = (p.azimuth * Math.PI) / 180;
   return [100 + r * Math.sin(a), 100 - r * Math.cos(a)];
+};
+interface IMeteorSkyPlotProps {
+  pass?: Pass;
+  current?: Look | undefined;
 }
-export function MeteorSkyPlot({pass, current}: {pass?: Pass; current?: Look}) {
+
+export const MeteorSkyPlot: React.FC<IMeteorSkyPlotProps> = ({
+  pass,
+  current
+}) => {
   const point = current && current.elevation >= 0 ? xy(current) : undefined;
+
   return (
     <svg
       viewBox="0 0 200 200"
@@ -36,7 +46,7 @@ export function MeteorSkyPlot({pass, current}: {pass?: Pass; current?: Look}) {
           90°
         </text>
       </g>
-      {pass && (
+      {pass?.path[0] && (
         <>
           <polyline
             points={pass.path.map((p) => xy(p).join(",")).join(" ")}
@@ -64,4 +74,4 @@ export function MeteorSkyPlot({pass, current}: {pass?: Pass; current?: Look}) {
       )}
     </svg>
   );
-}
+};

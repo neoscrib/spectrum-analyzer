@@ -6,7 +6,8 @@ import type {DecoderEvent} from "../types";
 import type {RdsStatus} from "../rds/model";
 import {MultiplexStream} from "./multiplex-stream";
 import {SameAudio} from "./same-audio";
-export async function wfmPlugin(s: Settings): Promise<DecoderPlugin> {
+
+export const wfmPlugin = async (s: Settings): Promise<DecoderPlugin> => {
   await Promise.all([init(), initCore()]);
   const front = createChannelizer(s);
   const native = new WfmDecoder(
@@ -105,4 +106,4 @@ export async function wfmPlugin(s: Settings): Promise<DecoderPlugin> {
       front.free();
     }
   };
-}
+};

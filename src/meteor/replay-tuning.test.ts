@@ -1,6 +1,7 @@
 import {afterEach, expect, it, vi} from "vitest";
 import {createReplayTuning} from "./replay-tuning";
 import {DEFAULT_SETTINGS} from "./settings";
+
 const settings = {
   ...DEFAULT_SETTINGS,
   satellite: 57166,

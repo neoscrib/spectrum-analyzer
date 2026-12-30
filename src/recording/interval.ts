@@ -5,18 +5,19 @@ export type Unit = "S" | "H" | "D" | "W" | "M" | "Y";
 export interface Interval {
   start: string;
   seconds: number;
-  unit?: Unit;
+  unit?: Unit | undefined;
   every: number;
-  count?: number;
-  days?: number[];
+  count?: number | undefined;
+  days?: number[] | undefined;
 }
-export const localStamp = (date: Date) =>
+export const localStamp = (date: Date): string =>
   new Date(date.getTime() - date.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 19);
 const zonePattern = /(Z|[+-]\d\d:\d\d)$/;
-export const zoneOf = (start: string) => start.match(zonePattern)?.[0] ?? "";
-function parts(start: string) {
+export const zoneOf = (start: string): string =>
+  start.match(zonePattern)?.[0] ?? "";
+const parts = (start: string) => {
   if (
     !/^[1-9]\d{3}-\d\d-\d\dT\d\d:\d\d(:\d\d)?(Z|[+-]\d\d:\d\d)?$/.test(start)
   ) {
@@ -37,9 +38,9 @@ function parts(start: string) {
     throw Error("Invalid or nonexistent local date or time.");
   }
   return {epoch, utc, day: utc.getUTCDay() || 7, zone};
-}
-export const weekday = (start: string) => parts(start).day;
-function validate(i: Interval) {
+};
+export const weekday = (start: string): number => parts(start).day;
+const validate = (i: Interval) => {
   const {day} = parts(i.start);
   if (!Number.isSafeInteger(i.seconds) || i.seconds < 1 || i.seconds > 21600) {
     throw Error("Choose a duration from 1 second to 6 hours.");
@@ -78,18 +79,19 @@ function validate(i: Interval) {
     );
   }
   return i;
-}
-export function parseInterval(text: string): Interval {
+};
+export const parseInterval = (text: string): Interval => {
   const parts = text.trim().split("/");
+  const [head = "", second = "", third = "", fourth = ""] = parts;
   const repeated = parts.length === 4;
-  const repeat = repeated ? /^R(\d*)$/.exec(parts[0]) : null;
+  const repeat = repeated ? /^R(\d*)$/.exec(head) : null;
   const cadence = repeated
-    ? /^F(\d+)([SHDWMY])(?:|L\{([1-7](?:,[1-7])*)\}KN)$/.exec(parts[3])
+    ? /^F(\d+)([SHDWMY])(?:|L\{([1-7](?:,[1-7])*)\}KN)$/.exec(fourth)
     : null;
   const duration = /^PT(?:(\d+)H|)(?:(\d+)M|)(?:(\d+)S|)$/.exec(
-    repeated ? parts[2] : parts[1]
+    repeated ? third : second
   );
-  const start = repeated ? parts[1] : parts[0];
+  const start = repeated ? second : head;
   if (!start || !duration || (parts.length !== 2 && (!repeat || !cadence))) {
     throw Error(
       "Use start/PT15M once or R4/start/PT15M/F1W for weekly recordings."
@@ -109,8 +111,8 @@ export function parseInterval(text: string): Interval {
       .map(Number)
       .sort((a, b) => a - b)
   });
-}
-export function formatInterval(i: Interval) {
+};
+export const formatInterval = (i: Interval): string => {
   const h = Math.floor(i.seconds / 3600);
   const m = Math.floor(i.seconds / 60) % 60;
   const s = i.seconds % 60;
@@ -127,8 +129,8 @@ export function formatInterval(i: Interval) {
         i.unit +
         (i.days?.length ? "L{" + i.days.join(",") + "}KN" : "")
     : base;
-}
-export function occurrence(i: Interval, index: number): number {
+};
+export const occurrence = (i: Interval, index: number): number => {
   if (index < 0 || index >= (i.unit ? (i.count ?? Infinity) : 1)) {
     return Infinity;
   }
@@ -159,7 +161,7 @@ export function occurrence(i: Interval, index: number): number {
         n < 0
           ? first.at(index)! - day
           : (Math.floor(n / i.days.length) + 1) * 7 * i.every +
-            i.days[n % i.days.length] -
+            i.days[n % i.days.length]! -
             day;
     }
     utc.setUTCDate(utc.getUTCDate() + offset);
@@ -170,9 +172,9 @@ export function occurrence(i: Interval, index: number): number {
   return zone
     ? epoch + utc.getTime() - initial
     : Date.parse(utc.toISOString().slice(0, 19));
-}
+};
 // Seek past missed runs in logarithmic time, including after long absences.
-export function seek(i: Interval, from: number, at: number) {
+export const seek = (i: Interval, from: number, at: number): number => {
   if (occurrence(i, from) >= at) {
     return from;
   }
@@ -190,4 +192,4 @@ export function seek(i: Interval, from: number, at: number) {
     }
   }
   return hi;
-}
+};

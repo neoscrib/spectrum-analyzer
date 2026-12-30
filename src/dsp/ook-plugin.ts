@@ -4,7 +4,8 @@ import type {Settings} from "../model";
 import type {DecoderPlugin} from "./plugins";
 import type {DecoderEvent} from "../types";
 import type {OokBurst} from "../ook/model";
-export async function ookPlugin(s: Settings): Promise<DecoderPlugin> {
+
+export const ookPlugin = async (s: Settings): Promise<DecoderPlugin> => {
   await Promise.all([init(), initCore()]);
   const front = createChannelizer(s);
   const native = new OokDecoder(
@@ -36,4 +37,4 @@ export async function ookPlugin(s: Settings): Promise<DecoderPlugin> {
       front.free();
     }
   };
-}
+};

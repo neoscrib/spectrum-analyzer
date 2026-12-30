@@ -11,10 +11,10 @@ import {
 import type {DecoderPlugin} from "./plugins";
 import {SameAudio} from "./same-audio";
 
-export async function nfmPlugin(
+export const nfmPlugin = async (
   settings: Settings,
   monitor: NfmMonitorConfig | null = null
-): Promise<DecoderPlugin> {
+): Promise<DecoderPlugin> => {
   await init();
   const presets: FrequencyPreset[] = monitor?.presets ?? [
     {
@@ -82,11 +82,11 @@ export async function nfmPlugin(
           25
         )
       : undefined;
-  function process(
+  const process = (
     iq: Uint8Array,
     firstSample: number,
     filtered?: Float32Array[]
-  ) {
+  ) => {
     const events: DecoderEvent[] = [];
     const channels: NfmChannelStatus[] = [];
     const audio = new Map<string, Float32Array>();
@@ -134,8 +134,8 @@ export async function nfmPlugin(
           -1 / 240,
           Math.min(1 / 240, Number(status.open) - receiver.fade)
         );
-        samples[2 * frame] *= receiver.fade;
-        samples[2 * frame + 1] *= receiver.fade;
+        samples[2 * frame]! *= receiver.fade;
+        samples[2 * frame + 1]! *= receiver.fade;
       }
       channels.push(status);
       audio.set(preset.id, samples);
@@ -192,7 +192,7 @@ export async function nfmPlugin(
       }
     });
     return events;
-  }
+  };
   return {
     setSameOptions,
     process,
@@ -218,4 +218,4 @@ export async function nfmPlugin(
       }
     }
   };
-}
+};

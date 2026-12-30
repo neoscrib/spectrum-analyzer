@@ -1,14 +1,19 @@
-import {openNotebook as open, type Note} from "../library/db";
+import {openNotebook as open, type Note, type Asset} from "../library/db";
 import {planImport} from "./backup";
 import {readBackup} from "./bundle";
 import {stageFile} from "../library/storage";
-import type {Asset} from "../library/db";
+
 import {ancestors, folderPath, moveTree, within} from "./folders";
+
 export type {Note} from "../library/db";
 
 const newestFirst = (a: Note, b: Note) => b.updated - a.updated;
 
-export async function readNotebook() {
+export const readNotebook = async (): Promise<{
+  notes: Note[];
+  folders: string[];
+  assets: Asset[];
+}> => {
   const db = await open();
   try {
     const tx = db.transaction(["notes", "folders", "assets"]);
@@ -21,9 +26,16 @@ export async function readNotebook() {
   } finally {
     db.close();
   }
-}
+};
 
-export async function importBackup(file: File) {
+export const importBackup = async (
+  file: File
+): Promise<{
+  restored: number;
+  added: number;
+  copies: number;
+  skipped: number;
+}> => {
   // Validate everything before opening the database. Read and add in one
   // transaction so concurrent tabs and quota errors cannot cause a partial merge.
   const {notes: incoming, folders, files} = await readBackup(file);
@@ -66,11 +78,11 @@ export async function importBackup(file: File) {
   } finally {
     db.close();
   }
-}
+};
 
 // Check and write in one transaction so editing an old tab cannot overwrite
 // a newer copy, or recreate a note deleted in another tab.
-export async function writeNote(note: Note, remove = false) {
+export const writeNote = async (note: Note, remove = false): Promise<Note> => {
   const db = await open();
   try {
     const tx = db.transaction(["notes", "folders"], "readwrite");
@@ -98,11 +110,11 @@ export async function writeNote(note: Note, remove = false) {
   } finally {
     db.close();
   }
-}
+};
 
 // Paths make backups portable. A subtree move and every affected note change
 // together, invalidating any stale draft open in another tab.
-export async function changeFolder(from: string, to: string) {
+export const changeFolder = async (from: string, to: string): Promise<void> => {
   if (!from && !to) {
     throw Error("Choose a folder name.");
   }
@@ -143,4 +155,4 @@ export async function changeFolder(from: string, to: string) {
   } finally {
     db.close();
   }
-}
+};

@@ -1,3 +1,4 @@
+import {required} from "../required.ts";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import {DecoderHost} from "./decoder-host";
 import {defaults} from "../model";
@@ -38,7 +39,7 @@ it("keeps the worker for tuning/policy changes, but terminates it on every proto
     null
   );
   expect(workers).toHaveLength(1);
-  expect(workers[0].terminate).not.toHaveBeenCalled();
+  expect(required(workers[0]).terminate).not.toHaveBeenCalled();
   for (const decoder of [
     "nfm",
     "ook",
@@ -62,7 +63,7 @@ it("keeps the worker for tuning/policy changes, but terminates it on every proto
 it("correlates replies and keeps a NFM hold identifier separate from the request identifier", async () => {
   const host = new DecoderHost();
   await host.configure(defaults, policy, null);
-  const worker = workers[0];
+  const worker = required(workers[0]);
   const first = host.request({type: "nfm-hold", holdId: "frs-2"});
   const second = host.request({type: "p25-policy", policy});
   const a = worker.messages.at(-2)!;
@@ -85,9 +86,9 @@ it("rejects pending work when a decoder fails or is terminated", async () => {
   const host = new DecoderHost();
   await host.configure(defaults, policy, null);
   const first = host.request({type: "test", firstSample: 0});
-  workers[0].onerror?.({message: "native failure"});
+  required(workers[0]).onerror?.({message: "native failure"});
   await expect(first).rejects.toThrow("native failure");
-  expect(workers[0].terminate).toHaveBeenCalledOnce();
+  expect(required(workers[0]).terminate).toHaveBeenCalledOnce();
   await host.configure(defaults, policy, null);
   const second = host.request({type: "test", firstSample: 0});
   host.dispose();

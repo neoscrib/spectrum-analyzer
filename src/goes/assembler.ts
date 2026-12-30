@@ -1,7 +1,7 @@
 import type {StreamCounts, Strip, GoesFile} from "./model";
 import {type Codecs, Session, u16} from "./products";
 
-export function crc16(data: Uint8Array) {
+export const crc16 = (data: Uint8Array): number => {
   let crc = 0xffff;
   for (const b of data) {
     crc ^= b << 8;
@@ -10,10 +10,10 @@ export function crc16(data: Uint8Array) {
     }
   }
   return crc;
-}
+};
 interface Channel {
   counter: number;
-  partial?: Uint8Array;
+  partial?: Uint8Array | undefined;
 }
 
 // CCSDS VCDU → M_PDU → space packets → file sessions. A single IQ chunk
@@ -34,15 +34,15 @@ export class Assembler {
   private strips: Strip[] = [];
   private products: GoesFile[] = [];
   constructor(private codecs: Codecs) {}
-  push(frames: Uint8Array, seconds: number) {
+  push(frames: Uint8Array, seconds: number): void {
     for (let i = 0; i + 892 <= frames.length; i += 892) {
       const f = frames.subarray(i, i + 892);
-      const vc = f[1] & 63;
+      const vc = f[1]! & 63;
       if (vc === 63) {
         this.stats.idle++;
         continue;
       }
-      const counter = f[2] * 65536 + u16(f, 3);
+      const counter = f[2]! * 65536 + u16(f, 3);
       let ch = this.channels.get(vc);
       if (!ch) {
         ch = {counter};
@@ -109,7 +109,7 @@ export class Assembler {
     }
     this.stats.packets++;
     const seq = u16(b, 2) & 16383;
-    const flags = b[2] >> 6;
+    const flags = b[2]! >> 6;
     const first = !!(flags & 1);
     const last = !!(flags & 2);
     let file = this.sessions.get(key);
@@ -163,10 +163,10 @@ export class Assembler {
       this.stats.discarded++;
     }
   }
-  get hasFiles() {
+  get hasFiles(): boolean {
     return this.products.length > 0;
   }
-  take() {
+  take(): StreamCounts & {strips: Strip[]; products: GoesFile[]} {
     const result = {
       ...this.stats,
       channels: {...this.stats.channels},

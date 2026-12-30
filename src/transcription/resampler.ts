@@ -41,7 +41,7 @@ export class SpeechResampler {
     for (let i = 0; i < input.length; i += this.channels) {
       let value =
         // oxlint-disable-next-line security/detect-object-injection -- Frame offset in a validated mono or stereo PCM buffer.
-        this.channels === 2 ? (input[i] + input[i + 1]) * 0.5 : input[i];
+        this.channels === 2 ? (input[i]! + input[i + 1]!) * 0.5 : input[i]!;
       if (!Number.isFinite(value)) {
         throw Error("Speech PCM contains non-finite samples.");
       }
@@ -49,12 +49,12 @@ export class SpeechResampler {
       this.ring[this.seen % 96] = value;
       while (this.next <= this.seen) {
         const fraction = this.seen - this.next;
-        const taps = this.phases[Math.min(255, Math.round(fraction * 256))];
+        const taps = this.phases[Math.min(255, Math.round(fraction * 256))]!;
         let sum = 0;
         for (let t = 0; t < 95; t++) {
           if (this.seen >= t) {
             // oxlint-disable-next-line security/detect-object-injection -- Bounded offset into the 95-tap resampling filter.
-            sum += this.ring[(this.seen - t) % 96] * taps[t];
+            sum += this.ring[(this.seen - t) % 96]! * taps[t]!;
           }
         }
         out[at++] = sum;

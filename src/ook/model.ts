@@ -17,7 +17,7 @@ export const ookDefaults: OokOptions = {
   longUs: 1000,
   invert: false
 };
-export function validateOok(o: OokOptions): void {
+export const validateOok = (o: OokOptions): void => {
   if (
     !o ||
     (o.threshold !== null &&
@@ -58,7 +58,7 @@ export function validateOok(o: OokOptions): void {
       "OOK timings must be 25–10000 µs, with long greater than short."
     );
   }
-}
+};
 export interface OokBurst {
   startSeconds: number;
   endSeconds: number;
@@ -113,10 +113,10 @@ export interface OokInterpretation {
 
 /** Bit decisions and their source spans share one interpretation path. All
  * times are relative to the burst start and derive from stored capture edges. */
-export function interpretBurstWithTiming(
+export const interpretBurstWithTiming = (
   burst: OokBurst,
   options: OokOptions
-): OokInterpretation {
+): OokInterpretation => {
   let at = 0;
   const intervals = burst.durations.map((durationUs, index): OokInterval => {
     const startUs = at;
@@ -235,15 +235,15 @@ export function interpretBurstWithTiming(
     }
   }
   return result();
-}
+};
 /** String-only compatibility interface for exports and existing consumers. */
-export function interpretBurst(
+export const interpretBurst = (
   burst: OokBurst,
   options: OokOptions
-): string | null {
+): string | null => {
   return interpretBurstWithTiming(burst, options).bits;
-}
-export function burstHex(bits: string | null): string | null {
+};
+export const burstHex = (bits: string | null): string | null => {
   if (!bits || /[^01]/.test(bits) || bits.length % 8) {
     return null;
   }
@@ -251,11 +251,13 @@ export function burstHex(bits: string | null): string | null {
     .match(/.{8}/g)!
     .map((b) => parseInt(b, 2).toString(16).padStart(2, "0").toUpperCase())
     .join(" ");
-}
+};
 
 /** Human-readable, MSB-first dumps of the interpreted stream. Keep byte
  * positions even when timings are unknown; never invent padding bits. */
-export function formatOokDump(bits: string | null): {
+export const formatOokDump = (
+  bits: string | null
+): {
   binary: string;
   hex: string;
   bitCount: number;
@@ -264,7 +266,7 @@ export function formatOokDump(bits: string | null): {
   trailingBits: string;
   truncated: boolean;
   groups: {startBit: number; endBit: number; binary: string; hex: string}[];
-} | null {
+} | null => {
   if (bits === null) {
     return null;
   }
@@ -308,9 +310,9 @@ export function formatOokDump(bits: string | null): {
       hex: hex.at(i)!
     }))
   };
-}
+};
 /** rtl_433's documented pulse/gap text format. Last idle is a lower bound. */
-export function ookText(c: OokCapture): string {
+export const ookText = (c: OokCapture): string => {
   const finalGapNote = () => {
     if (c.durations.length % 2) {
       return "; Final low gap was not captured; exported 0 is a missing-gap placeholder.";
@@ -337,4 +339,4 @@ export function ookText(c: OokCapture): string {
   }
   rows.push(";end");
   return rows.join("\n") + "\n";
-}
+};

@@ -1,3 +1,5 @@
+import type {Decision} from "../gpu/runtime";
+import type {GpsProcessing} from "../gps/diagnostics";
 import type {MeteorBiasCommand} from "../meteor/bias";
 import type {DecoderInput} from "../meteor/model";
 import type {Settings} from "../model";
@@ -17,9 +19,9 @@ export type DecoderRequest =
       policy: P25Policy;
       monitor: NfmMonitorConfig | null;
       multiplex: boolean;
-      multiplexOptions?: MultiplexOptions;
+      multiplexOptions?: MultiplexOptions | undefined;
       speech?: boolean;
-      input?: DecoderInput;
+      input?: DecoderInput | undefined;
     }
   | {type: "process"; data: ArrayBuffer; firstSample: number}
   | {type: "test"; firstSample: number}
@@ -30,10 +32,10 @@ export type DecoderRequest =
   | {type: "p25-policy"; policy: P25Policy}
   | {type: "nfm-hold"; holdId: string | null};
 export type DecodedBlock = {
-  acceleration?: import("../gpu/runtime").Decision[];
+  acceleration?: Decision[] | undefined;
   data: ArrayBuffer;
   events: DecoderEvent[];
-  gps?: import("../gps/diagnostics").GpsProcessing;
+  gps?: GpsProcessing | undefined;
 };
 export type DecoderReply = {id: number} & (
   {type: "done"; block?: DecodedBlock} | {type: "error"; message: string}

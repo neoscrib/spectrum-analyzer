@@ -1,6 +1,6 @@
 /** Independent NIST-format test encoder. Fixed test epoch, never computer time. */
 export const WWV_TEST_EPOCH = Date.UTC(2026, 10, 20, 12, 33);
-export function encodeWwvMinute(epoch: number): number[] {
+export const encodeWwvMinute = (epoch: number): number[] => {
   const d = new Date(epoch);
   const year = d.getUTCFullYear() % 100;
   const day = Math.floor(
@@ -29,7 +29,7 @@ export function encodeWwvMinute(epoch: number): number[] {
   bits[56] = 1;
   bits[57] = 1; // DUT1 +0.3 s; DST/leap flags clear.
   return bits;
-}
+};
 export class WwvAudioFixture {
   private minute = -1;
   private bits: number[] = [];

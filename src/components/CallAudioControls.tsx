@@ -1,17 +1,19 @@
 import {own} from "../own";
 import type {P25Mix} from "../p25/audio";
 
-export function CallAudioControls({
-  id,
-  label,
-  mix,
-  onMix
-}: {
+interface ICallAudioControlsProps {
   id: number;
   label: string;
   mix: P25Mix;
   onMix: (mix: P25Mix) => void;
-}) {
+}
+
+export const CallAudioControls: React.FC<ICallAudioControlsProps> = ({
+  id,
+  label,
+  mix,
+  onMix
+}) => {
   return (
     <div className="p25-call-audio">
       <button
@@ -77,4 +79,4 @@ export function CallAudioControls({
       </select>
     </div>
   );
-}
+};

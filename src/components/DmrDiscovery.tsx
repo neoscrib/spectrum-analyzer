@@ -1,3 +1,4 @@
+import {channelMHz} from "./dmr-format";
 import {useEffect, useRef, useState} from "react";
 import type {ReceiverInfo} from "../sources/model";
 import type {Repeater} from "../dmr/capacity";
@@ -10,8 +11,10 @@ import {
   type ScanWindow,
   type Suggestion
 } from "../dmr/discovery";
+import {DmrSurveyResults} from "./DmrSurveyResults";
+import {DmrSurveyActions} from "./DmrSurveyActions";
 
-interface Props {
+interface IDmrDiscoveryProps {
   receiver: ReceiverInfo;
   channel: number;
   live: boolean;
@@ -22,15 +25,13 @@ interface Props {
   onUse: (items: Suggestion[]) => void;
 }
 
-const mhz = (hz: number) => (hz / 1e6).toFixed(6).replace(/0{1,2}$/, "");
-const keyOf = (r: Suggestion) => [r.hz, r.color, r.number].join("-");
-interface Scan {
+export interface Scan {
   windows: ScanWindow[];
   duration: number;
   progress: Progress;
 }
 
-export function DmrDiscovery({
+export const DmrDiscovery: React.FC<IDmrDiscoveryProps> = ({
   receiver,
   channel,
   live,
@@ -39,7 +40,7 @@ export function DmrDiscovery({
   inputs,
   color,
   onUse
-}: Props) {
+}) => {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [duration, setDuration] = useState(30);
@@ -56,7 +57,7 @@ export function DmrDiscovery({
     }
   }, [live]);
 
-  async function start() {
+  const start = async () => {
     if (controller.current || !live || disabled) {
       return;
     }
@@ -86,35 +87,23 @@ export function DmrDiscovery({
       controller.current = null;
       setRunning(false);
     }
-  }
+  };
   const progress = scan?.progress;
   const carriers = progress?.carriers ?? [];
   const suggestions = proposals(carriers);
-  const chosen = suggestions.filter((r) => selected.includes(keyOf(r)));
   const current = scan && scan.windows[scan.progress.index];
-  const conflict =
-    !!chosen.length &&
-    chosen.some(
-      (r) =>
-        r.color !== chosen[0].color ||
-        (color !== "" && r.color !== Number(color)) ||
-        inputs.some(
-          (i) =>
-            (i.hz === r.hz || i.number === r.number) &&
-            (i.hz !== r.hz || i.number !== r.number)
-        )
-    );
   const total = scan?.windows.length ?? 0;
 
   const scanStatus = () => {
     if (running && scan && current) {
-      return `Window ${scan.progress.index + 1} of ${total} · ${Math.floor(scan.progress.seconds)} / ${scan.duration} s · ${current.frequencies.map(mhz).join(", ")} MHz`;
+      return `Window ${scan.progress.index + 1} of ${total} · ${Math.floor(scan.progress.seconds)} / ${scan.duration} s · ${current.frequencies.map(channelMHz).join(", ")} MHz`;
     }
     if (!live) {
       return "Connect a tunable live receiver and finish any IQ recording to scan.";
     }
     return message;
   };
+
   return (
     <div className="dmr-discovery">
       <div className="ais-toolbar">
@@ -127,7 +116,7 @@ export function DmrDiscovery({
             if (!open && !text) {
               setText(
                 Array.from(new Set([channel, ...inputs.map((r) => r.hz)]))
-                  .map(mhz)
+                  .map(channelMHz)
                   .join(", ")
               );
             }
@@ -188,7 +177,7 @@ export function DmrDiscovery({
               <button
                 type="button"
                 className="button primary"
-                onClick={start}
+                onClick={() => void start()}
                 disabled={disabled || !live}
               >
                 Start scan
@@ -210,124 +199,29 @@ export function DmrDiscovery({
                   }
                 />
               )}
-              <div
-                className="dmr-map-list"
-                aria-label="Channel discovery results"
-              >
-                {scan.windows.flatMap((w, i) =>
-                  w.frequencies.map((hz) => {
-                    const heard = carriers.filter((c) => c.hz === hz);
-                    const rows = suggestions.filter((r) => r.hz === hz);
-                    const windowStatus = () => {
-                      if (i > scan.progress.index) {
-                        if (running) {
-                          return "Pending";
-                        }
-                        return "Skipped";
-                      }
-                      if (running && i === scan.progress.index) {
-                        return "Listening…";
-                      }
-                      return "No valid DMR heard";
-                    };
-                    return (
-                      <div key={hz}>
-                        <strong>{mhz(hz)} MHz</strong>
-                        {!heard.length && <span>{windowStatus()}</span>}
-                        {heard.map((c) => (
-                          <span key={c.color}>
-                            CC {c.color}
-                            {c.sites.length
-                              ? " · Site " + c.sites.join(" / ")
-                              : ""}
-                            {c.controls
-                              ? ` · Capacity Plus · ${c.controls} reports · Last rest LSN ${c.rest}`
-                              : " · DMR"}
-                            {c.voice ? " · Group voice" : ""}
-                          </span>
-                        ))}
-                        {rows.map((r) => (
-                          <label key={keyOf(r)} data-confidence={r.confidence}>
-                            <input
-                              type="checkbox"
-                              checked={selected.includes(keyOf(r))}
-                              disabled={running || r.confidence === "Conflict"}
-                              onChange={(e) =>
-                                setSelected(
-                                  e.target.checked
-                                    ? [...selected, keyOf(r)]
-                                    : selected.filter((k) => k !== keyOf(r))
-                                )
-                              }
-                            />
-                            <span>
-                              <b>
-                                R{r.number} · CC {r.color} · {r.confidence}
-                              </b>
-                              <br />
-                              {r.matches
-                                ? `${r.matches} matched call${r.matches === 1 ? "" : "s"} · Last TG ${r.lastGroup} on LSN ${r.lastLSN}`
-                                : `${r.beacons} beacons · ${r.corroborated} backed by another carrier`}
-                            </span>
-                          </label>
-                        ))}
-                        {!!heard.length && !rows.length && (
-                          <span>No assignment yet</span>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-              {suggestions.length > 0 ? (
-                <>
-                  <p className="caption">
-                    High requires two matched calls. Medium means one. Low uses
-                    repeated rest reports alone and may point to a different
-                    repeater. Verify before using.
-                  </p>
-                  {suggestions.some((r) => r.confidence === "Conflict") && (
-                    <p className="caption">
-                      Conflicting assignments or site IDs share a color code.
-                      Narrow the list to a single site and scan again.
-                    </p>
-                  )}
-                  <div className="ais-toolbar">
-                    <button
-                      type="button"
-                      disabled={
-                        disabled || running || !chosen.length || conflict
-                      }
-                      className="button"
-                      onClick={() => {
-                        onUse(chosen);
-                        setSelected([]);
-                        setMessage(
-                          "Added to draft · review below and apply to save."
-                        );
-                      }}
-                    >
-                      Use selected mappings
-                    </button>
-                    {conflict && (
-                      <span role="alert">
-                        Choose one color code and clear conflicting entries in
-                        the draft below.
-                      </span>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <p className="caption">
-                  {running
-                    ? "Waiting for repeat beacons or talkgroup matches…"
-                    : "No assignment found. Listen longer during active calls and include the site’s other downlinks in the same window."}
-                </p>
-              )}
+              <DmrSurveyResults
+                scan={scan}
+                carriers={carriers}
+                suggestions={suggestions}
+                running={running}
+                selected={selected}
+                setSelected={setSelected}
+              />
+              <DmrSurveyActions
+                suggestions={suggestions}
+                selected={selected}
+                color={color}
+                inputs={inputs}
+                disabled={disabled}
+                running={running}
+                onUse={onUse}
+                setSelected={setSelected}
+                setMessage={setMessage}
+              />
             </>
           )}
         </>
       )}
     </div>
   );
-}
+};

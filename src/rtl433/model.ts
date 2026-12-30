@@ -8,7 +8,7 @@ export const rtl433Defaults: Rtl433Options = {
   protocol: 19,
   level: null
 };
-export function validateRtl433(o: Rtl433Options) {
+export const validateRtl433 = (o: Rtl433Options): void => {
   if (
     !o ||
     !["default", "all", "single"].includes(o.mode) ||
@@ -24,7 +24,7 @@ export function validateRtl433(o: Rtl433Options) {
   ) {
     throw Error("rtl_433 threshold must be Auto or −60 to −1 dBFS.");
   }
-}
+};
 export interface Rtl433Protocol {
   id: number;
   name: string;
@@ -46,7 +46,7 @@ export interface Rtl433Message {
   frequency: number;
   bandwidth: number;
   data: Record<string, unknown>;
-  raw?: Rtl433Raw;
+  raw?: Rtl433Raw | undefined;
 }
 /** MSB-first demodulator input, captured before protocol transformations.
  * A decoder invocation can include several packets/repetitions, so these are

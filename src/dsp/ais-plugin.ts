@@ -8,10 +8,11 @@ import type {DecoderEvent} from "../types";
 import type {AisRawFrame, AisStats} from "../ais/model";
 import {aisPosition, VesselTracker} from "../ais/tracker";
 import {parseAis} from "../ais/parse";
-export async function aisPlugin(
+
+export const aisPlugin = async (
   s: Settings,
   input?: DecoderInput
-): Promise<DecoderPlugin> {
+): Promise<DecoderPlugin> => {
   const rate = input?.sampleRate ?? s.sampleRate;
   const format = input?.format ?? "cu8";
   const native = await createAis({locateFile: () => wasmUrl});
@@ -130,4 +131,4 @@ export async function aisPlugin(
       native._ais_free(receiver);
     }
   };
-}
+};

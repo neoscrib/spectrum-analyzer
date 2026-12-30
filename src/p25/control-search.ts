@@ -8,11 +8,11 @@ export interface ControlProposal {
 }
 /** Prefer a digital channel change within the current capture. Otherwise retain
  * its RF offset where possible, respecting the receiver's actual tuning ranges. */
-export function controlProposal(
+export const controlProposal = (
   settings: Settings,
   channel: number,
   receiver: ReceiverInfo
-): ControlProposal | null {
+): ControlProposal | null => {
   if (!Number.isInteger(channel) || channel <= 0) {
     return null;
   }
@@ -27,7 +27,7 @@ export function controlProposal(
   if (half <= 0) {
     return null;
   }
-  const ranges =
+  const ranges: [number, number][] =
     receiver.canControl === false
       ? [[settings.center, settings.center]]
       : (receiver.frequencyRanges ?? [[receiver.minHz, receiver.maxHz]]);
@@ -55,15 +55,15 @@ export function controlProposal(
     }
   }
   return null;
-}
+};
 
 export class P25ControlSearch {
-  private current?: number;
+  private current: number | undefined;
   private since = 0;
   private tried = new Set<number>();
   private learned: number[] = [];
   private site = "";
-  reset() {
+  reset(): void {
     this.current = undefined;
     this.since = 0;
     this.tried.clear();
@@ -91,7 +91,7 @@ export class P25ControlSearch {
     locked: boolean;
     settings: Settings;
     receiver: ReceiverInfo;
-    information?: SystemInformation;
+    information?: SystemInformation | undefined;
     saved: number[];
     allowed?: (hz: number) => boolean;
   }): ControlProposal | null {
@@ -148,7 +148,7 @@ export class P25ControlSearch {
     if (!candidate) {
       this.tried.clear();
       this.tried.add(settings.channel);
-      candidate = candidates[0];
+      candidate = candidates[0]!;
     }
     this.tried.add(candidate.channel);
     this.since = now;

@@ -1,14 +1,14 @@
 import type {ActiveCall, P25Event} from "./model";
 import {validRadioId} from "./radio-aliases";
 
-export const mhz = (hz: number) => (hz ? (hz / 1e6).toFixed(5) : "—");
+export const mhz = (hz: number): string => (hz ? (hz / 1e6).toFixed(5) : "—");
 const HISTORY_LIMIT = 60;
 const STALE_SECONDS = 3;
 
 export interface RecentCall {
   /** One receiver assignment can carry several successive talkers. */
   id: number;
-  callId?: number;
+  callId?: number | undefined;
   channel: number;
   frequency: number;
   talkgroup: number;
@@ -22,7 +22,7 @@ export interface RecentCall {
   end: number;
 }
 
-function sameAssignment(row: RecentCall, event: P25Event) {
+const sameAssignment = (row: RecentCall, event: P25Event) => {
   if (event.callId != null) {
     return row.callId === event.callId;
   }
@@ -33,14 +33,14 @@ function sameAssignment(row: RecentCall, event: P25Event) {
     row.frequency === event.frequency &&
     row.talkgroup === event.talkgroup
   );
-}
+};
 
-export function updateCallHistory(
+export const updateCallHistory = (
   history: RecentCall[],
   events: readonly P25Event[],
   sessionStartMs: number,
   calls: readonly ActiveCall[] = []
-): RecentCall[] {
+): RecentCall[] => {
   let rows = history;
   for (const event of events) {
     if (
@@ -129,4 +129,4 @@ export function updateCallHistory(
     }
   }
   return rows;
-}
+};

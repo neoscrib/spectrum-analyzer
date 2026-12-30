@@ -26,7 +26,7 @@ type Call = (
   index?: number
 ) => string;
 let engine: Promise<Call> | undefined;
-async function load() {
+const load = async () => {
   const scope = globalThis as typeof globalThis & {
     Go: new () => {
       importObject: WebAssembly.Imports;
@@ -44,11 +44,11 @@ async function load() {
     throw Error("DMR WASM did not initialize");
   }
   return scope.spectrumDMR;
-}
-export async function dmrPlugin(
+};
+export const dmrPlugin = async (
   s: Settings,
   input?: DecoderInput
-): Promise<DecoderPlugin> {
+): Promise<DecoderPlugin> => {
   if (
     (input?.sampleRate ?? s.sampleRate) !== 2400000 ||
     (input?.format ?? "cu8") !== "cu8"
@@ -96,7 +96,7 @@ export async function dmrPlugin(
   let generation = 0;
   let settleUntil = survey ? 0.15 : 0;
   let bank: ChannelBank | undefined;
-  function release() {
+  const release = () => {
     bank?.dispose();
     bank = undefined;
     voice.dispose();
@@ -105,8 +105,8 @@ export async function dmrPlugin(
     }
     channels = [];
     call("close", "", 0, 0);
-  }
-  function open() {
+  };
+  const open = () => {
     monitored =
       s.dmrScan?.map((hz, i) => ({hz, number: i + 1})) ??
       channelSet(o.capacity, s.channel, s.center, width);
@@ -140,14 +140,14 @@ export async function dmrPlugin(
         "DMR FIR",
         channels.map((c) => c.front),
         channels.map((c) => c.repeater.hz - s.center),
-        channels[0].front.coefficients(),
+        channels[0]!.front.coefficients(),
         decimation
       );
     }
-  }
+  };
   open();
   type NativeEvent = DmrEvent & {Audio?: string};
-  function decode(iq?: Uint8Array, filtered?: Float32Array[]) {
+  const decode = (iq?: Uint8Array, filtered?: Float32Array[]) => {
     const pending: {event: NativeEvent; r: Repeater}[] = [];
     for (const [index, {front, repeater: r}] of channels.entries()) {
       const data = iq && (filtered?.at(index) ?? front.process(iq));
@@ -211,8 +211,8 @@ export async function dmrPlugin(
       }
       history.add(e, reference);
     }
-  }
-  function publish(end: boolean): DecoderEvent[] {
+  };
+  const publish = (end: boolean): DecoderEvent[] => {
     const events = output;
     output = [];
     if (
@@ -254,13 +254,13 @@ export async function dmrPlugin(
         }
       }
     ];
-  }
-  function process(
+  };
+  const process = (
     iq: Uint8Array,
     first: number,
     filtered?: Float32Array[],
     start = performance.now()
-  ) {
+  ) => {
     firstSample = first;
     now = (first + iq.length / 2) / 2400000;
     if (first / 2400000 < settleUntil) {
@@ -273,7 +273,7 @@ export async function dmrPlugin(
     decode(iq, filtered);
     processingMs += performance.now() - start;
     return publish(false);
-  }
+  };
   return {
     recenter(next) {
       release();
@@ -304,4 +304,4 @@ export async function dmrPlugin(
     },
     dispose: release
   };
-}
+};

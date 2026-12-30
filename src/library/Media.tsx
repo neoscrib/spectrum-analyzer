@@ -5,7 +5,12 @@ import {isPicture} from "./links";
 
 // Resolve only IDs in the local catalog. Never put an uploaded document, HTML
 // or SVG in a browsing context. Release the URL on navigation and unmount.
-export function Media({item, alt}: {item: Asset; alt?: string}) {
+interface IMediaProps {
+  item: Asset;
+  alt?: string | undefined;
+}
+
+export const Media: React.FC<IMediaProps> = ({item, alt}) => {
   const [url, setUrl] = useState("");
   const [missing, setMissing] = useState(false);
   useEffect(() => {
@@ -49,6 +54,7 @@ export function Media({item, alt}: {item: Asset; alt?: string}) {
       />
     );
   }
+
   return (
     <audio
       controls
@@ -58,4 +64,4 @@ export function Media({item, alt}: {item: Asset; alt?: string}) {
       onError={() => setMissing(true)}
     />
   );
-}
+};

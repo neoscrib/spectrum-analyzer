@@ -4,7 +4,7 @@ import type {GpsReceiver} from "../wasm/gps";
 export interface SearchInit {
   type: "init";
   compiled: WebAssembly.Module;
-  acceleration?: Acceleration;
+  acceleration?: Acceleration | undefined;
   engine: "simd" | "scalar";
   config: string;
   sampleRate: number;
@@ -13,26 +13,31 @@ export interface SearchRequest {
   type: "search";
   limit: number;
   budgetMs: number;
-  dwell?: {prn: number; end: number; checkHz?: number; iq: Float32Array};
+  dwell?: {
+    prn: number;
+    end: number;
+    checkHz?: number | undefined;
+    iq: Float32Array;
+  };
 }
 export interface SearchReply {
   type: "progress";
   cells: number;
-  acceleration?: Decision[];
+  acceleration?: Decision[] | undefined;
   startedMs: number;
   elapsedMs: number;
   limited: boolean;
-  result?: string;
+  result?: string | undefined;
 }
 type Response = SearchReply | {type: "ready"} | {type: "error"; reason: string};
 
 /** One outstanding work request at most. No polling loop and no queued IQ.
  * Worker callbacks never touch native state. Commit results on RF boundaries. */
 export class LiveSearch {
-  private worker?: Worker;
+  private worker: Worker | undefined;
   private ready = false;
-  private sent?: number;
-  private reply?: SearchReply;
+  private sent: number | undefined;
+  private reply: SearchReply | undefined;
   private continuing = false;
   private failed?: string;
   limited = false;
@@ -72,7 +77,12 @@ export class LiveSearch {
       this.failed = String(error);
     }
   }
-  tick(native: GpsReceiver, end: number, rfMs: number, limit: number) {
+  tick(
+    native: GpsReceiver,
+    end: number,
+    rfMs: number,
+    limit: number
+  ): SearchReply | undefined {
     if (this.failed) {
       throw Error(this.failed);
     }
@@ -121,7 +131,7 @@ export class LiveSearch {
     );
     return reply;
   }
-  dispose() {
+  dispose(): void {
     this.worker?.terminate();
     this.worker = undefined;
     this.reply = undefined;

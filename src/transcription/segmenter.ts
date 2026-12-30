@@ -4,6 +4,7 @@ import type {
   SpeechReceiver,
   Transmission
 } from "./types";
+
 export class PreRoll {
   private data: Float32Array;
   private count = 0;
@@ -11,7 +12,7 @@ export class PreRoll {
   constructor(size: number) {
     this.data = new Float32Array(size);
   }
-  push(value: number) {
+  push(value: number): void {
     if (!this.data.length) {
       return;
     }
@@ -19,13 +20,13 @@ export class PreRoll {
     this.at = (this.at + 1) % this.data.length;
     this.count = Math.min(this.count + 1, this.data.length);
   }
-  snapshot() {
+  snapshot(): Float32Array<ArrayBuffer> {
     return Float32Array.from(
       {length: this.count},
       (_, i) =>
         this.data[
           (this.at - this.count + i + this.data.length) % this.data.length
-        ]
+        ]!
     );
   }
 }
@@ -43,7 +44,7 @@ export class TransmissionSegmenter {
   private initialized = false;
   private lastActive = 0;
   private activity = 0;
-  private tx?: Transmission;
+  private tx: Transmission | undefined;
   private chunk = 0;
   private overlap = 0;
   private frame: number[] = [];
@@ -56,12 +57,12 @@ export class TransmissionSegmenter {
     this.pre = new PreRoll(Math.round(config.preRollMs * 16));
     this.audio = new Float32Array(Math.round(config.maxMs * 16));
   }
-  setReceiver(receiver: SpeechReceiver) {
+  setReceiver(receiver: SpeechReceiver): void {
     // Snapshot at gate-open, rather than retaining the first idle packet's RF
     // level/alias. An already-open transmission keeps its original metadata.
     this.receiver = receiver;
   }
-  push(samples: Float32Array, startSeconds: number, gate?: boolean) {
+  push(samples: Float32Array, startSeconds: number, gate?: boolean): void {
     if (!this.initialized) {
       this.clock = Math.round(startSeconds * 16000);
       this.initialized = true;
@@ -149,7 +150,7 @@ export class TransmissionSegmenter {
     this.used = overlap;
     this.overlap = this.config.overlapMs;
   }
-  finish(reason: string) {
+  finish(reason: string): void {
     if (this.frame.length) {
       const frame = this.frame;
       this.frame = [];

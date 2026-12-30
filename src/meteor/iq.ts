@@ -1,7 +1,9 @@
+import {downloadBlob} from "../download.ts";
 import type {Settings} from "./types";
+
 export interface IqSource {
   metadata?: Record<string, unknown>;
-  referenceTime?: string;
+  referenceTime?: string | undefined;
   format: Settings["replayFormat"];
   sampleRate: number;
   offset: number;
@@ -9,11 +11,11 @@ export interface IqSource {
   center?: number;
 }
 /** Parse chunked RIFF WAV headers without loading multi-GB captures into memory. */
-export async function inspectIq(
+export const inspectIq = async (
   file: File,
   settings: Pick<Settings, "replayFormat" | "sampleRate">,
   maxWavRate = 2400000
-): Promise<IqSource> {
+): Promise<IqSource> => {
   const header = new DataView(await file.slice(0, 12).arrayBuffer());
   const tag = (d: DataView, p: number) =>
     String.fromCharCode(...new Uint8Array(d.buffer, d.byteOffset + p, 4));
@@ -99,12 +101,6 @@ export async function inspectIq(
     offset: 0,
     length: file.size
   };
-}
-export function download(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
+};
+export const download = (blob: Blob, name: string): void =>
+  downloadBlob(name, blob, 10000);

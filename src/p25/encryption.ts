@@ -1,4 +1,4 @@
-export function encryptionLabel(encrypted: boolean | null): string {
+export const encryptionLabel = (encrypted: boolean | null): string => {
   if (encrypted === true) {
     return "Encrypted";
   }
@@ -6,4 +6,4 @@ export function encryptionLabel(encrypted: boolean | null): string {
     return "Unencrypted";
   }
   return "Pending";
-}
+};

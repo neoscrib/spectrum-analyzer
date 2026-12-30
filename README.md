@@ -566,7 +566,8 @@ This helper temporarily unbinds only `dvb_usb_rtl28xxu` interfaces on matching R
 
 ## Architecture and adding a decoder
 
-- `src/radio.ts`: WebUSB lifecycle, continuously replenished reads (eight for RTL-SDR with GPS or P25 Trunking, two otherwise), ordered configuration after draining pending transfers, and a bounded worker queue. Overload stops reception explicitly instead of silently dropping IQ continuity. Configuration revisions discard old queued results.
+- `src/App.tsx` provides one analyzer model to the panels in `src/app/`. The hooks in that directory own the UI state and subscriptions. `src/app/createFrameHandler.ts` routes decoder events, sends audio straight to the player and batches display updates.
+- `src/radio.ts` exposes the `RadioSession` API. Live input in `src/radio-input.ts` replenishes reads continuously (eight for RTL-SDR with GPS or P25 Trunking, two otherwise). File input uses `src/radio-replay.ts`. Both share the bounded worker queue in `src/radio-runtime.ts`. Overload stops reception explicitly to preserve IQ continuity. Tuning drains outstanding transfers before configuration and discards results from old revisions.
 - `src/decoders.ts`: discoverable manifests declaring bandwidth, sample-rate and input-format requirements plus typed output capabilities and hardware compatibility checks. Fixed-rate audio/data pipelines use 2.4 MSPS CU8. Spectrum, GPS, AIS, GOES and Meteor additionally accept live/replayed CS16/CF32 at their declared rates. Incompatible formats are rejected explicitly.
 - `src/dsp/plugins.ts`: lazy decoder factory registry, with per-decoder adapters in `src/dsp/*-plugin.ts`. These create worker-owned decoder instances with `process()` and `dispose()`. Configuration creates a fresh instance. Each returns a list of typed events; audio is optional. `src/types.ts` declares audio, protocol telemetry, time-code, and synchronization events. Meteor emits owned image patches, constellation/decoder diagnostics and lifecycle reset events. Audio specifies 48 kHz interleaved stereo, source sample position, and transfer ownership. AM emits audio alone; WWV emits AM audio and structured time-code/status; WFM emits stereo audio and pilot telemetry. P25 Trunking emits audio, control/call messages, and receiver telemetry, with a live policy-update method that retains control synchronization.
 - `src/recording/`: local scheduling, PCM and Ogg Opus writing, bounded IQ capture, library, folder and download destinations, and SigMF metadata. For IQ recording, the worker transfers the original input buffer back after DSP; the recorder owns it through the write. Capture IDs reject stale buffers across recordings. Normal operation does not return IQ to the main thread.
@@ -575,7 +576,7 @@ This helper temporarily unbinds only `dvb_usb_rtl28xxu` interfaces on matching R
 - To add a decoder, add its manifest, feature-isolated native build (or external engine), plugin adapter and dynamic factory import. UI/metadata modules must not import native glue. Binary events own their buffers and never reference freed WASM memory.
 - `wasm/src/wfm.rs` plus the shared core: WFM oscillator/mixer → 71-tap complex FIR and 5× decimation → 81-tap complex channel FIR and 2× decimation → phase-difference FM discriminator at 240 kHz → coherent 19 kHz pilot recovery / regenerated 38 kHz difference demodulation → matched 161-tap 15 kHz sum/difference filters and 5× decimation → 38 kHz discriminator-response correction / L/R matrix → per-channel de-emphasis/DC removal → interleaved 48 kHz stereo PCM. The pilot detector requires sufficient level and phase coherence for 80 ms, releases after 20 ms of loss, and fades separation over 40 ms. The phase relationship follows [ITU-R BS.450, §2.2](https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.450-2-199510-S!!PDF-E.pdf). State persists across USB blocks; RF/filter/de-emphasis configuration changes reset it with a short muted warmup. Mono/stereo and multiplex-view changes preserve it. The optional full-rate multiplex tap sits immediately after the phase-difference discriminator and before the pilot/audio branches.
 - `public/audio-worklet.js`: bounded stereo audio FIFO with a 60 ms prebuffer, separate timestamped P25 Trunking mixer, and independent left/right interpolation to the actual audio device sample rate. Pause/stop/configuration changes flush queued audio.
-- `src/components/Spectrum.tsx`: FFT rendering and waterfall, independently cropped to the selected display span. FFT runs in the worker, with no main-thread sample processing.
+- `src/components/Spectrum.tsx` hosts the spectrum and waterfall. `src/components/useSpectrumPlot.ts` coordinates the drawing helpers and crops to the selected display span. FFT processing stays off the main thread.
 
 The WebUSB library and receiver/worker/canvas patterns follow the local reference apps at `../armer/web` and `../meteor-m`. The WFM decoder is implemented for this project. The underlying driver API is documented at [jtarrio/webrtlsdr](https://github.com/jtarrio/webrtlsdr); Chrome's requirements are described in [Access USB Devices on the Web](https://developer.chrome.com/docs/capabilities/usb).
 
@@ -639,12 +640,14 @@ Composition uses JavaScript's block-level adapter calls: CU8 2.4 MSPS enters the
 The [validation matrix](docs/validation.md) distinguishes generated tests, recorded
 real RF and user-confirmed live operation, and lists the remaining field work.
 
-Run `npm run test:release` locally before pushing to `master`. It runs type-aware Oxlint (including Prettier), the
-frontend, Go API, Python bridge, shipped WASM, build, desktop/mobile and
-offline browser checks. GitHub Actions publishes without running tests.
+See [AGENTS.md](AGENTS.md) for the coding and testing standards. Run
+`npm run test:release` locally before pushing to `master`. It checks source
+structure and test pairing, runs type-aware Oxlint (including Prettier),
+frontend, Go API, DMR, Python bridge and shipped WASM tests, then builds the
+app and runs desktop, mobile and offline browser checks. GitHub Actions publishes without running tests.
 Pull requests do not trigger the publish workflow.
 
-Use Go 1.26 or newer and install Chromium with `npx playwright install chromium`
+Use Go 1.26.8 or newer for the DMR tests and install Chromium with `npx playwright install chromium`
 or set `CHROME_PATH` to an installed Chrome executable. Install
 `bridge/requirements.txt` in a virtual environment and set `PYTHON` to its
 interpreter. The checks start their own local servers and generated radio
@@ -652,19 +655,21 @@ sources and close them afterward. See the [improvement roadmap](docs/roadmap.md)
 for follow-on work.
 
 ```sh
+npm run check:standards  # Matching frontend and Go tests, React component structure
+npm run typecheck        # Strict TypeScript without bundling
 npm run lint             # Type-aware Oxlint and Prettier for maintained JS and TS
 npm run lint:fix         # Apply automatic fixes, then review the diff
 npm run format:check     # Check formatting alone
 npm run format           # Format JS and TS with Prettier
 npm test                 # Tuning/FFT mapping, USB lifecycle and failures, audio resampling
-npm run test:api         # Go SOAP/HTTP, bounds, origin checks and credential handling
+npm run test:api         # Go SOAP/HTTP, bounds, origin checks, credential handling and vet
 npm run test:wasm        # Native tests, isolated-module exports and actual WASM decoding
 npm run test:gps         # Actual GPS WASM: noisy RF, tracking, loss/reacquisition, no-fix
 npm run test:gps-l2c     # CM/CL, CNAV, outages, timing, noise and memory
 npm run test:browser:gps-l2c # Signal switching, replay, export and mobile layout
 npm run test:browser:gps # GPS controls, generated RF and optional real/position replay
 npm run test:ais         # Actual dual-channel AIS WASM, impairment tests and bounded-memory benchmark
-npm run test:dmr         # Go protocol, link and reference tests plus go vet
+npm run test:dmr         # Go protocol tests, vet and the JS/WASM decoder boundary under Node
 npm run test:browser:dmr # DMR voice, Capacity Plus, fleet, exports, mobile, replay and optional tcpdump
 npm run test:browser:notes # Local Markdown notes, tuning, recording and replay guards, mobile layout
 npm run test:browser:ais # AIS RF → registry/map, offline, exports, mobile, replay and UI CPU stress

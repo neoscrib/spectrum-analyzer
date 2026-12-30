@@ -1,5 +1,6 @@
 import {it, expect} from "vitest";
 import {ControlQualityWindow} from "./quality";
+
 it("reports recent decoded throughput and candidate rejection separately from old totals", () => {
   const q = new ControlQualityWindow();
   expect(q.update({seconds: 0, valid: 0, invalid: 0})).toEqual({

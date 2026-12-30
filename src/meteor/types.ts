@@ -7,9 +7,9 @@ export interface ReplayOptions {
   historicalDoppler?: boolean;
   autoBias?: boolean;
   estimateBias?: boolean;
-  recordingStartUtc?: string;
+  recordingStartUtc?: string | undefined;
   reacquireSeconds?: number;
-  carrierLimitHz?: number;
+  carrierLimitHz?: number | undefined;
 }
 export interface Settings {
   satellite: number;
@@ -23,8 +23,8 @@ export interface Settings {
   gain: number;
   ppm: number;
   doppler: boolean;
-  frequencyBiasHz?: number;
-  carrierLimitHz?: number;
+  frequencyBiasHz?: number | undefined;
+  carrierLimitHz?: number | undefined;
   latitude: number;
   longitude: number;
   altitude: number;

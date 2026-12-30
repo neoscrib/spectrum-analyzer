@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import {mkdir, readFile, writeFile} from "node:fs/promises";
 import {chromium, expect} from "@playwright/test";
+import {
+  privateEnabled,
+  recordedPass
+} from "../src/meteor/recorded-pass.fixture.ts";
+
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
   headless: true
@@ -210,10 +215,8 @@ try {
     fullPage: true
   });
   await page.setViewportSize({width: 1280, height: 800});
-  if (process.env.METEOR_PRIVATE_TESTS) {
-    const profilePath =
-      "/home/tanner/code/meteor-m/artifacts/nov20-recovered/replay-settings.json";
-    const profile = JSON.parse(await readFile(profilePath, "utf8"));
+  if (privateEnabled) {
+    const {profilePath, file, channels} = recordedPass();
     await page
       .getByLabel("Meteor replay metadata", {exact: true})
       .setInputFiles(profilePath);
@@ -222,11 +225,7 @@ try {
     ).toHaveValue("-2607");
     await page
       .getByLabel("Meteor IQ recording", {exact: true})
-      .setInputFiles(
-        process.env.METEOR_CAPTURE ||
-          "/home/tanner/meteor-m/2026-11-20T15-57-20.118Z/" +
-            profile.source.name
-      );
+      .setInputFiles(file);
     const started = performance.now();
     await startReplay();
     await expect(page.getByTestId("meteor-replay-status")).toContainText(
@@ -235,7 +234,7 @@ try {
     );
     await expect(page.getByTestId("meteor-frames")).toContainText("1891 /");
     await expect(page.getByTestId("meteor-strips")).toHaveText("7467 / 7295");
-    for (const image of profile.expected.channels) {
+    for (const image of channels) {
       await page.getByRole("button", {name: `CH ${image.apid - 63} ·`}).click();
       await expect
         .poll(async () => (await hashCanvas()).hash)

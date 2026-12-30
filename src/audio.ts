@@ -1,22 +1,28 @@
 import type {DmrControls, DmrAudioChunk} from "./dmr/model";
-import type {P25AudioChunk, P25AudioIssue, P25Policy} from "./p25/model";
-import {policyBitmap} from "./p25/model";
+import {
+  type P25AudioChunk,
+  type P25AudioIssue,
+  type P25Policy,
+  policyBitmap
+} from "./p25/model";
+
 import {DEFAULT_P25_MIX, type P25Mix} from "./p25/audio";
+
 export class BrowserAudio {
   onP25Timing?: (issue: P25AudioIssue) => void;
-  private context?: AudioContext;
-  private node?: AudioWorkletNode;
-  private gain?: GainNode;
+  private context: AudioContext | undefined;
+  private node: AudioWorkletNode | undefined;
+  private gain: GainNode | undefined;
   private volume = 0.5;
   private enabled = false;
   private mix: P25Mix = DEFAULT_P25_MIX;
   private p25Enabled?: Uint8Array;
   private dmr?: DmrControls;
-  setDmrControls(controls: DmrControls) {
+  setDmrControls(controls: DmrControls): void {
     this.dmr = controls;
     this.node?.port.postMessage({type: "dmr-controls", controls});
   }
-  async start() {
+  async start(): Promise<void> {
     if (!this.context) {
       const context = new AudioContext({latencyHint: "interactive"});
       this.context = context;
@@ -62,7 +68,7 @@ export class BrowserAudio {
     }
     this.enabled = true;
   }
-  push(samples: Float32Array, stream?: P25AudioChunk | DmrAudioChunk) {
+  push(samples: Float32Array, stream?: P25AudioChunk | DmrAudioChunk): void {
     if (this.enabled && samples.length) {
       this.node?.port.postMessage(
         stream
@@ -76,33 +82,33 @@ export class BrowserAudio {
       );
     }
   }
-  setP25Mix(mix: P25Mix) {
+  setP25Mix(mix: P25Mix): void {
     this.mix = mix;
     this.node?.port.postMessage({type: "p25-mix", mix});
   }
-  setP25Policy(policy: P25Policy) {
+  setP25Policy(policy: P25Policy): void {
     this.p25Enabled = policyBitmap(policy);
     this.node?.port.postMessage({
       type: "p25-policy",
       enabled: this.p25Enabled
     });
   }
-  setVolume(value: number) {
+  setVolume(value: number): void {
     this.volume = value;
     this.gain?.gain.setTargetAtTime(value, this.context!.currentTime, 0.015);
   }
-  clear() {
+  clear(): void {
     this.node?.port.postMessage("clear");
   }
   // Let the worklet play the final queued frames at natural replay EOF.
-  finish() {
+  finish(): void {
     this.enabled = false;
   }
-  pause() {
+  pause(): void {
     this.enabled = false;
     this.clear();
   }
-  async close() {
+  async close(): Promise<void> {
     this.enabled = false;
     await this.context?.close();
     this.context = undefined;

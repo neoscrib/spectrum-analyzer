@@ -4,8 +4,11 @@ export const KNOWN_FRAMES = [
   "8D40621D58C382D690C8AC2863A7",
   "8D40621D58C386435CC412692AD6",
   "8D485020994409940838175B284F"
-];
-export function crc(bytes: Uint8Array): number {
+] as const;
+export const crc = (bytes: Uint8Array): number => {
+  if (bytes.length < 3) {
+    throw new RangeError("Mode S parity needs three bytes.");
+  }
   let c = 0;
   for (const byte of bytes.subarray(0, -3)) {
     c ^= byte << 16;
@@ -15,12 +18,12 @@ export function crc(bytes: Uint8Array): number {
   }
   return (
     c ^
-    (bytes[bytes.length - 3] << 16) ^
-    (bytes[bytes.length - 2] << 8) ^
-    bytes[bytes.length - 1]
+    (bytes[bytes.length - 3]! << 16) ^
+    (bytes[bytes.length - 2]! << 8) ^
+    bytes[bytes.length - 1]!
   );
-}
-export function withParity(bytes: Uint8Array, overlay = 0): string {
+};
+export const withParity = (bytes: Uint8Array, overlay = 0): string => {
   const c = crc(bytes) ^ overlay;
   bytes[bytes.length - 3] = c >>> 16;
   bytes[bytes.length - 2] = c >>> 8;
@@ -28,22 +31,27 @@ export function withParity(bytes: Uint8Array, overlay = 0): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
     .join("")
     .toUpperCase();
-}
-export function bits(a: Uint8Array, start: number, end: number, value: number) {
+};
+export const bits = (
+  a: Uint8Array,
+  start: number,
+  end: number,
+  value: number
+): void => {
   for (let b = end; b >= start; b--) {
     const index = b - 1;
     a[index >> 3] =
-      (a[index >> 3] & ~(1 << (7 - (index & 7)))) |
+      (a[index >> 3]! & ~(1 << (7 - (index & 7)))) |
       ((value & 1) << (7 - (index & 7)));
     value = Math.floor(value / 2);
   }
-}
-export function frame(
+};
+export const frame = (
   address: number,
   me: Uint8Array,
   df = 17,
   capability = 5
-) {
+): string => {
   const out = new Uint8Array(14);
   out[0] = (df << 3) | capability;
   out[1] = address >>> 16;
@@ -51,8 +59,8 @@ export function frame(
   out[3] = address;
   out.set(me, 4);
   return withParity(out);
-}
-export function identification(address: number, name: string) {
+};
+export const identification = (address: number, name: string): string => {
   const me = new Uint8Array(7);
   bits(me, 1, 5, 4);
   for (let n = 0; n < 8; n++) {
@@ -68,8 +76,8 @@ export function identification(address: number, name: string) {
     bits(me, 9 + 6 * n, 14 + 6 * n, code);
   }
   return frame(address, me);
-}
-function nl(lat: number) {
+};
+const nl = (lat: number) => {
   if (Math.abs(lat) >= 87) {
     return Math.abs(lat) > 87 ? 1 : 2;
   }
@@ -78,15 +86,15 @@ function nl(lat: number) {
     (2 * Math.PI) /
       Math.acos(1 - (1 - Math.cos(Math.PI / 30)) / Math.cos(lat * r) ** 2)
   );
-}
-export function positionFrame(
+};
+export const positionFrame = (
   address: number,
   lat: number,
   lon: number,
   odd: boolean,
   surface = false,
   altitude = 12000
-) {
+): string => {
   const me = new Uint8Array(7);
   bits(me, 1, 5, surface ? 5 : 11);
   if (surface) {
@@ -103,8 +111,8 @@ export function positionFrame(
   bits(me, 23, 39, enc(lat, dlat));
   bits(me, 40, 56, enc(lon, dlon));
   return frame(address, me);
-}
-export function velocityFrame(address: number) {
+};
+export const velocityFrame = (address: number): string => {
   const me = new Uint8Array(7);
   bits(me, 1, 5, 19);
   bits(me, 6, 8, 1);
@@ -113,8 +121,8 @@ export function velocityFrame(address: number) {
   bits(me, 37, 37, 1);
   bits(me, 39, 47, 9);
   return frame(address, me);
-}
-export function demoFrames(time = 0) {
+};
+export const demoFrames = (time = 0): string[] => {
   const frames: string[] = [];
   for (let n = 0; n < 6; n++) {
     const id = 0xa00001 + n;
@@ -128,7 +136,7 @@ export function demoFrames(time = 0) {
     );
   }
   return frames;
-}
+};
 export interface PpmBurst {
   hex: string;
   start: number;
@@ -136,7 +144,7 @@ export interface PpmBurst {
 }
 /** Integrate pulse amplitude over each ADC aperture (16 sub-samples), rather
  * than treating 1 Mbps symbols as an integer number of 2.4 MSPS samples. */
-export function ppmIq(
+export const ppmIq = (
   count: number,
   bursts: PpmBurst[],
   first = 0,
@@ -144,7 +152,7 @@ export function ppmIq(
   seed = 1234567,
   clockPpm = 0,
   carrierHz = 125000
-): Uint8Array {
+): Uint8Array => {
   const output = new Uint8Array(count * 2);
   const pulses = bursts
     .filter(
@@ -185,7 +193,7 @@ export function ppmIq(
           if (bit >= b.bits.length * 8) {
             continue;
           }
-          const one = !!(b.bits[bit >> 3] & (1 << (7 - (bit & 7))));
+          const one = !!(b.bits[bit >> 3]! & (1 << (7 - (bit & 7))));
           const phase = t - 8 - bit;
           if (one ? phase < 0.5 : phase >= 0.5) {
             level++;
@@ -211,10 +219,10 @@ export function ppmIq(
     );
   }
   return output;
-}
+};
 export class AdsbTestSignal {
   private at = 0;
-  process(_center: number, count = 65536) {
+  process(_center: number, count = 65536): Uint8Array<ArrayBufferLike> {
     const period = 1200000;
     const cycle = Math.floor(this.at / period);
     const bursts: PpmBurst[] = [];

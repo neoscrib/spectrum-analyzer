@@ -9,10 +9,10 @@ import type {DecoderEvent} from "../types";
 import type {DecoderPlugin} from "./plugins";
 import {gpsFrequency, type GpsBatch} from "../gps/model";
 
-export async function gpsPlugin(
+export const gpsPlugin = async (
   s: Settings,
   input?: DecoderInput
-): Promise<DecoderPlugin> {
+): Promise<DecoderPlugin> => {
   const {
     module: {GpsReceiver},
     memory,
@@ -68,7 +68,7 @@ export async function gpsPlugin(
       });
   let fallback: string | undefined;
   let expected: number | undefined;
-  function publish(force = false): DecoderEvent[] {
+  const publish = (force = false): DecoderEvent[] => {
     if (!force && next - last < fs * 0.5) {
       return [];
     }
@@ -124,7 +124,7 @@ export async function gpsPlugin(
     };
     last = next;
     return [{type: "telemetry", protocol: "gps", batch}];
-  }
+  };
   let next = 0;
   let heap = memory.buffer.byteLength;
   let finished: number | undefined;
@@ -205,4 +205,4 @@ export async function gpsPlugin(
       native.free();
     }
   };
-}
+};

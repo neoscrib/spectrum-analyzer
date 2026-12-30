@@ -27,7 +27,7 @@ it("decodes encoded CU8 RDS through the real WFM WASM with closed spectrum and f
   const signal = new TestSignal();
   let at = 0;
   let status: RdsStatus | undefined;
-  function block(open = false) {
+  const block = (open = false) => {
     const iq = signal.process(defaults.center);
     const actual = decoder.process(iq, at);
     const expected = reference.process(iq, at);
@@ -48,7 +48,7 @@ it("decodes encoded CU8 RDS through the real WFM WASM with closed spectrum and f
     }
     at += iq.length / 2;
     return actual;
-  }
+  };
   try {
     while (at < SAMPLE_RATE * 3.2) {
       if (at > SAMPLE_RATE && at < SAMPLE_RATE + 65536) {

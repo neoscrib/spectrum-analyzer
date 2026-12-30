@@ -1,5 +1,6 @@
 import type {TransformTrial} from "../gpu/trial";
 import {fft} from "../dsp/fft";
+
 export type MeteorBiasCommand =
   | {action: "estimate"; enabled: boolean}
   | {action: "auto"; enabled: boolean}
@@ -28,7 +29,7 @@ const N = 32768;
 const AVERAGES = 16;
 const median = (values: number[]) => {
   const v = values.sort((a, b) => a - b);
-  return v.length ? v[Math.floor(v.length / 2)] : 0;
+  return v.length ? v[Math.floor(v.length / 2)]! : 0;
 };
 /** Averaged fourth-power spectrum of actual pre-demodulation baseband. No PLL
  * readout enters the estimate. Buffers and the recent observation history are bounded. */
@@ -62,7 +63,7 @@ export class BiasEstimator {
       throw Error("Unsupported estimator baseband sample rate.");
     }
   }
-  resetWindow() {
+  resetWindow(): void {
     this.filled = 0;
     this.averages = 0;
     this.power.fill(0);
@@ -80,7 +81,7 @@ export class BiasEstimator {
     appliedBiasHz: number,
     endSeconds: number,
     trial: TransformTrial
-  ) {
+  ): Promise<boolean> {
     const frames = this.windowsFrom(iq, appliedBiasHz, endSeconds, trial);
     let result = frames.next();
     while (!result.done) {
@@ -105,8 +106,8 @@ export class BiasEstimator {
     let updated = false;
     for (let n = 0; n < iq.length; n += 2) {
       // oxlint-disable-next-line security/detect-object-injection -- Even sample offset in the validated IQ pairs.
-      this.re[this.filled] = iq[n];
-      this.im[this.filled] = iq[n + 1];
+      this.re[this.filled] = iq[n]!;
+      this.im[this.filled] = iq[n + 1]!;
       this.filled++;
       if (this.filled === N) {
         const time = endSeconds - (iq.length - n - 2) / 2 / this.sampleRate;
@@ -134,14 +135,14 @@ export class BiasEstimator {
     const data = new Float32Array(N * 2);
     /* oxlint-disable security/detect-object-injection -- The GPU consumes N complex samples and returns two sets of N bins. */
     for (let k = 0; k < N; k++) {
-      data[2 * k] = this.re[k];
-      data[2 * k + 1] = this.im[k];
+      data[2 * k] = this.re[k]!;
+      data[2 * k + 1] = this.im[k]!;
     }
     try {
       const bins = await trial.ready!.run(data);
       for (let k = 0; k < N; k++) {
-        this.rawPower[k] += bins[k];
-        this.power[k] += bins[k + N];
+        this.rawPower[k]! += bins[k]!;
+        this.power[k]! += bins[k + N]!;
       }
       /* oxlint-enable security/detect-object-injection */
       trial.record("gpu", start);
@@ -155,15 +156,15 @@ export class BiasEstimator {
     let meanQ = 0;
     /* oxlint-disable security/detect-object-injection -- The transform and power windows all contain N numeric samples. */
     for (let n = 0; n < N; n++) {
-      meanI += this.re[n];
-      meanQ += this.im[n];
+      meanI += this.re[n]!;
+      meanQ += this.im[n]!;
     }
     meanI /= N;
     meanQ /= N;
     for (let n = 0; n < N; n++) {
-      const i = this.re[n] - meanI;
-      const q = this.im[n] - meanQ;
-      const w = this.hann[n];
+      const i = this.re[n]! - meanI;
+      const q = this.im[n]! - meanQ;
+      const w = this.hann[n]!;
       const a = i * i - q * q;
       const b = 2 * i * q;
       this.fourthRe[n] = (a * a - b * b) * w;
@@ -174,8 +175,8 @@ export class BiasEstimator {
     fft(this.fourthRe, this.fourthIm);
     fft(this.re, this.im);
     for (let n = 0; n < N; n++) {
-      this.power[n] += this.fourthRe[n] ** 2 + this.fourthIm[n] ** 2;
-      this.rawPower[n] += this.re[n] ** 2 + this.im[n] ** 2;
+      this.power[n]! += this.fourthRe[n]! ** 2 + this.fourthIm[n]! ** 2;
+      this.rawPower[n]! += this.re[n]! ** 2 + this.im[n]! ** 2;
     }
     /* oxlint-enable security/detect-object-injection */
   }
@@ -200,7 +201,7 @@ export class BiasEstimator {
       }
     }
     this.scratch.subarray(0, used).sort();
-    const noise = this.scratch[Math.floor(used / 2)];
+    const noise = this.scratch[Math.floor(used / 2)]!;
     const db = 10 * Math.log10((peakPower + 1e-60) / (noise + 1e-60));
     for (const p of this.rawPower) {
       total += p;
@@ -211,7 +212,7 @@ export class BiasEstimator {
     let high = this.sampleRate / 2;
     let found = false;
     for (let k = -N / 2; k < N / 2; k++) {
-      cumulative += this.rawPower[(k + N) % N];
+      cumulative += this.rawPower[(k + N) % N]!;
       if (!found && cumulative >= total * 0.1) {
         low = (k * this.sampleRate) / N;
         found = true;
@@ -235,9 +236,9 @@ export class BiasEstimator {
       return;
     }
     const center = (peak + N) % N;
-    const a = Math.log(this.power[(center - 1 + N) % N] + 1e-60);
+    const a = Math.log(this.power[(center - 1 + N) % N]! + 1e-60);
     const b = Math.log(this.power.at(center)! + 1e-60);
-    const c = Math.log(this.power[(center + 1) % N] + 1e-60);
+    const c = Math.log(this.power[(center + 1) % N]! + 1e-60);
     const d = a - 2 * b + c;
     const sub = d ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * d))) : 0;
     const residual = ((peak + sub) * this.sampleRate) / N / 4;
@@ -247,7 +248,7 @@ export class BiasEstimator {
     let outerBins = 0;
     for (let k = -N / 2; k < N / 2; k++) {
       const distance = Math.abs((k * this.sampleRate) / N - residual);
-      const p = this.rawPower[(k + N) % N];
+      const p = this.rawPower[(k + N) % N]!;
       if (distance < 30000) {
         inner += p;
         innerBins++;
@@ -317,11 +318,11 @@ export class BiasEstimator {
 }
 /** Initial acquisition can move coarsely; a working carrier loop receives only
  * small handoffs. Each new independent estimate can cause at most one update. */
-export function automaticBiasStep(
+export const automaticBiasStep = (
   estimate: BiasEstimate,
   appliedHz: number,
   trackingFrames: boolean
-): number | null {
+): number | null => {
   if (
     estimate.hz === null ||
     estimate.confidence !== "high" ||
@@ -342,4 +343,4 @@ export function automaticBiasStep(
         Math.min(trackingFrames ? 100 : 12000, delta)
       )
   );
-}
+};

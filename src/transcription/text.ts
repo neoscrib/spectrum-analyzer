@@ -1,10 +1,10 @@
 /** Overlap is only removed within the same logical transmission. Require at
  * least two exact words: a single repeated radio word may be intentional. */
-export function appendTranscript(
+export const appendTranscript = (
   previous: string,
   next: string,
   overlap: boolean
-) {
+): string => {
   const a = previous.trim().split(/\s+/);
   const b = next.trim().split(/\s+/);
   if (!previous.trim()) {
@@ -24,4 +24,4 @@ export function appendTranscript(
     }
   }
   return `${previous.trim()} ${next.trim()}`.trim();
-}
+};

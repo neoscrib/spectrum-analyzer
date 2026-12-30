@@ -1,15 +1,16 @@
 import {expect, it} from "vitest";
 import {inspectIq} from "./iq";
 import {DEFAULT_SETTINGS} from "./settings";
-function file(bytes: Uint8Array) {
+
+const file = (bytes: Uint8Array) => {
   return {
     size: bytes.length,
     slice: (a: number, b: number) => ({
       arrayBuffer: async () => bytes.slice(a, b).buffer
     })
   } as File;
-}
-function wav(channels = 2) {
+};
+const wav = (channels = 2) => {
   const bytes = new Uint8Array(60);
   const v = new DataView(bytes.buffer);
   const s = (p: number, t: string) =>
@@ -28,7 +29,7 @@ function wav(channels = 2) {
   s(44, "data");
   v.setUint32(48, 8, true);
   return bytes;
-}
+};
 it("reads real-style chunked stereo WAV with a nonstandard sample rate", async () => {
   expect(await inspectIq(file(wav()), DEFAULT_SETTINGS)).toMatchObject({
     format: "cs16",

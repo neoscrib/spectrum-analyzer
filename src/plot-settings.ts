@@ -1,3 +1,4 @@
+import {parseRecord, isRecord} from "./json";
 export const plotSettingsKey = "spectrum-plot-settings";
 export const multiplexRates = [5, 10, 15, 20, 30];
 export const spectrumRates = [0, ...multiplexRates, 60];
@@ -18,26 +19,23 @@ export const defaultPlots: PlotSettings = {
   multiplex: {fps: 10, decayMs: 600}
 };
 
-export function loadPlots() {
+export const loadPlots = (): PlotSettings => {
   try {
-    const saved = JSON.parse(localStorage.getItem(plotSettingsKey) ?? "null");
+    const saved = parseRecord(localStorage.getItem(plotSettingsKey) ?? "{}");
+    const multiplex = isRecord(saved.multiplex) ? saved.multiplex : {};
     const valid = (options: number[], value: unknown, fallback: number) =>
       typeof value === "number" && options.includes(value) ? value : fallback;
     return {
       spectrumFps: valid(
         spectrumRates,
-        saved?.spectrumFps,
+        saved.spectrumFps,
         defaultPlots.spectrumFps
       ),
       multiplex: {
-        fps: valid(
-          multiplexRates,
-          saved?.multiplex?.fps,
-          defaultPlots.multiplex.fps
-        ),
+        fps: valid(multiplexRates, multiplex.fps, defaultPlots.multiplex.fps),
         decayMs: valid(
           decayTimesMs,
-          saved?.multiplex?.decayMs,
+          multiplex.decayMs,
           defaultPlots.multiplex.decayMs
         )
       }
@@ -45,18 +43,18 @@ export function loadPlots() {
   } catch {
     return defaultPlots;
   }
-}
+};
 
 /** Schedule against wall time so faster-than-live replay stays bounded.
  * Carry fractional intervals across IQ blocks and skip missed deadlines. */
 export class SpectrumClock {
   private next = -Infinity;
   constructor(private fps = 0) {}
-  reset(fps = this.fps) {
+  reset(fps = this.fps): void {
     this.fps = fps;
     this.next = -Infinity;
   }
-  due(now: number) {
+  due(now: number): boolean {
     if (now < this.next) {
       return false;
     }

@@ -3,7 +3,8 @@ import {initCore, createChannelizer} from "./channelizer";
 import type {Settings} from "../model";
 import type {DecoderEvent, WwvStatus} from "../types";
 import type {DecoderPlugin} from "./plugins";
-export async function wwvPlugin(s: Settings): Promise<DecoderPlugin> {
+
+export const wwvPlugin = async (s: Settings): Promise<DecoderPlugin> => {
   await Promise.all([init(), initCore()]);
   const front = createChannelizer(s);
   const native = new WwvDecoder(s.channel - s.center, s.bandwidth);
@@ -50,4 +51,4 @@ export async function wwvPlugin(s: Settings): Promise<DecoderPlugin> {
       front.free();
     }
   };
-}
+};

@@ -86,11 +86,17 @@ A native C regression also forces repeated large packet-sequence jumps to verify
 npm run test:meteor              # Download/check public fixture; core and transport regression
 npm run test:browser:meteor      # Serve dev/preview first; actual browser Worker/WASM replay
 npm run test:browser:meteor-bias # Estimation/automatic correction and hot controls
-METEOR_PRIVATE_TESTS=1 npx vitest run src/meteor/engine.test.ts
+METEOR_PRIVATE_TESTS=1 npx vitest run src/meteor/recorded-pass.test.ts src/meteor/bias.test.ts
 METEOR_PRIVATE_TESTS=1 npm run test:browser:meteor
 ```
 
-The last two commands require the original local capture and profile under the same paths as `../meteor-m`; neither is redistributed. Public fixture provenance is in `fixtures/METEOR.md`. The original implementation/earlier recovery report is retained in [meteor-reference.md](meteor-reference.md).
+The last two commands use the original November 20 capture and profile. Set
+`METEOR_ARTIFACTS` to the folder containing `nov20-recovered/replay-settings.json`
+and the optional `nov20-sweep/` bias fixtures. It defaults to `../meteor-m/artifacts`.
+Set `METEOR_CAPTURE` to the IQ file if it is outside
+`~/meteor-m/2026-11-20T15-57-20.118Z/`. The private files stay local.
+Public fixture provenance is in `fixtures/METEOR.md`. The original recovery report
+is in [meteor-reference.md](meteor-reference.md).
 
 Build from the included source with Emscripten **4.0.23**:
 

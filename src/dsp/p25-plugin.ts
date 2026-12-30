@@ -14,16 +14,22 @@ import {
   type P25Stats,
   type SystemInformation
 } from "../p25/model";
-export async function p25Plugin(
+
+export const p25Plugin = async (
   s: Settings,
   policy: P25Policy = {defaultListen: true, rules: []}
-): Promise<DecoderPlugin> {
+): Promise<DecoderPlugin> => {
   await init();
   const native = new Receiver(s.center, s.channel, 2400000);
   const quality = new ControlQualityWindow();
   const streams = new Map<
     number,
-    {previous?: number; next: number; last: number; stream: P25AudioStream}
+    {
+      previous?: number | undefined;
+      next: number;
+      last: number;
+      stream: P25AudioStream;
+    }
   >();
   const setPolicy = (p: P25Policy) => {
     native.set_voice_limit(voiceLimit(p));
@@ -156,4 +162,4 @@ export async function p25Plugin(
     },
     dispose: () => native.free()
   };
-}
+};

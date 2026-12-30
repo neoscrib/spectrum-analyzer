@@ -1,10 +1,11 @@
+import {required} from "../required.ts";
 import {expect, it} from "vitest";
 import type {ActiveCall, P25Event} from "./model";
 import {updateCallHistory} from "./recent-calls";
 
 const epoch = Date.parse("2026-12-23T21:54:05.000Z");
 
-function grant(time: number, changes: Partial<P25Event> = {}): P25Event {
+const grant = (time: number, changes: Partial<P25Event> = {}): P25Event => {
   return {
     time,
     kind: "grant",
@@ -24,7 +25,7 @@ function grant(time: number, changes: Partial<P25Event> = {}): P25Event {
     corrections: 0,
     ...changes
   };
-}
+};
 
 const voice = (time: number, source: number, changes: Partial<P25Event> = {}) =>
   grant(time, {
@@ -78,9 +79,11 @@ it("turns alternating DOT D3B EAST grants and voice frames into two talkers acro
     }
   ]);
   expect(first).toHaveLength(1);
-  expect(history[1].id).toBe(first[0].id);
-  expect(history[0].id).not.toBe(first[0].id);
-  expect(history[1].end - history[1].start).toBeCloseTo(5.6);
+  expect(required(history[1]).id).toBe(required(first[0]).id);
+  expect(required(history[0]).id).not.toBe(required(first[0]).id);
+  expect(required(history[1]).end - required(history[1]).start).toBeCloseTo(
+    5.6
+  );
 });
 
 it("keeps first-observed UTC stable across midnight and measures elapsed sample time", () => {
@@ -192,7 +195,7 @@ it("fills missing grant evidence only on the latest talker of the exact assignme
     {source: 13, encrypted: false},
     {source: 12, encrypted: null}
   ]);
-  expect(history[2].encrypted).toBeNull();
+  expect(required(history[2]).encrypted).toBeNull();
   expect(
     updateCallHistory(resolved, [grant(5, {kind: "control"})], epoch, [
       active(1, 13, false)
@@ -206,7 +209,7 @@ it("preserves known grant status, but never infers clear after voice loses confi
     [grant(1), grant(2, {encrypted: null})],
     epoch
   );
-  expect(first[0].encrypted).toBe(false);
+  expect(required(first[0]).encrypted).toBe(false);
   const next = updateCallHistory(
     first,
     [voice(2.1, 9, {encrypted: null}), grant(2.2, {encrypted: null})],
@@ -237,6 +240,6 @@ it("retains 60 transmissions regardless of frame count and ignores unrelated eve
   );
   expect(history).toHaveLength(60);
   expect(history[0]).toMatchObject({start: 60, end: 69.9, source: 701607});
-  expect(history[1].callId).toBe(60);
+  expect(required(history[1]).callId).toBe(60);
   expect(history.at(-1)?.callId).toBe(2);
 });

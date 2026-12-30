@@ -8,6 +8,7 @@ import {
   radiansToDegrees,
   type SatRec
 } from "satellite.js";
+
 export interface Observer {
   latitude: number;
   longitude: number;
@@ -25,7 +26,7 @@ export interface Pass {
   peak: number;
   path: (Look & {time: number})[];
 }
-export function parseTle(text: string, expectedId?: number): SatRec {
+export const parseTle = (text: string, expectedId?: number): SatRec => {
   const lines = text
     .trim()
     .split(/\r?\n/)
@@ -74,11 +75,11 @@ export function parseTle(text: string, expectedId?: number): SatRec {
     throw Error("Invalid orbital elements.");
   }
   return sat;
-}
-export function tleAgeDays(sat: SatRec, now = Date.now()) {
+};
+export const tleAgeDays = (sat: SatRec, now = Date.now()): number => {
   return now / 86400000 + 2440587.5 - sat.jdsatepoch;
-}
-export function lookAt(sat: SatRec, observer: Observer, time: number): Look {
+};
+export const lookAt = (sat: SatRec, observer: Observer, time: number): Look => {
   const date = new Date(time);
   const state = propagate(sat, date);
   if (!state || !state.position || typeof state.position === "boolean") {
@@ -98,25 +99,25 @@ export function lookAt(sat: SatRec, observer: Observer, time: number): Look {
     elevation: radiansToDegrees(look.elevation),
     range: look.rangeSat
   };
-}
-export function dopplerHz(
+};
+export const dopplerHz = (
   sat: SatRec,
   observer: Observer,
   time: number,
   frequency: number
-) {
+): number => {
   const radialVelocity =
     lookAt(sat, observer, time + 500).range -
     lookAt(sat, observer, time - 500).range;
   return (-frequency * radialVelocity) / 299792.458;
-}
-export function predictPasses(
+};
+export const predictPasses = (
   sat: SatRec,
   observer: Observer,
   now = Date.now(),
   minimum = 10,
   hours = 48
-): Pass[] {
+): Pass[] => {
   const passes: Pass[] = [];
   const step = 30000;
   let start: number | undefined;
@@ -169,4 +170,4 @@ export function predictPasses(
     el = next;
   }
   return passes;
-}
+};

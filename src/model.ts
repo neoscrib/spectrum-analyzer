@@ -1,3 +1,4 @@
+import {parseRecord} from "./json";
 import {isAcceleration, type Acceleration} from "./gpu/runtime";
 import {GOES_HZ} from "./goes/model";
 import {dmrDefaults, validateDmr, type DmrOptions} from "./dmr/model";
@@ -35,6 +36,7 @@ import {
   validateMeteor,
   type MeteorOptions
 } from "./meteor/model";
+
 export interface Settings {
   acceleration: Acceleration;
   dmr: DmrOptions;
@@ -90,7 +92,7 @@ export const defaults: Settings = {
   nfmDeviation: 2500,
   tone: null
 };
-export function validateSettings(s: Settings): void {
+export const validateSettings = (s: Settings): void => {
   if (!isAcceleration(s.acceleration)) {
     throw Error("Invalid DSP acceleration mode.");
   }
@@ -228,8 +230,8 @@ export function validateSettings(s: Settings): void {
   if (!decoders.some((d) => d.id === s.decoder)) {
     throw Error("Unknown decoder.");
   }
-}
-export function moveCenter(s: Settings, center: number): Settings {
+};
+export const moveCenter = (s: Settings, center: number): Settings => {
   // A trunking control channel is an absolute frequency. Repositioning its RF
   // capture must not silently move that known control channel to another MHz.
   return {
@@ -244,30 +246,30 @@ export function moveCenter(s: Settings, center: number): Settings {
         ? s.channel
         : center + (s.channel - s.center)
   };
-}
-export function clampChannel(s: Settings, channel: number): number {
+};
+export const clampChannel = (s: Settings, channel: number): number => {
   const edge = (s.sampleRate ?? SAMPLE_RATE) / 2 - s.bandwidth / 2;
   return (
     Math.round(
       Math.max(s.center - edge, Math.min(s.center + edge, channel)) / 1000
     ) * 1000
   );
-}
-export function frequencyAt(
+};
+export const frequencyAt = (
   x: number,
   width: number,
   center: number,
   span: number
-): number {
+): number => {
   return center + (Math.max(0, Math.min(1, x / width)) - 0.5) * span;
-}
-export function binRange(
+};
+export const binRange = (
   x: number,
   pixels: number,
   size: number,
   span: number,
   sampleRate = SAMPLE_RATE
-): [number, number] {
+): [number, number] => {
   const start = ((1 - span / sampleRate) / 2) * size;
   const binsPerPixel = ((span / sampleRate) * size) / pixels;
   const lo = Math.max(
@@ -278,24 +280,24 @@ export function binRange(
     lo,
     Math.max(lo + 1, Math.min(size, Math.ceil(start + (x + 1) * binsPerPixel)))
   ];
-}
-export function readSettings(): Settings {
+};
+export const readSettings = (): Settings => {
   try {
-    const saved = {
-      ...defaults,
-      ...JSON.parse(localStorage.getItem("spectrum-settings") || "{}")
-    };
+    const stored = parseRecord(
+      localStorage.getItem("spectrum-settings") || "{}"
+    );
+    // Migrate the old keys before merging with the current Settings shape.
+    if (stored.decoder === "armer") {
+      stored.decoder = "p25";
+    }
+    if (typeof stored.armerAutoCenter === "boolean") {
+      stored.p25AutoCenter = stored.armerAutoCenter;
+    }
+    delete stored.armerAutoCenter;
+    const saved = {...defaults, ...stored};
     if (!isAcceleration(saved.acceleration)) {
       saved.acceleration = "auto";
     }
-    // Preserve receiver tuning when upgrading the original Minnesota decoder.
-    if (saved.decoder === "armer") {
-      saved.decoder = "p25";
-    }
-    if (typeof saved.armerAutoCenter === "boolean") {
-      saved.p25AutoCenter = saved.armerAutoCenter;
-    }
-    delete saved.armerAutoCenter;
     // Enable the new default once for existing app preferences, then retain
     // subsequent explicit opt-outs. Capture/recovery metadata is not migrated.
     const meteor = {...meteorDefaults, ...saved.meteor};
@@ -328,13 +330,13 @@ export function readSettings(): Settings {
   } catch {
     return {...defaults};
   }
-}
+};
 
 // The second profile only contains search preferences, never a solution or orbit.
-export function applyGpsOptions(s: Settings, gps: GpsOptions): Settings {
+export const applyGpsOptions = (s: Settings, gps: GpsOptions): Settings => {
   if (gps.signal === s.gps.signal) {
     return {...s, gps};
   }
   const channel = gpsFrequency(gps);
   return {...s, gps, gpsAlternate: s.gps, channel, center: channel};
-}
+};

@@ -1,12 +1,13 @@
 import type {Settings} from "../model";
+
 export interface TestSource {
   process(center: number, count?: number): Uint8Array;
 }
 
 /** Fixtures are optional dependencies of the selected decoder worker. */
-export async function createTestSource(
+export const createTestSource = async (
   kind: Settings["decoder"]
-): Promise<TestSource> {
+): Promise<TestSource> => {
   switch (kind) {
     case "goes":
       return new (await import("../goes/fixtures")).GoesSignal();
@@ -57,4 +58,4 @@ export async function createTestSource(
     default:
       return new (await import("./synthetic")).TestSignal();
   }
-}
+};

@@ -8,17 +8,19 @@ import {
   type RdsStatus
 } from "../rds/model";
 
-export function RdsPanel({
-  status,
-  enabled,
-  active,
-  test
-}: {
+interface IRdsPanelProps {
   status: RdsStatus | null;
   enabled: boolean;
   active: boolean;
   test: boolean;
-}) {
+}
+
+export const RdsPanel: React.FC<IRdsPanelProps> = ({
+  status,
+  enabled,
+  active,
+  test
+}) => {
   const [region, setRegion] = useState<RdsRegion>(() => {
     try {
       return localStorage.getItem("spectrum-rds-region") === "rds"
@@ -69,6 +71,7 @@ export function RdsPanel({
     }
     return "Speech";
   };
+
   return (
     <CollapsibleSection
       className="decoder-details rds-panel"
@@ -223,4 +226,4 @@ export function RdsPanel({
       )}
     </CollapsibleSection>
   );
-}
+};

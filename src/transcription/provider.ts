@@ -14,12 +14,15 @@ import type {
   TranscriptionProvider,
   TranscriptionRequest,
   TranscriptionResult,
-  ProviderRuntime
+  ProviderRuntime,
+  InferenceCommands,
+  InferenceResults,
+  InferenceReply
 } from "./types";
 
 export class WhisperWasmProvider implements TranscriptionProvider {
   readonly id = "whisper.cpp";
-  private worker?: Worker;
+  private worker: Worker | undefined;
   private next = 0;
   private pending = new Map<
     number,
@@ -32,12 +35,12 @@ export class WhisperWasmProvider implements TranscriptionProvider {
     private progress: (id: string, p: number) => void = () => {},
     private mode: () => Acceleration = () => "cpu"
   ) {}
-  private request<T>(
-    type: string,
-    fields: Record<string, unknown>,
+  private request<K extends keyof InferenceCommands>(
+    type: K,
+    fields: InferenceCommands[K],
     transfer: Transferable[] = [],
     signal?: AbortSignal
-  ): Promise<T> {
+  ): Promise<InferenceResults[K]> {
     if (!this.worker) {
       return Promise.reject(Error("Speech worker is unavailable."));
     }
@@ -54,7 +57,8 @@ export class WhisperWasmProvider implements TranscriptionProvider {
       this.pending.set(id, {
         resolve: (r) => {
           clear();
-          resolve(r as T);
+          // Each response is delivered once, by the ID allocated for this command.
+          resolve(r as InferenceResults[K]);
         },
         reject: (e) => {
           clear();
@@ -169,13 +173,13 @@ export class WhisperWasmProvider implements TranscriptionProvider {
       new URL("./inference.worker.ts", import.meta.url),
       {type: "module", name: "whisper-inference"}
     );
-    this.worker.onmessage = ({data}) => {
+    this.worker.onmessage = ({data}: MessageEvent<InferenceReply>) => {
       const p = this.pending.get(data.id);
       if (!p) {
         return;
       }
       this.pending.delete(data.id);
-      if (data.error) {
+      if ("error" in data) {
         p.reject(Error(data.error));
       } else {
         p.resolve(data.result);
@@ -195,7 +199,7 @@ export class WhisperWasmProvider implements TranscriptionProvider {
       120000
     );
     try {
-      return await this.request<ProviderRuntime>(
+      return await this.request(
         "initialize",
         {model, vad, gpu, threads: config.threads},
         [model, ...(vad ? [vad] : [])],
@@ -210,7 +214,7 @@ export class WhisperWasmProvider implements TranscriptionProvider {
     signal?: AbortSignal
   ): Promise<TranscriptionResult> {
     const run = (gpu: boolean) =>
-      this.request<TranscriptionResult>(
+      this.request(
         "transcribe",
         {
           audio: request.audio,
@@ -249,7 +253,7 @@ export class WhisperWasmProvider implements TranscriptionProvider {
     }
     this.pending.clear();
   }
-  async dispose() {
+  async dispose(): Promise<void> {
     const worker = this.worker;
     if (!worker) {
       return;

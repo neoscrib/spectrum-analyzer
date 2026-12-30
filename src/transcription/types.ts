@@ -11,7 +11,7 @@ export interface TranscriptionConfig {
   maxMs: number;
   overlapMs: number;
   energyDbfs: number;
-  receivers: Record<string, {enabled?: boolean; prompt?: string}>;
+  receivers: Record<string, {enabled?: boolean; prompt?: string | undefined}>;
   persist: boolean;
   retentionHours: number;
   storageMb: number;
@@ -24,10 +24,10 @@ export interface SpeechReceiver {
   source: "live" | "test" | "replay" | "file";
   talkgroup?: number;
   sourceRadioId?: number;
-  slot?: number;
+  slot?: number | undefined;
   signalLevelDbfs?: number;
   bandwidthHz?: number;
-  recordingFilename?: string;
+  recordingFilename?: string | undefined;
 }
 export interface SpeechAudio {
   epoch: string;
@@ -46,7 +46,7 @@ export interface Transmission {
   startedAt: number;
   endedAt: number;
   durationMs: number;
-  endReason?: string;
+  endReason?: string | undefined;
 }
 export interface TranscriptionRequest extends Transmission {
   audioStartedAt: number;
@@ -107,10 +107,10 @@ export interface TransmissionTranscript extends Transmission {
   queueDurationMs: number;
   segments: TranscriptSegment[];
   chunks: number;
-  error?: string;
-  averageLogProbability?: number;
-  noSpeechProbability?: number;
-  vadMaxProbability?: number;
+  error?: string | undefined;
+  averageLogProbability?: number | undefined;
+  noSpeechProbability?: number | undefined;
+  vadMaxProbability?: number | undefined;
   truncated?: boolean;
 }
 export type TranscriptionEvent = {
@@ -135,9 +135,9 @@ export type TranscriptionEvent = {
 export interface TranscriptionState {
   enabled: boolean;
   phase: "disabled" | "loading" | "ready" | "error";
-  error?: string;
+  error?: string | undefined;
   progress: number;
-  runtime?: ProviderRuntime;
+  runtime?: ProviderRuntime | undefined;
   queueDepth: number;
   processed: number;
   dropped: number;
@@ -150,3 +150,28 @@ export interface TranscriptionState {
   rows: TransmissionTranscript[];
   receivers: SpeechReceiver[];
 }
+
+// Keep command payloads and results paired across the inference worker boundary.
+export interface InferenceCommands {
+  initialize: {
+    model: ArrayBuffer;
+    vad: ArrayBuffer | undefined;
+    gpu: boolean;
+    threads: number;
+  };
+  transcribe: {audio: Float32Array; prompt: string; vadThreshold: number};
+  dispose: Record<string, never>;
+}
+export interface InferenceResults {
+  initialize: ProviderRuntime;
+  transcribe: TranscriptionResult;
+  dispose: null;
+}
+export type InferenceRequest = {
+  [K in keyof InferenceCommands]: {id: number; type: K} & (K extends "dispose"
+    ? unknown
+    : InferenceCommands[K]);
+}[keyof InferenceCommands];
+export type InferenceReply = {id: number} & (
+  {error: string} | {result: InferenceResults[keyof InferenceResults]}
+);

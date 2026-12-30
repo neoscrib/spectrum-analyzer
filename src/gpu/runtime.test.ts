@@ -49,7 +49,7 @@ it("does not request any device in CPU mode and avoids software adapters", async
   await expect(probe()).rejects.toThrow(/software/);
   vi.stubGlobal("navigator", {gpu: {requestAdapter: async () => null}});
   expect(await hardware("gpu", "test")).toBeUndefined();
-  expect(drainReports()?.[0].backend).toBe("CPU");
+  expect(drainReports()?.[0]?.backend).toBe("CPU");
 });
 it("invalidates all affected kernels on device loss", async () => {
   const d = new Hardware(

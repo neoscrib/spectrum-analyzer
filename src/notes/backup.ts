@@ -1,3 +1,4 @@
+import {isList, isRecord} from "../json";
 import {decoders} from "../decoders";
 import type {Note} from "./store";
 import {ancestors, folderPath} from "./folders";
@@ -5,21 +6,24 @@ import {assetId} from "../library/links";
 
 const format = "spectrum-operator-notes";
 
-export function exportBackup(notes: Note[], folders: string[] = []) {
+export const exportBackup = (notes: Note[], folders: string[] = []): string => {
   return JSON.stringify({format, version: 1, notes, folders}, null, 2);
-}
+};
 
-export function parseBackup(text: string): Note[] {
+export const parseBackup = (text: string): Note[] => {
   return parseNotebook(text).notes;
-}
-export function parseNotebook(text: string) {
-  let data;
+};
+export function parseNotebook(text: string): {
+  notes: Note[];
+  folders: string[];
+} {
+  let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
     throw Error("Choose a JSON file created with Export all.");
   }
-  if (data?.format !== format || !Array.isArray(data.notes)) {
+  if (!isRecord(data) || data.format !== format || !isList(data.notes)) {
     throw Error("This file is not an Operator's Notes backup.");
   }
   if (data.version !== 1) {
@@ -27,12 +31,12 @@ export function parseNotebook(text: string) {
   }
 
   const folders = new Set<string>();
-  function include(path: unknown) {
+  const include = (path: unknown) => {
     if (typeof path !== "string" || folderPath(path) !== path) {
       throw Error("Invalid folder in backup.");
     }
     ancestors(path).forEach((f) => folders.add(f));
-  }
+  };
   if (data.folders !== undefined) {
     if (!Array.isArray(data.folders)) {
       throw Error("Invalid folders in backup.");
@@ -86,7 +90,10 @@ const content = (note: Note) =>
     note.attachments ?? []
   ]);
 
-export function planImport(current: Note[], incoming: Note[]) {
+export const planImport = (
+  current: Note[],
+  incoming: Note[]
+): {additions: Note[]; copies: number; skipped: number} => {
   const ids = new Set(current.map((n) => n.id));
   const saved = new Set(current.map(content));
   const additions: Note[] = [];
@@ -107,4 +114,4 @@ export function planImport(current: Note[], incoming: Note[]) {
     }
   }
   return {additions, copies, skipped: incoming.length - additions.length};
-}
+};

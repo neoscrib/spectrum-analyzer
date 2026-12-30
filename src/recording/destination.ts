@@ -1,14 +1,24 @@
+import {
+  type RecordingSink,
+  captureName,
+  type RecordingKind,
+  type RecordingRequest
+} from "./model";
 import {librarySink} from "../library/storage";
 import {iqStride} from "../meteor/input";
 import type {IqFormat} from "../meteor/model";
 import type {Settings} from "../model";
 import {folderPath} from "../notes/folders";
-import {captureName, type RecordingKind, type RecordingRequest} from "./model";
+
 import {opusAvailable, OPUS_BYTES} from "./opus";
 import {PCM_BYTES} from "./wav";
 import {downloadSink, folderSink} from "./storage";
 
-export function byteRate(kind: RecordingKind, rate: number, format: IqFormat) {
+export const byteRate = (
+  kind: RecordingKind,
+  rate: number,
+  format: IqFormat
+): number => {
   if (kind === "wav") {
     return PCM_BYTES;
   }
@@ -16,16 +26,16 @@ export function byteRate(kind: RecordingKind, rate: number, format: IqFormat) {
     return OPUS_BYTES;
   }
   return rate * iqStride(format);
-}
-export function noteFolder(input: string) {
+};
+export const noteFolder = (input: string): string => {
   return input.trim() ? folderPath(input.trim()) : "";
-}
-export async function destination(
+};
+export const destination = async (
   request: RecordingRequest,
   current: Settings,
   generated: boolean,
   format: IqFormat
-) {
+): Promise<RecordingSink> => {
   const {kind, seconds, mode, folder, title} = request;
   const source = generated ? "test" : "live";
   const name =
@@ -61,4 +71,4 @@ export async function destination(
     folder: folder === undefined ? undefined : noteFolder(folder),
     title
   });
-}
+};

@@ -10,6 +10,7 @@ import {
 } from "./model";
 import {PCM_BYTES, WAV_LIMIT, wavHeader} from "./wav";
 import {OPUS_BYTES} from "./opus";
+
 /** Owns every input buffer. Writes are serialized, never awaited by RF/DSP.
  * Queue overflow ends at a contiguous prefix; no skip-and-resume behavior. */
 export class CaptureRecorder {
@@ -52,7 +53,7 @@ export class CaptureRecorder {
       metadataSaved: false
     };
   }
-  push(buffer: ArrayBuffer) {
+  push(buffer: ArrayBuffer): void {
     if (this.state.phase !== "recording") {
       return;
     }

@@ -3,15 +3,16 @@ import {useEffect, useRef} from "react";
 import L from "leaflet";
 import {useLeafletMap} from "./useLeafletMap";
 import {distanceBearing, type ReceiverLocation} from "../adsb/model";
+
 export interface MapEntity extends ReceiverLocation {
   id: string;
   label: string;
   color: string;
-  heading?: number;
+  heading?: number | undefined;
   shape: "arrow" | "plane" | "ship" | "base" | "aid" | "dot";
   trail: ReceiverLocation[];
 }
-export interface TrackingMapProps {
+export interface ITrackingMapProps {
   entities: MapEntity[];
   receiver: ReceiverLocation | null;
   selected: string | null;
@@ -33,7 +34,7 @@ const shapes = {
 };
 /** Shared local geographic overlay. Tiles are optional; labels use textContent
  * because aircraft/vessel identifiers and names come from untrusted RF data. */
-export function TrackingMap(p: TrackingMapProps) {
+export const TrackingMap: React.FC<ITrackingMapProps> = (p) => {
   const {root, map} = useLeafletMap(
     p.receiver ? [p.receiver.lat, p.receiver.lon] : [39, -98],
     p.receiver ? 7 : 4,
@@ -214,7 +215,8 @@ export function TrackingMap(p: TrackingMapProps) {
       });
     }
   }, [p.fit]);
+
   return (
     <div className="adsb-map" ref={root} role="region" aria-label={p.label} />
   );
-}
+};

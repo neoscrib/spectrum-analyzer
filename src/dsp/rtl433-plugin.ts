@@ -10,7 +10,7 @@ import type {DecoderPlugin} from "./plugins";
 
 // One engine per worker; configurations are serialized by decoder.worker.ts.
 let engine: Promise<Rtl433Module> | undefined;
-export async function rtl433Plugin(s: Settings): Promise<DecoderPlugin> {
+export const rtl433Plugin = async (s: Settings): Promise<DecoderPlugin> => {
   await initCore();
   const native = await (engine ??= createRtl433({
     locateFile: () => wasmUrl
@@ -85,11 +85,11 @@ export async function rtl433Plugin(s: Settings): Promise<DecoderPlugin> {
       return events;
     },
     dispose() {
-      native.onDecoded = undefined;
+      delete native.onDecoded;
       pending = [];
       front.free();
       native._free(pointer);
       native._rtl_free();
     }
   };
-}
+};

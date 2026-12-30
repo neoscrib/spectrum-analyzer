@@ -1,14 +1,23 @@
-type GpsModule = typeof import("../wasm/gps");
+import type * as gpsModule from "../wasm/gps";
+
+export type LoadGpsWasmResult = {
+  module: GpsModule;
+  compiled: WebAssembly.Module;
+  memory: WebAssembly.Memory;
+  engine: "simd" | "scalar";
+};
+
+type GpsModule = typeof gpsModule;
 // A tiny fixed-width SIMD module: () -> v128, i8x16.splat(i32.const 0).
 // validate() safely returns false on older engines, before accelerated loading.
-export function gpsSimdSupported(): boolean {
+export const gpsSimdSupported = (): boolean => {
   return WebAssembly.validate(
     new Uint8Array([
       0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 8, 1,
       6, 0, 65, 0, 253, 15, 11
     ])
   );
-}
+};
 let loaded:
   | Promise<{
       module: GpsModule;
@@ -17,7 +26,7 @@ let loaded:
       engine: "simd" | "scalar";
     }>
   | undefined;
-export function loadGpsWasm() {
+export const loadGpsWasm = (): Promise<LoadGpsWasmResult> => {
   return (loaded ??= (async () => {
     if (gpsSimdSupported()) {
       try {
@@ -42,7 +51,7 @@ export function loadGpsWasm() {
     loaded = undefined;
     throw error;
   }));
-}
+};
 
 // Structured-clone the compiled code to the acquisition worker. Instances
 // and linear memories remain independent and the binary is fetched once.

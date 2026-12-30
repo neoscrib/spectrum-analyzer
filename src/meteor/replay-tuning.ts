@@ -2,7 +2,14 @@ import type {ReplayOptions, Settings} from "./types.ts";
 import {parseTle, tleAgeDays, dopplerHz} from "./tracking.ts";
 
 /** Recorded sample time, independent of replay speed and today's wall clock. */
-export function createReplayTuning(settings: Settings, options: ReplayOptions) {
+export const createReplayTuning = (
+  settings: Settings,
+  options: ReplayOptions
+): ((processedSamples: number) => {
+  offsetHz: number;
+  dopplerHz: number;
+  captureTimeUtc: string | undefined;
+}) => {
   let sat: ReturnType<typeof parseTle> | undefined;
   let captureStart = NaN;
   if (options.historicalDoppler) {
@@ -47,4 +54,4 @@ export function createReplayTuning(settings: Settings, options: ReplayOptions) {
       captureTimeUtc: sat ? new Date(time).toISOString() : undefined
     };
   };
-}
+};

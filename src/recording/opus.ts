@@ -9,20 +9,20 @@ const config: AudioEncoderConfig = {
   bitrateMode: "constant",
   opus: {frameDuration: 20000, format: "opus"}
 };
-export const opusAvailable = async () =>
+export const opusAvailable = async (): Promise<boolean> =>
   typeof AudioEncoder !== "undefined" &&
   (await AudioEncoder.isConfigSupported(config).catch(() => null))
     ?.supported === true;
 export const OPUS_BYTES = 12200; // 50 CBR packets/s plus lacing and page headers
 
 // RFC 3533. Pack whole packets on each page, never continued across pages.
-function page(
+const page = (
   packets: Uint8Array[],
   sequence: number,
   flags: number,
   granule: number,
   serial: number
-) {
+) => {
   const segments: number[] = [];
   let size = 0;
   for (const packet of packets) {
@@ -59,19 +59,24 @@ function page(
   }
   view.setUint32(22, crc >>> 0, true);
   return data;
-}
+};
 
 // WebCodecs emits raw 20 ms packets. Stream ~0.5 s pages, retaining the last
 // one to trim encoder padding at the exact sample count (RFC 7845, section 4).
-export function opusSink(sink: RecordingSink): RecordingSink {
-  const serial = crypto.getRandomValues(new Uint32Array(1))[0];
+export const opusSink = (sink: RecordingSink): RecordingSink => {
+  const serial = crypto.getRandomValues(new Uint32Array(1))[0]!;
   let seq = 0;
   let frames = 0;
   let decoded = 0;
   let written = 0;
   let skip = 0;
   let ending = false;
-  let failure: unknown;
+  let failure: Error | undefined;
+  const checkFailure = (): void => {
+    if (failure) {
+      throw failure;
+    }
+  };
   let pending = Promise.resolve();
   let packets: Uint8Array[] = [];
   const send = (parts: Uint8Array[], flags: number, end: number) => {
@@ -84,12 +89,14 @@ export function opusSink(sink: RecordingSink): RecordingSink {
         }
       })
       .catch((e) => {
-        failure = e;
+        failure =
+          e instanceof Error ? e : Error("Opus recording failed", {cause: e});
       });
   };
   const encoder = new AudioEncoder({
     error: (e) => {
-      failure = e;
+      failure =
+        e instanceof Error ? e : Error("Opus recording failed", {cause: e});
     },
     output(chunk, metadata) {
       if (failure) {
@@ -132,7 +139,8 @@ export function opusSink(sink: RecordingSink): RecordingSink {
         packets.push(bytes);
         decoded += 960;
       } catch (e) {
-        failure = e;
+        failure =
+          e instanceof Error ? e : Error("Opus recording failed", {cause: e});
       }
     }
   });
@@ -142,7 +150,7 @@ export function opusSink(sink: RecordingSink): RecordingSink {
     encoder.close();
     throw e;
   }
-  function encode(bytes: Uint8Array) {
+  const encode = (bytes: Uint8Array) => {
     const data = new AudioData({
       format: "s16",
       sampleRate: PCM_RATE,
@@ -156,14 +164,12 @@ export function opusSink(sink: RecordingSink): RecordingSink {
     } finally {
       data.close();
     }
-  }
+  };
   return {
     ...sink,
     async write(data) {
       await pending;
-      if (failure) {
-        throw failure;
-      }
+      checkFailure();
       if (encoder.encodeQueueSize > 256) {
         throw Error("Opus encoder could not keep up.");
       }
@@ -174,17 +180,13 @@ export function opusSink(sink: RecordingSink): RecordingSink {
       ending = true;
       encode(new Uint8Array(960 * PCM_STRIDE));
       await encoder.flush();
-      if (failure) {
-        throw failure;
-      }
+      checkFailure();
       if (decoded < frames + skip || !packets.length) {
         throw Error("Incomplete Opus stream.");
       }
       send(packets, 4, frames + skip);
       await pending;
-      if (failure) {
-        throw failure;
-      }
+      checkFailure();
       encoder.close();
       return sink.close();
     },
@@ -198,4 +200,4 @@ export function opusSink(sink: RecordingSink): RecordingSink {
     saveMetadata: (text, info, bytes) =>
       sink.saveMetadata(text, info, bytes, written)
   };
-}
+};

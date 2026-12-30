@@ -8,17 +8,7 @@ import type {
   Rtl433Status
 } from "../rtl433/model";
 
-export function Rtl433Panel({
-  status,
-  protocols,
-  messages,
-  options,
-  active,
-  test,
-  busy,
-  onApply,
-  onClear
-}: {
+interface IRtl433PanelProps {
   status: Rtl433Status | null;
   protocols: Rtl433Protocol[];
   messages: Rtl433Message[];
@@ -28,14 +18,26 @@ export function Rtl433Panel({
   busy: boolean;
   onApply: (options: Rtl433Options) => void;
   onClear: () => void;
-}) {
+}
+
+export const Rtl433Panel: React.FC<IRtl433PanelProps> = ({
+  status,
+  protocols,
+  messages,
+  options,
+  active,
+  test,
+  busy,
+  onApply,
+  onClear
+}) => {
   const [draft, setDraft] = useState(options);
   const [search, setSearch] = useState("");
   useEffect(() => setDraft(options), [options]);
   const filtered = messages.filter((m) =>
     JSON.stringify(m.data).toLowerCase().includes(search.toLowerCase())
   );
-  function exportMessages() {
+  const exportMessages = () => {
     const url = URL.createObjectURL(
       new Blob(
         [
@@ -51,7 +53,8 @@ export function Rtl433Panel({
     a.download = "rtl433-messages.jsonl";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  };
+
   return (
     <CollapsibleSection
       className="rtl433-panel"
@@ -239,4 +242,4 @@ export function Rtl433Panel({
       </p>
     </CollapsibleSection>
   );
-}
+};

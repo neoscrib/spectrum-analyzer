@@ -1,6 +1,7 @@
 import type {ChannelImage} from "./types";
+
 /** Bounded sampling for display levels; zero missing-data pixels do not set the range. */
-export function contrastLevels(pixels: Uint8Array): [number, number] {
+export const contrastLevels = (pixels: Uint8Array): [number, number] => {
   const bins = new Uint32Array(256);
   const step = Math.max(1, Math.floor(pixels.length / 65536));
   let count = 0;
@@ -8,7 +9,7 @@ export function contrastLevels(pixels: Uint8Array): [number, number] {
     const pixel = pixels.at(i)!;
     if (pixel > 0) {
       // oxlint-disable-next-line security/detect-object-injection -- A Uint8 pixel indexes the 256-entry histogram.
-      bins[pixel]++;
+      bins[pixel]!++;
       count++;
     }
   }
@@ -34,12 +35,12 @@ export function contrastLevels(pixels: Uint8Array): [number, number] {
     }
   }
   return high > low ? [low, high] : [0, 255];
-}
+};
 /** Accumulate every Worker patch before React can coalesce renders. */
-export function mergeImage(
+export const mergeImage = (
   previous: ChannelImage | undefined,
   patch: ChannelImage
-): ChannelImage {
+): ChannelImage => {
   const size = patch.width * patch.height;
   let pixels = previous?.pixels;
   if (!pixels || pixels.length !== size || previous?.width !== patch.width) {
@@ -51,4 +52,4 @@ export function mergeImage(
   }
   pixels.set(patch.pixels, patch.startRow * patch.width);
   return {...patch, startRow: 0, pixels};
-}
+};

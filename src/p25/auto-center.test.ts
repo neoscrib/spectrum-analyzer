@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vitest";
 import {AUTO_HALF_BAND, AutoCenterTiming, chooseP25Center} from "./auto-center";
 import type {ActiveCall, P25Policy} from "./model";
+
 const policy: P25Policy = {defaultListen: true, rules: []};
 const control = 853075000;
 const call = (

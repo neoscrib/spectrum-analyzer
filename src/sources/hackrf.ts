@@ -1,10 +1,11 @@
 import {sourceDefaults, validateReceiver, type RadioSource} from "./model";
+
 // USB protocol: Great Scott Gadgets libhackrf. RX only; no transmit, firmware,
 // RF amplifier, or antenna-power commands can be enabled by this adapter.
-export async function openHackrf(
+export const openHackrf = async (
   usb: USB = navigator.usb,
   sampleRate = 2400000
-): Promise<RadioSource> {
+): Promise<RadioSource> => {
   const device = await usb.requestDevice({
     filters: [{vendorId: 0x1d50, productId: 0x6089}]
   });
@@ -47,7 +48,7 @@ export async function openHackrf(
   let claimed = false;
   let closed = false;
   let started = false;
-  async function close() {
+  const close = async () => {
     if (closed) {
       return;
     }
@@ -67,7 +68,7 @@ export async function openHackrf(
         }
       }
     }
-  }
+  };
   try {
     await device.open();
     if (device.configuration?.configurationValue !== 1) {
@@ -150,7 +151,7 @@ export async function openHackrf(
         );
         for (let i = 0; i < bytes.length; i++) {
           // oxlint-disable-next-line security/detect-object-injection -- Convert each signed USB sample in place.
-          bytes[i] ^= 128;
+          bytes[i]! ^= 128;
         }
         return {
           data:
@@ -166,4 +167,4 @@ export async function openHackrf(
     await close().catch(() => {});
     throw error;
   }
-}
+};

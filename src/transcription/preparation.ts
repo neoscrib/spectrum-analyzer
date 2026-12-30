@@ -19,7 +19,7 @@ export class SpeechPreparation {
     private config: TranscriptionConfig,
     private emit: (event: SegmentEvent) => void
   ) {}
-  push(packet: SpeechAudio, now = performance.now()) {
+  push(packet: SpeechAudio, now = performance.now()): void {
     if (this.config.receivers[packet.receiver.id]?.enabled === false) {
       return;
     }
@@ -72,7 +72,7 @@ export class SpeechPreparation {
       packet.samples.length / packet.channels / packet.sampleRate;
     stream.touched = now;
   }
-  expire(now = performance.now()) {
+  expire(now = performance.now()): void {
     // Digital voice supplies PCM only while a clear stream exists. End at its
     // last observed sample, rather than manufacturing an unobserved RF tail.
     for (const [key, s] of this.streams) {
@@ -82,7 +82,7 @@ export class SpeechPreparation {
       }
     }
   }
-  end(reason: string) {
+  end(reason: string): void {
     for (const stream of this.streams.values()) {
       stream.segmenter.finish(reason);
     }

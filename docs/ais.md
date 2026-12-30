@@ -5,7 +5,7 @@ bounded adapter; `src/dsp/ais-plugin.ts` owns WASM/worker integration;
 `src/ais/{model,parse,tracker}.ts` contain fields, NMEA and vessel state;
 `src/components/AisPanel.tsx` supplies the UI; `TrackingMap.tsx` is shared with
 ADS-B. Decoder/settings/capture/replay/recording registration is integrated in
-the existing files. `scripts/*ais*` and `src/ais/ais.test.ts` cover validation.
+the existing files. `scripts/*ais*` and `src/ais/*.test.ts` cover validation.
 
 Choose **AIS · maritime vessels** under Decode as. Spectrum receives, demodulates
 and parses AIS from IQ in its existing decoder worker. Unlike ADS-B's aircraft

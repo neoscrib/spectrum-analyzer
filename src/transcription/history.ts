@@ -1,15 +1,16 @@
 import type {TransmissionTranscript, TranscriptionConfig} from "./types";
+
 export interface StoredTranscript {
   id: string;
   savedAt: number;
   bytes: number;
   transcript: TransmissionTranscript;
 }
-export function retainedTranscripts(
+export const retainedTranscripts = (
   rows: StoredTranscript[],
   config: Pick<TranscriptionConfig, "retentionHours" | "storageMb">,
   now = Date.now()
-) {
+): StoredTranscript[] => {
   let used = 0;
   return rows
     .filter((r) => r.savedAt > now - config.retentionHours * 3600000)
@@ -18,7 +19,7 @@ export function retainedTranscripts(
       used += r.bytes;
       return i < 1000 && used <= config.storageMb * 1024 * 1024;
     });
-}
+};
 /** Separate from model weights; only text/metadata, never raw audio. */
 export class TranscriptHistory {
   private chain: Promise<unknown> = Promise.resolve();
@@ -71,7 +72,10 @@ export class TranscriptHistory {
       return kept.map((r) => r.transcript);
     });
   }
-  save(row: TransmissionTranscript, config: TranscriptionConfig) {
+  save(
+    row: TransmissionTranscript,
+    config: TranscriptionConfig
+  ): Promise<void> {
     return this.serialize(async () => {
       const transcript = structuredClone(row);
       const bytes = new TextEncoder().encode(JSON.stringify(transcript)).length;
@@ -97,7 +101,7 @@ export class TranscriptHistory {
       }
     });
   }
-  clear() {
+  clear(): Promise<undefined> {
     return this.serialize(() => this.access((s) => s.clear(), "readwrite"));
   }
 }

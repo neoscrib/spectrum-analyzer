@@ -1,3 +1,4 @@
+import {required} from "../required.ts";
 import {expect, it} from "vitest";
 import {
   burstHex,
@@ -6,24 +7,11 @@ import {
   interpretBurstWithTiming,
   ookDefaults,
   ookText,
-  validateOok,
-  type OokCapture
+  validateOok
 } from "./model";
-const capture: OokCapture = {
-  id: 1,
-  frequency: 433920000,
-  bandwidth: 50000,
-  test: true,
-  receivedAt: "2026-11-20T12:00:00Z",
-  options: ookDefaults,
-  startSeconds: 0.1,
-  endSeconds: 0.11,
-  gapLowerBound: true,
-  durations: [
-    1000, 500, 500, 500, 1000, 500, 500, 500, 500, 500, 1000, 500, 1000, 500,
-    500, 5000
-  ]
-};
+
+import {capture} from "./model.fixture";
+
 it("interprets explicitly configured PWM and leaves invalid timings unknown", () => {
   expect(interpretBurst(capture, ookDefaults)).toBeNull();
   const options = {...ookDefaults, encoding: "pwm" as const};
@@ -203,7 +191,7 @@ it("keeps raw pulse/gap measurements for unknown decisions, independently of inv
     startUs: 1020,
     endUs: 2260
   });
-  expect(data.intervals[2].durationUs).toBe(500);
+  expect(required(data.intervals[2]).durationUs).toBe(500);
   expect(
     interpretBurstWithTiming(burst, {...options, invert: true}).spans
   ).toEqual(

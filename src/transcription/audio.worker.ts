@@ -2,6 +2,7 @@ import {SpeechPreparation} from "./preparation";
 import type {SpeechAudio, TranscriptionConfig} from "./types";
 import {inspectAudioWav, monoAudio} from "../same/wav";
 import {SpeechResampler} from "./resampler";
+
 let preparation: SpeechPreparation | undefined;
 self.onmessage = async ({
   data

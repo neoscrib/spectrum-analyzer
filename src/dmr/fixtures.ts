@@ -1,5 +1,6 @@
 import voice from "./voice.json";
 import slots from "./signal.json";
+
 // Synthetic 4800-symbol/s channel, generated from encoded CACH + DMR bursts.
 // A raised cosine frequency transition keeps symbol centers at ±648/1944 Hz.
 export class DmrSignal {
@@ -22,13 +23,17 @@ export class DmrSignal {
   }
   private at = 0;
   private phase = 0;
-  process(center: number, count = 65536, carrier = 438500000) {
+  process(
+    center: number,
+    count = 65536,
+    carrier = 438500000
+  ): Uint8Array<ArrayBuffer> {
     const offset = carrier - center;
     const iq = new Uint8Array(count * 2);
     for (let n = 0; n < count; n++, this.at++) {
       const i = Math.floor(this.at / 500) % this.symbols.length;
       const a = this.symbols.at(i)!;
-      const b = this.symbols[(i + 1) % this.symbols.length];
+      const b = this.symbols[(i + 1) % this.symbols.length]!;
       const hz =
         a + (b - a) * (0.5 - 0.5 * Math.cos((Math.PI * (this.at % 500)) / 500));
       this.phase += ((offset + hz) * Math.PI) / 1200000;

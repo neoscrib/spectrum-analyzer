@@ -2,28 +2,30 @@ import code from "./filter.wgsl?raw";
 import {Buffers} from "./compute";
 import type {Hardware} from "./runtime";
 
+export type FilterKernelResult = {
+  dispose: () => void;
+  run(
+    iq: Uint8Array,
+    first: number,
+    tail: Uint8Array
+  ): Promise<Float32Array<ArrayBuffer>[]>;
+};
+
 const rate = 2400000;
 const block = 131072;
-export async function filterKernel(
+export const filterKernel = async (
   hw: Hardware,
   offsets: number[],
   weights: Float32Array,
   step: number
-) {
+): Promise<FilterKernelResult> => {
   const pool = new Buffers(hw);
   const d = hw.device;
   const taps = weights.length;
   const length = taps - 1;
   const module = d.createShaderModule({code});
   const pipe = await pool.kernel(module, "main", {STEP: step, TAPS: taps});
-  const coeff = new Float32Array(offsets.length * taps * 2);
-  offsets.forEach((hz, j) => {
-    weights.forEach((v, i) => {
-      const phase = (-2 * Math.PI * hz * i) / rate;
-      coeff[(j * taps + i) * 2] = v * Math.cos(phase);
-      coeff[(j * taps + i) * 2 + 1] = v * Math.sin(phase);
-    });
-  });
+  const coeff = mixerWeights(offsets, weights);
   const data = new Uint8Array((block + length) * 2);
   const cfg = new Uint32Array(offsets.length * 2 + 3);
   const input = pool.buffer(data.byteLength);
@@ -69,4 +71,20 @@ export async function filterKernel(
       );
     }
   };
-}
+};
+
+export const mixerWeights = (
+  offsets: number[],
+  weights: Float32Array
+): Float32Array<ArrayBuffer> => {
+  const taps = weights.length;
+  const coeff = new Float32Array(offsets.length * taps * 2);
+  offsets.forEach((hz, j) => {
+    weights.forEach((v, i) => {
+      const phase = (-2 * Math.PI * hz * i) / rate;
+      coeff[(j * taps + i) * 2] = v * Math.cos(phase);
+      coeff[(j * taps + i) * 2 + 1] = v * Math.sin(phase);
+    });
+  });
+  return coeff;
+};

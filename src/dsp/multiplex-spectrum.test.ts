@@ -4,14 +4,14 @@ import {
   MULTIPLEX_AVERAGE_SECONDS
 } from "./multiplex-spectrum";
 
-function tone(rate: number, count: number, hz: number, amplitude = 1) {
+const tone = (rate: number, count: number, hz: number, amplitude = 1) => {
   return Float32Array.from(
     {length: count},
     (_, n) => amplitude * Math.sin((2 * Math.PI * hz * n) / rate)
   );
-}
+};
 
-function peak(analyzer: MultiplexAnalyzer, frequency: number) {
+const peak = (analyzer: MultiplexAnalyzer, frequency: number) => {
   const {bins, sampleRate, fftSize} = analyzer.snapshot();
   let best = Math.round((frequency * fftSize) / sampleRate);
   for (let bin = best - 8; bin <= best + 8; bin++) {
@@ -20,7 +20,7 @@ function peak(analyzer: MultiplexAnalyzer, frequency: number) {
     }
   }
   return (best * sampleRate) / fftSize;
-}
+};
 
 it("labels pilot and 57 kHz energy using the actual sample rate, independent of PCM rate", () => {
   for (const rate of [240000, 192000]) {

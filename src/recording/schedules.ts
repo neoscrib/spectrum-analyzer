@@ -6,12 +6,18 @@ import {occurrence, seek, type Interval} from "./interval";
 import type {RecordingKind} from "./model";
 import {storageError} from "../library/storage";
 
+export interface SchedulesState {
+  list: Schedule[];
+  error: string;
+  save: (plan: Schedule, remove?: boolean) => Promise<void>;
+}
+
 export interface Target {
   settings: Settings;
   monitor: NfmMonitorConfig | null;
   generated: boolean;
 }
-export const hasAudio = (target: Target) =>
+export const hasAudio = (target: Target): boolean =>
   !!decoders
     .find((d) => d.id === target.settings.decoder)
     ?.outputs.includes("audio");
@@ -20,11 +26,11 @@ export interface Schedule extends Target {
   version: number;
   name: string;
   kind: RecordingKind;
-  folder?: string;
+  folder?: string | undefined;
   interval: Interval;
   cursor: number;
   paused: boolean;
-  last?: {at: number; status: string; running?: boolean};
+  last?: {at: number; status: string; running?: boolean} | undefined;
 }
 interface ScheduleDB extends DBSchema {
   recordings: {key: string; value: Schedule};
@@ -35,9 +41,13 @@ const database = () =>
       db.createObjectStore("recordings", {keyPath: "id"});
     }
   });
-export const nextTime = (s: Schedule) =>
+export const nextTime = (s: Schedule): number =>
   s.paused ? Infinity : occurrence(s.interval, s.cursor);
-export function due(s: Schedule, now: number, ready: boolean) {
+export const due = (
+  s: Schedule,
+  now: number,
+  ready: boolean
+): (Schedule & {last: NonNullable<Schedule["last"]>}) | undefined => {
   const time = nextTime(s);
   if (time > now) {
     return;
@@ -64,11 +74,14 @@ export function due(s: Schedule, now: number, ready: boolean) {
       last: {at: time, status: "Recording…", running: true}
     };
   }
-}
+};
 
 // Versioned read/write in one transaction. Only the winning tab may tune.
 // Persist the cursor before starting, so a reload cannot claim the same run.
-export async function changeSchedule(value: Schedule, remove = false) {
+export const changeSchedule = async (
+  value: Schedule,
+  remove = false
+): Promise<Schedule | undefined> => {
   const db = await database();
   try {
     const tx = db.transaction("recordings", "readwrite");
@@ -87,22 +100,34 @@ export async function changeSchedule(value: Schedule, remove = false) {
   } finally {
     db.close();
   }
-}
+};
 
-export function useSchedules(
+export const useSchedules = (
   source: "live" | "test" | null,
   run: (s: Schedule) => Promise<string>
-) {
+): SchedulesState => {
   const [list, setList] = useState<Schedule[]>([]);
   const [error, setError] = useState("");
   const context = useRef({source, run});
   context.current = {source, run};
   const channel = useRef<BroadcastChannel | null>(null);
   const generation = useRef(0);
-  async function reload() {
+  const mounted = useRef(false);
+  const fail = (e: unknown) => {
+    if (mounted.current) {
+      setError(storageError(e));
+    }
+  };
+  const reload = async () => {
+    if (!mounted.current) {
+      return;
+    }
     const ticket = ++generation.current;
     const db = await database();
     try {
+      if (ticket !== generation.current) {
+        return;
+      }
       const items = await db.getAll("recordings");
       if (ticket === generation.current) {
         setList(
@@ -114,20 +139,20 @@ export function useSchedules(
     } finally {
       db.close();
     }
-  }
-  async function update(plan: Schedule, remove = false) {
+  };
+  const update = async (plan: Schedule, remove = false) => {
     const saved = await changeSchedule(plan, remove);
     if (saved) {
       channel.current?.postMessage("changed");
     }
     await reload();
     return saved;
-  }
-  const fail = (e: unknown) => setError(storageError(e));
+  };
   useEffect(() => {
     if (typeof indexedDB === "undefined") {
       return;
     }
+    mounted.current = true;
     const notify = () => void reload().catch(fail);
     const bus =
       typeof BroadcastChannel !== "undefined"
@@ -140,6 +165,8 @@ export function useSchedules(
     window.addEventListener("focus", notify);
     notify();
     return () => {
+      mounted.current = false;
+      generation.current++;
       channel.current = null;
       bus?.close();
       window.removeEventListener("focus", notify);
@@ -149,7 +176,7 @@ export function useSchedules(
   useEffect(() => {
     let timer: number | undefined;
     let disposed = false;
-    async function check(plan: Schedule, now: number) {
+    const check = async (plan: Schedule, now: number) => {
       if (pending.current.has(plan.id)) {
         return;
       }
@@ -166,7 +193,7 @@ export function useSchedules(
         }
         let status: string;
         try {
-          if (context.current.source !== expected) {
+          if (!mounted.current || context.current.source !== expected) {
             throw Error("Receiver changed.");
           }
           status = await context.current.run(saved);
@@ -177,8 +204,8 @@ export function useSchedules(
       } finally {
         pending.current.delete(plan.id);
       }
-    }
-    function tick() {
+    };
+    const tick = () => {
       if (disposed) {
         return;
       }
@@ -194,7 +221,7 @@ export function useSchedules(
       if (isFinite(wait)) {
         timer = window.setTimeout(tick, Math.min(wait, 60000));
       }
-    }
+    };
     tick();
     return () => {
       disposed = true;
@@ -213,4 +240,4 @@ export function useSchedules(
       }
     }
   };
-}
+};

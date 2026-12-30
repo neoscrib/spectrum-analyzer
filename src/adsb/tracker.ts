@@ -7,6 +7,7 @@ import {
   type ModeSFrame,
   type Position
 } from "./model";
+
 export type CprResolver = (
   type: number,
   reference: {lat: number; lon: number},
@@ -16,8 +17,8 @@ export type CprResolver = (
 ) => [number, number] | null;
 interface Entry {
   aircraft: Aircraft;
-  even?: {cpr: Cpr; at: number; source: number};
-  odd?: {cpr: Cpr; at: number; source: number};
+  even?: {cpr: Cpr; at: number; source: number} | undefined;
+  odd?: {cpr: Cpr; at: number; source: number} | undefined;
 }
 /** Worker-owned registry. No UI object aliases; snapshots are posted at 2 Hz.
  * Source sample time, never processing wall time, drives CPR and field freshness. */
@@ -29,15 +30,15 @@ export class AircraftTracker {
     private options: AdsbOptions,
     private resolve: CprResolver
   ) {}
-  resetPositions() {
+  resetPositions(): void {
     for (const e of this.entries.values()) {
       e.even = undefined;
       e.odd = undefined;
-      e.aircraft.position = undefined;
+      delete e.aircraft.position;
       e.aircraft.trail = [];
     }
   }
-  ingest(m: ModeSFrame) {
+  ingest(m: ModeSFrame): void {
     // Non-ICAO and rebroadcast addresses must not collide with ICAO transponders.
     const id = m.icao
       ? `icao:${m.address}`
@@ -217,19 +218,19 @@ export class AircraftTracker {
       return;
     }
     a.position = p;
-    if (!a.trail.length || at - a.trail[a.trail.length - 1].at >= 5) {
+    if (!a.trail.length || at - a.trail.at(-1)!.at >= 5) {
       a.trail.push(p);
     }
     a.trail = a.trail.filter((p) => at - p.at <= 600).slice(-120);
   }
-  expire(now: number) {
+  expire(now: number): void {
     for (const [id, e] of this.entries) {
       if (now - e.aircraft.lastSeen > 300) {
         this.entries.delete(id);
       }
     }
   }
-  snapshot(now: number) {
+  snapshot(now: number): Aircraft[] {
     this.expire(now);
     return [...this.entries.values()]
       .map((e) => e.aircraft)

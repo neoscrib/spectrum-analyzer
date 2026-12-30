@@ -1,4 +1,4 @@
-export function folderPath(input: string) {
+export const folderPath = (input: string): string => {
   const parts = input.split("/").map((p) => p.trim());
   if (
     parts.some(
@@ -13,20 +13,24 @@ export function folderPath(input: string) {
     throw Error("Enter a folder name. Use / between folder names.");
   }
   return parts.join("/");
-}
-export const parentFolder = (path: string) =>
+};
+export const parentFolder = (path: string): string =>
   path.split("/").slice(0, -1).join("/");
-export const folderName = (path: string) => path.split("/").at(-1)!;
-export function ancestors(path: string) {
+export const folderName = (path: string): string => path.split("/").at(-1)!;
+export const ancestors = (path: string): string[] => {
   const paths: string[] = [];
   for (let p = path; p; p = parentFolder(p)) {
     paths.unshift(p);
   }
   return paths;
-}
-export const within = (path: string, base: string) =>
+};
+export const within = (path: string, base: string): boolean =>
   path === base || path.startsWith(base + "/");
-export function moveTree(folders: string[], from: string, to: string) {
+export function moveTree(
+  folders: string[],
+  from: string,
+  to: string
+): (readonly [string, string])[] {
   if (!folders.includes(from)) {
     throw Error("This folder no longer exists.");
   }

@@ -1,3 +1,4 @@
+import {required} from "../required.ts";
 import {describe, expect, it} from "vitest";
 import {
   emptyInformation,
@@ -5,33 +6,8 @@ import {
   sortAnnouncements,
   updateInformation
 } from "./information";
-import type {P25Event} from "./model";
+import {broadcast} from "./p25.fixture";
 
-function broadcast(
-  opcode: number,
-  message: string,
-  time = 1,
-  mfid = 0
-): P25Event {
-  return {
-    kind: "control",
-    frequency: 853075000,
-    talkgroup: 0,
-    source: 0,
-    channel: 0,
-    encrypted: null,
-    message,
-    nac: 0x40c,
-    system: 0,
-    wacn: 0,
-    rfss: 0,
-    site: 0,
-    members: [],
-    corrections: 0,
-    time,
-    control: {opcode, mfid, text: message}
-  };
-}
 describe("P25 Trunking control-channel information", () => {
   it("folds repeated broadcasts without letting voice grants crowd them out", () => {
     const network = broadcast(0x3b, "network");
@@ -46,8 +22,8 @@ describe("P25 Trunking control-channel information", () => {
       count: 2,
       event: {time: 7, message: "network"}
     });
-    expect(first.announcements[0].event).toBe(site);
-    expect(first.announcements[1].count).toBe(1);
+    expect(required(first.announcements[0]).event).toBe(site);
+    expect(required(first.announcements[1]).count).toBe(1);
   });
   it("bounds broadcast history independently of the native system summary", () => {
     const bsi = broadcast(0x0b, "BSI", 1, 0x90);
@@ -64,7 +40,7 @@ describe("P25 Trunking control-channel information", () => {
       )
     ]);
     expect(state.announcements).toHaveLength(24);
-    expect(state.announcements[0].event.message).toBe("neighbor 99");
+    expect(required(state.announcements[0]).event.message).toBe("neighbor 99");
     expect(
       updateInformation(state, [broadcast(0x3b, "other vendor", 200, 0xa4)])
     ).toEqual(state);
@@ -92,7 +68,9 @@ describe("P25 Trunking control-channel information", () => {
     expect(sortAnnouncements(repeated.announcements).map((a) => a.key)).toEqual(
       sorted.map((a) => a.key)
     );
-    expect(sortAnnouncements(repeated.announcements)[3].count).toBe(2);
+    expect(required(sortAnnouncements(repeated.announcements)[3]).count).toBe(
+      2
+    );
   });
   it("tracks heartbeat receipt times per opcode, including different payloads", () => {
     const first = updateInformation(

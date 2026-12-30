@@ -1,12 +1,13 @@
 import type {IqFormat} from "../meteor/model";
 import {iqStride, iqValue} from "../meteor/input";
 import {fft} from "./fft";
+
 /** Hann-windowed, shifted FFT. Values are dBFS per bin, not calibrated dBm. */
-export function spectrum(
+export const spectrum = (
   iq: Uint8Array,
   size = 2048,
   format: IqFormat = "cu8"
-): Float32Array {
+): Float32Array => {
   const re = new Float64Array(size);
   const im = new Float64Array(size);
   const count = iq.byteLength / iqStride(format);
@@ -32,8 +33,8 @@ export function spectrum(
   for (let i = 0; i < size; i++) {
     const p = (i + size / 2) % size;
     out[i] =
-      10 * Math.log10((re[p] ** 2 + im[p] ** 2) / (size * 0.5) ** 2 + 1e-12);
+      10 * Math.log10((re[p]! ** 2 + im[p]! ** 2) / (size * 0.5) ** 2 + 1e-12);
   }
   /* oxlint-enable security/detect-object-injection */
   return out;
-}
+};

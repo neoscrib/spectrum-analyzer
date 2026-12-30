@@ -2,13 +2,18 @@ import {useEffect, useRef} from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
+export interface LeafletMapState {
+  root: React.RefObject<HTMLDivElement | null>;
+  map: React.RefObject<L.Map | null>;
+}
+
 // Keep the same view and layers across incoming telemetry. The caller owns
 // tracking, marker updates and deliberate changes of center after mount.
-export function useLeafletMap(
+export const useLeafletMap = (
   center: L.LatLngTuple,
   zoom: number,
   tiles: boolean
-) {
+): LeafletMapState => {
   const root = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   useEffect(() => {
@@ -47,4 +52,4 @@ export function useLeafletMap(
     };
   }, [tiles]);
   return {root, map};
-}
+};

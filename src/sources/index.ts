@@ -3,12 +3,13 @@ import {openHackrf} from "./hackrf";
 import {openBridge} from "./soapy";
 import {openSpyServer} from "./spyserver";
 import {defaultSource, type SourceOptions, type RadioSource} from "./model";
+
 /** No await before the USB chooser: retain the original user gesture. */
-export function openSource(
+export const openSource = (
   options: SourceOptions = defaultSource,
   sampleRate = 2400000,
   requirements?: {bandwidthHz: number; minSampleRate: number}
-): Promise<RadioSource> {
+): Promise<RadioSource> => {
   switch (options.kind) {
     case "rtl":
       return openRtl();
@@ -19,4 +20,4 @@ export function openSource(
     case "spyserver":
       return openSpyServer(options, sampleRate, requirements);
   }
-}
+};

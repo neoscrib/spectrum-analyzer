@@ -32,7 +32,7 @@ let closed = false;
 let search: SearchSampler | undefined;
 let displayFFT: TransformTrial | undefined;
 let searchFFT: TransformTrial | undefined;
-async function display(iq: Uint8Array) {
+const display = async (iq: Uint8Array) => {
   if (
     input.format !== "cu8" ||
     iq.length < FFT_SIZE * 2 ||
@@ -58,16 +58,16 @@ async function display(iq: Uint8Array) {
   const bins = spectrum(iq, FFT_SIZE);
   trial.record("cpu", start);
   return bins;
-}
-function send(message: WorkerOut, transfer: Transferable[] = []) {
+};
+const send = (message: WorkerOut, transfer: Transferable[] = []) => {
   postMessage(message, transfer);
-}
-function configure(
+};
+const configure = (
   s: Settings,
   nextRevision: number,
   monitor: NfmMonitorConfig | null = null,
   reportErrors = false
-) {
+) => {
   validateSettings(s);
   settings = s;
   search = undefined;
@@ -97,8 +97,8 @@ function configure(
     });
   }
   return configuring;
-}
-async function process(data?: ArrayBuffer) {
+};
+const process = async (data?: ArrayBuffer) => {
   const start = performance.now();
   // Transfer to the decoder and back; never clone the high-rate CU8 stream.
   if (!data) {
@@ -229,7 +229,7 @@ async function process(data?: ArrayBuffer) {
       ...decoderTransfers(result.events)
     ]
   );
-}
+};
 self.onmessage = ({data}: MessageEvent<WorkerIn>) => {
   if (data.type === "close") {
     closed = true;

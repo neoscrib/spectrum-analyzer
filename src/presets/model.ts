@@ -1,5 +1,6 @@
 import {SAMPLE_RATE, defaults, validateSettings, type Settings} from "../model";
 import {validateTone, type ToneFilter} from "./tones";
+
 export {CTCSS, DCS_CODES, validateTone, type ToneFilter} from "./tones";
 export interface FrequencyPreset {
   id: string;
@@ -80,7 +81,7 @@ export interface ActivityRecord {
   test: boolean;
   end: "active" | "squelch" | "retuned" | "stopped";
 }
-export const toneLabel = (ctcss: number | null, dcs: DcsCode[]) => {
+export const toneLabel = (ctcss: number | null, dcs: DcsCode[]): string => {
   if (dcs.length) {
     return dcs.map((d) => `${d.code}${d.inverted ? "I" : "N"}`).join(" / ");
   }
@@ -89,10 +90,10 @@ export const toneLabel = (ctcss: number | null, dcs: DcsCode[]) => {
   }
   return "No code detected";
 };
-export function matchesTone(
+export const matchesTone = (
   filter: ToneFilter | null,
   status: Pick<NfmChannelStatus, "ctcss" | "dcs">
-) {
+): boolean => {
   return (
     !filter ||
     (filter.type === "ctcss"
@@ -101,7 +102,7 @@ export function matchesTone(
           (d) => d.code === filter.code && d.inverted === filter.inverted
         ))
   );
-}
+};
 export function validateLibrary(
   value: unknown
 ): asserts value is PresetLibrary {
@@ -186,7 +187,7 @@ export function validateLibrary(
 }
 /** At most sixteen parallel receivers per window, with margin from capture edges
  * and the DC notch. FRS/GMRS splits into exactly two RF windows (15 + 7). */
-export function captureWindows(bank: PresetBank): CaptureWindow[] {
+export const captureWindows = (bank: PresetBank): CaptureWindow[] => {
   const presets = bank.presets
     .filter((p) => p.enabled && p.decoder === "nfm")
     .sort((a, b) => a.frequency - b.frequency);
@@ -196,7 +197,7 @@ export function captureWindows(bank: PresetBank): CaptureWindow[] {
     if (
       !group ||
       group.length >= 16 ||
-      preset.frequency - group[0].frequency > SAMPLE_RATE - 100000
+      preset.frequency - group[0]!.frequency > SAMPLE_RATE - 100000
     ) {
       group = [];
       groups.push(group);
@@ -204,7 +205,7 @@ export function captureWindows(bank: PresetBank): CaptureWindow[] {
     group.push(preset);
   }
   return groups.map((group) => {
-    const lo = group[0].frequency;
+    const lo = group[0]!.frequency;
     const hi = group.at(-1)!.frequency;
     const spare = (SAMPLE_RATE - (hi - lo)) / 2 - 50000;
     const center = Math.round(
@@ -216,8 +217,8 @@ export function captureWindows(bank: PresetBank): CaptureWindow[] {
       presets: group
     };
   });
-}
-export function presetSettings(p: FrequencyPreset, s: Settings): Settings {
+};
+export const presetSettings = (p: FrequencyPreset, s: Settings): Settings => {
   const fits =
     Math.abs(s.center - p.frequency) + p.bandwidth / 2 <
     SAMPLE_RATE / 2 - 24000;
@@ -234,7 +235,7 @@ export function presetSettings(p: FrequencyPreset, s: Settings): Settings {
     nfmDeviation: p.deviation,
     tone: p.tone
   };
-}
+};
 const nfm = (
   id: string,
   name: string,
@@ -252,7 +253,7 @@ const nfm = (
   tone: null,
   enabled: true
 });
-export function starterLibrary(): PresetLibrary {
+export const starterLibrary = (): PresetLibrary => {
   const frs = Array.from({length: 22}, (_, i) => {
     const ch = i + 1;
     const channelFrequency = () => {
@@ -305,20 +306,22 @@ export function starterLibrary(): PresetLibrary {
         id: "marine",
         name: "Marine VHF · US simplex",
         source: "https://navcen.uscg.gov/us-vhf-channel-information",
-        presets: [
-          [6, 156300000],
-          [9, 156450000],
-          [13, 156650000],
-          [16, 156800000],
-          [22, 157100000],
-          [67, 156375000],
-          [68, 156425000],
-          [69, 156475000],
-          [71, 156575000],
-          [72, 156625000],
-          [73, 156675000],
-          [78, 156925000]
-        ].map(([ch, f]) => {
+        presets: (
+          [
+            [6, 156300000],
+            [9, 156450000],
+            [13, 156650000],
+            [16, 156800000],
+            [22, 157100000],
+            [67, 156375000],
+            [68, 156425000],
+            [69, 156475000],
+            [71, 156575000],
+            [72, 156625000],
+            [73, 156675000],
+            [78, 156925000]
+          ] as const
+        ).map(([ch, f]) => {
           const channelLabel = () => {
             if (ch === 22) {
               return "Channel 22A · USCG liaison";
@@ -337,10 +340,10 @@ export function starterLibrary(): PresetLibrary {
       {id: "custom", name: "My frequencies", presets: []}
     ]
   };
-}
-export function loadLibrary(): PresetLibrary {
+};
+export const loadLibrary = (): PresetLibrary => {
   try {
-    const data = JSON.parse(
+    const data: unknown = JSON.parse(
       localStorage.getItem("spectrum-presets-v1") ?? "null"
     );
     if (data) {
@@ -351,4 +354,4 @@ export function loadLibrary(): PresetLibrary {
     /* Recover invalid storage with starter banks. */
   }
   return starterLibrary();
-}
+};

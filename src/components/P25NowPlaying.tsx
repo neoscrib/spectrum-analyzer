@@ -1,23 +1,18 @@
 import {own} from "../own";
 import {CallAudioControls} from "./CallAudioControls";
 import {useMemo} from "react";
-import {resolver, type P25Config, type P25Status} from "../p25/model";
+import {
+  resolver,
+  type P25Config,
+  type P25Status,
+  voiceLimit
+} from "../p25/model";
 import {callLabels, callState} from "../p25/now-playing";
-import {voiceLimit} from "../p25/model";
-import {DEFAULT_P25_MIX, type P25Mix} from "../p25/audio";
-import {P25RadioId} from "./P25RadioAlias";
 
-export function P25NowPlaying({
-  status,
-  config,
-  control,
-  active,
-  playing,
-  fresh,
-  mix,
-  onMix,
-  onVoiceLimit
-}: {
+import {DEFAULT_P25_MIX, type P25Mix} from "../p25/audio";
+import {P25RadioId} from "./P25RadioId";
+
+interface IP25NowPlayingProps {
   status: P25Status | null;
   config: P25Config;
   control: number;
@@ -27,7 +22,19 @@ export function P25NowPlaying({
   mix: P25Mix;
   onMix: (mix: P25Mix) => void;
   onVoiceLimit: (limit: number) => void;
-}) {
+}
+
+export const P25NowPlaying: React.FC<IP25NowPlayingProps> = ({
+  status,
+  config,
+  control,
+  active,
+  playing,
+  fresh,
+  mix,
+  onMix,
+  onVoiceLimit
+}) => {
   const receiving = active && fresh && status !== null;
   const resolve = useMemo(() => resolver(config), [config]);
   const calls = receiving
@@ -50,6 +57,7 @@ export function P25NowPlaying({
     }
     return "Waiting for receiver data…";
   };
+
   return (
     <section
       className="p25-now-playing"
@@ -175,4 +183,4 @@ export function P25NowPlaying({
       </p>
     </section>
   );
-}
+};

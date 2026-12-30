@@ -1,3 +1,4 @@
+import type {ReceiverInfo} from "../sources/model";
 import {own} from "../own";
 import type {DmrBatch, DmrControls, DmrEvent} from "./model";
 import {audibleTalkgroup} from "../p25/audio";
@@ -26,11 +27,11 @@ export interface CapacityStatus {
   following: boolean;
   center: number;
   monitored: Repeater[];
-  color?: number;
-  site?: number;
-  rest?: number;
-  last?: number;
-  heardOn?: number;
+  color?: number | undefined;
+  site?: number | undefined;
+  rest?: number | undefined;
+  last?: number | undefined;
+  heardOn?: number | undefined;
   blocks: number;
   activity: Assignment[];
   moves: {at: number; rest: number}[];
@@ -39,7 +40,7 @@ export interface CapacityStatus {
   searching: boolean;
 }
 
-export function validatePlan(plan: CapacityPlan) {
+export const validatePlan = (plan: CapacityPlan): void => {
   if (
     !plan ||
     typeof plan.enabled !== "boolean" ||
@@ -73,43 +74,47 @@ export function validatePlan(plan: CapacityPlan) {
     ids.add(r.number);
     frequencies.add(r.hz);
   }
-}
+};
 
-export const repeaterOf = (lsn: number) => Math.ceil(lsn / 2);
-export const slotOf = (lsn: number) => (lsn % 2 ? 1 : 2);
-export const mapped = (plan: CapacityPlan | undefined, frequency: number) =>
-  !!plan?.enabled && plan.repeaters.some((r) => r.hz === frequency);
-export const downlink = (plan: CapacityPlan, lsn: number) =>
+export const repeaterOf = (lsn: number): number => Math.ceil(lsn / 2);
+export const slotOf = (lsn: number): 1 | 2 => (lsn % 2 ? 1 : 2);
+export const mapped = (
+  plan: CapacityPlan | undefined,
+  frequency: number
+): boolean => !!plan?.enabled && plan.repeaters.some((r) => r.hz === frequency);
+export const downlink = (plan: CapacityPlan, lsn: number): number | undefined =>
   plan.repeaters.find((r) => r.number === repeaterOf(lsn))?.hz;
-export function channelSet(
+export const channelSet = (
   plan: CapacityPlan | undefined,
   frequency: number,
   center: number,
   width: number
-) {
+): Repeater[] => {
   if (!mapped(plan, frequency)) {
     return [{number: 0, hz: frequency}];
   }
   return plan!.repeaters
     .filter((r) => Math.abs(r.hz - center) + 6250 <= width / 2)
     .sort((a, b) => a.number - b.number);
-}
+};
 
 // Each RF demodulator has its own CACH and burst clock. Only combine the
 // resulting checked control reports here, in capture time, across carriers.
 const lostAfter = 5.5;
 export class CapacityTracker {
-  private last?: number;
-  private rest?: number;
-  private site?: number;
-  private color?: number;
-  private heardOn?: number;
+  private last?: number | undefined;
+  private rest?: number | undefined;
+  private site: number | undefined;
+  private color?: number | undefined;
+  private heardOn?: number | undefined;
   private since = 0;
   private blocks = 0;
   private activity: Assignment[] = [];
   private activityAt = -Infinity;
   private moves: CapacityStatus["moves"] = [];
-  private pending?: {rest: number; color: number; at: number; site?: number};
+  private pending:
+    | {rest: number; color: number; at: number; site?: number | undefined}
+    | undefined;
   constructor(
     private following: boolean,
     color: number | null
@@ -118,15 +123,15 @@ export class CapacityTracker {
       this.color = color;
     }
   }
-  accepts(color?: number) {
+  accepts(color?: number): boolean {
     return !this.following || this.color === undefined || color === this.color;
   }
-  retuned(now: number) {
+  retuned(now: number): void {
     this.since = now;
     this.pending = undefined;
     this.activity = [];
   }
-  receive(e: DmrEvent, frequency: number) {
+  receive(e: DmrEvent, frequency: number): void {
     const c = e.Control;
     const color = e.Color;
     if (
@@ -208,11 +213,11 @@ export class CapacityTracker {
 export type TuneRequest = {hz: number; reason: "call" | "rest" | "search"};
 // A 2.4 MSPS receiver can already hear both slots of every mapped in-band
 // carrier. Move hardware only for a target beyond that window.
-export function nextTune(
+export const nextTune = (
   plan: CapacityPlan,
   b: DmrBatch,
   controls?: DmrControls
-): TuneRequest | undefined {
+): TuneRequest | undefined => {
   const c = b.capacity;
   if (
     !c?.following ||
@@ -273,22 +278,22 @@ export function nextTune(
     const order = plan.repeaters.slice().sort((a, b) => a.number - b.number);
     const current = order.findIndex((r) => r.hz === b.frequency);
     for (let i = 1; i < order.length; i++) {
-      const r = order[(current + i) % order.length];
+      const r = order[(current + i) % order.length]!;
       if (!heard(r.hz)) {
         return {hz: r.hz, reason: "search"};
       }
     }
   }
-}
+};
 
 // Include as many repeaters as the receiver can sample, preferring to
 // keep the rest channel during a traffic hop. Leave room near DC and edges.
-export function captureCenter(
+export const captureCenter = (
   plan: CapacityPlan,
   target: number,
   rest: number | undefined,
-  info: import("../sources/model").ReceiverInfo
-) {
+  info: ReceiverInfo
+): number | undefined => {
   const width = Math.min(
     info.sampleRate,
     info.nativeRate,
@@ -336,4 +341,4 @@ export function captureCenter(
     }
   }
   return best;
-}
+};

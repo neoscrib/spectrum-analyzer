@@ -4,7 +4,7 @@ export const RDS_TEST_PI = 0x1234;
 export const RDS_TEST_PS = "SPECTRUM";
 export const RDS_TEST_TEXT = "Spectrum SDR - browser WASM RDS/RBDS demo";
 
-export function encodeRdsBlock(word: number, offset: number): number {
+export const encodeRdsBlock = (word: number, offset: number): number => {
   // Serial polynomial division, independently implemented from the receiver.
   let check = 0;
   for (let bit = 15; bit >= -10; bit--) {
@@ -14,9 +14,9 @@ export function encodeRdsBlock(word: number, offset: number): number {
     }
   }
   return (word << 10) | (check ^ offset);
-}
+};
 
-export function rdsTestGroups(): number[][] {
+export const rdsTestGroups = (): number[][] => {
   const text = (RDS_TEST_TEXT + "\r").padEnd(64, " ");
   const groups: number[][] = [];
   const common = 0x0400 | (10 << 5); // TP and PTY 10, interpreted by the UI region.
@@ -50,7 +50,7 @@ export function rdsTestGroups(): number[][] {
     ((hour & 15) << 12) | (minute << 6) | 0x20 | 12
   ]); // UTC−06:00.
   return groups;
-}
+};
 
 export class RdsTestEncoder {
   private symbols: number[];
@@ -82,7 +82,7 @@ export class RdsTestEncoder {
     this.alpha = 1 - Math.exp((-2 * Math.PI * 2400) / sampleRate);
   }
   sample(): number {
-    const symbol = this.symbols[this.symbol] * (this.phase < 0.5 ? 1 : -1);
+    const symbol = this.symbols[this.symbol]! * (this.phase < 0.5 ? 1 : -1);
     this.phase += this.step;
     if (this.phase >= 1) {
       this.phase -= 1;

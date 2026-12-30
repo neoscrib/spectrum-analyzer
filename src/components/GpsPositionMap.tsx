@@ -8,7 +8,7 @@ const transitionMs = 450;
 const reducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function positionLayer(map: L.Map) {
+const positionLayer = (map: L.Map) => {
   // Keep the dot and disc on one anchor. Leaflet rounds marker positions
   // and circle radii to whole pixels, which hides small changes between fixes.
   const anchor = document.createElement("div");
@@ -40,19 +40,21 @@ function positionLayer(map: L.Map) {
     const diameter = (2 * radiusM) / metersPerPixel;
     disc.style.width = disc.style.height = `${diameter}px`;
   };
-}
+};
 
-export default function GpsPositionMap({
-  latitude,
-  longitude,
-  horizontalSigmaM,
-  label
-}: {
+interface IGpsPositionMapProps {
   latitude: number;
   longitude: number;
   horizontalSigmaM: number;
   label: string;
-}) {
+}
+
+export const GpsPositionMap: React.FC<IGpsPositionMapProps> = ({
+  latitude,
+  longitude,
+  horizontalSigmaM,
+  label
+}) => {
   const {root, map} = useLeafletMap([latitude, longitude], 18, true);
   const draw = useRef<ReturnType<typeof positionLayer> | null>(null);
   const follow = useRef(true);
@@ -143,4 +145,6 @@ export default function GpsPositionMap({
       </button>
     </div>
   );
-}
+};
+
+export default GpsPositionMap;

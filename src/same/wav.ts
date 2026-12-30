@@ -8,7 +8,7 @@ export interface AudioWav {
   length: number;
   stride: number;
 }
-export async function inspectAudioWav(file: Blob): Promise<AudioWav> {
+export const inspectAudioWav = async (file: Blob): Promise<AudioWav> => {
   const head = new DataView(await file.slice(0, 12).arrayBuffer());
   const tag = (v: DataView, n: number) =>
     String.fromCharCode(...new Uint8Array(v.buffer, v.byteOffset + n, 4));
@@ -62,8 +62,8 @@ export async function inspectAudioWav(file: Blob): Promise<AudioWav> {
     pos += 8 + length + (length % 2);
   }
   throw Error("WAV has no audio data.");
-}
-export function monoAudio(buffer: ArrayBuffer, f: AudioWav): Float32Array {
+};
+export const monoAudio = (buffer: ArrayBuffer, f: AudioWav): Float32Array => {
   const view = new DataView(buffer);
   return Float32Array.from({length: buffer.byteLength / f.stride}, (_, n) => {
     let sum = 0;
@@ -92,4 +92,4 @@ export function monoAudio(buffer: ArrayBuffer, f: AudioWav): Float32Array {
     }
     return sum / f.channels;
   });
-}
+};

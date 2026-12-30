@@ -1,20 +1,20 @@
 import {validateSettings as validateReference} from "./settings";
 import type {Settings} from "../model";
-import {referenceSettings} from "./model";
+import {referenceSettings, type MeteorOptions, type IqFormat} from "./model";
 import {importReplayProfile, DEFAULT_REPLAY, validateReplay} from "./replay";
 import type {ReplayOptions} from "./types";
-import type {MeteorOptions, IqFormat} from "./model";
+
 export interface MeteorReplayProfile {
   settings: Settings;
   options: ReplayOptions;
   sampleRate: number;
   format: IqFormat;
-  expectedBytes?: number;
+  expectedBytes?: number | undefined;
 }
-export function importMeteorProfile(
+export const importMeteorProfile = (
   value: unknown,
   current: Settings
-): MeteorReplayProfile {
+): MeteorReplayProfile => {
   if (!value || typeof value !== "object") {
     throw Error("Invalid IQ metadata.");
   }
@@ -68,6 +68,7 @@ export function importMeteorProfile(
     !global ||
     !Array.isArray(captures) ||
     captures.length !== 1 ||
+    !captures[0] ||
     captures[0]["core:sample_start"] !== 0
   ) {
     throw Error("Expected Meteor metadata or single-capture SigMF metadata.");
@@ -146,4 +147,4 @@ export function importMeteorProfile(
     sampleRate: rate,
     format: sampleFormat()
   };
-}
+};

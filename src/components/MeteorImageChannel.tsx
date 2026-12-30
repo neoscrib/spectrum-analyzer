@@ -5,7 +5,8 @@ import type {ChannelImage} from "../meteor/types";
 import {CHANNEL_NAMES} from "../meteor/settings";
 import {download} from "../meteor/iq";
 import {contrastLevels} from "../meteor/images";
-export function meteorPng(image: ChannelImage) {
+
+export const meteorPng = (image: ChannelImage): Promise<File> => {
   const canvas = document.createElement("canvas");
   canvas.width = image.width;
   canvas.height = image.height;
@@ -13,7 +14,7 @@ export function meteorPng(image: ChannelImage) {
   const rgba = ctx.createImageData(image.width, image.height);
   for (let n = 0; n < image.width * image.height; n++) {
     // oxlint-disable-next-line security/detect-object-injection -- Linear grayscale pixel offset.
-    const pixel = image.pixels[n];
+    const pixel = image.pixels[n] ?? 0;
     rgba.data[n * 4] = rgba.data[n * 4 + 1] = rgba.data[n * 4 + 2] = pixel;
     rgba.data[n * 4 + 3] = 255;
   }
@@ -31,14 +32,16 @@ export function meteorPng(image: ChannelImage) {
       }
     }, "image/png")
   );
-}
-export function MeteorImageChannel({
-  image,
-  enhance = false
-}: {
+};
+interface IMeteorImageChannelProps {
   image: ChannelImage;
   enhance?: boolean;
-}) {
+}
+
+export const MeteorImageChannel: React.FC<IMeteorImageChannelProps> = ({
+  image,
+  enhance = false
+}) => {
   const [scale, setScale] = useState("fit");
   const pan = useRef<{
     x: number;
@@ -80,7 +83,7 @@ export function MeteorImageChannel({
     const data = context.createImageData(image.width, image.height - startRow);
     for (let n = 0; n < pixels.length; n++) {
       // oxlint-disable-next-line security/detect-object-injection -- Linear offset into the visible strip.
-      const pixel = pixels[n];
+      const pixel = pixels[n] ?? 0;
       data.data[n * 4] =
         data.data[n * 4 + 1] =
         data.data[n * 4 + 2] =
@@ -105,6 +108,7 @@ export function MeteorImageChannel({
     const file = await meteorPng(image);
     download(file, file.name);
   };
+
   return (
     <article className="meteor-channel">
       <div className="channel-title">
@@ -115,7 +119,7 @@ export function MeteorImageChannel({
         <button
           aria-label={`Export APID ${image.apid} PNG`}
           title="Download original grayscale pixels"
-          onClick={exportRaw}
+          onClick={() => void exportRaw()}
         >
           <Download size={13} /> Raw PNG
         </button>
@@ -180,4 +184,4 @@ export function MeteorImageChannel({
       </small>
     </article>
   );
-}
+};

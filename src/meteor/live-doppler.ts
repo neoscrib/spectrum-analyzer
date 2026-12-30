@@ -2,10 +2,10 @@ import type {MeteorOptions} from "./model";
 import {parseTle, tleAgeDays} from "./tracking";
 
 /** Live preferences only. Historical capture/replay booleans are authoritative. */
-export function defaultLiveDoppler(
+export const defaultLiveDoppler = (
   options: MeteorOptions,
   now = Date.now()
-): MeteorOptions {
+): MeteorOptions => {
   const preference = options.dopplerPreference ?? "auto";
   if (preference !== "auto") {
     return {
@@ -22,4 +22,4 @@ export function defaultLiveDoppler(
     /* Incomplete, mismatched or invalid TLEs never enable correction. */
   }
   return {...options, dopplerPreference: "auto", doppler: available};
-}
+};

@@ -30,7 +30,7 @@ const passEndTime = new Intl.DateTimeFormat(undefined, {
   timeZoneName: "short"
 });
 
-function duration(milliseconds: number) {
+const duration = (milliseconds: number) => {
   const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
@@ -43,13 +43,15 @@ function duration(milliseconds: number) {
   ]
     .filter(Boolean)
     .join(" ");
+};
+
+interface IMeteorPassListProps {
+  prediction: MeteorPassPrediction;
 }
 
-export function MeteorPassList({
+export const MeteorPassList: React.FC<IMeteorPassListProps> = ({
   prediction
-}: {
-  prediction: MeteorPassPrediction;
-}) {
+}) => {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const update = () => setNow(Date.now());
@@ -64,6 +66,7 @@ export function MeteorPassList({
   }, []);
 
   const {passes, satellite, orbit, observer} = prediction;
+
   return (
     <section className="meteor-passes" aria-label="Predicted passes">
       {passes.slice(0, 8).map((pass) => {
@@ -158,4 +161,4 @@ export function MeteorPassList({
       })}
     </section>
   );
-}
+};

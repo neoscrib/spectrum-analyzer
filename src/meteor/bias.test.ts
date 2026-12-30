@@ -1,12 +1,17 @@
+import {required} from "../required.ts";
 import {expect, it} from "vitest";
 import {openSync, readSync, closeSync, readFileSync, existsSync} from "node:fs";
+import {join} from "node:path";
+import {isList, isRecord, finite} from "../json";
+import {meteorArtifacts, privateEnabled} from "./recorded-pass.fixture";
 import {BiasEstimator, automaticBiasStep} from "./bias";
+
 const rate = 240000;
 const size = 65536;
-function source(
+const source = (
   kind: "qpsk" | "oqpsk" | "noise" | "tone",
   offset: number | ((seconds: number) => number)
-) {
+) => {
   let phase = 0;
   let seed = 1234567;
   let sample = 0;
@@ -26,8 +31,8 @@ function source(
       const si = Math.floor(t) * 2;
       const sq =
         Math.max(0, Math.floor(t - (kind === "oqpsk" ? 0.5 : 0))) * 2 + 1;
-      let i = symbols[si % symbols.length];
-      let q = symbols[sq % symbols.length];
+      let i = required(symbols[si % symbols.length]);
+      let q = required(symbols[sq % symbols.length]);
       if (kind === "noise") {
         i = (random() + random() + random() + random() - 2) * 0.03;
         q = (random() + random() + random() + random() - 2) * 0.03;
@@ -51,7 +56,7 @@ function source(
     }
     return iq;
   };
-}
+};
 it.each(["qpsk", "oqpsk"] as const)(
   "estimates %s offset independently of carrier lock and accounts for an already-applied bias",
   (kind) => {
@@ -133,7 +138,9 @@ it.each(["qpsk", "oqpsk"] as const)(
     expect(Math.max(...steps)).toBeLessThanOrEqual(100);
     expect(corrections.length).toBeGreaterThanOrEqual(4);
     expect(
-      Math.abs(corrections[0].hz - bias(corrections[0].seconds))
+      Math.abs(
+        required(corrections[0]).hz - bias(required(corrections[0]).seconds)
+      )
     ).toBeLessThan(20);
     expect(corrections.some((c) => c.seconds > 35)).toBe(true);
     expect(Math.abs(applied - bias((180 * size) / rate))).toBeLessThan(35);
@@ -142,20 +149,27 @@ it.each(["qpsk", "oqpsk"] as const)(
   },
   20000
 );
-const cache = "/home/tanner/code/meteor-m/artifacts/nov20-sweep/baseband.cf32";
-it.skipIf(process.env.METEOR_PRIVATE_TESTS !== "1" || !existsSync(cache))(
+const sweep = join(meteorArtifacts, "nov20-sweep");
+const cache = join(sweep, "baseband.cf32");
+it.skipIf(!privateEnabled || !existsSync(cache))(
   "finds the real recording's -2607 Hz bias from independent spectral windows",
   () => {
-    const predictions: {seconds: number; dopplerHz: number}[] = JSON.parse(
-      readFileSync(
-        "/home/tanner/code/meteor-m/artifacts/nov20-sweep/predictions.json",
-        "utf8"
-      )
+    const rows: unknown = JSON.parse(
+      readFileSync(join(sweep, "predictions.json"), "utf8")
     );
+    if (!isList(rows) || rows.length < 2) {
+      throw Error("Missing Doppler predictions.");
+    }
+    const predictions = rows.map((row) => {
+      if (!isRecord(row) || !finite(row.seconds) || !finite(row.dopplerHz)) {
+        throw Error("Invalid Doppler prediction.");
+      }
+      return {seconds: row.seconds, dopplerHz: row.dopplerHz};
+    });
     const shift = (time: number) => {
       const a = Math.min(predictions.length - 2, Math.floor(time));
-      const p = predictions.at(a)!;
-      const q = predictions[a + 1];
+      const p = required(predictions.at(a));
+      const q = required(predictions.at(a + 1));
       return (
         p.dopplerHz +
         ((q.dopplerHz - p.dopplerHz) * (time - p.seconds)) /

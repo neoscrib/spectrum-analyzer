@@ -40,7 +40,7 @@ it("places late calls together, preserves gaps and drains the pending digital ta
   mixer.flush();
   expect(blocks).toHaveLength(1);
   expect(blocks[0]).toHaveLength(40);
-  expect(Array.from(blocks[0].slice(0, 7))).toEqual([
+  expect(Array.from(blocks[0]!.slice(0, 7))).toEqual([
     0, 0, 0, 0, 16384, -16384, 0
   ]);
 });

@@ -1,8 +1,9 @@
+import {required} from "../required.ts";
 import {afterEach, expect, it, vi} from "vitest";
 import type {GpsReceiver} from "../wasm/gps";
 import {LiveSearch} from "./gps-search";
 
-function makeSearch() {
+const makeSearch = () => {
   const postMessage =
     vi.fn<
       (message: {dwell: {iq: Float32Array}}, transfers?: Transferable[]) => void
@@ -47,7 +48,7 @@ function makeSearch() {
     terminate,
     reply: (data: unknown) => worker.onmessage({data})
   };
-}
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -60,12 +61,12 @@ it("allows just one outstanding search slice and transfers each dwell once", () 
   expect(native.search_window).not.toHaveBeenCalled();
   reply({type: "ready"});
   tick();
-  expect(postMessage.mock.calls[1][0].dwell).toMatchObject({
+  expect(required(postMessage.mock.calls[1])[0].dwell).toMatchObject({
     prn: 7,
     end: 131072
   });
-  expect(postMessage.mock.calls[1][1]).toEqual([
-    postMessage.mock.calls[1][0].dwell.iq.buffer
+  expect(required(postMessage.mock.calls[1])[1]).toEqual([
+    required(postMessage.mock.calls[1])[0].dwell.iq.buffer
   ]);
   for (let i = 0; i < 40; i++) {
     tick();
@@ -76,7 +77,7 @@ it("allows just one outstanding search slice and transfers each dwell once", () 
   expect(native.search_progress).not.toHaveBeenCalled();
   expect(tick()?.elapsedMs).toBe(23);
   expect(native.search_window).toHaveBeenCalledTimes(1);
-  expect(postMessage.mock.calls[2][0].dwell).toBeUndefined();
+  expect(required(postMessage.mock.calls[2])[0].dwell).toBeUndefined();
   native.search_progress.mockReturnValueOnce(false);
   reply({
     type: "progress",

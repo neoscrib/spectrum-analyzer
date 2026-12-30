@@ -1,7 +1,7 @@
+import type {RadioSource, SourceOptions} from "./model";
 import {openBridge} from "./soapy";
-import type {SourceOptions} from "./model";
 
-export function spyServerAddress(value: string): string {
+export const spyServerAddress = (value: string): string => {
   let url: URL;
   try {
     url = new URL(value);
@@ -27,12 +27,12 @@ export function spyServerAddress(value: string): string {
     throw Error("Invalid SpyServer port.");
   }
   return `sdr://${url.hostname}:${Number(port)}`;
-}
-export function openSpyServer(
+};
+export const openSpyServer = (
   options: SourceOptions,
   sampleRate = 2400000,
   requirements?: {bandwidthHz: number; minSampleRate: number}
-) {
+): Promise<RadioSource> => {
   const target = spyServerAddress(options.url);
   const relay = new URL("/api/spyserver", location.href);
   relay.protocol = relay.protocol === "https:" ? "wss:" : "ws:";
@@ -53,4 +53,4 @@ export function openSpyServer(
         : message.replaceAll("SDR bridge", "SpyServer relay")
     );
   });
-}
+};

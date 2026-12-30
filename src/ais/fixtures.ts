@@ -1,6 +1,7 @@
 import reference from "./vectors.json" with {type: "json"};
+
 export const aisVectors = reference.vectors;
-export function crcX25(bytes: Uint8Array) {
+export const crcX25 = (bytes: Uint8Array): number => {
   let crc = 0xffff;
   for (const byte of bytes) {
     crc ^= byte;
@@ -9,15 +10,15 @@ export function crcX25(bytes: Uint8Array) {
     }
   }
   return crc ^ 0xffff;
-}
-export function aisWireBits(hex: string, corrupt = false) {
+};
+export const aisWireBits = (hex: string, corrupt = false): number[] => {
   const payload = Uint8Array.from(hex.match(/../g) ?? [], (b) =>
     parseInt(b, 16)
   );
   const crc = crcX25(payload);
   const bytes = [...payload, crc & 255, crc >>> 8];
   if (corrupt) {
-    bytes[4] ^= 4;
+    bytes[4]! ^= 4;
   }
   const stuffed: number[] = [];
   let ones = 0;
@@ -39,7 +40,7 @@ export function aisWireBits(hex: string, corrupt = false) {
     ...stuffed,
     ...flag
   ];
-}
+};
 export interface AisFixtureOptions {
   sampleRate?: number;
   center?: number;
@@ -58,7 +59,9 @@ export interface AisFixtureOptions {
 }
 /** Test-only receive waveform. Gaussian BT .4, h=.5 and independently
  * constructed NRZI/HDLC. This code never accesses a transmitter. */
-export function createAisFixture(options: AisFixtureOptions = {}) {
+export const createAisFixture = (
+  options: AisFixtureOptions = {}
+): Uint8Array<ArrayBuffer> => {
   const rate = options.sampleRate ?? 2400000;
   const center = options.center ?? 162000000;
   const seconds = options.seconds ?? 2;
@@ -80,7 +83,7 @@ export function createAisFixture(options: AisFixtureOptions = {}) {
         amplitude: 0.3,
         corrupt: false
       },
-      {...aisVectors[0], at: 1.72, amplitude: 0.3, corrupt: true}
+      {...aisVectors[0]!, at: 1.72, amplitude: 0.3, corrupt: true}
     ];
   for (const [index, entry] of entries.entries()) {
     const wire = entry.wireBits ?? aisWireBits(entry.hex, entry.corrupt);
@@ -113,8 +116,8 @@ export function createAisFixture(options: AisFixtureOptions = {}) {
       for (let k = -half; k <= half; k++) {
         const bit = Math.floor((n + k) / sps);
         frequency +=
-          taps[k + half] *
-          levels[Math.max(0, Math.min(levels.length - 1, bit))];
+          taps[k + half]! *
+          levels[Math.max(0, Math.min(levels.length - 1, bit))]!;
       }
       phase += (2 * Math.PI * (carrier + 2400 * frequency)) / baseRate;
       const at = Math.floor(begin + n);
@@ -123,8 +126,8 @@ export function createAisFixture(options: AisFixtureOptions = {}) {
       }
       const ramp = Math.min(1, n / sps, (length - 1 - n) / sps);
       /* oxlint-disable security/detect-object-injection -- Numeric sample position in the I/Q fixture. */
-      i[at] += amplitude * ramp * Math.cos(phase);
-      q[at] += amplitude * ramp * Math.sin(phase);
+      i[at]! += amplitude * ramp * Math.cos(phase);
+      q[at]! += amplitude * ramp * Math.sin(phase);
       /* oxlint-enable security/detect-object-injection */
     }
   }
@@ -147,8 +150,8 @@ export function createAisFixture(options: AisFixtureOptions = {}) {
     const lo = Math.floor(at);
     const f = at - lo;
     /* oxlint-disable security/detect-object-injection -- Interpolate adjacent baseband samples. */
-    const a = i[lo] * (1 - f) + (i[lo + 1] ?? i[lo]) * f;
-    const b = q[lo] * (1 - f) + (q[lo + 1] ?? q[lo]) * f;
+    const a = i[lo]! * (1 - f) + (i[lo + 1] ?? i[lo]!) * f;
+    const b = q[lo]! * (1 - f) + (q[lo + 1] ?? q[lo]!) * f;
     /* oxlint-enable security/detect-object-injection */
     const ni = noise * (random() + random() + random() + random());
     const nq = noise * (random() + random() + random() + random());
@@ -170,12 +173,12 @@ export function createAisFixture(options: AisFixtureOptions = {}) {
     }
   }
   return out;
-}
+};
 export class AisTestSignal {
   private iq = createAisFixture();
   private at = 0;
   private center = 162000000;
-  process(center: number, count = 65536) {
+  process(center: number, count = 65536): Uint8Array<ArrayBuffer> {
     if (center !== this.center) {
       this.iq = createAisFixture({center});
       this.center = center;

@@ -1,4 +1,5 @@
 import {speechModel, type SpeechModel} from "./models";
+
 export interface CachedModel {
   id: string;
   bytes: number;
@@ -7,14 +8,14 @@ export interface CachedModel {
   blob: Blob;
 }
 const inFlight = new Map<string, Promise<void>>();
-function requireIntegritySupport() {
+const requireIntegritySupport = () => {
   if (!globalThis.crypto?.subtle) {
     throw Error(
       "Speech model integrity verification requires HTTPS or localhost."
     );
   }
-}
-function openModels(): Promise<IDBDatabase> {
+};
+const openModels = (): Promise<IDBDatabase> => {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("spectrum-speech-models", 1);
     request.onupgradeneeded = () =>
@@ -27,11 +28,11 @@ function openModels(): Promise<IDBDatabase> {
         )
       );
   });
-}
-async function access<T>(
+};
+const access = async <T>(
   mode: IDBTransactionMode,
   action: (store: IDBObjectStore) => IDBRequest<T>
-): Promise<T> {
+): Promise<T> => {
   const db = await openModels();
   return new Promise((resolve, reject) => {
     const tx = db.transaction("models", mode);
@@ -45,8 +46,11 @@ async function access<T>(
       reject(Error("Model storage failed. Check available disk space."));
     };
   });
-}
-export async function verifyModel(bytes: ArrayBuffer, model: SpeechModel) {
+};
+export const verifyModel = async (
+  bytes: ArrayBuffer,
+  model: SpeechModel
+): Promise<void> => {
   requireIntegritySupport();
   if (bytes.byteLength !== model.bytes) {
     throw Error("Model size does not match the pinned model manifest.");
@@ -61,16 +65,16 @@ export async function verifyModel(bytes: ArrayBuffer, model: SpeechModel) {
       "Model integrity verification failed. Delete it and download again."
     );
   }
-}
+};
 export class ModelStore {
   async list(): Promise<Omit<CachedModel, "blob">[]> {
     const rows = await access("readonly", (s) => s.getAll());
     return (rows as CachedModel[]).map(({blob: _blob, ...entry}) => entry);
   }
-  async remove(id: string) {
+  async remove(id: string): Promise<void> {
     await access("readwrite", (s) => s.delete(id));
   }
-  async import(id: string, bytes: ArrayBuffer) {
+  async import(id: string, bytes: ArrayBuffer): Promise<void> {
     const model = speechModel(id);
     await verifyModel(bytes, model);
     await access("readwrite", (s) =>
@@ -137,7 +141,7 @@ export class ModelStore {
         );
       }
       const response = await fetch(model.url, {
-        signal,
+        signal: signal ?? null,
         credentials: "omit",
         cache: "no-store"
       });

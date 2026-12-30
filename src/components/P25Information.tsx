@@ -9,19 +9,21 @@ import {
 import type {P25Event, SystemInformation} from "../p25/model";
 import {P25SystemSummary} from "./P25SystemSummary";
 
-export function P25Information({
+interface IP25InformationProps {
+  events: P25Event[];
+  information?: SystemInformation | undefined;
+  generation: number;
+  test: boolean;
+  active: boolean;
+}
+
+export const P25Information: React.FC<IP25InformationProps> = ({
   events,
   information,
   generation,
   test,
   active
-}: {
-  events: P25Event[];
-  information?: SystemInformation;
-  generation: number;
-  test: boolean;
-  active: boolean;
-}) {
+}) => {
   const [messages, setMessages] = useState(emptyInformation);
   const [broadcastsOpen, setBroadcastsOpen] = useState(false);
   const [, refreshHeartbeat] = useState(0);
@@ -62,6 +64,7 @@ export function P25Information({
     }
     return "Stopped";
   };
+
   return (
     <section
       className="p25-information"
@@ -171,4 +174,4 @@ export function P25Information({
       </details>
     </section>
   );
-}
+};

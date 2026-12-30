@@ -1,3 +1,5 @@
+import type {GpsProcessing} from "../gps/diagnostics";
+import type {MultiplexOptions} from "../plot-settings";
 import type {MeteorBiasCommand} from "../meteor/bias";
 import type {DecoderInput} from "../meteor/model";
 import type {Settings} from "../model";
@@ -14,16 +16,13 @@ export interface DecoderPlugin {
   process(iq: Uint8Array, firstSample: number): DecoderEvent[];
   /** Worker-only asynchronous path, serialized against process and configuration. */
   processAsync?(iq: Uint8Array, firstSample: number): Promise<DecoderEvent[]>;
-  gpsDiagnostics?(): import("../gps/diagnostics").GpsProcessing | undefined;
+  gpsDiagnostics?(): GpsProcessing | undefined;
   dispose(): void;
   setMeteorBias?(command: MeteorBiasCommand): void;
   setPolicy?(policy: P25Policy): void;
   setHold?(id: string | null): void;
   recenter?(settings: Settings): void;
-  setMultiplexEnabled?(
-    enabled: boolean,
-    options?: import("../plot-settings").MultiplexOptions
-  ): void;
+  setMultiplexEnabled?(enabled: boolean, options?: MultiplexOptions): void;
   setStereoEnabled?(enabled: boolean): void;
   setRdsEnabled?(enabled: boolean): void;
   setSameOptions?(options: SameOptions): Promise<void>;
@@ -31,12 +30,12 @@ export interface DecoderPlugin {
 }
 /** These imports are intentionally dynamic: metadata/UI must never pull in a
  * native decoder, its glue, or its protocol dependencies. */
-export async function createDecoder(
+export const createDecoder = async (
   s: Settings,
   policy: P25Policy,
   monitor: NfmMonitorConfig | null,
   input?: DecoderInput
-): Promise<DecoderPlugin | undefined> {
+): Promise<DecoderPlugin | undefined> => {
   switch (s.decoder) {
     case "goes":
       return (await import("./goes-plugin")).goesPlugin(s, input);
@@ -67,4 +66,4 @@ export async function createDecoder(
     case "rtl433":
       return (await import("./rtl433-plugin")).rtl433Plugin(s);
   }
-}
+};

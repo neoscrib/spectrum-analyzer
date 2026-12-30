@@ -13,6 +13,7 @@ import {NoteReader} from "./NoteReader";
 import {NoteList} from "./NoteList";
 import {NoteBackup} from "./NoteBackup";
 import {NoteStarter} from "./NoteStarter";
+import {ConfirmationDialog} from "../components/ConfirmationDialog";
 
 interface IOperatorNotesProps {
   open: boolean;
@@ -198,11 +199,7 @@ export const OperatorNotes: React.FC<IOperatorNotesProps> = ({
             <button
               className="note-back"
               disabled={saving}
-              onClick={() => {
-                if (leave()) {
-                  setDetail(false);
-                }
-              }}
+              onClick={() => leave(() => setDetail(false))}
             >
               <ArrowLeft size={16} /> All notes
             </button>
@@ -229,6 +226,10 @@ export const OperatorNotes: React.FC<IOperatorNotesProps> = ({
           }}
         />
       )}
+      <ConfirmationDialog
+        request={book.confirmation}
+        onDismiss={book.dismissConfirmation}
+      />
     </dialog>
   );
 };

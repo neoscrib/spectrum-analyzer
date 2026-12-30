@@ -260,6 +260,30 @@ try {
       return Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
     });
   await expect.poll(rms).toBeGreaterThan(0.05);
+  // A blocking prompt would stop processing incoming PCM until dismissed.
+  await button("Operator's Notes").click();
+  await button("New note").click();
+  const title = page.getByLabel("Note title", {exact: true});
+  await title.fill("Keep listening");
+  await button("Cancel").click();
+  const discard = page.getByRole("alertdialog", {name: "Discard changes?"});
+  await expect(discard).toBeVisible();
+  const atPrompt = await page.evaluate(() => window.__layout.pcm);
+  await page.waitForFunction(
+    (start) => window.__layout.pcm >= start + 96000,
+    atPrompt,
+    {timeout: 6000}
+  );
+  await expect.poll(rms).toBeGreaterThan(0.05);
+  await expect(discard).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(title).toHaveValue("Keep listening");
+  await button("Cancel").click();
+  await discard.getByRole("button", {name: "Discard changes"}).click();
+  await button("Close notes").click();
+  await expect.poll(rms).toBeGreaterThan(0.05);
+  assert.equal(await configCount(), configured);
+  result.audioContinuesThroughConfirmation = true;
   await button("Spectrum & waterfall").click();
   await expect(
     page.getByRole("slider", {name: "Decoder frequency on spectrum"})

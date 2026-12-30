@@ -194,7 +194,11 @@ limits. Spectrum replay accepts CU8, CS16 and CF32 through 20 MSPS.
 Open **Operator's Notes** from the header and choose **New note**. Give it a
 title, write in Markdown, and switch between **Write** and **Preview**. Use
 **Save note** or Ctrl/⌘+S to save. Closing the drawer keeps a draft until you
-reload or close the app.
+reload or close the app. Switching notes with unsaved changes asks before
+discarding the draft. This prompt and the confirmations for deleting folders,
+library files and schedules keep audio playing while you decide. Press Escape
+or choose **Cancel** to go back. Your browser may still warn you if you reload
+or close the tab with unsaved edits.
 
 Use **New folder** next to **New note** to create a folder. A path such as
 `Meteor-M/December` creates both levels. New notes start in the open folder.

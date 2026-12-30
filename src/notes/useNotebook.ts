@@ -6,6 +6,7 @@ import type {Asset} from "../library/db";
 import {uploadFile, storageError} from "../library/storage";
 import {noteSettings, tuningText, type Tuning} from "./tuning";
 import type {NotebookState, NotebookOptions} from "./notebook-types";
+import type {ConfirmationRequest} from "../components/ConfirmationDialog";
 
 export const message = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
@@ -39,6 +40,7 @@ export const useNotebook = ({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmation, setConfirmation] = useState<ConfirmationRequest>();
   const [error, setError] = useState("");
   const [backupStatus, setBackupStatus] = useState("");
   const [tuneFailed, setTuneFailed] = useState(false);
@@ -61,7 +63,10 @@ export const useNotebook = ({
     if (!open) {
       return;
     }
-    const panel = dialog.current!;
+    const panel = dialog.current;
+    if (!panel) {
+      return;
+    }
     panel.showModal();
     let active = true;
     setLoading(true);
@@ -78,23 +83,22 @@ export const useNotebook = ({
         setNotes(rows);
         setItems(files);
         setFolders(dirs);
-        if (
-          target &&
-          (!dirty ||
-            window.confirm("Discard your unsaved changes to open this note?"))
-        ) {
-          reset();
-          setQuery("");
-          setDetail(true);
-          if ("id" in target) {
-            setSelected(target.id);
-            setFolder(rows.find((n) => n.id === target.id)?.folder ?? "");
-          } else {
-            setDraft({...target, id: crypto.randomUUID(), updated: 0});
-            setFolder(
-              target.folder && dirs.includes(target.folder) ? target.folder : ""
-            );
-          }
+        if (target) {
+          leave(() => {
+            setQuery("");
+            setDetail(true);
+            if ("id" in target) {
+              setSelected(target.id);
+              setFolder(rows.find((n) => n.id === target.id)?.folder ?? "");
+            } else {
+              setDraft({...target, id: crypto.randomUUID(), updated: 0});
+              setFolder(
+                target.folder && dirs.includes(target.folder)
+                  ? target.folder
+                  : ""
+              );
+            }
+          }, "Opening this note will discard your unsaved changes.");
           return;
         }
         const location = dirs.includes(folder) ? folder : "";
@@ -129,6 +133,7 @@ export const useNotebook = ({
     return () => {
       window.removeEventListener("spectrum-recorded", saved);
       active = false;
+      setConfirmation(undefined);
       panel.close();
     };
   }, [open, target]);
@@ -145,16 +150,14 @@ export const useNotebook = ({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   const tuning = tuningText(settings);
-  const navigate = (path: string, rows = notes) => {
-    if (!leave()) {
-      return;
-    }
-    setFolder(path);
-    setQuery("");
-    setDetail(false);
-    setSelected(rows.find((n) => (n.folder ?? "") === path)?.id ?? "");
-  };
-  const manageFolder = async (remove = false) => {
+  const navigate = (path: string, rows = notes) =>
+    leave(() => {
+      setFolder(path);
+      setQuery("");
+      setDetail(false);
+      setSelected(rows.find((n) => (n.folder ?? "") === path)?.id ?? "");
+    });
+  const saveFolder = async (remove: boolean) => {
     if (saving) {
       return;
     }
@@ -184,35 +187,38 @@ export const useNotebook = ({
     setPreview(false);
     setDraft(undefined);
   }
-  function leave() {
-    if (dirty && !window.confirm("Discard your unsaved changes?")) {
-      return false;
-    }
-    reset();
-    return true;
-  }
-  const edit = (note?: Note, insert = false) => {
-    if (!leave()) {
+  function leave(
+    proceed: () => void,
+    warning = "Your unsaved edits to this note will be lost."
+  ) {
+    const discard = () => {
+      reset();
+      proceed();
+    };
+    if (!dirty) {
+      discard();
       return;
     }
-    setDetail(true);
-    setDraft(
-      note ?? {
-        id: crypto.randomUUID(),
-        updated: 0,
-        title: "",
-        folder,
-        body: insert ? tuning + "\n\n" : ""
-      }
-    );
-    requestAnimationFrame(() => {
-      if (note) {
-        editor.current?.focus();
-      } else {
-        title.current?.focus();
-      }
+    setConfirmation({
+      title: "Discard changes?",
+      message: warning,
+      action: "Discard changes",
+      onConfirm: discard
     });
-  };
+  }
+  const edit = (note?: Note, insert = false) =>
+    leave(() => {
+      setDetail(true);
+      setDraft(
+        note ?? {
+          id: crypto.randomUUID(),
+          updated: 0,
+          title: "",
+          folder,
+          body: insert ? tuning + "\n\n" : ""
+        }
+      );
+    });
   const insertText = (value: string) => {
     const target = editor.current;
     if (!target || !draft) {
@@ -347,6 +353,8 @@ export const useNotebook = ({
     editor,
     dirty,
     leave,
+    confirmation,
+    dismissConfirmation: () => setConfirmation(undefined),
     setDetail,
     persist,
     setDeleting,
@@ -359,7 +367,18 @@ export const useNotebook = ({
     setFolderEdit,
     setPath,
     folderEdit,
-    manageFolder,
+    manageFolder: (remove) => {
+      if (!remove) {
+        void saveFolder(false);
+        return;
+      }
+      setConfirmation({
+        title: "Delete empty folder?",
+        message: `“${folder}” will be removed from your notebook.`,
+        action: "Delete folder",
+        onConfirm: () => void saveFolder(true)
+      });
+    },
     path,
     navigate,
     selected,

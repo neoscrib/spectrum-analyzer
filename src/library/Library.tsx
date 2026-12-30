@@ -5,6 +5,7 @@ import "./library.css";
 import {useLibrary} from "./useLibrary";
 import {LibraryTools} from "./LibraryTools";
 import {LibraryItem} from "./LibraryItem";
+import {ConfirmationDialog} from "../components/ConfirmationDialog";
 
 interface ILibraryProps {
   focusId?: string;
@@ -104,6 +105,10 @@ export const Library: React.FC<ILibraryProps> = ({
           })}
         </div>
       </div>
+      <ConfirmationDialog
+        request={library.confirmation}
+        onDismiss={library.dismissConfirmation}
+      />
     </dialog>
   );
 };

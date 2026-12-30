@@ -72,8 +72,23 @@ try {
   await expect(page.getByText(/Replay complete/).first()).toBeAttached({
     timeout: 9000
   });
+  // A draft survives closing the drawer. Opening a library report must
+  // wait for a decision before replacing it.
+  await btn("Operator's Notes").click();
+  await btn("New note", notes).click();
+  await expect(notes.getByLabel("Note title")).toBeFocused();
+  await notes.getByLabel("Note Markdown").fill("Unfinished log");
+  await expect(notes.getByLabel("Note Markdown")).toHaveValue("Unfinished log");
+  await btn("Close notes").click();
+  const discard = page.getByRole("alertdialog", {name: "Discard changes?"});
   await btn("Recording library").click();
   await btn("New note", library).click();
+  await btn("Cancel", discard).click();
+  await expect(notes.getByLabel("Note Markdown")).toHaveValue("Unfinished log");
+  await btn("Close notes").click();
+  await btn("Recording library").click();
+  await btn("New note", library).click();
+  await btn("Discard changes", discard).click();
   await expect(notes.getByLabel("Note Markdown")).toHaveValue(/attachment:/);
   await notes.getByLabel("Note title").fill("Test report");
   await btn("Save note").click();
@@ -266,8 +281,13 @@ try {
   });
   const unused = btn("Delete unused.html", fresh);
   await expect(unused).toBeEnabled();
-  fresh.once("dialog", (d) => d.accept());
   await unused.click();
+  const deletion = fresh.getByRole("alertdialog", {name: "Delete file?"});
+  await expect(deletion).toContainText("unused.html");
+  await btn("Cancel", deletion).click();
+  await expect(unused).toBeFocused();
+  await unused.click();
+  await btn("Delete file", deletion).click();
   await expect(unused).toHaveCount(0);
   assert.equal(
     await fresh.evaluate(async () => {

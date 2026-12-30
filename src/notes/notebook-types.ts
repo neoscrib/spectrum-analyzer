@@ -3,6 +3,7 @@ import type {ReceiverInfo} from "../sources/model";
 import type {Note} from "./store";
 import type {Asset, NoteTarget} from "../library/db";
 import type {Tuning} from "./tuning";
+import type {ConfirmationRequest} from "../components/ConfirmationDialog";
 
 export interface NotebookState {
   query: string;
@@ -36,7 +37,9 @@ export interface NotebookState {
   tuning: string;
   editor: React.RefObject<HTMLTextAreaElement | null>;
   dirty: boolean | undefined;
-  leave: () => boolean;
+  leave: (proceed: () => void) => void;
+  confirmation: ConfirmationRequest | undefined;
+  dismissConfirmation: () => void;
   setDetail: React.Dispatch<React.SetStateAction<boolean>>;
   persist: (note: Note, remove?: boolean) => Promise<void>;
   setDeleting: React.Dispatch<React.SetStateAction<boolean>>;
@@ -51,7 +54,7 @@ export interface NotebookState {
   >;
   setPath: React.Dispatch<React.SetStateAction<string>>;
   folderEdit: "move" | "new" | undefined;
-  manageFolder: (remove?: boolean) => Promise<void>;
+  manageFolder: (remove?: boolean) => void;
   path: string;
   navigate: (path: string, rows?: Note[]) => void;
   selected: string;

@@ -1,3 +1,4 @@
+import {useLayoutEffect} from "react";
 import {Check, FolderOpen, Radio} from "lucide-react";
 import {decoders, type DecoderId} from "../model";
 import type {Note} from "./store";
@@ -55,6 +56,11 @@ export const NoteEditor: React.FC<INoteEditorProps> = ({
     persist
   } = book;
   const savedStatus = draft.updated ? "Saved locally" : "New note";
+  useLayoutEffect(() => {
+    // Focus the new draft before a click or keystroke can move focus elsewhere.
+    const field = draft.updated ? editor : title;
+    field.current?.focus();
+  }, [draft.id, draft.updated, editor, title]);
 
   return (
     <>
@@ -156,11 +162,7 @@ export const NoteEditor: React.FC<INoteEditorProps> = ({
         <button
           className="button"
           disabled={saving}
-          onClick={() => {
-            if (leave()) {
-              setDetail(!!current);
-            }
-          }}
+          onClick={() => leave(() => setDetail(!!current))}
         >
           Cancel
         </button>

@@ -4,7 +4,7 @@ import {parentFolder} from "./folders";
 
 interface IFolderPathProps {
   folderEdit: "move" | "new" | undefined;
-  manageFolder: (remove?: boolean) => Promise<void>;
+  manageFolder: (remove?: boolean) => void;
   path: string;
   setPath: React.Dispatch<React.SetStateAction<string>>;
   saving: boolean;
@@ -36,7 +36,7 @@ export const FolderPath: React.FC<IFolderPathProps> = ({
           className="note-path-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void manageFolder();
+            manageFolder();
           }}
         >
           <label>
@@ -98,11 +98,7 @@ export const FolderPath: React.FC<IFolderPathProps> = ({
               title="Delete empty folder"
               aria-label="Delete empty folder"
               disabled={saving || !!draft}
-              onClick={() => {
-                if (window.confirm("Delete the empty folder " + folder + "?")) {
-                  void manageFolder(true);
-                }
-              }}
+              onClick={() => manageFolder(true)}
             >
               <Trash2 size={14} />
             </button>

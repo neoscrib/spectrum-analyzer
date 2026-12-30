@@ -115,8 +115,15 @@ try {
   await button("Edit Weekly").click();
   await expect(label("Schedule name", modal)).toHaveValue("Weekly");
   await button("Cancel", modal).click();
-  page.once("dialog", (d) => d.accept());
   await button("Delete Weekly").click();
+  const deletion = page.getByRole("alertdialog", {name: "Delete schedule?"});
+  await expect(deletion).toContainText("Weekly");
+  await expect(deletion).toContainText("Saved recordings will be kept");
+  await expect(button("Cancel", deletion)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button("Delete Weekly")).toBeFocused();
+  await button("Delete Weekly").click();
+  await button("Delete schedule", deletion).click();
   await expect(jobs).toHaveCount(0);
   await button("Try FM test signal").click();
   await expect(status).toHaveText("Ready");

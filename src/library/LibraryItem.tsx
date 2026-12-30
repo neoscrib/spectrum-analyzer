@@ -7,7 +7,7 @@ import {
   Pencil
 } from "lucide-react";
 import type {Asset, NoteTarget} from "./db";
-import {assetFile, describeAsset, removeAsset} from "./storage";
+import {assetFile, describeAsset} from "./storage";
 import {isPicture} from "./links";
 import {downloadBlob} from "../recording/storage";
 import {supportsReplay} from "./replay";
@@ -36,7 +36,7 @@ interface ILibraryItemProps {
     | "setDescription"
     | "working"
     | "selected"
-    | "reset"
+    | "requestDelete"
   >;
 }
 
@@ -60,7 +60,7 @@ export const LibraryItem: React.FC<ILibraryItemProps> = ({
     setDescription,
     working,
     selected,
-    reset
+    requestDelete
   } = library;
   const rec = item.recording;
   const info = rec?.info ?? item.audio?.info;
@@ -194,19 +194,7 @@ export const LibraryItem: React.FC<ILibraryItemProps> = ({
                 : "Delete file"
             }
             aria-label={"Delete " + item.name}
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Permanently delete " + item.name + " from the library?"
-                )
-              ) {
-                void run(async () => {
-                  await removeAsset(item);
-                  reset();
-                  await refresh();
-                });
-              }
-            }}
+            onClick={() => requestDelete(item)}
           >
             <Trash2 size={15} />
           </button>

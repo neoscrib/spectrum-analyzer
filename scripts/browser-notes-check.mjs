@@ -53,6 +53,21 @@ try {
   }
   await go();
   await open();
+  await button("New folder").click();
+  await panel.getByLabel("Folder path").fill("Temporary");
+  await button("Create").click();
+  await button("Delete empty folder").click();
+  const folderPrompt = page.getByRole("alertdialog", {
+    name: "Delete empty folder?"
+  });
+  await expect(folderPrompt).toContainText("Temporary");
+  await page.mouse.click(4, 4);
+  await expect(folderPrompt).toHaveCount(0);
+  await expect(button("Delete empty folder")).toBeFocused();
+  await button("Delete empty folder").click();
+  await folderPrompt.getByRole("button", {name: "Delete folder"}).click();
+  await expect(button("Delete empty folder")).toHaveCount(0);
+  await expect(button("Temporary")).toHaveCount(0);
   await button("New note").click();
   await title.fill("Local repeaters");
   await panel.getByLabel("Default decoder").selectOption("dmr");
@@ -91,6 +106,19 @@ try {
   await expect(text).toHaveValue(body);
   await button("Save note").click();
   await expect(rows).toHaveCount(1);
+  await button("New note").click();
+  await title.fill("Unsaved draft");
+  await rows.first().click();
+  const discard = page.getByRole("alertdialog", {name: "Discard changes?"});
+  await expect(discard.getByRole("button", {name: "Cancel"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(rows.first()).toBeFocused();
+  await expect(title).toHaveValue("Unsaved draft");
+  await rows.first().click();
+  await discard.getByRole("button", {name: "Discard changes"}).click();
+  await expect(
+    panel.getByRole("heading", {name: "Local repeaters"})
+  ).toBeVisible();
   await button("New note").click();
   await title.fill("FM broadcast");
   await panel.locator(".note-insert").click();

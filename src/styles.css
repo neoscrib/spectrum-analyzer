@@ -2850,6 +2850,29 @@ p {
   }
 }
 
+.confirmation-dialog {
+  padding: 0;
+  width: min(410px, calc(100vw - 32px));
+  background: var(--card);
+  border-color: #384e5b;
+  overflow-wrap: anywhere;
+}
+.confirmation-dialog > div { padding: 20px; }
+.confirmation-dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.confirmation-dialog svg { color: #f1bc7e; flex: none; }
+.confirmation-dialog p { color: #b4c5cf; font-size: 14px; }
+.confirmation-dialog footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin-top: 20px; }
+.confirmation-dialog .button { width: auto; padding: 8px 14px; min-height: 42px; }
+.confirmation-dialog .button:last-child { background: #793932; border-color: #a8594b; color: #fff; }
+.confirmation-dialog .button:last-child:hover { background: #92463b; }
+.confirmation-dialog .button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
 /* Satellite products use the decoder panel's existing controls and colors. */
 .meteor-panel { padding: 24px; border-top: 1px solid var(--border, #2a333c); min-width: 0; }
 .meteor-panel .checkbox-label { white-space:normal; }
@@ -3646,7 +3669,6 @@ p {
   flex: none;
   width: var(--rail-width);
   padding-left: 24px;
-  border-right: 1px solid var(--border);
 }
 .header-context {
   display: flex;

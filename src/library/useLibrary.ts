@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from "react";
 import type {Asset, Note} from "./db";
-import {storageError, storageSpace} from "./storage";
+import {removeAsset, storageError, storageSpace} from "./storage";
+import type {ConfirmationRequest} from "../components/ConfirmationDialog";
 import {referencedIds} from "./links";
 import {readNotebook} from "../notes/store";
 import {assetTitle} from "./report";
@@ -8,6 +9,9 @@ import {assetTitle} from "./report";
 export interface LibraryState {
   modal: React.RefObject<HTMLDialogElement | null>;
   working: boolean;
+  confirmation: ConfirmationRequest | undefined;
+  dismissConfirmation: () => void;
+  requestDelete: (item: Asset) => void;
   items: Asset[];
   space: {usage: number; quota: number; available: number} | undefined;
   persistent: boolean;
@@ -48,6 +52,7 @@ export const useLibrary = ({focusId}: LibraryOptions): LibraryState => {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(true);
+  const [confirmation, setConfirmation] = useState<ConfirmationRequest>();
   const [space, setSpace] =
     useState<Awaited<ReturnType<typeof storageSpace>>>();
   const [persistent, setPersistent] = useState(false);
@@ -128,9 +133,25 @@ export const useLibrary = ({focusId}: LibraryOptions): LibraryState => {
     setSelected("");
     setError("");
   };
+  const requestDelete = (item: Asset) => {
+    setConfirmation({
+      title: "Delete file?",
+      message: `“${item.name}” will be permanently removed from this device’s library.`,
+      action: "Delete file",
+      onConfirm: () =>
+        void run(async () => {
+          await removeAsset(item);
+          reset();
+          await refresh();
+        })
+    });
+  };
 
   return {
     modal,
+    confirmation,
+    dismissConfirmation: () => setConfirmation(undefined),
+    requestDelete,
     working,
     items,
     space,

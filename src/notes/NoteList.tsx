@@ -159,13 +159,13 @@ export const NoteList: React.FC<INoteListProps> = ({book}) => {
                 : undefined
             }
             disabled={saving}
-            onClick={() => {
-              if (leave()) {
+            onClick={() =>
+              leave(() => {
                 setFolder(n.folder ?? "");
                 setSelected(n.id);
                 setDetail(true);
-              }
-            }}
+              })
+            }
           >
             <strong>{n.title}</strong>
             <span>

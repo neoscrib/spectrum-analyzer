@@ -8,6 +8,10 @@ import {nextTime, useSchedules, type Target, type Schedule} from "./schedules";
 import "./recording.css";
 import {when} from "./schedule-display";
 import {ScheduleEditor} from "./ScheduleEditor";
+import {
+  ConfirmationDialog,
+  type ConfirmationRequest
+} from "../components/ConfirmationDialog";
 
 export interface Options {
   target: Target;
@@ -42,6 +46,7 @@ export const Schedules: React.FC<ISchedulesProps> = ({
   }
   const {list, save, error} = useSchedules(source, onRun);
   const [message, setMessage] = useState("");
+  const [confirmation, setConfirmation] = useState<ConfirmationRequest>();
   const [editor, setEditor] = useState<Schedule | "new" | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
   const [now, setNow] = useState(Date.now);
@@ -65,12 +70,6 @@ export const Schedules: React.FC<ISchedulesProps> = ({
   async function manage(s: Schedule, remove = false) {
     try {
       setMessage("");
-      if (
-        remove &&
-        !window.confirm("Delete this schedule? Saved recordings will be kept.")
-      ) {
-        return;
-      }
       await save(
         {
           ...s,
@@ -147,7 +146,14 @@ export const Schedules: React.FC<ISchedulesProps> = ({
                 aria-label={"Delete " + s.name}
                 title="Delete schedule"
                 disabled={!!running(s)}
-                onClick={() => void manage(s, true)}
+                onClick={() =>
+                  setConfirmation({
+                    title: "Delete schedule?",
+                    message: `“${s.name}” will no longer run. Saved recordings will be kept.`,
+                    action: "Delete schedule",
+                    onConfirm: () => void manage(s, true)
+                  })
+                }
               >
                 <Trash2 size={14} />
               </button>
@@ -166,6 +172,10 @@ export const Schedules: React.FC<ISchedulesProps> = ({
           {message || error}
         </p>
       )}
+      <ConfirmationDialog
+        request={confirmation}
+        onDismiss={() => setConfirmation(undefined)}
+      />
       <dialog
         className="schedule-dialog"
         aria-labelledby="schedule-title"

@@ -2234,6 +2234,7 @@ export default function App() {
               <>
                 <MultiplexSpectrumView
                   data={multiplex}
+                  acceleration={settings.acceleration}
                   active={active}
                   test={source === "test"}
                   expanded={multiplexOpen}

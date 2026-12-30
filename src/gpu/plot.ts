@@ -6,6 +6,7 @@ import {
   fallback,
   hardware,
   type Acceleration,
+  type Hardware,
 } from "./runtime";
 import code from "./plot.wgsl?raw";
 
@@ -32,32 +33,23 @@ export async function openPlot(
   const pool = new Buffers(hw);
   try {
     const d = hw.device;
-    const canvas = document.createElement("canvas");
-    canvas.width = g.width;
-    canvas.height = Math.round(g.water + g.height);
-    const context = canvas.getContext("webgpu");
-    if (!context) throw Error("No GPU canvas");
-    const format = navigator.gpu.getPreferredCanvasFormat();
     const module = d.createShaderModule({ code });
-    const [update, reduce, render] = await Promise.all([
+    const [update, reduce, surface] = await Promise.all([
       pool.kernel(module, "update"),
       pool.kernel(module, "reduce"),
-      bounded(
-        d.createRenderPipelineAsync({
-          layout: "auto",
-          vertex: { module, entryPoint: "vertex" },
-          fragment: { module, entryPoint: "fragment", targets: [{ format }] },
-        }),
-        5000,
+      plotSurface(
+        hw,
+        module,
+        "fragment",
+        g.width,
+        Math.round(g.water + g.height),
       ),
     ]);
-    hw.check();
-    context.configure({ device: d, format, alphaMode: "premultiplied" });
     const rows = Math.ceil(g.historyHeight / Math.round(2 * g.dpr));
     const bounds = new Uint32Array(2 * g.width);
     for (let x = 0; x < g.width; x++)
       bounds.set(binRange(x, g.width, g.count, g.span, g.rate), 2 * x);
-    const config = pool.buffer(40),
+    const config = pool.buffer(44),
       bins = pool.buffer(4 * g.count),
       values = pool.buffer(8 * g.count);
     const ranges = pool.upload(bounds),
@@ -79,16 +71,14 @@ export async function openPlot(
       5: ring,
       6: colors,
     });
-    const display = pool.bind(render, {
+    const display = pool.bind(surface.render, {
       0: config,
       4: lines,
       5: ring,
     });
     let head = 0,
-      seeded = false,
-      pending = false,
-      error: unknown;
-    const args = new Uint32Array(10);
+      seeded = false;
+    const args = new Uint32Array(11);
     const trial: number[] = [];
     return {
       // Warmup may include a one-off peak. Carry the CPU history and
@@ -123,7 +113,7 @@ export async function openPlot(
         return trial.length < 8;
       },
       get busy() {
-        return pending && !error && !hw.failed;
+        return surface.busy;
       },
       draw(
         ctx: CanvasRenderingContext2D,
@@ -135,9 +125,8 @@ export async function openPlot(
         hold: boolean,
         cpu: number[],
       ) {
-        hw.check();
-        if (error) throw error;
-        if (pending) return false;
+        surface.check();
+        if (surface.busy) return false;
         const start = performance.now();
         const encoder = d.createCommandEncoder();
         const first = !seeded;
@@ -151,30 +140,11 @@ export async function openPlot(
           pool.dispatch(encoder, reduce, max, Math.ceil(g.width / 128));
         args.set([g.width, rows, head, Number(first)]);
         new Float32Array(args.buffer).set(
-          [floor, g.chart, g.water, g.height, g.dpr, Number(hold)],
+          [floor, g.chart, g.water, g.height, g.dpr, Number(hold), 90],
           4,
         );
         d.queue.writeBuffer(config, 0, args);
-        const pass = encoder.beginRenderPass({
-          colorAttachments: [
-            {
-              view: context.getCurrentTexture().createView(),
-              loadOp: "clear",
-              storeOp: "store",
-            },
-          ],
-        });
-        pass.setPipeline(render);
-        pass.setBindGroup(0, display);
-        pass.draw(3);
-        pass.end();
-        d.queue.submit([encoder.finish()]);
-        ctx.drawImage(canvas, left, top);
-        pending = true;
-        void bounded(d.queue.onSubmittedWorkDone(), 1000).then(
-          () => (pending = false),
-          (e) => (error = e),
-        );
+        surface.submit(encoder, display, ctx, left, top);
         // Compare time spent on the UI thread for the same frame dimensions.
         // Both backends submit work asynchronously to the browser compositor.
         if (changed && trial.length < 8) {
@@ -189,11 +159,149 @@ export async function openPlot(
       },
       dispose() {
         pool.dispose();
-        context.unconfigure();
+        surface.dispose();
       },
     };
   } catch (e) {
     pool.dispose();
     fallback(workload, e);
+  }
+}
+
+/** Shared transparent WebGPU canvas, composited with the axes and labels.
+ * Bound outstanding submissions so a stalled device cannot grow a queue. */
+async function plotSurface(
+  hw: Hardware,
+  module: GPUShaderModule,
+  entryPoint: string,
+  width: number,
+  height: number,
+) {
+  const d = hw.device;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("webgpu");
+  if (!context) throw Error("No GPU canvas");
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  const render = await bounded(
+    d.createRenderPipelineAsync({
+      layout: "auto",
+      vertex: { module, entryPoint: "vertex" },
+      fragment: { module, entryPoint, targets: [{ format }] },
+    }),
+    5000,
+  );
+  hw.check();
+  context.configure({ device: d, format, alphaMode: "premultiplied" });
+  let pending = false,
+    error: unknown;
+  return {
+    render,
+    get busy() {
+      return pending && !error && !hw.failed;
+    },
+    check() {
+      hw.check();
+      if (error) throw error;
+    },
+    submit(
+      encoder: GPUCommandEncoder,
+      display: GPUBindGroup,
+      ctx: CanvasRenderingContext2D,
+      left: number,
+      top: number,
+    ) {
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: context.getCurrentTexture().createView(),
+            loadOp: "clear",
+            storeOp: "store",
+          },
+        ],
+      });
+      pass.setPipeline(render);
+      pass.setBindGroup(0, display);
+      pass.draw(3);
+      pass.end();
+      d.queue.submit([encoder.finish()]);
+      ctx.drawImage(canvas, left, top);
+      pending = true;
+      void bounded(d.queue.onSubmittedWorkDone(), 1000).then(
+        () => (pending = false),
+        (e) => (error = e),
+      );
+    },
+    dispose() {
+      context.unconfigure();
+    },
+  };
+}
+
+export async function multiplexPlot(
+  hw: Hardware,
+  width: number,
+  height: number,
+  dpr: number,
+  count: number,
+  binsForPixel: (x: number) => [number, number],
+) {
+  const pool = new Buffers(hw);
+  const d = hw.device;
+  const module = d.createShaderModule({ code });
+  const reduce = await pool.kernel(module, "multiplex");
+  const surface = await plotSurface(
+    hw,
+    module,
+    "multiplexFragment",
+    width,
+    height,
+  );
+  try {
+    const bounds = new Uint32Array(2 * width);
+    for (let x = 0; x < width; x++) bounds.set(binsForPixel(x), 2 * x);
+    const config = pool.buffer(44),
+      bins = pool.buffer(4 * count),
+      lines = pool.buffer(8 * width);
+    const max = pool.bind(reduce, {
+      0: config,
+      1: bins,
+      3: pool.upload(bounds),
+      4: lines,
+    });
+    const display = pool.bind(surface.render, { 0: config, 4: lines });
+    const args = new Uint32Array(11);
+    args[0] = width;
+    const params = new Float32Array(args.buffer);
+    return {
+      get busy() {
+        return surface.busy;
+      },
+      draw(
+        ctx: CanvasRenderingContext2D,
+        left: number,
+        top: number,
+        data: Float32Array,
+        floor: number,
+        range: number,
+      ) {
+        surface.check();
+        params.set([floor, height, 0, 0, dpr, 0, range], 4);
+        d.queue.writeBuffer(config, 0, args);
+        d.queue.writeBuffer(bins, 0, data as Float32Array<ArrayBuffer>);
+        const encoder = d.createCommandEncoder();
+        pool.dispatch(encoder, reduce, max, Math.ceil(width / 128));
+        surface.submit(encoder, display, ctx, left, top);
+      },
+      dispose() {
+        surface.dispose();
+        pool.dispose();
+      },
+    };
+  } catch (e) {
+    surface.dispose();
+    pool.dispose();
+    throw e;
   }
 }

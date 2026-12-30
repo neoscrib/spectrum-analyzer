@@ -3,9 +3,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 
 await mkdir("artifacts", { recursive: true });
+const hardware = process.env.GPU_HARDWARE === "1";
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
-  headless: true,
+  headless: !hardware,
+  args: process.env.GPU_FLAGS?.split(" ").filter(Boolean),
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1120 } });
 const errors = [];
@@ -138,6 +140,32 @@ try {
   });
   const view = page.getByRole("region", { name: "FM multiplex spectrum" });
   const plot = view.locator("canvas");
+  // Read the green trace near each expected peak, excluding the vertical
+  // reference markers. Check the height after applying the dB controls.
+  async function verifyTrace(frame, range, ceiling) {
+    await expect
+      .poll(() =>
+        plot.evaluate(
+          (canvas, { peaks, range, ceiling }) => {
+            const ctx = canvas.getContext("2d");
+            const w = canvas.width - 68,
+              h = canvas.height - 74;
+            return peaks.every(({ hz, db }) => {
+              const x = Math.round(52 + (w * hz) / 65000);
+              const y = Math.round(38 + (h * (ceiling - db)) / range);
+              const pixels = ctx.getImageData(x - 4, y - 5, 9, 11).data;
+              for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i + 1] > 130 && pixels[i + 1] > pixels[i] + 30)
+                  return true;
+              }
+              return false;
+            });
+          },
+          { peaks: frame.peaks, range, ceiling },
+        ),
+      )
+      .toBe(true);
+  }
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(view).toBeVisible();
   await expect(
@@ -145,6 +173,7 @@ try {
   ).toBeVisible();
   await expect(plot).toBeHidden();
   await expect(page.locator(".multiplex-panel + .rds-panel")).toBeVisible();
+  if (hardware) await page.getByLabel("DSP acceleration").selectOption("gpu");
   await page
     .getByRole("button", { name: "Try FM test signal", exact: true })
     .click();
@@ -241,7 +270,15 @@ try {
   await expect
     .poll(() => page.evaluate(() => window.__multiplexFrames.length))
     .toBeGreaterThan(5);
+  if (hardware) {
+    const checks = page.locator(".acceleration-control");
+    for (const part of ["FFT", "plot"])
+      await expect(checks).toContainText(`WFM multiplex ${part} · WebGPU`, {
+        timeout: 10000,
+      });
+  }
   const stereo = await verifyPeaks();
+  await verifyTrace(stereo, 80, 0);
   const zoom = page.getByLabel("Multiplex dB range");
   assert.deepEqual(await fieldStyle(zoom), audioStyle);
   await zoom.selectOption("60");
@@ -263,6 +300,7 @@ try {
   await expect(page.getByText("Mono · forced", { exact: true })).toBeVisible();
   await waitPcm(16);
   const mono = await verifyPeaks();
+  await verifyTrace(mono, 60, -20);
   await expect(page.getByTestId("rds-state")).toHaveText("Receiving");
   await expect(page.getByTestId("rds-ps")).toHaveText("SPECTRUM");
   await expect(page.getByTestId("rds-text")).toHaveText(
@@ -278,6 +316,16 @@ try {
     mono.averages > beforeMono,
     "Forcing mono must not restart multiplex averaging",
   );
+  if (hardware && process.env.CHECK_OFFLINE !== "1") {
+    await page.evaluate(async () => {
+      const { hardware } = await import("/scripts/gpu-runtime.mjs");
+      (await hardware("gpu", "test")).device.destroy();
+    });
+    await expect(page.locator(".acceleration-control")).toContainText(
+      "WFM multiplex plot · CPU",
+    );
+    await verifyTrace(await verifyPeaks(), 60, -20);
+  }
   await page.evaluate(() => {
     window.__stage = "closing";
   });

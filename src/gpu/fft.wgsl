@@ -5,7 +5,8 @@ override R:u32;
 override C:u32;
 override RB:u32;
 override CB:u32;
-// 0: display dBFS, 1: Find Frequency linear power, 2: METEOR baseband and fourth power
+// 0: display dBFS, 1: Find Frequency linear power, 2: METEOR baseband and fourth power,
+// 3: consecutive real WFM discriminator windows
 override MODE:u32;
 @group(0) @binding(0) var<storage,read> iq:array<u32>;
 @group(0) @binding(1) var<storage,read> table:array<vec4f>;
@@ -17,6 +18,7 @@ fn mul(a:vec2f,b:vec2f)->vec2f{return vec2f(a.x*b.x-a.y*b.y,a.y*b.x+a.x*b.y);}
 fn value(frame:u32,k:u32)->vec2f{
  if(MODE==2u){return bitcast<vec2f>(vec2u(iq[2u*k],iq[2u*k+1u]));}
  let pos=frame*N+k;
+ if(MODE==3u){return vec2f(bitcast<f32>(iq[pos]),0.);}
  let p=iq[pos>>1u]>>((pos&1u)*16u);
  return (vec2f(f32(p&255u),f32((p>>8u)&255u))-vec2f(127.5))/select(128.,127.5,MODE==1u);
 }
@@ -64,10 +66,28 @@ fn cols(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) i:u32){
   let z=s[a];
   let k=R*a+wg.x;
   let power=dot(z,z);
-  if(MODE==2u){result[wg.y*N+k]=power;}
+  if(MODE>=2u){result[wg.y*N+k]=power;}
   else{
    let scaled=power/(.25*f32(N)*f32(N));
    result[wg.y*N+(k^(N/2u))]=select(scaled,3.01029995664*log2(scaled+1e-12),MODE==0u);
   }
  }
+}
+
+// One-sided tone power with symmetric Hann coherent gain (N-1)/2.
+// Preserve the CPU's source-time EMA by folding windows in sample order.
+override WINDOWS:u32;
+override ALPHA:f32;
+@group(0) @binding(5) var<storage,read_write> history:array<f32>;
+@compute @workgroup_size(128)
+fn integrate(@builtin(global_invocation_id) id:vec3u){
+ let k=id.x;
+ if(k>=arrayLength(&history)){return;}
+ let gain=0.5*f32(N-1u);
+ let scale=select(4.,1.,k==0u || k==N/2u)/(gain*gain);
+ var power=history[k];
+ for(var frame=0u;frame<WINDOWS;frame++){
+  power+=ALPHA*(result[frame*N+k]*scale-power);
+ }
+ history[k]=power;
 }

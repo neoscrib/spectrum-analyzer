@@ -4,7 +4,7 @@ import type { Settings } from "../model";
 import type { DecoderPlugin } from "./plugins";
 import type { DecoderEvent } from "../types";
 import type { RdsStatus } from "../rds/model";
-import { MultiplexAnalyzer } from "./multiplex-spectrum";
+import { MultiplexStream } from "./multiplex-stream";
 import { SameAudio } from "./same-audio";
 export async function wfmPlugin(s: Settings): Promise<DecoderPlugin> {
   await Promise.all([init(), initCore()]);
@@ -27,18 +27,17 @@ export async function wfmPlugin(s: Settings): Promise<DecoderPlugin> {
   await setSameOptions(s.same);
   let samplesSinceRds = 0,
     rdsDue = true;
-  let multiplex: MultiplexAnalyzer | undefined;
-  let samplesSinceSpectrum = 0;
+  let multiplex: MultiplexStream | undefined;
   return {
     setSameOptions,
     finish: () => same.finish(),
     setMultiplexEnabled(enabled) {
       if (enabled === !!multiplex) return;
+      multiplex?.dispose();
       multiplex = enabled
-        ? new MultiplexAnalyzer(native.multiplex_sample_rate())
+        ? new MultiplexStream(native.multiplex_sample_rate(), s.acceleration)
         : undefined;
       native.set_multiplex_enabled(enabled);
-      samplesSinceSpectrum = 0;
     },
     setStereoEnabled(enabled) {
       native.set_stereo_enabled(enabled);
@@ -78,27 +77,14 @@ export async function wfmPlugin(s: Settings): Promise<DecoderPlugin> {
           ...same.process(native.take_audio_tap(), firstSample / 2400000),
         );
       }
-      if (multiplex) {
-        const tap = native.take_multiplex();
-        multiplex.push(tap);
-        samplesSinceSpectrum += tap.length;
-        // Analyze every sample, but publish at most 10 spectra per source second.
-        if (
-          multiplex.averages &&
-          samplesSinceSpectrum >= multiplex.sampleRate / 10
-        ) {
-          events.push({
-            type: "spectrum",
-            protocol: "wfm",
-            multiplex: multiplex.snapshot(),
-          });
-          samplesSinceSpectrum = 0;
-        }
-      }
+      const frame = multiplex?.process(native.take_multiplex());
+      if (frame)
+        events.push({ type: "spectrum", protocol: "wfm", multiplex: frame });
       return events;
     },
     dispose() {
       disposed = true;
+      multiplex?.dispose();
       same.dispose();
       native.free();
       front.free();

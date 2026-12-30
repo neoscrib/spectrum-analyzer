@@ -144,6 +144,11 @@ is averaged with a **0.6 s** time constant before conversion to dB; the display
 updates at most ten times per source second. The tap, FFT and publication are
 disabled while this view is closed.
 
+With **DSP acceleration** set to **Automatic**, expand **Receiver → Recent
+acceleration checks** after a few seconds of reception. **WFM multiplex FFT**
+and **WFM multiplex plot** are timed separately, so the app can use the CPU
+for one and WebGPU for the other. The main spectrum has its own checks.
+
 References identify **L+R at 0–15 kHz**, the **19 kHz pilot**, **L−R at 23–53 kHz
 centered on 38 kHz**, and **RDS/RBDS at 57 kHz**. The last is a frequency
 reference, not a presence detector; the separate RDS/RBDS panel confirms reception from CRC-valid data.

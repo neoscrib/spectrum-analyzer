@@ -4,11 +4,77 @@ import { type Hardware } from "./runtime";
 
 export type Transform = "display" | "search" | "meteor";
 export async function fftKernel(hw: Hardware, kind: Transform) {
+  const { pool, encode, result, n } = await prepare(hw, kind);
+  return {
+    dispose: () => pool.dispose(),
+    async run(data: Uint8Array | Float32Array) {
+      const { encoder, batch } = encode(data);
+      return pool.read(encoder, result, n * batch);
+    },
+  };
+}
+
+/** Keep the running mean on the GPU. Only read the visible one-sided
+ * power bins once per batch, also giving the CPU a fallback checkpoint. */
+export async function multiplexKernel(
+  hw: Hardware,
+  size: number,
+  windows: number,
+  alpha: number,
+  history: Float64Array,
+) {
+  const { pool, module, encode, result } = await prepare(
+    hw,
+    "multiplex",
+    size,
+    windows,
+  );
+  try {
+    const integrate = await pool.kernel(module, "integrate", {
+      N: size,
+      WINDOWS: windows,
+      ALPHA: alpha,
+    });
+    const power = pool.buffer(history.length * 4);
+    const group = pool.bind(integrate, { 4: result, 5: power });
+    let seeded = false;
+    return {
+      dispose: () => pool.dispose(),
+      async run(samples: Float32Array) {
+        if (samples.length !== size * windows)
+          throw Error("Incomplete multiplex batch");
+        // CPU warmup continues during compilation. Seed at first use.
+        if (!seeded) {
+          hw.device.queue.writeBuffer(power, 0, Float32Array.from(history));
+          seeded = true;
+        }
+        const { encoder } = encode(samples);
+        pool.dispatch(
+          encoder,
+          integrate,
+          group,
+          Math.ceil(history.length / 128),
+        );
+        return pool.read(encoder, power, history.length);
+      },
+    };
+  } catch (e) {
+    pool.dispose();
+    throw e;
+  }
+}
+
+async function prepare(
+  hw: Hardware,
+  kind: Transform | "multiplex",
+  size = 4096,
+  windows = 1,
+) {
   const pool = new Buffers(hw);
   const d = hw.device;
-  const mode = { display: 0, search: 1, meteor: 2 }[kind];
-  const n = [8192, 2048, 32768][mode],
-    max = [1, 64, 2][mode];
+  const mode = { display: 0, search: 1, meteor: 2, multiplex: 3 }[kind];
+  const n = [8192, 2048, 32768, size][mode],
+    max = [1, 64, 2, windows][mode];
   const rb = Math.ceil(Math.log2(n) / 2),
     cb = Math.log2(n) - rb;
   const r = 2 ** rb,
@@ -33,7 +99,8 @@ export async function fftKernel(hw: Hardware, kind: Transform) {
         4 * k,
       );
     }
-    const input = pool.buffer(n * (mode === 2 ? 8 : 2 * max)),
+    const frameBytes = n * (kind === "multiplex" ? 4 : 2);
+    const input = pool.buffer(mode === 2 ? 8 * n : frameBytes * max),
       factors = pool.upload(table);
     const means = pool.buffer(max * 8),
       stage = pool.buffer(max * n * 8),
@@ -47,10 +114,13 @@ export async function fftKernel(hw: Hardware, kind: Transform) {
     });
     const colGroup = pool.bind(cols, { 1: factors, 3: stage, 4: result });
     return {
-      dispose: () => pool.dispose(),
-      async run(data: Uint8Array | Float32Array) {
+      pool,
+      module,
+      result,
+      n,
+      encode(data: Uint8Array | Float32Array) {
         hw.check();
-        const batch = mode === 2 ? 2 : data.byteLength / (2 * n);
+        const batch = mode === 2 ? 2 : data.byteLength / frameBytes;
         if (
           !Number.isInteger(batch) ||
           batch < 1 ||
@@ -67,7 +137,7 @@ export async function fftKernel(hw: Hardware, kind: Transform) {
         if (mode !== 1) pool.dispatch(encoder, avg, meanGroup, 1, batch);
         pool.dispatch(encoder, rows, rowGroup, c, batch);
         pool.dispatch(encoder, cols, colGroup, r, batch);
-        return pool.read(encoder, result, n * batch);
+        return { encoder, batch };
       },
     };
   } catch (e) {

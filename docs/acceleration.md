@@ -26,6 +26,8 @@ separate opt-in download.
 | --- | --- | --- |
 | Shared spectrum and waterfall | Smooth and hold FFT bins, find the maximum per column, render the trace and a circular waterfall history | Draw the scale, labels, channel, cursor and search overlays, and export the composite PNG |
 | RF spectrum | 8,192-point Hann FFT, DC removal, shift and dBFS conversion on CU8 input | Short blocks, CS16 and CF32 use the existing FFT |
+| WFM multiplex FFT | Remove DC, apply a 4,096-point Hann FFT to each real discriminator window and average one-sided linear power | Assemble windows, convert averaged power to dB and publish the visible bins |
+| WFM multiplex plot | Find the strongest bin per column and render the trace and fill at the selected dB range | Draw the scale, band shading and reference markers |
 | Find Frequency | Up to 64 complete, settled 2,048-point CU8 FFTs per submission | Keep partial blocks, count clipping, estimate noise and rank peaks |
 | DMR and NFM | Mix, filter and decimate several channels in a single dispatch | Decode and play audio, apply squelch, handle protocol and call state |
 | GPS | Batch inverse FFT correlations for live L1 and L2C acquisition | Generate reference and input spectra, score peaks, verify on fresh samples, track satellites and solve position |
@@ -37,6 +39,14 @@ Every decoder uses the shared RF display path while it is visible. The
 protocol decoders remain lazy. Their state machines run in their existing
 workers. Hiding the plot stops its updates and RF FFTs. Recording always
 receives the original IQ bytes.
+
+Opening **Multiplex spectrum** starts two independent checks. At 240 kSPS
+the decoder groups six FFT windows per update. The GPU keeps the running
+power average and returns only the 0–65 kHz bins. Audio processing continues
+during readback. If the GPU fails or falls a batch behind, the CPU reprocesses
+the outstanding samples from the last completed average. The plot redraws
+when data, controls or dimensions change. Closing the view stops both workloads
+and releases their GPU resources.
 
 Multi-channel filtering uses the 2.4 MSPS CU8 path. Automatic leaves a single
 channel on its native path. NFM implements the three-stage decimator as the
@@ -72,11 +82,16 @@ synthetic signals, including recovery from device loss.
 ```sh
 npm run test:browser:gpu
 GPU_HARDWARE=1 npm run test:browser:gpu
+GPU_HARDWARE=1 npm run test:browser:multiplex
 ```
 
 Use `CHROME_PATH` to choose Chrome. `GPU_FLAGS` accepts space-separated test
 browser flags. For example, this Linux workstation used
 `GPU_FLAGS=--enable-features=Vulkan`. These options only affect the test browser.
+
+The GPU check compares multiplex bin levels against the CPU at 192 and
+240 kSPS. The multiplex check verifies the pilot and RDS sidebands, vertical
+zoom, forced mono and uninterrupted playback through display device loss.
 
 To include local speech tests, first download the two fixture models.
 The offline test serves the production build, removes the server and reloads

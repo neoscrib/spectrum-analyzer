@@ -12,10 +12,10 @@ export class MultiplexAnalyzer {
   private re: Float64Array;
   private im: Float64Array;
   private window: Float64Array;
-  private power: Float64Array;
+  protected readonly power: Float64Array;
   private at = 0;
   private sumWindow: number;
-  private alpha: number;
+  protected readonly alpha: number;
   averages = 0;
 
   constructor(
@@ -49,8 +49,11 @@ export class MultiplexAnalyzer {
   }
 
   push(samples: Float32Array): void {
-    for (const sample of samples) {
-      this.input[this.at++] = sample;
+    for (let offset = 0; offset < samples.length; ) {
+      const count = Math.min(samples.length - offset, this.fftSize - this.at);
+      this.input.set(samples.subarray(offset, offset + count), this.at);
+      offset += count;
+      this.at += count;
       if (this.at !== this.fftSize) continue;
       this.at = 0;
       // Suppress tuning DC without filtering away any multiplex subcarrier.

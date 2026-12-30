@@ -4,15 +4,23 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { MultiplexSpectrum } from "../types";
 import { MULTIPLEX_MAX_HZ } from "../dsp/multiplex-spectrum";
 import { spectrumPath } from "./spectrum-path";
+import { Trial } from "../gpu/trial";
+import type { Acceleration } from "../gpu/runtime";
+
+type MultiplexPlot = Awaited<
+  ReturnType<typeof import("../gpu/plot").multiplexPlot>
+>;
 
 export function MultiplexSpectrumView({
   data,
+  acceleration,
   active,
   test,
   expanded,
   onExpandedChange,
 }: {
   data: RefObject<MultiplexSpectrum | null>;
+  acceleration: Acceleration;
   active: boolean;
   test: boolean;
   expanded: boolean;
@@ -28,6 +36,10 @@ export function MultiplexSpectrumView({
     if (!expanded) return;
     const c = canvas.current!,
       ctx = c.getContext("2d")!;
+    let trial: Trial<MultiplexPlot> | undefined;
+    let lastFrame: MultiplexSpectrum | null | undefined;
+    let lastControls: typeof current.current | undefined;
+    let lastDpr = 0;
     let animation = 0;
     const draw = () => {
       animation = requestAnimationFrame(draw);
@@ -35,21 +47,44 @@ export function MultiplexSpectrumView({
       const dpr = Math.min(devicePixelRatio || 1, 2);
       const width = Math.round(rect.width * dpr),
         height = Math.round(rect.height * dpr);
-      if (!width || !height) return;
-      if (c.width !== width || c.height !== height) {
+      if (width <= 68 * dpr || height <= 74 * dpr) return;
+      const frame = data.current;
+      const { range, ceiling, active } = current.current;
+      const resized =
+        c.width !== width || c.height !== height || dpr !== lastDpr;
+      const fresh = frame !== lastFrame;
+      if (
+        !resized &&
+        !fresh &&
+        lastControls?.range === range &&
+        lastControls.ceiling === ceiling &&
+        lastControls.active === active
+      )
+        return;
+      if (
+        resized ||
+        frame?.sampleRate !== lastFrame?.sampleRate ||
+        frame?.fftSize !== lastFrame?.fftSize
+      ) {
+        trial?.dispose();
+        trial = undefined;
+      }
+      if (trial?.ready?.busy) return;
+      lastFrame = frame;
+      lastControls = current.current;
+      lastDpr = dpr;
+      if (resized) {
         c.width = width;
         c.height = height;
       }
-      const left = 52 * dpr,
-        right = width - 16 * dpr,
+      const left = Math.round(52 * dpr),
+        right = width - Math.round(16 * dpr),
         w = right - left;
-      const top = 38 * dpr,
-        bottom = height - 36 * dpr;
-      const { range, ceiling, active } = current.current;
+      const top = Math.round(38 * dpr),
+        bottom = height - Math.round(36 * dpr);
       const xFor = (hz: number) => left + (hz / MULTIPLEX_MAX_HZ) * w;
       const yFor = (db: number) =>
         top + Math.max(0, Math.min(1, (ceiling - db) / range)) * (bottom - top);
-      const frame = data.current;
       ctx.fillStyle = "#0c1117";
       ctx.fillRect(0, 0, width, height);
       for (const [lo, hi, color] of [
@@ -89,42 +124,58 @@ export function MultiplexSpectrumView({
         // Use the tap's actual rate and FFT length, never the 48 kHz PCM rate.
         const binsPerPixel =
           ((MULTIPLEX_MAX_HZ / frame.sampleRate) * frame.fftSize) / w;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(left, top, w, bottom - top);
-        ctx.clip();
-        spectrumPath(
-          ctx,
-          frame.bins,
-          left,
-          w,
-          (px) => {
-            const lo = Math.min(
-              frame.bins.length - 1,
-              Math.floor(px * binsPerPixel),
-            );
-            return [
-              lo,
-              Math.min(
-                frame.bins.length,
-                Math.max(lo + 1, Math.ceil((px + 1) * binsPerPixel)),
-              ),
-            ];
-          },
-          yFor,
+        const count = frame.bins.length;
+        const binsForPixel = (px: number): [number, number] => {
+          const lo = Math.min(count - 1, Math.floor(px * binsPerPixel));
+          return [
+            lo,
+            Math.min(
+              count,
+              Math.max(lo + 1, Math.ceil((px + 1) * binsPerPixel)),
+            ),
+          ];
+        };
+        trial ??= new Trial(acceleration, "WFM multiplex plot", async (hw) =>
+          (await import("../gpu/plot")).multiplexPlot(
+            hw,
+            w,
+            bottom - top,
+            dpr,
+            count,
+            binsForPixel,
+          ),
         );
-        ctx.strokeStyle = "#8ae3bf";
-        ctx.lineWidth = 1.2 * dpr;
-        ctx.stroke();
-        ctx.lineTo(right, bottom);
-        ctx.lineTo(left, bottom);
-        ctx.closePath();
-        const gradient = ctx.createLinearGradient(0, top, 0, bottom);
-        gradient.addColorStop(0, "#7fdfb62a");
-        gradient.addColorStop(1, "#7fdfb602");
-        ctx.fillStyle = gradient;
-        ctx.fill();
-        ctx.restore();
+        const gpu = trial.ready;
+        const start = performance.now();
+        let drawn = false;
+        if (gpu) {
+          try {
+            gpu.draw(ctx, left, top, frame.bins, ceiling - range, range);
+            drawn = true;
+          } catch (error) {
+            trial.fail(error);
+          }
+        }
+        if (!drawn) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(left, top, w, bottom - top);
+          ctx.clip();
+          spectrumPath(ctx, frame.bins, left, w, binsForPixel, yFor);
+          ctx.strokeStyle = "#8ae3bf";
+          ctx.lineWidth = 1.2 * dpr;
+          ctx.stroke();
+          ctx.lineTo(right, bottom);
+          ctx.lineTo(left, bottom);
+          ctx.closePath();
+          const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+          gradient.addColorStop(0, "#7fdfb62a");
+          gradient.addColorStop(1, "#7fdfb602");
+          ctx.fillStyle = gradient;
+          ctx.fill();
+          ctx.restore();
+        }
+        if (fresh) trial.record(drawn ? "gpu" : "cpu", start);
       }
       const separator = w < 240 * dpr ? " " : " · ";
       for (const [hz, label, color] of [
@@ -171,8 +222,11 @@ export function MultiplexSpectrumView({
       }
     };
     animation = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(animation);
-  }, [data, expanded]);
+    return () => {
+      cancelAnimationFrame(animation);
+      trial?.dispose();
+    };
+  }, [data, expanded, acceleration]);
 
   return (
     <CollapsibleSection

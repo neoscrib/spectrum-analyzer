@@ -465,6 +465,61 @@ try {
       meteor.map(([index]) => index),
       [234, 936],
     );
+    const multiplex = await page.evaluate(async () => {
+      const { hardware } = await import("/scripts/gpu-runtime.mjs");
+      const { multiplexKernel } = await import("/src/gpu/fft.ts");
+      const { MultiplexAnalyzer, MULTIPLEX_AVERAGE_SECONDS } =
+        await import("/src/dsp/multiplex-spectrum.ts");
+      const hw = await hardware("gpu", "test");
+      let maxError = 0,
+        seed = 23;
+      for (const rate of [192000, 240000]) {
+        const cpu = new MultiplexAnalyzer(rate);
+        const n = cpu.fftSize,
+          windows = Math.ceil(rate / (10 * n));
+        const history = new Float64Array(cpu.snapshot().bins.length);
+        const kernel = await multiplexKernel(
+          hw,
+          n,
+          windows,
+          1 - Math.exp(-n / (rate * MULTIPLEX_AVERAGE_SECONDS)),
+          history,
+        );
+        // Seed from an already-running display, then change the signal and
+        // check both the new peaks and decay of the previous spectrum.
+        for (let b = 0; b < 5; b++) {
+          const samples = Float32Array.from({ length: n * windows }, (_, i) => {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            const t = (2 * Math.PI * i) / rate;
+            return (
+              0.23 +
+              0.005 * (seed / 2 ** 32 - 0.5) +
+              (b === 0 ? 0.4 : 0.09) * Math.sin(t * 19000) +
+              (b === 2 ? 0.03 : 0) * Math.cos(t * 57000)
+            );
+          });
+          cpu.push(samples);
+          const { bins } = cpu.snapshot();
+          if (!b) {
+            history.set(bins.map((db) => 10 ** (db / 10)));
+            continue;
+          }
+          const power = await kernel.run(samples);
+          if (power.length !== bins.length)
+            throw Error("Wrong multiplex bin count");
+          bins.forEach((db, k) => {
+            maxError = Math.max(
+              maxError,
+              Math.abs(db - 10 * Math.log10(power[k])),
+            );
+          });
+        }
+        kernel.dispose();
+      }
+      return maxError;
+    });
+    console.log("WFM multiplex max bin error (dB)", multiplex);
+    assert.ok(multiplex < 0.05);
     const differences = await page.evaluate(async () => {
       const { SearchSampler } = await import("/src/find-frequency/sampler.ts");
       const { hardware } = await import("/scripts/gpu-runtime.mjs");
@@ -541,6 +596,18 @@ try {
     "Spectrum and waterfall · " + (hardware ? "WebGPU" : "CPU"),
     { timeout: 10000 },
   );
+  await expect(controls).not.toContainText("WFM multiplex");
+  await page
+    .getByRole("button", { name: "Multiplex spectrum", exact: true })
+    .click();
+  await expect(controls).toContainText(
+    "WFM multiplex plot · " + (hardware ? "WebGPU" : "CPU"),
+    { timeout: 10000 },
+  );
+  if (hardware)
+    await expect(controls).toContainText("WFM multiplex FFT · WebGPU", {
+      timeout: 10000,
+    });
   await expect
     .poll(async () => (await signal()).every((n) => n > 15))
     .toBe(true);
@@ -570,6 +637,10 @@ try {
     await expect(controls).toContainText("Spectrum and waterfall · CPU", {
       timeout: 10000,
     });
+    await expect(controls).toContainText("WFM multiplex plot · CPU", {
+      timeout: 10000,
+    });
+    await expect(controls).toContainText("WFM multiplex FFT · WebGPU");
     await expect
       .poll(async () => (await signal()).every((n) => n > 15))
       .toBe(true);

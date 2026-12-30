@@ -2,7 +2,7 @@
 // of packed colors, so inserting a row never copies the previous rows.
 struct Plot {
   width:u32, rows:u32, head:u32, reset:u32,
-  floor:f32, chart:f32, water:f32, height:f32, dpr:f32, hold:f32
+  floor:f32, chart:f32, water:f32, height:f32, dpr:f32, hold:f32, range:f32
 }
 @group(0) @binding(0) var<storage,read> p:Plot;
 @group(0) @binding(1) var<storage,read> bins:array<f32>;
@@ -35,11 +35,24 @@ fn reduce(@builtin(global_invocation_id) id:vec3u){
   history[p.head*p.width+x]=colors[u32(round(clamp((level-p.floor)/75.,0.,1.)*255.))];
 }
 
+// Multiplex spectra already contain time-averaged power. Preserve narrow
+// subcarriers by taking the peak of each column without extra smoothing.
+@compute @workgroup_size(128)
+fn multiplex(@builtin(global_invocation_id) id:vec3u){
+  let x=id.x;
+  if(x>=p.width){return;}
+  var peak=-160.;
+  for(var k=ranges[x].x;k<ranges[x].y;k++){
+    peak=max(peak,bins[k]);
+  }
+  lines[x]=vec2f(peak,-160.);
+}
+
 @vertex fn vertex(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
   return vec4f(select(-1.,3.,i==1u),select(-1.,3.,i==2u),0.,1.);
 }
 fn y(x:u32)->vec2f{
-  return saturate((vec2f(p.floor+90.)-lines[x])/90.)*p.chart;
+  return saturate((vec2f(p.floor+p.range)-lines[x])/p.range)*p.chart;
 }
 @fragment fn fragment(@builtin(position) pos:vec4f)->@location(0) vec4f {
   let x=u32(pos.x);
@@ -48,6 +61,13 @@ fn y(x:u32)->vec2f{
     return unpack4x8unorm(history[row*p.width+x]);
   }
   if(pos.y>p.chart){return vec4f(0.);}
+  return trace(pos);
+}
+@fragment fn multiplexFragment(@builtin(position) pos:vec4f)->@location(0) vec4f {
+  return trace(pos);
+}
+fn trace(pos:vec4f)->vec4f {
+  let x=u32(pos.x);
   let mid=y(x);
   let a=(mid+y(max(x,1u)-1u))*.5;
   let b=(mid+y(min(x+1u,p.width-1u)))*.5;

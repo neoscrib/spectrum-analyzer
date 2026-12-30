@@ -41,9 +41,12 @@ workers. Hiding the plot stops its updates and RF FFTs. Recording always
 receives the original IQ bytes.
 
 Opening **Multiplex spectrum** starts two independent checks. At 240 kSPS
-the decoder groups six FFT windows per update. The GPU keeps the running
+the decoder groups six FFT windows per update at the default 10 fps or
+two at 30 fps. Changing refresh or decay preserves the average and partial
+FFT window, then benchmarks the new batch settings. The GPU keeps the running
 power average and returns only the 0–65 kHz bins. Audio processing continues
-during readback. If the GPU fails or falls a batch behind, the CPU reprocesses
+during readback. One additional batch can wait for the GPU. If the GPU fails
+or the queue fills, the CPU reprocesses
 the outstanding samples from the last completed average. The plot redraws
 when data, controls or dimensions change. Closing the view stops both workloads
 and releases their GPU resources.

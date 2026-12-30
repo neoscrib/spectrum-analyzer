@@ -121,15 +121,19 @@ it("changes plot visibility and stereo without retuning, resetting the decoder, 
   const session = new RadioSession();
   session.setWfmMultiplex(true);
   session.setSpectrumEnabled(false);
+  const plots = { spectrumFps: 15, multiplex: { fps: 20, decayMs: 1000 } };
+  session.setPlotSettings(plots);
   await session.connect(defaults);
   const worker = workers[0];
   expect(worker.messages[0]).toMatchObject({
     type: "init",
     multiplex: true,
     spectrum: false,
+    plots,
   });
   device.setCenterFrequency.mockClear();
   device.setGain.mockClear();
+  session.setPlotSettings({ ...plots, spectrumFps: 30 });
   session.setSpectrumEnabled(true);
   session.setSpectrumEnabled(false);
   session.setWfmMultiplex(false);
@@ -137,6 +141,7 @@ it("changes plot visibility and stereo without retuning, resetting the decoder, 
   session.setWfmRds(false);
   session.setWfmMultiplex(true);
   expect(worker.messages.slice(1)).toEqual([
+    { type: "plot-settings", plots: { ...plots, spectrumFps: 30 } },
     { type: "spectrum-visibility", enabled: true },
     { type: "spectrum-visibility", enabled: false },
     { type: "wfm-multiplex", enabled: false },

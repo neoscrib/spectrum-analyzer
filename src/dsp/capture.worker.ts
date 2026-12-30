@@ -11,6 +11,7 @@ import { spectrum } from "./spectrum";
 import { DecoderHost } from "./decoder-host";
 import { SearchSampler } from "../find-frequency/sampler";
 import { generatedReceiver } from "../sources/provenance";
+import { defaultPlots, SpectrumClock } from "../plot-settings";
 
 const host = new DecoderHost();
 let settings: Settings;
@@ -18,7 +19,8 @@ let spectrumEnabled = true;
 let input: DecoderInput = liveInput;
 let samplesProcessed = 0;
 let revision = 0;
-let lastSpectrum = -Infinity;
+let plots = defaultPlots;
+const spectrumClock = new SpectrumClock();
 let recordingId = 0;
 let multiplexEnabled = false;
 let speechEnabled = false;
@@ -70,7 +72,7 @@ function configure(
   search = undefined;
   revision = nextRevision;
   samplesProcessed = 0;
-  lastSpectrum = -Infinity;
+  spectrumClock.reset();
   const current = ++configuration;
   configuring = host.configure(
     s,
@@ -79,6 +81,7 @@ function configure(
     multiplexEnabled,
     input,
     speechEnabled,
+    plots.multiplex,
   );
   // A slow first download must not back up USB/FFT/recording. During loading,
   // live buffers still flow through capture, with decoding starting when ready.
@@ -141,9 +144,8 @@ async function process(data?: ArrayBuffer) {
       : search?.push(iq);
   samplesProcessed += count;
   let fft: Float32Array | undefined;
-  if (spectrumEnabled && count > 0 && start - lastSpectrum >= 30) {
+  if (spectrumEnabled && count > 0 && spectrumClock.due(start)) {
     fft = await display(iq);
-    lastSpectrum = start;
   }
   let dcI = 0,
     dcQ = 0;
@@ -229,6 +231,8 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
               : undefined;
           break;
         case "init":
+          plots = data.plots ?? defaultPlots;
+          spectrumClock.reset(plots.spectrumFps);
           spectrumEnabled = data.spectrum ?? true;
           input = data.input ?? liveInput;
           policy = data.p25Policy ?? { defaultListen: true, rules: [] };
@@ -242,15 +246,32 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
           break;
         case "wfm-multiplex":
           multiplexEnabled = data.enabled;
-          await host.request({ type: "wfm-multiplex", enabled: data.enabled });
+          await host.request({ ...data, options: plots.multiplex });
           break;
+        case "plot-settings": {
+          const before = plots;
+          plots = data.plots;
+          if (plots.spectrumFps !== before.spectrumFps)
+            spectrumClock.reset(plots.spectrumFps);
+          if (
+            multiplexEnabled &&
+            (plots.multiplex.fps !== before.multiplex.fps ||
+              plots.multiplex.decayMs !== before.multiplex.decayMs)
+          )
+            await host.request({
+              type: "wfm-multiplex",
+              enabled: true,
+              options: plots.multiplex,
+            });
+          break;
+        }
         case "spectrum-visibility":
           spectrumEnabled = data.enabled;
           if (!spectrumEnabled) {
             displayFFT?.dispose();
             displayFFT = undefined;
           }
-          lastSpectrum = -Infinity;
+          spectrumClock.reset();
           break;
         case "wfm-stereo":
           settings = { ...settings, stereo: data.enabled };
@@ -289,7 +310,7 @@ self.onmessage = ({ data }: MessageEvent<WorkerIn>) => {
           await host.request({ type: "recenter", settings: data.settings });
           settings = data.settings;
           revision = data.revision;
-          lastSpectrum = -Infinity;
+          spectrumClock.reset();
           break;
         case "recording":
           recordingId = data.id;

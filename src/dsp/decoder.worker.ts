@@ -41,7 +41,7 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
             input,
           );
           settings = data.settings;
-          decoder?.setMultiplexEnabled?.(data.multiplex);
+          decoder?.setMultiplexEnabled?.(data.multiplex, data.multiplexOptions);
           decoder?.setSpeechEnabled?.(data.speech ?? false);
           break;
         case "meteor-bias":
@@ -76,7 +76,7 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
           }
           break;
         case "wfm-multiplex":
-          decoder?.setMultiplexEnabled?.(data.enabled);
+          decoder?.setMultiplexEnabled?.(data.enabled, data.options);
           break;
         case "wfm-stereo":
           decoder?.setStereoEnabled?.(data.enabled);

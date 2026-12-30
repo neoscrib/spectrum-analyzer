@@ -6,6 +6,7 @@ import type { AdsbBatch } from "./adsb/model";
 import type { SameBatch, SameOptions } from "./same/model";
 import type { DecoderInput, MeteorStatus, ChannelImage } from "./meteor/model";
 import type { Settings } from "./model";
+import type { PlotSettings } from "./plot-settings";
 import type { RdsStatus } from "./rds/model";
 import type { Rtl433Status, Rtl433Raw } from "./rtl433/model";
 import type { OokBurst, OokStatus } from "./ook/model";
@@ -113,6 +114,7 @@ export type DecoderEvent =
       state: "searching" | "minute" | "confirmed";
     };
 export type WorkerIn =
+  | { type: "plot-settings"; plots: PlotSettings }
   | { type: "speech-options"; enabled: boolean }
   | { type: "search-measure"; command: SearchCommand | null }
   | { type: "same-options"; options: SameOptions }
@@ -124,6 +126,7 @@ export type WorkerIn =
   | { type: "recenter"; settings: Settings; revision: number }
   | {
       type: "init";
+      plots?: PlotSettings;
       settings: Settings;
       revision: number;
       p25Policy?: P25Policy;

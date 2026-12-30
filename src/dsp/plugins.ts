@@ -20,7 +20,10 @@ export interface DecoderPlugin {
   setPolicy?(policy: P25Policy): void;
   setHold?(id: string | null): void;
   recenter?(settings: Settings): void;
-  setMultiplexEnabled?(enabled: boolean): void;
+  setMultiplexEnabled?(
+    enabled: boolean,
+    options?: import("../plot-settings").MultiplexOptions,
+  ): void;
   setStereoEnabled?(enabled: boolean): void;
   setRdsEnabled?(enabled: boolean): void;
   setSameOptions?(options: SameOptions): Promise<void>;

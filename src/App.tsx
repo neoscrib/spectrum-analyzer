@@ -72,6 +72,8 @@ import {
 } from "lucide-react";
 import { BrowserAudio } from "./audio";
 import { Spectrum } from "./components/Spectrum";
+import { PlotRefresh } from "./components/PlotRefresh";
+import { loadPlots, plotSettingsKey } from "./plot-settings";
 import {
   CollapsibleSection,
   usePhoneLayout,
@@ -322,6 +324,7 @@ export default function App() {
   const spectrumVisibleRef = useRef(spectrumDisplayed);
   spectrumVisibleRef.current = spectrumDisplayed;
   const [peakHold, setPeakHold] = useState(false);
+  const [plots, setPlots] = useState(loadPlots);
   const [floor, setFloor] = useState(-100);
   const [multiplexOpen, setMultiplexOpen] = useState(false);
   const multiplexEnabled = multiplexOpen && settings.decoder === "wfm";
@@ -725,6 +728,14 @@ export default function App() {
       void player.close();
     };
   }, []);
+  useEffect(() => {
+    radio.current!.setPlotSettings(plots);
+    try {
+      localStorage.setItem(plotSettingsKey, JSON.stringify(plots));
+    } catch {
+      /* Keep live controls available without browser storage. */
+    }
+  }, [plots]);
   useEffect(() => {
     multiplex.current = null;
     radio.current!.setWfmMultiplex(multiplexEnabled);
@@ -2045,6 +2056,12 @@ export default function App() {
                         />
                         <span>{floor} dBFS</span>
                       </label>
+                      <PlotRefresh
+                        fps={plots.spectrumFps}
+                        onChange={(spectrumFps) =>
+                          setPlots((p) => ({ ...p, spectrumFps }))
+                        }
+                      />
                       <span className="spectrum-hint">
                         {settings.decoder === "dmr" ? "DMR · both slots" : settings.decoder === "ais"
                           ? "AIS 1 · 161.975 MHz / AIS 2 · 162.025 MHz"
@@ -2234,6 +2251,10 @@ export default function App() {
               <>
                 <MultiplexSpectrumView
                   data={multiplex}
+                  options={plots.multiplex}
+                  onOptionsChange={(multiplex) =>
+                    setPlots((p) => ({ ...p, multiplex }))
+                  }
                   acceleration={settings.acceleration}
                   active={active}
                   test={source === "test"}

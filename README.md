@@ -139,10 +139,15 @@ to see a one-sided **0–65 kHz** plot. It observes the real FM discriminator ou
 **240 kSPS**, before pilot recovery, stereo decoding, the 15 kHz audio filters,
 de-emphasis, and conversion to 48 kHz PCM. Its 120 kHz Nyquist limit covers the
 whole display. Bin positions use the tap's actual sample rate and FFT length:
-4,096-point Hann FFTs give **58.6 Hz/bin** at the current rate. Linear bin power
-is averaged with a **0.6 s** time constant before conversion to dB; the display
-updates at most ten times per source second. The tap, FFT and publication are
-disabled while this view is closed.
+4,096-point Hann FFTs give **58.6 Hz/bin** at the current rate. Closing this
+view stops the tap, FFT and plot updates.
+
+**Refresh** sets the multiplex target from **5 to 30 fps** (default **10**).
+Each update covers whole FFT windows, so 30 fps gives about 29.3 updates per
+second of signal. **Decay** sets the time constant for averaging linear bin
+power before conversion to dB. Choose **0.1–2 s** (default **0.6 s**). Try
+30 fps with 0.6 s decay for smoother motion, or 0.2 s to follow changes in
+the audio more closely. Changing the refresh rate preserves the decay time.
 
 With **DSP acceleration** set to **Automatic**, expand **Receiver → Recent
 acceleration checks** after a few seconds of reception. **WFM multiplex FFT**
@@ -160,6 +165,13 @@ audio. The FM test signal now includes actual encoded test RDS around **57 kHz**
 with the synthetic station name **SPECTRUM** and a fixed RadioText message.
 
 The spectrum is an 8,192-point Hann-windowed FFT (293 Hz/bin at 2.4 MSPS). Display zoom does not increase FFT resolution. Trace smoothing, peak hold, display floor, waterfall, and PNG export are available. **Freeze view** leaves acquisition and audio running. Power is relative **dBFS**, not calibrated dBm or SNR. Input power includes the full captured band; ADC clipping counts samples at the converter limits. DSP processing is time spent processing one block divided by that block's RF duration, not total machine CPU usage.
+
+**Refresh** below the main spectrum sets a common target for the trace and
+waterfall. Each new RF spectrum adds one waterfall row. **Default** waits at
+least 30 ms between transforms. Explicit targets range from **5 to 60 fps**.
+The receiver block rate and browser can limit the actual rate. For example,
+65,536 samples per block at 2.4 MSPS allow about 37 updates per second.
+Both refresh settings and multiplex decay are saved in this browser.
 
 Uncheck **Show spectrum & waterfall** above the plots to hide both views and their plot controls. The display preference persists locally. While hidden, the main RF FFT and canvas rendering stop; tuning, decoder panels, audio, and IQ recording keep running. Showing the plots again starts a fresh live display. The WFM multiplex spectrum has its own independent visibility control.
 

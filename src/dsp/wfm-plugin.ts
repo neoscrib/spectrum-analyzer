@@ -31,11 +31,19 @@ export async function wfmPlugin(s: Settings): Promise<DecoderPlugin> {
   return {
     setSameOptions,
     finish: () => same.finish(),
-    setMultiplexEnabled(enabled) {
-      if (enabled === !!multiplex) return;
+    setMultiplexEnabled(enabled, options) {
+      if (enabled && multiplex) {
+        if (options) multiplex = multiplex.reconfigure(options);
+        return;
+      }
+      if (!enabled && !multiplex) return;
       multiplex?.dispose();
       multiplex = enabled
-        ? new MultiplexStream(native.multiplex_sample_rate(), s.acceleration)
+        ? new MultiplexStream(
+            native.multiplex_sample_rate(),
+            s.acceleration,
+            options,
+          )
         : undefined;
       native.set_multiplex_enabled(enabled);
     },

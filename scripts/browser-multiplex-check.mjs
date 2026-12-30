@@ -14,6 +14,7 @@ const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 await page.addInitScript(() => {
   window.__multiplexFrames = [];
+  window.__rfFrames = 0;
   window.__pcmFrames = [];
   window.__commands = [];
   window.__slow = [];
@@ -24,6 +25,7 @@ await page.addInitScript(() => {
       super(...args);
       this.addEventListener("message", ({ data }) => {
         if (data.type !== "processed") return;
+        if (data.spectrum) window.__rfFrames++;
         if (data.elapsed > 27)
           window.__slow.push({
             at: performance.now(),
@@ -33,7 +35,7 @@ await page.addInitScript(() => {
         for (const event of data.events) {
           if (event.type === "spectrum") {
             window.__multiplexFrames.push(event.multiplex);
-            if (window.__multiplexFrames.length > 256)
+            if (window.__multiplexFrames.length > 512)
               window.__multiplexFrames.shift();
           }
           if (event.type === "audio") {
@@ -279,6 +281,31 @@ try {
   }
   const stereo = await verifyPeaks();
   await verifyTrace(stereo, 80, 0);
+  const rfRate = page.getByLabel("Spectrum and waterfall refresh rate");
+  const rate = page.getByLabel("Multiplex refresh rate");
+  const decay = page.getByLabel("Multiplex decay time");
+  await expect(rfRate).toHaveValue("0");
+  await expect(rate).toHaveValue("10");
+  await expect(decay).toHaveValue("600");
+  await rfRate.selectOption("5");
+  await rate.selectOption("30");
+  await decay.selectOption("200");
+  await waitPcm(5);
+  const counts = () =>
+    page.evaluate(() => ({
+      rf: window.__rfFrames,
+      mux: window.__multiplexFrames.length,
+      averages: window.__multiplexFrames.at(-1).averages,
+    }));
+  const start = await counts();
+  await waitPcm(38);
+  const end = await counts();
+  assert(start.averages > stereo.averages && end.averages > start.averages);
+  assert(
+    end.rf > start.rf && end.mux - start.mux > 3 * (end.rf - start.rf),
+    JSON.stringify({ start, end }),
+  );
+  await expect(view).toContainText("0.2 s power averaging");
   const zoom = page.getByLabel("Multiplex dB range");
   assert.deepEqual(await fieldStyle(zoom), audioStyle);
   await zoom.selectOption("60");
@@ -463,6 +490,11 @@ try {
   await page
     .getByRole("button", { name: "Stop test signal", exact: true })
     .click();
+  await page.reload();
+  await toggle.click();
+  await expect(rfRate).toHaveValue("5");
+  await expect(rate).toHaveValue("30");
+  await expect(decay).toHaveValue("200");
   assert.deepEqual(errors, []);
   const result = {
     stereo,

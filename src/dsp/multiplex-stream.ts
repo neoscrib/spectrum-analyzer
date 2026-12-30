@@ -1,8 +1,9 @@
 import { Trial } from "../gpu/trial";
 import type { Acceleration } from "../gpu/runtime";
 import { MultiplexAnalyzer } from "./multiplex-spectrum";
+import { defaultPlots, type MultiplexOptions } from "../plot-settings";
 
-/** Batch whole FFT windows to publish at most ten times per source second.
+/** Batch whole FFT windows at the requested rate in source time.
  * Never await a GPU readback on the audio path. A completed spectrum rides
  * along with the next decoder reply. */
 export class MultiplexStream extends MultiplexAnalyzer {
@@ -14,11 +15,16 @@ export class MultiplexStream extends MultiplexAnalyzer {
   private spare?: Float32Array;
   private used = 0;
   private pending?: Float32Array;
+  private queued?: Float32Array;
   private changed = false;
 
-  constructor(rate: number, mode: Acceleration) {
-    super(rate);
-    this.windows = Math.ceil(rate / (10 * this.fftSize));
+  constructor(
+    rate: number,
+    private readonly mode: Acceleration,
+    options: MultiplexOptions = defaultPlots.multiplex,
+  ) {
+    super(rate, undefined, options.decayMs / 1000);
+    this.windows = Math.max(1, Math.round(rate / (options.fps * this.fftSize)));
     this.batch = new Float32Array(this.windows * this.fftSize);
     this.trial = new Trial(mode, "WFM multiplex FFT", async (hw) =>
       (await import("../gpu/fft")).multiplexKernel(
@@ -29,6 +35,21 @@ export class MultiplexStream extends MultiplexAnalyzer {
         this.power,
       ),
     );
+  }
+
+  /** The GPU specializes on batch length and EMA weight. Finish any unsaved
+   * windows once on CPU before handing history and the partial window to
+   * the new trial. A late readback from the old trial is ignored. */
+  reconfigure(options: MultiplexOptions) {
+    this.flushPending();
+    this.dispose();
+    const complete = this.used - (this.used % this.fftSize);
+    this.push(this.batch.subarray(0, complete));
+    const next = new MultiplexStream(this.sampleRate, this.mode, options);
+    next.power.set(this.power);
+    next.averages = this.averages;
+    next.process(this.batch.subarray(complete, this.used));
+    return next;
   }
 
   process(samples: Float32Array) {
@@ -50,21 +71,30 @@ export class MultiplexStream extends MultiplexAnalyzer {
     return this.snapshot();
   }
 
-  private submit() {
-    if (this.pending)
-      this.recover(Error("Multiplex GPU missed a display interval"));
+  private submit(samples = this.batch) {
+    // IQ may arrive in bursts, particularly at 30 fps. Allow one waiting
+    // batch, then fall back instead of accumulating display latency.
+    if (this.pending) {
+      if (!this.queued) {
+        this.queued = samples.slice();
+        return;
+      }
+      this.recover(Error("Multiplex GPU fell behind the display rate"));
+    }
     const gpu = this.trial.ready;
     const start = performance.now();
     if (!gpu) {
-      this.push(this.batch);
+      this.push(samples);
       this.trial.record("cpu", start);
       this.changed = true;
       return;
     }
     // Retain these samples for recovery while filling the next batch.
-    this.pending = this.batch;
-    this.batch = this.spare ?? new Float32Array(this.pending.length);
-    this.spare = undefined;
+    this.pending = samples;
+    if (samples === this.batch) {
+      this.batch = this.spare ?? new Float32Array(samples.length);
+      this.spare = undefined;
+    }
     void gpu.run(this.pending).then(
       (power) => {
         if (!this.pending) return;
@@ -74,6 +104,11 @@ export class MultiplexStream extends MultiplexAnalyzer {
         this.averages += this.windows;
         this.changed = true;
         this.trial.record("gpu", start);
+        if (this.queued) {
+          const queued = this.queued;
+          this.queued = undefined;
+          this.submit(queued);
+        }
       },
       (error) => this.recover(error),
     );
@@ -82,13 +117,18 @@ export class MultiplexStream extends MultiplexAnalyzer {
   private recover(error: unknown) {
     if (!this.pending) return;
     this.trial.fail(error);
-    this.push(this.pending);
-    this.pending = undefined;
+    this.flushPending();
     this.changed = true;
   }
 
+  private flushPending() {
+    if (this.pending) this.push(this.pending);
+    if (this.queued) this.push(this.queued);
+    this.pending = this.queued = undefined;
+  }
+
   dispose() {
-    this.pending = undefined;
+    this.pending = this.queued = undefined;
     this.trial.dispose();
   }
 }

@@ -1,4 +1,5 @@
 import { liveGpsCache, persistGpsCache } from "./gps/cache";
+import { defaultPlots, type PlotSettings } from "./plot-settings";
 import { GpsDiagnostics, stamp, type ReadTiming } from "./gps/diagnostics";
 import { iqStride } from "./meteor/input";
 import type { SpeechAudio } from "./transcription/types";
@@ -364,6 +365,11 @@ export class RadioSession {
     }
     if (this.worker) this.post({ type: "meteor-bias", command });
   }
+  private plots = defaultPlots;
+  setPlotSettings(plots: PlotSettings) {
+    this.plots = plots;
+    if (this.worker) this.post({ type: "plot-settings", plots });
+  }
   private multiplexEnabled = false;
   setWfmMultiplex(enabled: boolean) {
     this.multiplexEnabled = enabled;
@@ -518,6 +524,7 @@ export class RadioSession {
     );
     this.post({
       type: "init",
+      plots: this.plots,
       settings,
       revision: ++this.revision,
       p25Policy: this.p25Policy,

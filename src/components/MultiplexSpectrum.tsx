@@ -1,5 +1,7 @@
 import { CollapsibleSection } from "./CollapsibleSection";
 import { InlineSelect } from "./InlineSelect";
+import { PlotRefresh } from "./PlotRefresh";
+import { decayTimesMs, type MultiplexOptions } from "../plot-settings";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { MultiplexSpectrum } from "../types";
 import { MULTIPLEX_MAX_HZ } from "../dsp/multiplex-spectrum";
@@ -13,6 +15,8 @@ type MultiplexPlot = Awaited<
 
 export function MultiplexSpectrumView({
   data,
+  options,
+  onOptionsChange,
   acceleration,
   active,
   test,
@@ -20,6 +24,8 @@ export function MultiplexSpectrumView({
   onExpandedChange,
 }: {
   data: RefObject<MultiplexSpectrum | null>;
+  options: MultiplexOptions;
+  onOptionsChange: (options: MultiplexOptions) => void;
   acceleration: Acceleration;
   active: boolean;
   test: boolean;
@@ -258,21 +264,46 @@ export function MultiplexSpectrumView({
             ))}
           </InlineSelect>
         </label>
-        <label>
-          Top
-          <input
-            aria-label="Multiplex top level"
-            type="range"
-            min="-60"
-            max="0"
-            step="5"
-            value={ceiling}
-            onChange={(e) => setCeiling(Number(e.target.value))}
+        <div className="multiplex-level">
+          <label>
+            Top
+            <input
+              aria-label="Multiplex top level"
+              type="range"
+              min="-60"
+              max="0"
+              step="5"
+              value={ceiling}
+              onChange={(e) => setCeiling(Number(e.target.value))}
+            />
+          </label>
+          <output>
+            {ceiling - range} to {ceiling} dB
+          </output>
+        </div>
+        <div className="multiplex-timing">
+          <PlotRefresh
+            multiplex
+            fps={options.fps}
+            onChange={(fps) => onOptionsChange({ ...options, fps })}
           />
-        </label>
-        <output>
-          {ceiling - range} to {ceiling} dB
-        </output>
+          <label>
+            Decay
+            <InlineSelect
+              aria-label="Multiplex decay time"
+              value={options.decayMs}
+              onChange={(e) =>
+                onOptionsChange({ ...options, decayMs: Number(e.target.value) })
+              }
+            >
+              {decayTimesMs.map((ms) => (
+                <option key={ms} value={ms}>
+                  {ms / 1000} s
+                </option>
+              ))}
+            </InlineSelect>
+          </label>
+        </div>
       </div>
       <canvas
         ref={canvas}
@@ -299,9 +330,10 @@ export function MultiplexSpectrumView({
         </li>
       </ul>
       <p className="caption">
-        Hann window · 0.6 s power averaging. Levels are relative to a
-        full-deviation (75 kHz) tone; zoom changes only this display. The 57 kHz
-        marker is a frequency reference, not RDS detection.
+        Hann window · {options.decayMs / 1000} s power averaging. Shorter decay
+        follows changes faster. Levels are relative to a full-deviation (75 kHz)
+        tone; zoom changes only this display. The 57 kHz marker is a frequency
+        reference, not RDS detection.
       </p>
       {test && (
         <p className="p25-test-note">

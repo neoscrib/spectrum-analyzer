@@ -28,6 +28,7 @@ export class DecoderHost {
     multiplex = false,
     input?: DecoderInput,
     speech = false,
+    multiplexOptions?: import("../plot-settings").MultiplexOptions,
   ) {
     if (this.kind !== settings.decoder) this.dispose();
     const generation = ++this.generation;
@@ -57,6 +58,7 @@ export class DecoderHost {
       policy,
       monitor,
       multiplex,
+      multiplexOptions,
       speech,
       input,
     });

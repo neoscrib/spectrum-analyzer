@@ -436,7 +436,8 @@ h1 {
   padding: 14px 19px;
   display: flex;
   align-items: center;
-  gap: 25px;
+  flex-wrap: wrap;
+  gap: 10px 25px;
   font-size: 12px;
   color: #9dabb7;
   min-height: 53px;
@@ -943,6 +944,7 @@ h1 {
 .rds-footer,
 .rds-footer label,
 .multiplex-toolbar,
+.multiplex-timing,
 .multiplex-toolbar label {
   display: flex;
   align-items: center;
@@ -1030,11 +1032,24 @@ h1 {
     grid-template-columns: 1fr 1fr;
   }
 }
+.multiplex-timing,
 .multiplex-toolbar {
   gap: 12px 22px;
+}
+.multiplex-toolbar {
   margin-bottom: 14px;
   font-size: 11px;
   color: #9dabb7;
+}
+.multiplex-level,
+.plot-refresh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.plot-refresh {
+  font-size: 11px;
 }
 .multiplex-toolbar input {
   width: 110px;
@@ -1647,7 +1662,7 @@ h1 {
     font-size: 9px;
   }
   .display-options {
-    gap: 18px;
+    gap: 10px 18px;
     padding: 14px;
     font-size: 11px;
   }

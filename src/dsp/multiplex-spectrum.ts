@@ -1,8 +1,9 @@
 import { fft } from "./fft";
 import type { MultiplexSpectrum } from "../types";
+import { defaultPlots } from "../plot-settings";
 
 export const MULTIPLEX_MAX_HZ = 65_000;
-export const MULTIPLEX_AVERAGE_SECONDS = 0.6;
+export const MULTIPLEX_AVERAGE_SECONDS = defaultPlots.multiplex.decayMs / 1000;
 
 /** Streaming, Hann-windowed real FFT. Average LINEAR bin power before dB.
  * Unit amplitude is the discriminator's 75 kHz full-deviation reference;
@@ -21,6 +22,7 @@ export class MultiplexAnalyzer {
   constructor(
     readonly sampleRate: number,
     readonly fftSize = 4096,
+    averageSeconds = MULTIPLEX_AVERAGE_SECONDS,
   ) {
     if (!Number.isFinite(sampleRate) || sampleRate / 2 < MULTIPLEX_MAX_HZ)
       throw Error("The multiplex sample rate must cover 65 kHz.");
@@ -44,8 +46,7 @@ export class MultiplexAnalyzer {
         Math.ceil((MULTIPLEX_MAX_HZ * fftSize) / sampleRate),
       ) + 1,
     );
-    this.alpha =
-      1 - Math.exp(-fftSize / (sampleRate * MULTIPLEX_AVERAGE_SECONDS));
+    this.alpha = 1 - Math.exp(-fftSize / (sampleRate * averageSeconds));
   }
 
   push(samples: Float32Array): void {

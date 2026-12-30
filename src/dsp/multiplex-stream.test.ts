@@ -36,7 +36,43 @@ it("keeps split windows and the publication cadence in CPU-only mode", () => {
   stream.dispose();
 });
 
-it.each(["error", "late", "closed"])(
+it.each([5, 10, 15, 20, 30])(
+  "keeps the same source-time decay at %i fps",
+  (fps) => {
+    const stream = new MultiplexStream(rate, "cpu", { fps, decayMs: 200 });
+    const tone = batch(19000);
+    const frames = [];
+    for (let i = 0; i < 24; i++) {
+      const frame = stream.process(
+        i < 12 ? tone.subarray(0, 4096) : new Float32Array(4096),
+      );
+      if (frame) frames.push(frame);
+    }
+    expect(frames).toHaveLength(24 / Math.round(rate / (4096 * fps)));
+    const before = frames.find((frame) => frame.averages === 12)!;
+    const after = frames.at(-1)!;
+    expect(after.bins[324] - before.bins[324]).toBeCloseTo(
+      10 * Math.log10(Math.exp((-12 * 4096) / (rate * 0.2))),
+      4,
+    );
+    stream.dispose();
+  },
+);
+
+it("carries partial samples and the running average across a live rate change", () => {
+  const original = new MultiplexStream(rate, "cpu");
+  const cpu = new MultiplexAnalyzer(rate);
+  const samples = batch(19000);
+  original.process(samples);
+  original.process(samples.subarray(0, 9800));
+  const next = original.reconfigure({ fps: 30, decayMs: 600 });
+  cpu.push(samples);
+  cpu.push(samples.subarray(0, 16384));
+  expect(next.process(samples.subarray(9800, 16384))).toEqual(cpu.snapshot());
+  next.dispose();
+});
+
+it.each(["error", "late", "closed", "changed"])(
   "keeps processing while a GPU readback is pending (%s)",
   async (scenario) => {
     let finish!: (result: Float32Array<ArrayBuffer>) => void;
@@ -58,7 +94,22 @@ it.each(["error", "late", "closed"])(
     }
     expect(stream.process(rds)).toBeUndefined();
     expect(kernel.run).toHaveBeenCalledOnce();
-    if (scenario === "closed") {
+    if (scenario === "changed") {
+      cpu.push(rds);
+      expect(stream.process(rds)).toBeUndefined();
+      cpu.push(rds);
+      const next = stream.reconfigure({ fps: 30, decayMs: 100 });
+      finish(new Float32Array(1111));
+      await read;
+      expect(next.snapshot()).toEqual(cpu.snapshot());
+      const frame = next.process(new Float32Array(8192))!;
+      expect(frame.averages).toBe(cpu.averages + 2);
+      expect(frame.bins[324] - cpu.snapshot().bins[324]).toBeCloseTo(
+        10 * Math.log10(Math.exp(-8192 / (rate * 0.1))),
+        4,
+      );
+      next.dispose();
+    } else if (scenario === "closed") {
       stream.dispose();
       finish(new Float32Array(1111));
       await read;
@@ -69,6 +120,10 @@ it.each(["error", "late", "closed"])(
       if (scenario === "error") {
         fail(Error("Lost GPU"));
         await read.catch(() => {});
+      } else {
+        // One back-to-back batch can wait. A second forces recovery.
+        expect(stream.process(rds)).toBeUndefined();
+        cpu.push(rds);
       }
       cpu.push(pilot);
       expect(stream.process(pilot)).toEqual(cpu.snapshot());

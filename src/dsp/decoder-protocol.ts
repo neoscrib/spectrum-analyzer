@@ -5,6 +5,7 @@ import type { P25Policy } from "../p25/model";
 import type { NfmMonitorConfig } from "../presets/model";
 import type { DecoderEvent } from "../types";
 import type { SameOptions } from "../same/model";
+import type { MultiplexOptions } from "../plot-settings";
 
 export type DecoderRequest =
   | { type: "speech-options"; enabled: boolean }
@@ -16,13 +17,14 @@ export type DecoderRequest =
       policy: P25Policy;
       monitor: NfmMonitorConfig | null;
       multiplex: boolean;
+      multiplexOptions?: MultiplexOptions;
       speech?: boolean;
       input?: DecoderInput;
     }
   | { type: "process"; data: ArrayBuffer; firstSample: number }
   | { type: "test"; firstSample: number }
   | { type: "recenter"; settings: Settings }
-  | { type: "wfm-multiplex"; enabled: boolean }
+  | { type: "wfm-multiplex"; enabled: boolean; options: MultiplexOptions }
   | { type: "wfm-stereo"; enabled: boolean }
   | { type: "wfm-rds"; enabled: boolean }
   | { type: "p25-policy"; policy: P25Policy }

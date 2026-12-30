@@ -1,18 +1,19 @@
-import type { MeteorOptions } from "./model";
-import { parseTle, tleAgeDays } from "./tracking";
+import type {MeteorOptions} from "./model";
+import {parseTle, tleAgeDays} from "./tracking";
 
 /** Live preferences only. Historical capture/replay booleans are authoritative. */
 export function defaultLiveDoppler(
   options: MeteorOptions,
-  now = Date.now(),
+  now = Date.now()
 ): MeteorOptions {
   const preference = options.dopplerPreference ?? "auto";
-  if (preference !== "auto")
+  if (preference !== "auto") {
     return {
       ...options,
       dopplerPreference: preference,
-      doppler: preference === "on",
+      doppler: preference === "on"
     };
+  }
   let available = false;
   try {
     const orbit = parseTle(options.tle, options.satellite);
@@ -20,5 +21,5 @@ export function defaultLiveDoppler(
   } catch {
     /* Incomplete, mismatched or invalid TLEs never enable correction. */
   }
-  return { ...options, dopplerPreference: "auto", doppler: available };
+  return {...options, dopplerPreference: "auto", doppler: available};
 }

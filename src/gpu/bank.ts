@@ -1,5 +1,5 @@
-import { Trial } from "./trial";
-import type { Acceleration } from "./runtime";
+import {Trial} from "./trial";
+import type {Acceleration} from "./runtime";
 
 interface Channel {
   resume(first: number, tail: Uint8Array): void;
@@ -10,8 +10,13 @@ interface Channel {
 /** Three 25-sample boxcars are the impulse response of NFM's CIC decimator. */
 export function cicTaps() {
   const out = new Float32Array(73);
-  for (let i = 0; i < 25; i++)
-    for (let j = 0; j < 25; j++) for (let k = 0; k < 25; k++) out[i + j + k]++;
+  for (let i = 0; i < 25; i++) {
+    for (let j = 0; j < 25; j++) {
+      for (let k = 0; k < 25; k++) {
+        out[i + j + k]++;
+      }
+    }
+  }
   return out.map((x) => x / 15625);
 }
 
@@ -30,25 +35,28 @@ export class ChannelBank {
     private channels: Channel[],
     offsets: number[],
     weights: Float32Array,
-    step: number,
+    step: number
   ) {
     this.tail = new Uint8Array((weights.length - 1 + step) * 2);
     this.trial = new Trial(
       mode,
       label + " · " + offsets.length + " channels",
       async (hw) =>
-        (await import("./filter")).filterKernel(hw, offsets, weights, step),
+        (await import("./filter")).filterKernel(hw, offsets, weights, step)
     );
   }
   resume() {
-    if (!this.gpuActive) return;
+    if (!this.gpuActive) {
+      return;
+    }
     this.gpuActive = false;
     const length = Math.min(this.samples, this.tail.length / 2);
-    for (const channel of this.channels)
+    for (const channel of this.channels) {
       channel.resume(
         (this.samples - length) % 2400000,
-        this.tail.subarray(this.tail.length - 2 * length),
+        this.tail.subarray(this.tail.length - 2 * length)
       );
+    }
   }
   async run(iq: Uint8Array) {
     const start = performance.now();
@@ -61,10 +69,12 @@ export class ChannelBank {
         this.trial.fail(e);
       }
     }
-    if (!baseband) this.resume();
+    if (!baseband) {
+      this.resume();
+    }
     const out = baseband
       ? baseband.map(
-          (block, i) => this.channels[i].process_filtered?.(block) ?? block,
+          (block, i) => this.channels.at(i)!.process_filtered?.(block) ?? block
         )
       : this.channels.map((c) => c.process(iq));
     this.gpuActive = !!baseband;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from "react";
+import {useEffect, useRef, useState, useMemo} from "react";
 import {
   ArrowLeft,
   Check,
@@ -15,49 +15,49 @@ import {
   Search,
   Trash2,
   Upload,
-  X,
+  X
 } from "lucide-react";
-import { download } from "../meteor/iq";
-import { decoders, type DecoderId, type Settings } from "../model";
-import type { ReceiverInfo } from "../sources/model";
-import { linkedFiles, notebookDownload } from "./bundle";
-import { fileSize } from "../library/links";
-import { NoteMarkdown } from "./Markdown";
+import {download} from "../meteor/iq";
+import {decoders, type DecoderId, type Settings} from "../model";
+import type {ReceiverInfo} from "../sources/model";
+import {linkedFiles, notebookDownload} from "./bundle";
+import {fileSize} from "../library/links";
+import {NoteMarkdown} from "./Markdown";
 import {
   importBackup,
   readNotebook,
   writeNote,
   changeFolder,
-  type Note,
+  type Note
 } from "./store";
-import { parentFolder, folderName, folderPath } from "./folders";
-import type { Asset, NoteTarget } from "../library/db";
-import { uploadFile, storageError } from "../library/storage";
+import {parentFolder, folderName, folderPath} from "./folders";
+import type {Asset, NoteTarget} from "../library/db";
+import {uploadFile, storageError} from "../library/storage";
 import Library from "../library/Library";
-import { Attachments } from "./Attachments";
-import { decoderLabel, noteSettings, tuningText, type Tuning } from "./tuning";
+import {Attachments} from "./Attachments";
+import {decoderLabel, noteSettings, tuningText, type Tuning} from "./tuning";
 import "./notes.css";
 
 interface Props {
   open: boolean;
   target?: NoteTarget;
   onBrowse: (id: string) => void;
-  onDismiss(): void;
+  onDismiss: () => void;
   settings: Settings;
   receiver: ReceiverInfo;
   blocked?: string;
-  onTune(s: Settings): Promise<boolean>;
+  onTune: (s: Settings) => Promise<boolean>;
   receiverError: string;
 }
 
 const date = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
-  year: "numeric",
+  year: "numeric"
 });
 const timestamp = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
-  timeStyle: "short",
+  timeStyle: "short"
 });
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -70,7 +70,7 @@ export default function OperatorNotes({
   receiver,
   blocked,
   onTune,
-  receiverError,
+  receiverError
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -100,7 +100,7 @@ export default function OperatorNotes({
   const current = notes.find((n) => n.id === selected);
   const dirty =
     draft &&
-    (!!draft.updated
+    (draft.updated
       ? draft.title !== current?.title ||
         draft.body !== current?.body ||
         draft.decoder !== current?.decoder ||
@@ -113,7 +113,9 @@ export default function OperatorNotes({
         !!draft.attachments?.length);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     const panel = dialog.current!;
     panel.showModal();
     let active = true;
@@ -124,8 +126,10 @@ export default function OperatorNotes({
     setError("");
     setFolderEdit(undefined);
     void readNotebook()
-      .then(({ notes: rows, folders: dirs, assets: files }) => {
-        if (!active) return;
+      .then(({notes: rows, folders: dirs, assets: files}) => {
+        if (!active) {
+          return;
+        }
         setNotes(rows);
         setItems(files);
         setFolders(dirs);
@@ -141,11 +145,9 @@ export default function OperatorNotes({
             setSelected(target.id);
             setFolder(rows.find((n) => n.id === target.id)?.folder ?? "");
           } else {
-            setDraft({ ...target, id: crypto.randomUUID(), updated: 0 });
+            setDraft({...target, id: crypto.randomUUID(), updated: 0});
             setFolder(
-              target.folder && dirs.includes(target.folder)
-                ? target.folder
-                : "",
+              target.folder && dirs.includes(target.folder) ? target.folder : ""
             );
           }
           return;
@@ -155,14 +157,18 @@ export default function OperatorNotes({
         setSelected((id) =>
           rows.some((n) => n.id === id)
             ? id
-            : (rows.find((n) => (n.folder ?? "") === location)?.id ?? ""),
+            : (rows.find((n) => (n.folder ?? "") === location)?.id ?? "")
         );
       })
       .catch((e) => {
-        if (active) setError("Could not load local notes. " + message(e));
+        if (active) {
+          setError("Could not load local notes. " + message(e));
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       });
     const saved = () =>
       void readNotebook()
@@ -183,7 +189,9 @@ export default function OperatorNotes({
   }, [open, target]);
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty) {
+      return;
+    }
     function warn(e: BeforeUnloadEvent) {
       e.preventDefault();
       e.returnValue = true;
@@ -192,7 +200,9 @@ export default function OperatorNotes({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  if (!open) return null;
+  if (!open) {
+    return null;
+  }
   const filter = query.trim().toLowerCase();
   const matches = notes.filter((n) =>
     !filter
@@ -202,22 +212,26 @@ export default function OperatorNotes({
           n.body,
           n.decoder,
           n.folder,
-          ...(n.attachments ?? []).map((id) => assets.get(id)?.name),
-        ].some((s) => s?.toLowerCase().includes(filter)),
+          ...(n.attachments ?? []).map((id) => assets.get(id)?.name)
+        ].some((s) => s?.toLowerCase().includes(filter))
   );
   const tuning = tuningText(settings);
   const subfolders = folders.filter((f) =>
-    filter ? f.toLowerCase().includes(filter) : parentFolder(f) === folder,
+    filter ? f.toLowerCase().includes(filter) : parentFolder(f) === folder
   );
   function navigate(path: string, rows = notes) {
-    if (!leave()) return;
+    if (!leave()) {
+      return;
+    }
     setFolder(path);
     setQuery("");
     setDetail(false);
     setSelected(rows.find((n) => (n.folder ?? "") === path)?.id ?? "");
   }
   async function manageFolder(remove = false) {
-    if (saving) return;
+    if (saving) {
+      return;
+    }
     setError("");
     setSaving(true);
     try {
@@ -245,12 +259,16 @@ export default function OperatorNotes({
     setDraft(undefined);
   }
   function leave() {
-    if (dirty && !window.confirm("Discard your unsaved changes?")) return false;
+    if (dirty && !window.confirm("Discard your unsaved changes?")) {
+      return false;
+    }
     reset();
     return true;
   }
   function edit(note?: Note, insert = false) {
-    if (!leave()) return;
+    if (!leave()) {
+      return;
+    }
     setDetail(true);
     setDraft(
       note ?? {
@@ -258,28 +276,33 @@ export default function OperatorNotes({
         updated: 0,
         title: "",
         folder,
-        body: insert ? tuning + "\n\n" : "",
-      },
+        body: insert ? tuning + "\n\n" : ""
+      }
     );
     requestAnimationFrame(() => {
-      if (note) editor.current?.focus();
-      else title.current?.focus();
+      if (note) {
+        editor.current?.focus();
+      } else {
+        title.current?.focus();
+      }
     });
   }
   function insertText(value: string) {
     const target = editor.current;
-    if (!target || !draft) return;
-    const { selectionStart: start, selectionEnd: end } = target;
-    const before = draft.body.slice(0, start),
-      after = draft.body.slice(end);
+    if (!target || !draft) {
+      return;
+    }
+    const {selectionStart: start, selectionEnd: end} = target;
+    const before = draft.body.slice(0, start);
+    const after = draft.body.slice(end);
     const text = (/\S$/.test(before) ? " " : "") + value;
     setDraft({
       ...draft,
-      body: before + text + (/^\S/.test(after) ? " " : "") + after,
+      body: before + text + (/^\S/.test(after) ? " " : "") + after
     });
     target.focus();
     requestAnimationFrame(() =>
-      target.setSelectionRange(start + text.length, start + text.length),
+      target.setSelectionRange(start + text.length, start + text.length)
     );
   }
   function attach(item: Asset) {
@@ -288,15 +311,17 @@ export default function OperatorNotes({
       (old) =>
         old && {
           ...old,
-          attachments: [...new Set([...(old.attachments ?? []), item.id])],
-        },
+          attachments: [...new Set([...(old.attachments ?? []), item.id])]
+        }
     );
   }
   async function addFiles(files: File[]) {
     setError("");
     setSaving(true);
     try {
-      for (const file of files) attach(await uploadFile(file));
+      for (const file of files) {
+        attach(await uploadFile(file));
+      }
     } catch (e) {
       setError(storageError(e));
     } finally {
@@ -317,14 +342,16 @@ export default function OperatorNotes({
         onRemove={(id) =>
           setDraft({
             ...note,
-            attachments: note.attachments?.filter((a) => a !== id),
+            attachments: note.attachments?.filter((a) => a !== id)
           })
         }
       />
     );
   }
   async function persist(note: Note, remove = false) {
-    if (saving || loading) return;
+    if (saving || loading) {
+      return;
+    }
     if (!note.title.trim()) {
       setError("Give this note a title before saving.");
       title.current?.focus();
@@ -337,61 +364,57 @@ export default function OperatorNotes({
       setNotes(remove ? others : [saved, ...others]);
       const location = saved.folder ?? "";
       setFolder(location);
-      if (!remove && location && !folders.includes(location))
+      if (!remove && location && !folders.includes(location)) {
         setFolders((await readNotebook()).folders);
+      }
       setSelected(
         remove
           ? (others.find((n) => (n.folder ?? "") === location)?.id ?? "")
-          : saved.id,
+          : saved.id
       );
       setDetail(!remove);
       setQuery("");
       reset();
     } catch (e) {
       setError(
-        "Could not " +
-          (remove ? "delete" : "save") +
-          " the note. " +
-          message(e),
+        "Could not " + (remove ? "delete" : "save") + " the note. " + message(e)
       );
     } finally {
       setSaving(false);
     }
   }
   async function transferNotes(file?: File) {
-    if (loading || saving || draft || deleting) return;
+    if (loading || saving || draft || deleting) {
+      return;
+    }
     setSaving(true);
     setError("");
     setBackupStatus("");
     try {
       if (!file) {
         // Include filtered-out notes and changes saved by other tabs.
-        const {
-          notes: all,
-          folders: dirs,
-          assets: files,
-        } = await readNotebook();
-        const { blob, extension } = await notebookDownload(
+        const {notes: all, folders: dirs, assets: files} = await readNotebook();
+        const {blob, extension} = await notebookDownload(
           all,
           dirs,
           files,
-          includeFiles,
+          includeFiles
         );
         download(
           blob,
-          `spectrum-notes-${new Date().toISOString().slice(0, 10)}.${extension}`,
+          `spectrum-notes-${new Date().toISOString().slice(0, 10)}.${extension}`
         );
         setBackupStatus(
           `Exported ${all.length} ${all.length === 1 ? "note" : "notes"}.` +
-            (!includeFiles && linked.length ? " File links only." : ""),
+            (!includeFiles && linked.length ? " File links only." : "")
         );
         return;
       }
-      const { restored, added, skipped, copies } = await importBackup(file);
+      const {restored, added, skipped, copies} = await importBackup(file);
       const {
         notes: merged,
         folders: dirs,
-        assets: files,
+        assets: files
       } = await readNotebook();
       setNotes(merged);
       setFolders(dirs);
@@ -399,7 +422,7 @@ export default function OperatorNotes({
       setSelected((id) =>
         merged.some((n) => n.id === id)
           ? id
-          : (merged.find((n) => (n.folder ?? "") === folder)?.id ?? ""),
+          : (merged.find((n) => (n.folder ?? "") === folder)?.id ?? "")
       );
       setQuery("");
       setBackupStatus(
@@ -407,24 +430,29 @@ export default function OperatorNotes({
           (restored ? ` · ${restored} files restored` : "") +
           (copies
             ? `. Kept both versions of ${copies} ${copies === 1 ? "note" : "notes"}.`
-            : ""),
+            : "")
       );
     } catch (e) {
       setError(
         (file ? "Could not import notes. " : "Could not export notes. ") +
-          message(e),
+          message(e)
       );
     } finally {
       setSaving(false);
     }
   }
   async function tune(link: Tuning) {
-    if (blocked || saving) return;
+    if (blocked || saving) {
+      return;
+    }
     setError("");
     setTuneFailed(false);
     try {
-      if (await onTune(noteSettings(settings, link, receiver))) close();
-      else setTuneFailed(true);
+      if (await onTune(noteSettings(settings, link, receiver))) {
+        close();
+      } else {
+        setTuneFailed(true);
+      }
     } catch (e) {
       setError(message(e));
     }
@@ -446,12 +474,243 @@ export default function OperatorNotes({
     );
   }
   function close() {
-    if (saving) return;
+    if (saving) {
+      return;
+    }
     // Close before unmount so the dialog returns focus to the launcher.
     dialog.current?.close();
     onDismiss();
   }
 
+  const emptyMessage = () => {
+    if (loading) {
+      return "Loading notes…";
+    }
+    if (filter) {
+      return "No matching notes.";
+    }
+    if (folder) {
+      return "This folder is empty.";
+    }
+    return "Your saved notes will appear here.";
+  };
+  const renderEditor = () => {
+    if (draft) {
+      const savedStatus = draft.updated ? "Saved locally" : "New note";
+      return (
+        <>
+          <input
+            className="note-title"
+            ref={title}
+            value={draft.title}
+            disabled={saving}
+            placeholder="Note title"
+            aria-label="Note title"
+            onChange={(e) => setDraft({...draft, title: e.target.value})}
+          />
+          <div className="note-properties">
+            <label className="note-decoder">
+              Default decoder
+              <select
+                value={draft.decoder ?? ""}
+                disabled={saving}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    decoder: (e.target.value || undefined) as
+                      DecoderId | undefined
+                  })
+                }
+              >
+                <option value="">Keep current decoder</option>
+                {decoders.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="note-decoder">
+              <FolderOpen size={15} /> Folder
+              <input
+                list="note-folders"
+                placeholder="Top level"
+                value={draft.folder ?? ""}
+                disabled={saving}
+                onChange={(e) => setDraft({...draft, folder: e.target.value})}
+              />
+              <datalist id="note-folders">
+                {folders.map((f) => (
+                  <option key={f} value={f} />
+                ))}
+              </datalist>
+            </label>
+          </div>
+          <div className="note-toolbar">
+            <div role="group" aria-label="Markdown editor mode">
+              <button
+                aria-pressed={!preview}
+                onClick={() => {
+                  setPreview(false);
+                  setError("");
+                  setTuneFailed(false);
+                }}
+              >
+                Write
+              </button>
+              <button aria-pressed={preview} onClick={() => setPreview(true)}>
+                Preview
+              </button>
+            </div>
+            {!preview && (
+              <button
+                className="note-insert"
+                disabled={saving}
+                onClick={() => insertText(tuning)}
+                title={"Insert " + tuning}
+              >
+                <Radio size={16} /> Insert tuning <span>{tuning}</span>
+              </button>
+            )}
+          </div>
+          {preview ? (
+            <div className="note-reading">{renderNote(draft)}</div>
+          ) : (
+            <textarea
+              ref={editor}
+              className="note-editor"
+              aria-label="Note Markdown"
+              disabled={saving}
+              placeholder="Write in Markdown…"
+              value={draft.body}
+              onChange={(e) => setDraft({...draft, body: e.target.value})}
+            />
+          )}
+          <p className="note-hint">
+            Frequencies like <code>461.15 MHz</code> use the default decoder.
+            Add a mode to override it, like <code>162.425 MHz (NFM)</code>.
+          </p>
+          {!preview ? attachments(draft, true) : attachments(draft)}
+          <div className="note-actions">
+            <span className="note-muted">
+              {dirty ? "Unsaved changes" : savedStatus}
+            </span>
+            <button
+              className="button"
+              disabled={saving}
+              onClick={() => {
+                if (leave()) {
+                  setDetail(!!current);
+                }
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              className="button primary"
+              disabled={saving || loading}
+              onClick={() => void persist(draft)}
+              title="Save note (Ctrl or ⌘ + S)"
+            >
+              <Check size={16} />
+              Save note
+            </button>
+          </div>
+        </>
+      );
+    }
+    if (current) {
+      return (
+        <>
+          <div className="note-actions">
+            <span className="note-muted">
+              {timestamp.format(current.updated)}
+            </span>
+            <button
+              className="icon-button"
+              aria-label="Download Markdown"
+              title="Download Markdown"
+              onClick={() =>
+                download(
+                  new Blob(["# " + current.title + "\n\n" + current.body], {
+                    type: "text/markdown;charset=utf-8"
+                  }),
+                  current.title.replace(/[\\/:*?"<>|]/g, "-") + ".md"
+                )
+              }
+            >
+              <Download size={17} />
+            </button>
+            <button
+              className="icon-button"
+              aria-label="Delete note"
+              title="Delete note"
+              disabled={saving}
+              onClick={() => setDeleting(!deleting)}
+            >
+              <Trash2 size={17} />
+            </button>
+            <button
+              className="button"
+              onClick={() => edit(current)}
+              disabled={saving}
+            >
+              <Pencil size={15} />
+              Edit
+            </button>
+          </div>
+          {deleting && (
+            <div className="note-actions note-alert" role="alert">
+              <span>Delete this note permanently?</span>
+              <button
+                className="button"
+                disabled={saving}
+                onClick={() => setDeleting(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="button note-delete"
+                disabled={saving}
+                onClick={() => void persist(current, true)}
+              >
+                Delete
+              </button>
+            </div>
+          )}
+          <div className="note-reading">
+            <h2 className="note-title">{current.title}</h2>
+            <div className="note-default">
+              <Radio size={15} />
+              {current.decoder ? "Default decoder" : "Current decoder"} ·{" "}
+              {decoderLabel(current.decoder ?? settings.decoder)}
+            </div>
+            {renderNote(current)}
+            {attachments(current)}
+          </div>
+        </>
+      );
+    }
+    return (
+      !loading && (
+        <div className="notes-empty">
+          <FileText size={36} strokeWidth={1.4} />
+          <h3>Start a listening log</h3>
+          <p>
+            Keep station details, signal reports and tuning links together.
+            Write in Markdown and click a frequency to tune.
+          </p>
+          <button
+            className="button"
+            disabled={saving}
+            onClick={() => edit(undefined, true)}
+          >
+            <Radio size={17} /> Start with {tuning}
+          </button>
+        </div>
+      )
+    );
+  };
   return (
     <dialog
       className="operator-notes"
@@ -462,7 +721,9 @@ export default function OperatorNotes({
         close();
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) close();
+        if (e.target === e.currentTarget) {
+          close();
+        }
       }}
       onKeyDown={(e) => {
         if (
@@ -602,10 +863,11 @@ export default function OperatorNotes({
                     onClick={() => {
                       if (
                         window.confirm(
-                          "Delete the empty folder " + folder + "?",
+                          "Delete the empty folder " + folder + "?"
                         )
-                      )
+                      ) {
                         void manageFolder(true);
+                      }
                     }}
                   >
                     <Trash2 size={14} />
@@ -662,15 +924,7 @@ export default function OperatorNotes({
                 </button>
               ))}
               {!matches.length && !subfolders.length && (
-                <p className="note-muted">
-                  {loading
-                    ? "Loading notes…"
-                    : filter
-                      ? "No matching notes."
-                      : folder
-                        ? "This folder is empty."
-                        : "Your saved notes will appear here."}
-                </p>
+                <p className="note-muted">{emptyMessage()}</p>
               )}
               {!loading && !notes.length && (
                 <button
@@ -705,7 +959,9 @@ export default function OperatorNotes({
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
                   event.currentTarget.value = "";
-                  if (file) void transferNotes(file);
+                  if (file) {
+                    void transferNotes(file);
+                  }
                 }}
               />
               <button
@@ -744,7 +1000,9 @@ export default function OperatorNotes({
               className="note-back"
               disabled={saving}
               onClick={() => {
-                if (leave()) setDetail(false);
+                if (leave()) {
+                  setDetail(false);
+                }
               }}
             >
               <ArrowLeft size={16} /> All notes
@@ -759,230 +1017,7 @@ export default function OperatorNotes({
                 {blocked}
               </p>
             )}
-            {draft ? (
-              <>
-                <input
-                  className="note-title"
-                  ref={title}
-                  value={draft.title}
-                  disabled={saving}
-                  placeholder="Note title"
-                  aria-label="Note title"
-                  onChange={(e) =>
-                    setDraft({ ...draft, title: e.target.value })
-                  }
-                />
-                <div className="note-properties">
-                  <label className="note-decoder">
-                    Default decoder
-                    <select
-                      value={draft.decoder ?? ""}
-                      disabled={saving}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          decoder: (e.target.value || undefined) as
-                            | DecoderId
-                            | undefined,
-                        })
-                      }
-                    >
-                      <option value="">Keep current decoder</option>
-                      {decoders.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="note-decoder">
-                    <FolderOpen size={15} /> Folder
-                    <input
-                      list="note-folders"
-                      placeholder="Top level"
-                      value={draft.folder ?? ""}
-                      disabled={saving}
-                      onChange={(e) =>
-                        setDraft({ ...draft, folder: e.target.value })
-                      }
-                    />
-                    <datalist id="note-folders">
-                      {folders.map((f) => (
-                        <option key={f} value={f} />
-                      ))}
-                    </datalist>
-                  </label>
-                </div>
-                <div className="note-toolbar">
-                  <div role="group" aria-label="Markdown editor mode">
-                    <button
-                      aria-pressed={!preview}
-                      onClick={() => {
-                        setPreview(false);
-                        setError("");
-                        setTuneFailed(false);
-                      }}
-                    >
-                      Write
-                    </button>
-                    <button
-                      aria-pressed={preview}
-                      onClick={() => setPreview(true)}
-                    >
-                      Preview
-                    </button>
-                  </div>
-                  {!preview && (
-                    <button
-                      className="note-insert"
-                      disabled={saving}
-                      onClick={() => insertText(tuning)}
-                      title={"Insert " + tuning}
-                    >
-                      <Radio size={16} /> Insert tuning <span>{tuning}</span>
-                    </button>
-                  )}
-                </div>
-                {preview ? (
-                  <div className="note-reading">{renderNote(draft)}</div>
-                ) : (
-                  <textarea
-                    ref={editor}
-                    className="note-editor"
-                    aria-label="Note Markdown"
-                    disabled={saving}
-                    placeholder="Write in Markdown…"
-                    value={draft.body}
-                    onChange={(e) =>
-                      setDraft({ ...draft, body: e.target.value })
-                    }
-                  />
-                )}
-                <p className="note-hint">
-                  Frequencies like <code>461.15 MHz</code> use the default
-                  decoder. Add a mode to override it, like{" "}
-                  <code>162.425 MHz (NFM)</code>.
-                </p>
-                {!preview ? attachments(draft, true) : attachments(draft)}
-                <div className="note-actions">
-                  <span className="note-muted">
-                    {dirty
-                      ? "Unsaved changes"
-                      : draft.updated
-                        ? "Saved locally"
-                        : "New note"}
-                  </span>
-                  <button
-                    className="button"
-                    disabled={saving}
-                    onClick={() => {
-                      if (leave()) setDetail(!!current);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className="button primary"
-                    disabled={saving || loading}
-                    onClick={() => void persist(draft)}
-                    title="Save note (Ctrl or ⌘ + S)"
-                  >
-                    <Check size={16} />
-                    Save note
-                  </button>
-                </div>
-              </>
-            ) : current ? (
-              <>
-                <div className="note-actions">
-                  <span className="note-muted">
-                    {timestamp.format(current.updated)}
-                  </span>
-                  <button
-                    className="icon-button"
-                    aria-label="Download Markdown"
-                    title="Download Markdown"
-                    onClick={() =>
-                      download(
-                        new Blob(
-                          ["# " + current.title + "\n\n" + current.body],
-                          { type: "text/markdown;charset=utf-8" },
-                        ),
-                        current.title.replace(/[\\/:*?"<>|]/g, "-") + ".md",
-                      )
-                    }
-                  >
-                    <Download size={17} />
-                  </button>
-                  <button
-                    className="icon-button"
-                    aria-label="Delete note"
-                    title="Delete note"
-                    disabled={saving}
-                    onClick={() => setDeleting(!deleting)}
-                  >
-                    <Trash2 size={17} />
-                  </button>
-                  <button
-                    className="button"
-                    onClick={() => edit(current)}
-                    disabled={saving}
-                  >
-                    <Pencil size={15} />
-                    Edit
-                  </button>
-                </div>
-                {deleting && (
-                  <div className="note-actions note-alert" role="alert">
-                    <span>Delete this note permanently?</span>
-                    <button
-                      className="button"
-                      disabled={saving}
-                      onClick={() => setDeleting(false)}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      className="button note-delete"
-                      disabled={saving}
-                      onClick={() => void persist(current, true)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                )}
-                <div className="note-reading">
-                  <h2 className="note-title">{current.title}</h2>
-                  <div className="note-default">
-                    <Radio size={15} />
-                    {current.decoder
-                      ? "Default decoder"
-                      : "Current decoder"} ·{" "}
-                    {decoderLabel(current.decoder ?? settings.decoder)}
-                  </div>
-                  {renderNote(current)}
-                  {attachments(current)}
-                </div>
-              </>
-            ) : (
-              !loading && (
-                <div className="notes-empty">
-                  <FileText size={36} strokeWidth={1.4} />
-                  <h3>Start a listening log</h3>
-                  <p>
-                    Keep station details, signal reports and tuning links
-                    together. Write in Markdown and click a frequency to tune.
-                  </p>
-                  <button
-                    className="button"
-                    disabled={saving}
-                    onClick={() => edit(undefined, true)}
-                  >
-                    <Radio size={17} /> Start with {tuning}
-                  </button>
-                </div>
-              )
-            )}
+            {renderEditor()}
           </section>
         </div>
       </div>

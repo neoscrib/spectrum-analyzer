@@ -1,5 +1,5 @@
-import type { TranscriptionConfig } from "./types";
-import { speechModels } from "./models";
+import type {TranscriptionConfig} from "./types";
+import {speechModels} from "./models";
 export const transcriptionDefaults: TranscriptionConfig = {
   model: "base.en",
   threads: 2,
@@ -16,7 +16,7 @@ export const transcriptionDefaults: TranscriptionConfig = {
   receivers: {},
   persist: false,
   retentionHours: 168,
-  storageMb: 10,
+  storageMb: 10
 };
 export function validateTranscription(c: TranscriptionConfig) {
   const bounded = (n: number, min: number, max: number) =>
@@ -45,24 +45,27 @@ export function validateTranscription(c: TranscriptionConfig) {
     typeof c.receivers !== "object" ||
     Array.isArray(c.receivers) ||
     Object.keys(c.receivers).length > 200
-  )
+  ) {
     throw Error(
-      "Choose valid transcription, segmentation and retention settings.",
+      "Choose valid transcription, segmentation and retention settings."
     );
-  for (const r of Object.values(c.receivers))
+  }
+  for (const r of Object.values(c.receivers)) {
     if (
       !r ||
       (r.enabled !== undefined && typeof r.enabled !== "boolean") ||
       (r.prompt !== undefined &&
         (typeof r.prompt !== "string" || r.prompt.length > 2000))
-    )
+    ) {
       throw Error("Invalid receiver transcription preference.");
+    }
+  }
 }
 export function readTranscriptionConfig(): TranscriptionConfig {
   try {
     const c = {
       ...transcriptionDefaults,
-      ...JSON.parse(localStorage.getItem("spectrum-transcription-v1") || "{}"),
+      ...JSON.parse(localStorage.getItem("spectrum-transcription-v1") || "{}")
     };
     validateTranscription(c);
     return c;

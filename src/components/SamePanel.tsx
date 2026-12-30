@@ -1,79 +1,97 @@
-import { CollapsibleSection } from "./CollapsibleSection";
+import {CollapsibleSection} from "./CollapsibleSection";
 import {
   memo,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type RefObject,
+  type RefObject
 } from "react";
-import type { Settings } from "../model";
-import type { SameBatch, SameOptions, SameRecord } from "../same/model";
-import { SameHistory, matchesFilters } from "../same/history";
-import { download } from "../meteor/iq";
-import type { IqReplayRequest } from "../recording/replay";
-import type { ReplayState } from "../radio";
-import { IqReplayControls } from "./IqReplayControls";
+import type {Settings} from "../model";
+import type {SameBatch, SameOptions, SameRecord} from "../same/model";
+import {SameHistory, matchesFilters} from "../same/history";
+import {download} from "../meteor/iq";
+import type {IqReplayRequest} from "../recording/replay";
+import type {ReplayState} from "../radio";
+import {IqReplayControls} from "./IqReplayControls";
 
 const verified = (r: SameRecord) =>
   ({
     single: "Single header · unconfirmed",
     agreed: "Repeated headers agree",
     recovered: "Recovered from repeated headers",
-    unverified: "Incomplete / unverified",
+    unverified: "Incomplete / unverified"
   })[r.verification];
 const local = (date: string) => new Date(date).toLocaleString();
-const SameRow = memo(function SameRow({ record: r }: { record: SameRecord }) {
+const SameRow = memo(function SameRow({record: r}: {record: SameRecord}) {
   const h = r.header;
   const sourceName =
     r.source === "generated"
       ? "Test audio"
       : r.stream.replace(/@audio$/, "").replace(/^Audio file: /, "");
+  const alertTitle = () => {
+    if (h) {
+      return `${h.event} · ${h.eventName}`;
+    }
+    if (r.kind === "eom") {
+      return "NNNN · End of message";
+    }
+    if (r.kind === "tone") {
+      if (r.tone === "noaa1050") {
+        return "NOAA · 1050 Hz tone";
+      }
+      return "EAS · 853 + 960 Hz tones";
+    }
+    if (r.kind === "rejected") {
+      return "Decoder rejection";
+    }
+    return "Unverified header";
+  };
+  const sourceLabel = () => {
+    if (r.source === "test" || r.source === "generated") {
+      return "GENERATED";
+    }
+    if (r.source === "replay") {
+      return "IQ replay";
+    }
+    if (r.source === "file") {
+      return "Audio file";
+    }
+    return "Live";
+  };
+  const eventLabel = () => {
+    if (r.kind === "tone") {
+      if (r.active) {
+        return "Last observed active";
+      }
+      return "Ended";
+    }
+    if (r.kind === "eom") {
+      if (r.verification === "recovered") {
+        return "Recovered EOM marker";
+      }
+      if (r.observations >= 2) {
+        return "Repeated EOM markers";
+      }
+      return "EOM marker observed";
+    }
+    return verified(r);
+  };
   return (
     <tr
       className={`same-${h?.category ?? "unknown"} ${["single", "unverified"].includes(r.verification) ? "same-unconfirmed" : ""}`}
       data-testid="same-record"
     >
       <td>
-        <strong>
-          {h
-            ? `${h.event} · ${h.eventName}`
-            : r.kind === "eom"
-              ? "NNNN · End of message"
-              : r.kind === "tone"
-                ? r.tone === "noaa1050"
-                  ? "NOAA · 1050 Hz tone"
-                  : "EAS · 853 + 960 Hz tones"
-                : r.kind === "rejected"
-                  ? "Decoder rejection"
-                  : "Unverified header"}
-        </strong>
+        <strong>{alertTitle()}</strong>
         <br />
         <span className="caption">
           {r.frequency ? `${(r.frequency / 1e6).toFixed(4)} MHz` : sourceName} ·{" "}
-          {r.source === "test" || r.source === "generated"
-            ? "GENERATED"
-            : r.source === "replay"
-              ? "IQ replay"
-              : r.source === "file"
-                ? "Audio file"
-                : "Live"}
+          {sourceLabel()}
         </span>
       </td>
       <td>
-        <span className="chip">
-          {r.kind === "tone"
-            ? r.active
-              ? "Last observed active"
-              : "Ended"
-            : r.kind === "eom"
-              ? r.verification === "recovered"
-                ? "Recovered EOM marker"
-                : r.observations >= 2
-                  ? "Repeated EOM markers"
-                  : "EOM marker observed"
-              : verified(r)}
-        </span>
+        <span className="chip">{eventLabel()}</span>
         <br />
         <span className="caption">
           {r.kind === "tone"
@@ -192,7 +210,7 @@ export function SamePanel({
   onOptions,
   onReplay,
   replay,
-  onStop,
+  onStop
 }: {
   settings: Settings;
   queue: RefObject<SameBatch[]>;
@@ -215,7 +233,7 @@ export function SamePanel({
   const [fileState, setFileState] = useState("");
   const [error, setError] = useState("");
   const [reference, setReference] = useState(() =>
-    new Date().toISOString().slice(0, 16),
+    new Date().toISOString().slice(0, 16)
   );
   const fileWorker = useRef<Worker | null>(null);
   const imported = useRef<SameBatch[]>([]);
@@ -227,16 +245,22 @@ export function SamePanel({
     setDiagnostics({});
   }, [sessionKey, queue]);
   useEffect(() => {
-    if (settings.same.enabled) setExpanded(true);
+    if (settings.same.enabled) {
+      setExpanded(true);
+    }
   }, [settings.same.enabled]);
   useEffect(() => {
     const timer = setInterval(() => {
-      if (!queue.current.length && !imported.current.length) return;
+      if (!queue.current.length && !imported.current.length) {
+        return;
+      }
       const batches = [
         ...queue.current.splice(0),
-        ...imported.current.splice(0),
+        ...imported.current.splice(0)
       ];
-      if (!batches.length) return;
+      if (!batches.length) {
+        return;
+      }
       let changed = false;
       const status: Record<string, SameBatch> = {};
       for (const batch of batches) {
@@ -246,13 +270,18 @@ export function SamePanel({
           : received;
         history.current.ingest(batch, received, anchor);
         changed ||= batch.events.length > 0;
-        if (batch.diagnostics) status[batch.stream] = batch;
+        if (batch.diagnostics) {
+          status[batch.stream] = batch;
+        }
       }
-      if (changed) setRecords(history.current.records.map((r) => ({ ...r })));
-      if (Object.keys(status).length)
+      if (changed) {
+        setRecords(history.current.records.map((r) => ({...r})));
+      }
+      if (Object.keys(status).length) {
         setDiagnostics((old) =>
-          Object.fromEntries(Object.entries({ ...old, ...status }).slice(-32)),
+          Object.fromEntries(Object.entries({...old, ...status}).slice(-32))
         );
+      }
     }, 250);
     return () => {
       clearInterval(timer);
@@ -261,7 +290,7 @@ export function SamePanel({
   }, [queue]);
   const areaCodes = useMemo(
     () => areas.split(/[\s,]+/).filter(Boolean),
-    [areas],
+    [areas]
   );
   const eventCodes = useMemo(
     () =>
@@ -269,22 +298,27 @@ export function SamePanel({
         .toUpperCase()
         .split(/[\s,]+/)
         .filter(Boolean),
-    [eventFilter],
+    [eventFilter]
   );
-  const filterError = areaCodes.some((v) => !/^\d{6}$/.test(v))
-    ? "Use six-digit SAME area codes, separated by commas."
-    : eventCodes.some((v) => !/^[A-Z]{3}$/.test(v))
-      ? "Use three-letter event codes, separated by commas."
-      : "";
+  let filterError;
+  if (areaCodes.some((v) => !/^\d{6}$/.test(v))) {
+    filterError = "Use six-digit SAME area codes, separated by commas.";
+  } else if (eventCodes.some((v) => !/^[A-Z]{3}$/.test(v))) {
+    filterError = "Use three-letter event codes, separated by commas.";
+  } else {
+    filterError = "";
+  }
   const filtered = useMemo(
     () =>
       filterError
         ? []
         : records.filter((r) => matchesFilters(r, areaCodes, eventCodes)),
-    [records, areaCodes, eventCodes, filterError],
+    [records, areaCodes, eventCodes, filterError]
   );
   function analyze(file?: File) {
-    if (fileBusy) return;
+    if (fileBusy) {
+      return;
+    }
     const date = new Date(reference + "Z");
     if (!Number.isFinite(date.getTime())) {
       setError("Choose a valid UTC capture reference date.");
@@ -294,22 +328,24 @@ export function SamePanel({
     setFileBusy(true);
     setExpanded(true);
     setFileState(
-      file ? `Analyzing ${file.name}…` : "Analyzing GENERATED test audio…",
+      file ? `Analyzing ${file.name}…` : "Analyzing GENERATED test audio…"
     );
     const worker = new Worker(
       new URL("../same/file.worker.ts", import.meta.url),
-      { type: "module" },
+      {type: "module"}
     );
     fileWorker.current = worker;
     worker.onmessage = ({
-      data,
+      data
     }: MessageEvent<
-      | { type: "batch"; batch: SameBatch }
-      | { type: "error"; message: string }
-      | { type: "complete"; samples: number; rate: number }
-      | { type: "progress"; fraction: number }
+      | {type: "batch"; batch: SameBatch}
+      | {type: "error"; message: string}
+      | {type: "complete"; samples: number; rate: number}
+      | {type: "progress"; fraction: number}
     >) => {
-      if (data.type === "batch") imported.current.push(data.batch);
+      if (data.type === "batch") {
+        imported.current.push(data.batch);
+      }
       if (data.type === "error") {
         setError(data.message);
         setFileBusy(false);
@@ -318,7 +354,7 @@ export function SamePanel({
       }
       if (data.type === "complete") {
         setFileState(
-          `Decoded ${(data.samples / data.rate).toFixed(1)} s of ${file ? "recorded" : "GENERATED test"} audio · ${(data.rate / 1000).toFixed(2)} kHz`,
+          `Decoded ${(data.samples / data.rate).toFixed(1)} s of ${file ? "recorded" : "GENERATED test"} audio · ${(data.rate / 1000).toFixed(2)} kHz`
         );
         setFileBusy(false);
         worker.terminate();
@@ -335,10 +371,24 @@ export function SamePanel({
       file,
       generated: !file,
       attention: settings.same.attention,
-      reference: date.toISOString(),
+      reference: date.toISOString()
     });
   }
-  if (!supported && !records.length) return null;
+  if (!supported && !records.length) {
+    return null;
+  }
+  const decodingState = () => {
+    if (supported && settings.same.enabled) {
+      if (active) {
+        if (Object.keys(diagnostics).length) {
+          return "Listening to demodulated audio";
+        }
+        return "Enabling · awaiting audio";
+      }
+      return "Enabled · receiver stopped";
+    }
+    return "Disabled";
+  };
   return (
     <CollapsibleSection
       className="decoder-details same-panel"
@@ -349,15 +399,7 @@ export function SamePanel({
       header={
         <div className="decoder-heading">
           <h2>EAS / SAME</h2>
-          <span className="chip">
-            {supported && settings.same.enabled
-              ? active
-                ? Object.keys(diagnostics).length
-                  ? "Listening to demodulated audio"
-                  : "Enabling · awaiting audio"
-                : "Enabled · receiver stopped"
-              : "Disabled"}
-          </span>
+          <span className="chip">{decodingState()}</span>
         </div>
       }
     >
@@ -369,7 +411,7 @@ export function SamePanel({
             checked={settings.same.enabled}
             disabled={!supported || busy}
             onChange={(e) =>
-              onOptions({ ...settings.same, enabled: e.target.checked })
+              onOptions({...settings.same, enabled: e.target.checked})
             }
           />{" "}
           Decode EAS/SAME
@@ -381,7 +423,7 @@ export function SamePanel({
             checked={settings.same.attention}
             disabled={busy}
             onChange={(e) =>
-              onOptions({ ...settings.same, attention: e.target.checked })
+              onOptions({...settings.same, attention: e.target.checked})
             }
           />{" "}
           Detect attention tones
@@ -456,9 +498,9 @@ export function SamePanel({
           onClick={() =>
             download(
               new Blob([JSON.stringify(records, null, 2)], {
-                type: "application/json",
+                type: "application/json"
               }),
-              "same-session.json",
+              "same-session.json"
             )
           }
         >
@@ -540,7 +582,9 @@ export function SamePanel({
               disabled={fileBusy}
               onChange={(e) => {
                 const f = e.target.files?.[0];
-                if (f) analyze(f);
+                if (f) {
+                  analyze(f);
+                }
                 e.target.value = "";
               }}
             />
@@ -574,7 +618,7 @@ export function SamePanel({
         <IqReplayControls
           label="SAME"
           className="same-filters"
-          settings={{ ...settings, same: { ...settings.same, enabled: true } }}
+          settings={{...settings, same: {...settings.same, enabled: true}}}
           active={active}
           busy={busy || !supported}
           replay={replay}

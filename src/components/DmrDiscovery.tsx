@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import type { ReceiverInfo } from "../sources/model";
-import type { Repeater } from "../dmr/capacity";
+import {useEffect, useRef, useState} from "react";
+import type {ReceiverInfo} from "../sources/model";
+import type {Repeater} from "../dmr/capacity";
 import {
   proposals,
   runSurvey,
@@ -8,7 +8,7 @@ import {
   type AcquireSurvey,
   type Progress,
   type ScanWindow,
-  type Suggestion,
+  type Suggestion
 } from "../dmr/discovery";
 
 interface Props {
@@ -38,7 +38,7 @@ export function DmrDiscovery({
   onAcquire,
   inputs,
   color,
-  onUse,
+  onUse
 }: Props) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -51,11 +51,15 @@ export function DmrDiscovery({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
-    if (!live) controller.current?.abort();
+    if (!live) {
+      controller.current?.abort();
+    }
   }, [live]);
 
   async function start() {
-    if (controller.current || !live || disabled) return;
+    if (controller.current || !live || disabled) {
+      return;
+    }
     setError("");
     setMessage("");
     try {
@@ -70,11 +74,11 @@ export function DmrDiscovery({
         duration,
         control.signal,
         (progress) => {
-          setScan({ windows, duration, progress });
-        },
+          setScan({windows, duration, progress});
+        }
       );
       setMessage(
-        control.signal.aborted ? "Stopped · partial results" : "Scan complete",
+        control.signal.aborted ? "Stopped · partial results" : "Scan complete"
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -97,11 +101,20 @@ export function DmrDiscovery({
         inputs.some(
           (i) =>
             (i.hz === r.hz || i.number === r.number) &&
-            (i.hz !== r.hz || i.number !== r.number),
-        ),
+            (i.hz !== r.hz || i.number !== r.number)
+        )
     );
   const total = scan?.windows.length ?? 0;
 
+  const scanStatus = () => {
+    if (running && scan && current) {
+      return `Window ${scan.progress.index + 1} of ${total} · ${Math.floor(scan.progress.seconds)} / ${scan.duration} s · ${current.frequencies.map(mhz).join(", ")} MHz`;
+    }
+    if (!live) {
+      return "Connect a tunable live receiver and finish any IQ recording to scan.";
+    }
+    return message;
+  };
   return (
     <div className="dmr-discovery">
       <div className="ais-toolbar">
@@ -111,12 +124,13 @@ export function DmrDiscovery({
           aria-expanded={open}
           disabled={running}
           onClick={() => {
-            if (!open && !text)
+            if (!open && !text) {
               setText(
                 Array.from(new Set([channel, ...inputs.map((r) => r.hz)]))
                   .map(mhz)
-                  .join(", "),
+                  .join(", ")
               );
+            }
             setOpen(!open);
           }}
         >
@@ -181,11 +195,7 @@ export function DmrDiscovery({
               </button>
             )}
             <span role="status" className="caption">
-              {running && scan && current
-                ? `Window ${scan.progress.index + 1} of ${total} · ${Math.floor(scan.progress.seconds)} / ${scan.duration} s · ${current.frequencies.map(mhz).join(", ")} MHz`
-                : !live
-                  ? "Connect a tunable live receiver and finish any IQ recording to scan."
-                  : message}
+              {scanStatus()}
             </span>
           </div>
           {error && <p role="alert">{error}</p>}
@@ -208,20 +218,22 @@ export function DmrDiscovery({
                   w.frequencies.map((hz) => {
                     const heard = carriers.filter((c) => c.hz === hz);
                     const rows = suggestions.filter((r) => r.hz === hz);
+                    const windowStatus = () => {
+                      if (i > scan.progress.index) {
+                        if (running) {
+                          return "Pending";
+                        }
+                        return "Skipped";
+                      }
+                      if (running && i === scan.progress.index) {
+                        return "Listening…";
+                      }
+                      return "No valid DMR heard";
+                    };
                     return (
                       <div key={hz}>
                         <strong>{mhz(hz)} MHz</strong>
-                        {!heard.length && (
-                          <span>
-                            {i > scan.progress.index
-                              ? running
-                                ? "Pending"
-                                : "Skipped"
-                              : running && i === scan.progress.index
-                                ? "Listening…"
-                                : "No valid DMR heard"}
-                          </span>
-                        )}
+                        {!heard.length && <span>{windowStatus()}</span>}
                         {heard.map((c) => (
                           <span key={c.color}>
                             CC {c.color}
@@ -244,7 +256,7 @@ export function DmrDiscovery({
                                 setSelected(
                                   e.target.checked
                                     ? [...selected, keyOf(r)]
-                                    : selected.filter((k) => k !== keyOf(r)),
+                                    : selected.filter((k) => k !== keyOf(r))
                                 )
                               }
                             />
@@ -264,7 +276,7 @@ export function DmrDiscovery({
                         )}
                       </div>
                     );
-                  }),
+                  })
                 )}
               </div>
               {suggestions.length > 0 ? (
@@ -291,7 +303,7 @@ export function DmrDiscovery({
                         onUse(chosen);
                         setSelected([]);
                         setMessage(
-                          "Added to draft · review below and apply to save.",
+                          "Added to draft · review below and apply to save."
                         );
                       }}
                     >

@@ -2,7 +2,7 @@ import type {
   TranscriptionConfig,
   TranscriptionRequest,
   SpeechReceiver,
-  Transmission,
+  Transmission
 } from "./types";
 export class PreRoll {
   private data: Float32Array;
@@ -12,25 +12,27 @@ export class PreRoll {
     this.data = new Float32Array(size);
   }
   push(value: number) {
-    if (!this.data.length) return;
+    if (!this.data.length) {
+      return;
+    }
     this.data[this.at] = value;
     this.at = (this.at + 1) % this.data.length;
     this.count = Math.min(this.count + 1, this.data.length);
   }
   snapshot() {
     return Float32Array.from(
-      { length: this.count },
+      {length: this.count},
       (_, i) =>
         this.data[
           (this.at - this.count + i + this.data.length) % this.data.length
-        ],
+        ]
     );
   }
 }
 export type SegmentEvent =
-  | { type: "started"; transmission: Transmission }
-  | { type: "ended"; transmission: Transmission; discarded: boolean }
-  | { type: "segment"; request: TranscriptionRequest };
+  | {type: "started"; transmission: Transmission}
+  | {type: "ended"; transmission: Transmission; discarded: boolean}
+  | {type: "segment"; request: TranscriptionRequest};
 /** Runs only in the audio preparation worker. RF gate takes priority over the
  * energy gate; optional neural VAD runs separately before expensive inference. */
 export class TransmissionSegmenter {
@@ -49,7 +51,7 @@ export class TransmissionSegmenter {
     private config: TranscriptionConfig,
     private receiver: SpeechReceiver,
     private referenceMs: number,
-    private emit: (e: SegmentEvent) => void,
+    private emit: (e: SegmentEvent) => void
   ) {
     this.pre = new PreRoll(Math.round(config.preRollMs * 16));
     this.audio = new Float32Array(Math.round(config.maxMs * 16));
@@ -87,12 +89,12 @@ export class TransmissionSegmenter {
         receiver: structuredClone(this.receiver),
         startedAt: start,
         endedAt: start,
-        durationMs: 0,
+        durationMs: 0
       };
       this.chunk = 0;
       this.overlap = 0;
       this.activity = 0;
-      this.emit({ type: "started", transmission: { ...this.tx } });
+      this.emit({type: "started", transmission: {...this.tx}});
     }
     for (const value of frame) {
       this.clock++;
@@ -102,7 +104,9 @@ export class TransmissionSegmenter {
       }
       if (this.tx) {
         this.audio[this.used++] = value;
-        if (this.used === this.audio.length) this.split();
+        if (this.used === this.audio.length) {
+          this.split();
+        }
       }
       this.pre.push(value);
     }
@@ -111,16 +115,18 @@ export class TransmissionSegmenter {
       !active &&
       this.clock - this.lastActive >=
         (this.config.postRollMs + this.config.hangMs) * 16
-    )
+    ) {
       this.finish("squelch closed");
+    }
   }
   private send(reason: string) {
     if (
       !this.tx ||
       this.activity < this.config.minMs * 16 ||
       (this.chunk > 0 && this.used <= this.overlap * 16)
-    )
+    ) {
       return;
+    }
     const endedAt = this.referenceMs + this.clock / 16;
     const request: TranscriptionRequest = {
       ...this.tx,
@@ -132,9 +138,9 @@ export class TransmissionSegmenter {
       overlapMs: this.overlap,
       audio: this.audio.slice(0, this.used),
       prompt:
-        this.config.receivers[this.receiver.id]?.prompt ?? this.config.prompt,
+        this.config.receivers[this.receiver.id]?.prompt ?? this.config.prompt
     };
-    this.emit({ type: "segment", request });
+    this.emit({type: "segment", request});
   }
   private split() {
     this.send("maximum segment duration");
@@ -149,7 +155,9 @@ export class TransmissionSegmenter {
       this.frame = [];
       this.processFrame(frame, false);
     }
-    if (!this.tx) return;
+    if (!this.tx) {
+      return;
+    }
     this.send(reason);
     const endedAt = this.referenceMs + this.clock / 16;
     this.emit({
@@ -158,9 +166,9 @@ export class TransmissionSegmenter {
         ...this.tx,
         endedAt,
         durationMs: endedAt - this.tx.startedAt,
-        endReason: reason,
+        endReason: reason
       },
-      discarded: this.activity < this.config.minMs * 16,
+      discarded: this.activity < this.config.minMs * 16
     });
     this.tx = undefined;
     this.used = 0;

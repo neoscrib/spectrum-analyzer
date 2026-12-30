@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
-import { GpsSearchScheduler } from "./scheduler";
-import { gpsSimdSupported } from "../dsp/gps-wasm";
+import {expect, it} from "vitest";
+import {GpsSearchScheduler} from "./scheduler";
+import {gpsSimdSupported} from "../dsp/gps-wasm";
 it("validates the fixed-width SIMD probe on supported engines", () => {
   expect(gpsSimdSupported()).toBe(true);
 });
@@ -15,7 +15,7 @@ it("keeps fast acquisition at the requested work cap", () => {
       () => {
         time += 0.1;
       },
-      () => time,
+      () => time
     );
     expect(scheduler.cells).toBe(4);
     expect(scheduler.limited).toBe(false);
@@ -23,9 +23,9 @@ it("keeps fast acquisition at the requested work cap", () => {
 });
 it("paces expensive cells and repays overruns instead of accumulating live backlog", () => {
   const scheduler = new GpsSearchScheduler();
-  let time = 0,
-    cells = 0,
-    maxCells = 0;
+  let time = 0;
+  let cells = 0;
+  let maxCells = 0;
   const blocks = 120;
   for (let block = 0; block < blocks; block++) {
     scheduler.run(
@@ -36,7 +36,7 @@ it("paces expensive cells and repays overruns instead of accumulating live backl
         time += 18;
         cells++;
       },
-      () => time,
+      () => time
     );
     maxCells = Math.max(maxCells, scheduler.cells);
     expect(scheduler.limited).toBe(true);
@@ -55,7 +55,7 @@ it("gives tracking priority and resumes acquisition when processing headroom ret
     () => {
       time += 1;
     },
-    () => time,
+    () => time
   );
   const acquired = time;
   for (let block = 0; block < 10; block++) {
@@ -66,7 +66,7 @@ it("gives tracking priority and resumes acquisition when processing headroom ret
       () => {
         time += 1;
       },
-      () => time,
+      () => time
     );
     expect(scheduler.cells).toBe(0);
   }
@@ -78,7 +78,7 @@ it("gives tracking priority and resumes acquisition when processing headroom ret
     () => {
       time += 1;
     },
-    () => time,
+    () => time
   );
   expect(scheduler.cells).toBeGreaterThan(0);
   scheduler.reset();
@@ -89,7 +89,7 @@ it("gives tracking priority and resumes acquisition when processing headroom ret
     () => {
       time += 1;
     },
-    () => time,
+    () => time
   );
   expect(scheduler.cells).toBe(0); // A tiny chunk cannot claim a full block's CPU budget.
 });

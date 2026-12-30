@@ -1,9 +1,19 @@
-import { SAMPLE_RATE, type Settings } from "../model";
-import type { ReceiverInfo } from "../sources/model";
-import type { IqFormat } from "../meteor/model";
-import { iqStride } from "../meteor/input";
-import { PCM_RATE, PCM_STRIDE } from "./wav";
+import {SAMPLE_RATE, type Settings} from "../model";
+import type {ReceiverInfo} from "../sources/model";
+import type {IqFormat} from "../meteor/model";
+import {iqStride} from "../meteor/input";
+import {PCM_RATE, PCM_STRIDE} from "./wav";
 export type RecordingKind = "wav" | "opus" | "iq";
+function sigmfType(format: IqFormat) {
+  switch (format) {
+    case "cu8":
+      return "cu8";
+    case "cs16":
+      return "ci16_le";
+    case "cf32":
+      return "cf32_le";
+  }
+}
 export interface RecordingRequest {
   mode: RecordingSink["mode"];
   kind: RecordingKind;
@@ -51,13 +61,13 @@ export const idleRecording: RecordingState = {
   queued: 0,
   reason: "",
   dataSaved: false,
-  metadataSaved: false,
+  metadataSaved: false
 };
 export function captureName(
   settings: Settings,
   source: "live" | "test",
   date = new Date(),
-  format: IqFormat = "cu8",
+  format: IqFormat = "cu8"
 ): string {
   return `spectrum-${source === "test" ? "GENERATED-" : ""}${(settings.center / 1e6).toFixed(6)}M-${(settings.sampleRate ?? SAMPLE_RATE) / 1000}k-${date.toISOString().replace(/[:.]/g, "-")}-${crypto.randomUUID().slice(0, 8)}.${format}`;
 }
@@ -69,34 +79,57 @@ export function metadataName(filename: string): string {
 export function captureMetadata(
   info: CaptureInfo,
   bytes: number,
-  reason: string,
+  reason: string
 ): string {
-  const s = info.settings,
-    format = recordingFormat(info),
-    samples = bytes / recordingStride(info);
+  const s = info.settings;
+  const format = recordingFormat(info);
+  const samples = bytes / recordingStride(info);
+  const sourceLabel = () => {
+    if (info.source === "test" || info.receiver?.generated) {
+      return `GENERATED ${s.decoder.toUpperCase()} IQ; not received RF.`;
+    }
+    if (info.receiver) {
+      return `Live ${info.receiver.name} ${info.receiver.transport} IQ; native ${info.receiver.nativeFormat} at ${info.receiver.nativeRate} samples/s.`;
+    }
+    return "Live RTL-SDR WebUSB IQ.";
+  };
+  const quantizationLabel = () => {
+    if (format === "cu8") {
+      return " and 8-bit quantization";
+    }
+    if (format === "cs16") {
+      return " and signed 16-bit quantization";
+    }
+    return "; float32 precision retained without integer quantization";
+  };
+  const encodingLabel = () => {
+    if (format === "cu8") {
+      return "unsigned 8-bit, zero near 127.5";
+    }
+    if (format === "cs16") {
+      return "signed 16-bit little-endian";
+    }
+    return "float32 little-endian";
+  };
   return (
     JSON.stringify(
       {
         global: {
-          "core:datatype": { cu8: "cu8", cs16: "ci16_le", cf32: "cf32_le" }[
-            format
-          ],
+          "core:datatype": sigmfType(format),
           ...(s.decoder === "meteor" || s.decoder === "dmr" || info.receiver
             ? {
                 "core:extensions": [
-                  { name: "spectrum", version: "1.0.0", optional: true },
+                  {name: "spectrum", version: "1.0.0", optional: true}
                 ],
                 ...(s.decoder === "meteor"
-                  ? { "spectrum:meteor": { ...s.meteor, frequency: s.channel } }
+                  ? {"spectrum:meteor": {...s.meteor, frequency: s.channel}}
                   : {}),
-                ...(info.receiver
-                  ? { "spectrum:receiver": info.receiver }
-                  : {}),
-                ...(s.decoder === "gps" ? { "spectrum:gps": s.gps } : {}),
+                ...(info.receiver ? {"spectrum:receiver": info.receiver} : {}),
+                ...(s.decoder === "gps" ? {"spectrum:gps": s.gps} : {}),
                 ...(s.decoder === "dmr"
-                  ? { "spectrum:dmr": { channelHz: s.channel } }
+                  ? {"spectrum:dmr": {channelHz: s.channel}}
                   : {}),
-                ...(s.decoder === "ais" ? { "spectrum:ais": s.ais } : {}),
+                ...(s.decoder === "ais" ? {"spectrum:ais": s.ais} : {})
               }
             : {}),
           "core:sample_rate": recordingRate(info),
@@ -104,31 +137,27 @@ export function captureMetadata(
           "core:dataset": info.filename,
           "core:recorder": "Spectrum browser SDR",
           "core:description": [
-            info.source === "test" || info.receiver?.generated
-              ? `GENERATED ${s.decoder.toUpperCase()} IQ; not received RF.`
-              : info.receiver
-                ? `Live ${info.receiver.name} ${info.receiver.transport} IQ; native ${info.receiver.nativeFormat} at ${info.receiver.nativeRate} samples/s.`
-                : "Live RTL-SDR WebUSB IQ.",
-            `${info.receiver?.transport === "WebSocket" ? "Bridge output after streaming sample-rate conversion when needed" + (format === "cu8" ? " and 8-bit quantization" : format === "cs16" ? " and signed 16-bit quantization" : "; float32 precision retained without integer quantization") : "Full capture before decoder channel filtering"}; I then Q, ${format === "cu8" ? "unsigned 8-bit, zero near 127.5" : format === "cs16" ? "signed 16-bit little-endian" : "float32 little-endian"}. ${bytes} bytes; ${samples} complex samples; ${(samples / recordingRate(info)).toFixed(6)} seconds.`,
+            sourceLabel(),
+            `${info.receiver?.transport === "WebSocket" ? "Bridge output after streaming sample-rate conversion when needed" + quantizationLabel() : "Full capture before decoder channel filtering"}; I then Q, ${encodingLabel()}. ${bytes} bytes; ${samples} complex samples; ${(samples / recordingRate(info)).toFixed(6)} seconds.`,
             `Requested tuner gain: ${s.gain === null ? "auto" : s.gain + " " + (info.receiver?.gain.unit ?? "dB")}; PPM correction: ${s.ppm}. ${info.receiver?.transport === "WebSocket" ? "Antenna power follows the native driver's settings; not controlled by the bridge." : "Bias tee off."}`,
             `Selected decoder: ${s.decoder}; channel: ${s.channel} Hz; decoder bandwidth: ${s.bandwidth} Hz (not applied to recorded IQ).`,
-            `Capture ended: ${reason}. Timestamp is approximate host receipt time of the first recorded block, not a hardware clock. Sample continuity is not hardware timestamp-verified.`,
+            `Capture ended: ${reason}. Timestamp is approximate host receipt time of the first recorded block, not a hardware clock. Sample continuity is not hardware timestamp-verified.`
           ].join(" "),
           ...(info.source === "live"
             ? {
                 "core:hw": info.receiver
                   ? `${info.receiver.name} (${info.receiver.transport})`
-                  : "RTL-SDR (WebUSB)",
+                  : "RTL-SDR (WebUSB)"
               }
-            : {}),
+            : {})
         },
         captures: samples
           ? [
               {
                 "core:sample_start": 0,
                 "core:frequency": s.center,
-                "core:datetime": info.startedAt,
-              },
+                "core:datetime": info.startedAt
+              }
             ]
           : [],
         annotations: samples
@@ -139,13 +168,13 @@ export function captureMetadata(
                 "core:label":
                   info.source === "test" || info.receiver?.generated
                     ? "GENERATED test IQ"
-                    : "Live RF capture",
-              },
+                    : "Live RF capture"
+              }
             ]
-          : [],
+          : []
       },
       null,
-      2,
+      2
     ) + "\n"
   );
 }
@@ -160,6 +189,6 @@ export interface RecordingSink {
     text: string,
     info: CaptureInfo,
     bytes: number,
-    encodedBytes?: number,
+    encodedBytes?: number
   ) => Promise<void | string>;
 }

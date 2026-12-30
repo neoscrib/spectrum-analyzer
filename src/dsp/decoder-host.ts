@@ -1,11 +1,11 @@
-import type { DecoderInput } from "../meteor/model";
-import type { Settings } from "../model";
-import type { P25Policy } from "../p25/model";
-import type { NfmMonitorConfig } from "../presets/model";
+import type {DecoderInput} from "../meteor/model";
+import type {Settings} from "../model";
+import type {P25Policy} from "../p25/model";
+import type {NfmMonitorConfig} from "../presets/model";
 import type {
   DecoderRequest,
   DecoderReply,
-  DecodedBlock,
+  DecodedBlock
 } from "./decoder-protocol";
 
 /** Capture owns this host. A protocol change terminates the whole decoder realm:
@@ -18,7 +18,7 @@ export class DecoderHost {
   ready = false;
   private pending = new Map<
     number,
-    { resolve: (block?: DecodedBlock) => void; reject: (error: Error) => void }
+    {resolve: (block?: DecodedBlock) => void; reject: (error: Error) => void}
   >();
 
   async configure(
@@ -28,24 +28,31 @@ export class DecoderHost {
     multiplex = false,
     input?: DecoderInput,
     speech = false,
-    multiplexOptions?: import("../plot-settings").MultiplexOptions,
+    multiplexOptions?: import("../plot-settings").MultiplexOptions
   ) {
-    if (this.kind !== settings.decoder) this.dispose();
+    if (this.kind !== settings.decoder) {
+      this.dispose();
+    }
     const generation = ++this.generation;
     this.ready = false;
     this.kind = settings.decoder;
     if (!this.worker) {
       const worker = new Worker(
         new URL("./decoder.worker.ts", import.meta.url),
-        { type: "module", name: `decoder-${settings.decoder}` },
+        {type: "module", name: `decoder-${settings.decoder}`}
       );
       this.worker = worker;
-      worker.onmessage = ({ data }: MessageEvent<DecoderReply>) => {
+      worker.onmessage = ({data}: MessageEvent<DecoderReply>) => {
         const request = this.pending.get(data.id);
-        if (!request) return;
+        if (!request) {
+          return;
+        }
         this.pending.delete(data.id);
-        if (data.type === "error") request.reject(Error(data.message));
-        else request.resolve(data.block);
+        if (data.type === "error") {
+          request.reject(Error(data.message));
+        } else {
+          request.resolve(data.block);
+        }
       };
       worker.onerror = (event) =>
         this.dispose(Error(event.message || "The decoder worker failed."));
@@ -60,22 +67,25 @@ export class DecoderHost {
       multiplex,
       multiplexOptions,
       speech,
-      input,
+      input
     });
-    if (generation === this.generation) this.ready = true;
+    if (generation === this.generation) {
+      this.ready = true;
+    }
   }
 
   request(message: DecoderRequest): Promise<DecodedBlock | undefined> {
     const worker = this.worker;
-    if (!worker)
+    if (!worker) {
       return Promise.reject(Error("The decoder worker is unavailable."));
+    }
     const id = ++this.sequence;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      this.pending.set(id, {resolve, reject});
       try {
         worker.postMessage(
-          { ...message, id },
-          message.type === "process" ? [message.data] : [],
+          {...message, id},
+          message.type === "process" ? [message.data] : []
         );
       } catch (error) {
         this.pending.delete(id);
@@ -90,7 +100,9 @@ export class DecoderHost {
     this.worker?.terminate();
     this.worker = undefined;
     this.kind = undefined;
-    for (const pending of this.pending.values()) pending.reject(error);
+    for (const pending of this.pending.values()) {
+      pending.reject(error);
+    }
     this.pending.clear();
   }
 }

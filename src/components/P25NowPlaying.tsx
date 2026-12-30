@@ -1,10 +1,11 @@
-import { CallAudioControls } from "./CallAudioControls";
-import { useMemo } from "react";
-import { resolver, type P25Config, type P25Status } from "../p25/model";
-import { callLabels, callState } from "../p25/now-playing";
-import { voiceLimit } from "../p25/model";
-import { DEFAULT_P25_MIX, type P25Mix } from "../p25/audio";
-import { P25RadioId } from "./P25RadioAlias";
+import {own} from "../own";
+import {CallAudioControls} from "./CallAudioControls";
+import {useMemo} from "react";
+import {resolver, type P25Config, type P25Status} from "../p25/model";
+import {callLabels, callState} from "../p25/now-playing";
+import {voiceLimit} from "../p25/model";
+import {DEFAULT_P25_MIX, type P25Mix} from "../p25/audio";
+import {P25RadioId} from "./P25RadioAlias";
 
 export function P25NowPlaying({
   status,
@@ -15,7 +16,7 @@ export function P25NowPlaying({
   fresh,
   mix,
   onMix,
-  onVoiceLimit,
+  onVoiceLimit
 }: {
   status: P25Status | null;
   config: P25Config;
@@ -36,10 +37,19 @@ export function P25NowPlaying({
           (a, b) =>
             Number(b.selected) - Number(a.selected) ||
             a.frequency - b.frequency ||
-            a.channel - b.channel,
+            a.channel - b.channel
         )
     : [];
   const controlActive = receiving && status.controlLocked;
+  const emptyMessage = () => {
+    if (!active) {
+      return "Receiver stopped.";
+    }
+    if (fresh) {
+      return "Waiting for active calls or control-channel data…";
+    }
+    return "Waiting for receiver data…";
+  };
   return (
     <section
       className="p25-now-playing"
@@ -63,7 +73,7 @@ export function P25NowPlaying({
           </select>
         </label>
         {mix.solo !== null && (
-          <button onClick={() => onMix({ ...mix, solo: null })}>
+          <button onClick={() => onMix({...mix, solo: null})}>
             Clear solo · TG {mix.solo}
           </button>
         )}
@@ -99,14 +109,14 @@ export function P25NowPlaying({
               </tr>
             )}
             {calls.map((call) => {
-              const rule = resolve(call.talkgroup),
-                state = callState(
-                  call,
-                  status!.audioStreams ?? status!.audioTalkgroup,
-                  playing,
-                  rule?.listen ?? config.defaultListen,
-                  mix,
-                );
+              const rule = resolve(call.talkgroup);
+              const state = callState(
+                call,
+                status!.audioStreams ?? status!.audioTalkgroup,
+                playing,
+                rule?.listen ?? config.defaultListen,
+                mix
+              );
               return (
                 <tr
                   key={`${call.channel}:${call.talkgroup}`}
@@ -134,7 +144,7 @@ export function P25NowPlaying({
                   </td>
                   <td>
                     <span className="p25-call-state" data-state={state}>
-                      {callLabels[state]}
+                      {own(callLabels, state)}
                     </span>
                   </td>
                   <td>
@@ -151,11 +161,7 @@ export function P25NowPlaying({
             {!controlActive && !calls.length && (
               <tr>
                 <td colSpan={6} className="p25-now-empty">
-                  {!active
-                    ? "Receiver stopped."
-                    : fresh
-                      ? "Waiting for active calls or control-channel data…"
-                      : "Waiting for receiver data…"}
+                  {emptyMessage()}
                 </td>
               </tr>
             )}

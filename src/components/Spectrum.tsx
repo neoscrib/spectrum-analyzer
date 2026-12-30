@@ -1,17 +1,17 @@
-import { useEffect, useRef, type RefObject } from "react";
-import { Camera, Pause, Play, RotateCcw } from "lucide-react";
-import { fallback } from "../gpu/runtime";
-import { spectrumPath } from "./spectrum-path";
-import type { Candidate } from "../find-frequency/model";
+import {useEffect, useRef, type RefObject} from "react";
+import {Camera, Pause, Play, RotateCcw} from "lucide-react";
+import {fallback} from "../gpu/runtime";
+import {spectrumPath} from "./spectrum-path";
+import type {Candidate} from "../find-frequency/model";
 import {
   binRange,
   clampChannel,
   frequencyAt,
   SAMPLE_RATE,
-  type Settings,
+  type Settings
 } from "../model";
 
-const palette = Array.from({ length: 256 }, (_, i) => {
+const palette = Array.from({length: 256}, (_, i) => {
   const t = i / 255;
   const stops = [
     [9, 16, 27],
@@ -19,13 +19,15 @@ const palette = Array.from({ length: 256 }, (_, i) => {
     [26, 86, 126],
     [33, 158, 170],
     [139, 210, 142],
-    [255, 213, 116],
+    [255, 213, 116]
   ];
-  const at = t * (stops.length - 1),
-    a = Math.floor(at),
-    b = Math.min(stops.length - 1, a + 1),
-    f = at - a;
-  return stops[a].map((v, j) => Math.round(v + (stops[b][j] - v) * f));
+  const at = t * (stops.length - 1);
+  const a = Math.floor(at);
+  const b = Math.min(stops.length - 1, a + 1);
+  const f = at - a;
+  const start = stops.at(a)!;
+  const end = stops.at(b)!;
+  return start.map((v, j) => Math.round(v + (end.at(j)! - v) * f));
 });
 
 export function Spectrum({
@@ -39,7 +41,7 @@ export function Spectrum({
   onChannel,
   onFreeze,
   onReset,
-  candidates = [],
+  candidates = []
 }: {
   data: RefObject<Float32Array | null>;
   sampleRate?: number;
@@ -62,7 +64,7 @@ export function Spectrum({
     peakHold,
     source,
     sampleRate,
-    candidates,
+    candidates
   });
   current.current = {
     settings,
@@ -71,7 +73,7 @@ export function Spectrum({
     peakHold,
     source,
     sampleRate,
-    candidates,
+    candidates
   };
   const reset = useRef(0);
   useEffect(() => {
@@ -82,17 +84,17 @@ export function Spectrum({
     const ctx = c.getContext("2d")!;
     const history = document.createElement("canvas");
     const hctx = history.getContext("2d")!;
-    let previous: Float32Array | null = null,
-      visible: Float32Array | null = null;
-    let average: Float32Array | null = null,
-      peaks: Float32Array | null = null;
-    let lastReset = -1,
-      animation = 0;
+    let previous: Float32Array | null = null;
+    let visible: Float32Array | null = null;
+    let average: Float32Array | null = null;
+    let peaks: Float32Array | null = null;
+    let lastReset = -1;
+    let animation = 0;
     let plot: Awaited<ReturnType<typeof import("../gpu/plot").openPlot>>;
-    let opening = false,
-      generation = 0;
-    let lastState: typeof current.current | undefined,
-      lastHover: number | null = null;
+    let opening = false;
+    let generation = 0;
+    let lastState: typeof current.current | undefined;
+    let lastHover: number | null = null;
     let timing: number[] = [];
     const close = () => {
       generation++;
@@ -108,13 +110,15 @@ export function Spectrum({
         peakHold,
         source,
         sampleRate,
-        candidates,
+        candidates
       } = current.current;
-      const rect = c.getBoundingClientRect(),
-        dpr = Math.min(devicePixelRatio || 1, 2);
-      const width = Math.round(rect.width * dpr),
-        height = Math.round(rect.height * dpr);
-      if (!width || !height) return;
+      const rect = c.getBoundingClientRect();
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const width = Math.round(rect.width * dpr);
+      const height = Math.round(rect.height * dpr);
+      if (!width || !height) {
+        return;
+      }
       if (
         c.width !== width ||
         c.height !== height ||
@@ -128,7 +132,7 @@ export function Spectrum({
         c.height = height;
         history.width = Math.max(
           1,
-          width - Math.round(52 * dpr) - Math.round(16 * dpr),
+          width - Math.round(52 * dpr) - Math.round(16 * dpr)
         );
         history.height = Math.max(1, Math.round(height * 0.44));
         hctx.fillStyle = "#09101b";
@@ -136,14 +140,14 @@ export function Spectrum({
         previous = visible = average = peaks = null;
         lastReset = reset.current;
       }
-      const left = Math.round(52 * dpr),
-        right = width - Math.round(16 * dpr),
-        w = right - left;
-      const top = Math.round(30 * dpr),
-        chartBottom = Math.round(height * 0.49);
-      const axisY = chartBottom + 25 * dpr,
-        waterY = chartBottom + 44 * dpr,
-        waterH = height - waterY - 12 * dpr;
+      const left = Math.round(52 * dpr);
+      const right = width - Math.round(16 * dpr);
+      const w = right - left;
+      const top = Math.round(30 * dpr);
+      const chartBottom = Math.round(height * 0.49);
+      const axisY = chartBottom + 25 * dpr;
+      const waterY = chartBottom + 44 * dpr;
+      const waterH = height - waterY - 12 * dpr;
       const ceiling = floor + 90;
       const yFor = (db: number) =>
         top +
@@ -157,8 +161,9 @@ export function Spectrum({
         (!changed &&
           lastState === current.current &&
           lastHover === hover.current)
-      )
+      ) {
         return;
+      }
       lastHover = hover.current;
       lastState = current.current;
       if (changed) {
@@ -166,7 +171,7 @@ export function Spectrum({
           opening = true;
           const token = generation;
           void import("../gpu/plot")
-            .then(({ openPlot }) =>
+            .then(({openPlot}) =>
               openPlot(
                 s.acceleration,
                 {
@@ -178,15 +183,18 @@ export function Spectrum({
                   dpr,
                   span: s.span,
                   rate: sampleRate,
-                  count: bins.length,
+                  count: bins.length
                 },
-                palette,
-              ),
+                palette
+              )
             )
             .then((result) => {
-              if (!result) return;
-              if (token !== generation || !average || !peaks)
+              if (!result) {
+                return;
+              }
+              if (token !== generation || !average || !peaks) {
                 return result.dispose();
+              }
               try {
                 result.seed(average, peaks, hctx);
                 plot = result;
@@ -207,11 +215,14 @@ export function Spectrum({
         if (!average || average.length !== bins.length) {
           average = bins.slice();
           peaks = bins.slice();
-        } else
+        } else {
+          /* oxlint-disable security/detect-object-injection -- All three buffers share the current FFT bin count. */
           for (let i = 0; i < bins.length; i++) {
             average[i] = 0.55 * average[i] + 0.45 * bins[i];
             peaks![i] = Math.max(peaks![i], bins[i]);
           }
+          /* oxlint-enable security/detect-object-injection */
+        }
         // Scroll once per actual FFT frame, rather than once per display refresh.
         const rowHeight = Math.max(1, Math.round(2 * dpr));
         hctx.drawImage(
@@ -223,7 +234,7 @@ export function Spectrum({
           0,
           rowHeight,
           history.width,
-          history.height - rowHeight,
+          history.height - rowHeight
         );
         const row = hctx.createImageData(history.width, rowHeight);
         for (let x = 0; x < history.width; x++) {
@@ -232,16 +243,19 @@ export function Spectrum({
             history.width,
             bins.length,
             s.span,
-            sampleRate,
+            sampleRate
           );
           let value = -140;
-          for (let b = lo; b < hi; b++) value = Math.max(value, bins[b]);
+          for (let b = lo; b < hi; b++) {
+            value = Math.max(value, bins.at(b)!);
+          }
           const color =
             palette[
               Math.round(Math.max(0, Math.min(1, (value - floor) / 75)) * 255)
             ];
           for (let y = 0; y < rowHeight; y++) {
             const at = (y * history.width + x) * 4;
+            // oxlint-disable-next-line security/detect-object-injection -- RGBA byte offset in the waterfall row.
             row.data[at] = color[0];
             row.data[at + 1] = color[1];
             row.data[at + 2] = color[2];
@@ -256,8 +270,8 @@ export function Spectrum({
       ctx.font = `${11 * dpr}px 'IBM Plex Mono',monospace`;
       ctx.lineWidth = dpr;
       for (let i = 0; i <= 6; i++) {
-        const db = ceiling - i * 15,
-          y = yFor(db);
+        const db = ceiling - i * 15;
+        const y = yFor(db);
         ctx.strokeStyle = "#202b35";
         ctx.beginPath();
         ctx.moveTo(left, y);
@@ -270,7 +284,7 @@ export function Spectrum({
       const divisions = rect.width < 650 ? 4 : 8;
       const precision = s.span < 200000 ? 4 : 3;
       const labelWidth = ctx.measureText(
-        ((s.center + s.span / 2) / 1e6).toFixed(precision),
+        ((s.center + s.span / 2) / 1e6).toFixed(precision)
       ).width;
       // End labels face inward. Keep the grid and center label on phones
       // even if there isn't room for all of the intermediate frequencies.
@@ -278,8 +292,9 @@ export function Spectrum({
       while (
         labelStep < divisions / 2 &&
         (w * labelStep) / divisions < labelWidth * 1.5 + 8 * dpr
-      )
+      ) {
         labelStep *= 2;
+      }
       for (let i = 0; i <= divisions; i++) {
         const x = left + (w * i) / divisions;
         ctx.strokeStyle = "#1b252f";
@@ -287,15 +302,23 @@ export function Spectrum({
         ctx.moveTo(x, top);
         ctx.lineTo(x, chartBottom);
         ctx.stroke();
-        if (i % labelStep) continue;
+        if (i % labelStep) {
+          continue;
+        }
         ctx.fillStyle = "#8f9ca9";
-        ctx.textAlign = i === 0 ? "left" : i === divisions ? "right" : "center";
+        if (i === 0) {
+          ctx.textAlign = "left";
+        } else if (i === divisions) {
+          ctx.textAlign = "right";
+        } else {
+          ctx.textAlign = "center";
+        }
         ctx.fillText(
           ((s.center - s.span / 2 + (s.span * i) / divisions) / 1e6).toFixed(
-            precision,
+            precision
           ),
           x,
-          axisY,
+          axisY
         );
       }
       ctx.textAlign = "left";
@@ -315,10 +338,11 @@ export function Spectrum({
               !!changed,
               floor,
               peakHold,
-              timing,
+              timing
             )
-          )
+          ) {
             close();
+          }
           rendered = true;
         } catch (e) {
           // Device memory is no longer available. Restart the history
@@ -335,15 +359,17 @@ export function Spectrum({
           fallback("Spectrum and waterfall", e);
         }
       }
-      if (!rendered) ctx.drawImage(history, left, waterY, w, waterH);
+      if (!rendered) {
+        ctx.drawImage(history, left, waterY, w, waterH);
+      }
       ctx.save();
       ctx.beginPath();
       ctx.rect(left, top, w, height - top);
       ctx.clip();
       if (s.decoder !== "none") {
-        const x1 = xFor(s.channel - s.bandwidth / 2),
-          x2 = xFor(s.channel + s.bandwidth / 2),
-          x = xFor(s.channel);
+        const x1 = xFor(s.channel - s.bandwidth / 2);
+        const x2 = xFor(s.channel + s.bandwidth / 2);
+        const x = xFor(s.channel);
         ctx.fillStyle = "#eac17a0b";
         ctx.fillRect(x1, top, x2 - x1, chartBottom - top);
         ctx.strokeStyle = "#eac17a35";
@@ -372,7 +398,7 @@ export function Spectrum({
             left,
             w,
             (px) => binRange(px, w, values.length, s.span, sampleRate),
-            yFor,
+            yFor
           );
           ctx.strokeStyle = color;
           ctx.lineWidth = 1.2 * dpr;
@@ -388,20 +414,25 @@ export function Spectrum({
             ctx.fill();
           }
         };
-        if (peakHold && peaks) trace(peaks, "#8e9a6570", false);
+        if (peakHold && peaks) {
+          trace(peaks, "#8e9a6570", false);
+        }
         trace(average, "#8ae3bf", true);
-        if (changed && timing.length < 8)
+        if (changed && timing.length < 8) {
           timing.push(elapsed + (performance.now() - start));
+        }
       }
       candidates.forEach((candidate, i) => {
         const x = xFor(candidate.frequency);
-        if (x < left || x > right) return;
+        if (x < left || x > right) {
+          return;
+        }
         ctx.fillStyle = candidate.confirmed ? "#91e5c022" : "#c1afff16";
         ctx.fillRect(
           xFor(candidate.low),
           top,
           Math.max(2 * dpr, xFor(candidate.high) - xFor(candidate.low)),
-          chartBottom - top,
+          chartBottom - top
         );
         ctx.strokeStyle = candidate.confirmed ? "#91e5c0" : "#c1afff";
         ctx.setLineDash([2 * dpr, 4 * dpr]);
@@ -416,7 +447,7 @@ export function Spectrum({
         ctx.fillText(
           `FIND ${i + 1}`,
           Math.max(left + 22 * dpr, Math.min(right - 22 * dpr, x)),
-          top + (14 + (i % 2) * 14) * dpr,
+          top + (14 + (i % 2) * 14) * dpr
         );
       });
       if (hover.current !== null) {
@@ -428,8 +459,8 @@ export function Spectrum({
         ctx.stroke();
         const text = `${((s.center + (hover.current - 0.5) * s.span) / 1e6).toFixed(4)} MHz`;
         ctx.font = `${12 * dpr}px 'IBM Plex Mono',monospace`;
-        const tw = ctx.measureText(text).width + 16 * dpr,
-          tx = Math.max(left, Math.min(x + 10 * dpr, right - tw));
+        const tw = ctx.measureText(text).width + 16 * dpr;
+        const tx = Math.max(left, Math.min(x + 10 * dpr, right - tw));
         ctx.fillStyle = "#26313e";
         ctx.fillRect(tx, top + 8 * dpr, tw, 24 * dpr);
         ctx.fillStyle = "#e4eaf0";
@@ -441,21 +472,26 @@ export function Spectrum({
         ctx.fillStyle = "#9ba9b6";
         ctx.textAlign = "center";
         ctx.font = `${14 * dpr}px 'DM Sans',sans-serif`;
+        const emptyMessage = () => {
+          if (source === "idle") {
+            if (w < 300 * dpr) {
+              return "Connect a receiver";
+            }
+            return "Connect a receiver to explore the spectrum";
+          }
+          return "Waiting for IQ samples…";
+        };
         ctx.fillText(
-          source === "idle"
-            ? w < 300 * dpr
-              ? "Connect a receiver"
-              : "Connect a receiver to explore the spectrum"
-            : "Waiting for IQ samples…",
+          emptyMessage(),
           left + w / 2,
-          top + (chartBottom - top) * 0.52,
+          top + (chartBottom - top) * 0.52
         );
         ctx.fillStyle = "#596a79";
         ctx.font = `${12 * dpr}px 'DM Sans',sans-serif`;
         ctx.fillText(
           "Or try a generated test signal",
           left + w / 2,
-          top + (chartBottom - top) * 0.52 + 25 * dpr,
+          top + (chartBottom - top) * 0.52 + 25 * dpr
         );
       }
       if (s.decoder !== "none") {
@@ -467,7 +503,7 @@ export function Spectrum({
           ctx.fillText(
             s.decoder.toUpperCase(),
             Math.max(left + 20 * dpr, Math.min(right - 20 * dpr, x)),
-            top - 9 * dpr,
+            top - 9 * dpr
           );
         }
       }
@@ -549,7 +585,7 @@ export function Spectrum({
           const r = e.currentTarget.getBoundingClientRect();
           hover.current = Math.max(
             0,
-            Math.min(1, (e.clientX - r.left - 52) / (r.width - 68)),
+            Math.min(1, (e.clientX - r.left - 52) / (r.width - 68))
           );
         }}
         onPointerLeave={() => {
@@ -564,9 +600,9 @@ export function Spectrum({
                 e.clientX - r.left - 52,
                 r.width - 68,
                 settings.center,
-                settings.span,
-              ),
-            ),
+                settings.span
+              )
+            )
           );
         }}
         onKeyDown={(e) => {
@@ -577,8 +613,8 @@ export function Spectrum({
                 settings,
                 settings.channel +
                   (e.key === "ArrowLeft" ? -1 : 1) *
-                    (e.shiftKey ? 100000 : 10000),
-              ),
+                    (e.shiftKey ? 100000 : 10000)
+              )
             );
           }
         }}

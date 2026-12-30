@@ -1,12 +1,12 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { Check, Copy, Map as MapIcon } from "lucide-react";
-import type { GpsBatch } from "../gps/model";
+import {lazy, Suspense, useEffect, useState} from "react";
+import {Check, Copy, Map as MapIcon} from "lucide-react";
+import type {GpsBatch} from "../gps/model";
 
 const GpsPositionMap = lazy(() => import("./GpsPositionMap"));
 
 export function GpsPositionActions({
   batch,
-  active,
+  active
 }: {
   batch: GpsBatch | null;
   active: boolean;
@@ -22,16 +22,20 @@ export function GpsPositionActions({
     fix && Number.isFinite(fix.horizontalSigmaM) && fix.horizontalSigmaM > 0
       ? `Shaded radius ${fix.horizontalSigmaM.toFixed(1)} m (horizontal 1σ)`
       : "Horizontal uncertainty unavailable";
-  const source =
-    batch?.source === "replay"
-      ? "Replay"
-      : batch?.source === "test"
-        ? "Test"
-        : active
-          ? "Live SDR"
-          : "Last SDR";
+  let source;
+  if (batch?.source === "replay") {
+    source = "Replay";
+  } else if (batch?.source === "test") {
+    source = "Test";
+  } else if (active) {
+    source = "Live SDR";
+  } else {
+    source = "Last SDR";
+  }
   useEffect(() => {
-    if (!copied) return;
+    if (!copied) {
+      return;
+    }
     const timer = setTimeout(() => setCopied(false), 2000);
     return () => clearTimeout(timer);
   }, [copied]);
@@ -43,7 +47,9 @@ export function GpsPositionActions({
   }, [valid]);
 
   async function copy() {
-    if (!valid) return;
+    if (!valid) {
+      return;
+    }
     const text = `${fix.latitude.toFixed(6)}, ${fix.longitude.toFixed(6)}`;
     try {
       await navigator.clipboard.writeText(text);
@@ -54,6 +60,15 @@ export function GpsPositionActions({
       setManual(text);
     }
   }
+  const mapHint = () => {
+    if (valid && !canPlot) {
+      return "Outside the OpenStreetMap latitude range.";
+    }
+    if (open && canPlot) {
+      return `${source} position · ${uncertainty} · Drag to pause following`;
+    }
+    return "Opening the map requests tiles for this area from OpenStreetMap.";
+  };
   return (
     <div className="gps-position-actions">
       <div className="gps-position-buttons">
@@ -81,13 +96,7 @@ export function GpsPositionActions({
           <MapIcon size={15} aria-hidden="true" />
           {open && canPlot ? "Hide map" : "Show map"}
         </button>
-        <span className="caption">
-          {valid && !canPlot
-            ? "Outside the OpenStreetMap latitude range."
-            : open && canPlot
-              ? `${source} position · ${uncertainty} · Drag to pause following`
-              : "Opening the map requests tiles for this area from OpenStreetMap."}
-        </span>
+        <span className="caption">{mapHint()}</span>
       </div>
       {valid && manual && (
         <label className="caption">

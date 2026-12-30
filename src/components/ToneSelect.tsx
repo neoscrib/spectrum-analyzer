@@ -1,10 +1,10 @@
-import { useId } from "react";
-import { CTCSS, DCS_CODES, type ToneFilter } from "../presets/model";
+import {useId} from "react";
+import {CTCSS, DCS_CODES, type ToneFilter} from "../presets/model";
 export function ToneSelect({
   value,
   onChange,
   disabled = false,
-  label = "Code filter",
+  label = "Code filter"
 }: {
   value: ToneFilter | null;
   onChange: (value: ToneFilter | null) => void;
@@ -12,11 +12,16 @@ export function ToneSelect({
   label?: string;
 }) {
   const id = useId();
-  const key = value
-    ? value.type === "ctcss"
-      ? `ctcss:${value.hz}`
-      : `dcs:${value.code}:${value.inverted ? "I" : "N"}`
-    : "any";
+  let key;
+  if (value) {
+    if (value.type === "ctcss") {
+      key = `ctcss:${value.hz}`;
+    } else {
+      key = `dcs:${value.code}:${value.inverted ? "I" : "N"}`;
+    }
+  } else {
+    key = "any";
+  }
   return (
     <label className="preset-field" htmlFor={id}>
       {label}
@@ -27,13 +32,16 @@ export function ToneSelect({
         value={key}
         onChange={(e) => {
           const [type, code, polarity] = e.target.value.split(":");
-          onChange(
-            type === "ctcss"
-              ? { type, hz: Number(code) }
-              : type === "dcs"
-                ? { type, code, inverted: polarity === "I" }
-                : null,
-          );
+          const toneValue = (): ToneFilter | null => {
+            if (type === "ctcss") {
+              return {type, hz: Number(code)};
+            }
+            if (type === "dcs") {
+              return {type, code, inverted: polarity === "I"};
+            }
+            return null;
+          };
+          onChange(toneValue());
         }}
       >
         <option value="any">Any code · detect only</option>
@@ -66,7 +74,7 @@ export function SquelchSelect({
   value,
   onChange,
   label = "Squelch",
-  disabled = false,
+  disabled = false
 }: {
   value: number | null;
   onChange: (value: number | null) => void;
@@ -106,8 +114,8 @@ export function SquelchSelect({
             -30,
             -25,
             -20,
-            ...(value === null ? [] : [value]),
-          ]),
+            ...(value === null ? [] : [value])
+          ])
         ]
           .sort((a, b) => a - b)
           .map((v) => (

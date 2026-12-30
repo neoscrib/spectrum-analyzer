@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
+import {useEffect, useRef} from "react";
 import L from "leaflet";
-import { LocateFixed } from "lucide-react";
-import { useLeafletMap } from "./useLeafletMap";
+import {LocateFixed} from "lucide-react";
+import {useLeafletMap} from "./useLeafletMap";
 
 // Live fixes arrive about every 500 ms. Finish just before the next one.
 const transitionMs = 450;
@@ -21,10 +21,10 @@ function positionLayer(map: L.Map) {
     icon: L.divIcon({
       className: "gps-map-icon",
       html: anchor,
-      iconSize: [0, 0],
+      iconSize: [0, 0]
     }),
     interactive: false,
-    keyboard: false,
+    keyboard: false
   }).addTo(map);
 
   return (point: L.LatLng, radiusM: number) => {
@@ -35,7 +35,7 @@ function positionLayer(map: L.Map) {
     // Measure the ground distance of one pixel here, at the current zoom.
     const metersPerPixel = map.distance(
       point,
-      map.unproject(pixel.add([1, 0])),
+      map.unproject(pixel.add([1, 0]))
     );
     const diameter = (2 * radiusM) / metersPerPixel;
     disc.style.width = disc.style.height = `${diameter}px`;
@@ -46,21 +46,21 @@ export default function GpsPositionMap({
   latitude,
   longitude,
   horizontalSigmaM,
-  label,
+  label
 }: {
   latitude: number;
   longitude: number;
   horizontalSigmaM: number;
   label: string;
 }) {
-  const { root, map } = useLeafletMap([latitude, longitude], 18, true);
+  const {root, map} = useLeafletMap([latitude, longitude], 18, true);
   const draw = useRef<ReturnType<typeof positionLayer> | null>(null);
   const follow = useRef(true);
   const radius =
     Number.isFinite(horizontalSigmaM) && horizontalSigmaM > 0
       ? horizontalSigmaM
       : 0;
-  const displayed = useRef({ point: L.latLng(latitude, longitude), radius });
+  const displayed = useRef({point: L.latLng(latitude, longitude), radius});
 
   useEffect(() => {
     const m = map.current!;
@@ -85,18 +85,19 @@ export default function GpsPositionMap({
     // Take the nearest world copy across the international date line.
     const target = L.latLng(
       latitude,
-      longitude + 360 * Math.round((from.point.lng - longitude) / 360),
+      longitude + 360 * Math.round((from.point.lng - longitude) / 360)
     );
     const animate = !reducedMotion() && !document.hidden;
     if (
       follow.current &&
       m.latLngToContainerPoint(target).distanceTo(m.getSize().divideBy(2)) > 24
-    )
+    ) {
       m.panTo(target, {
         animate,
         duration: transitionMs / 1000,
-        easeLinearity: 0.5,
+        easeLinearity: 0.5
       });
+    }
 
     // Start from the last painted position if a new fix arrives mid-transition.
     const start = performance.now();
@@ -108,18 +109,20 @@ export default function GpsPositionMap({
       const ease = 1 - (1 - t) ** 2;
       const point = L.latLng(
         from.point.lat + (target.lat - from.point.lat) * ease,
-        from.point.lng + (target.lng - from.point.lng) * ease,
+        from.point.lng + (target.lng - from.point.lng) * ease
       );
       const size = radius > 0 ? from.radius + (radius - from.radius) * ease : 0;
-      displayed.current = { point, radius: size };
+      displayed.current = {point, radius: size};
       draw.current!(point, size);
-      if (t < 1) frame = requestAnimationFrame(step);
+      if (t < 1) {
+        frame = requestAnimationFrame(step);
+      }
     };
     if (animate && (!from.point.equals(target) || radius !== from.radius)) {
       frame = requestAnimationFrame(step);
       return () => cancelAnimationFrame(frame);
     }
-    displayed.current = { point: target, radius };
+    displayed.current = {point: target, radius};
     draw.current!(target, radius);
   }, [latitude, longitude, radius]);
 
@@ -132,7 +135,7 @@ export default function GpsPositionMap({
         onClick={() => {
           follow.current = true;
           map.current?.panTo(displayed.current.point, {
-            animate: !reducedMotion(),
+            animate: !reducedMotion()
           });
         }}
       >

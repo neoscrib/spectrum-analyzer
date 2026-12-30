@@ -1,28 +1,29 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import type { MeteorBiasCommand } from "../meteor/bias";
-import { MeteorBiasControls } from "./MeteorBiasControls";
-import { useEffect, useState, useRef } from "react";
-import type { Settings } from "../model";
+import {own} from "../own";
+import {CollapsibleSection} from "./CollapsibleSection";
+import type {MeteorBiasCommand} from "../meteor/bias";
+import {MeteorBiasControls} from "./MeteorBiasControls";
+import {useEffect, useState, useRef} from "react";
+import type {Settings} from "../model";
 import type {
   MeteorOptions,
   MeteorStatus,
   ChannelImage,
-  IqFormat,
+  IqFormat
 } from "../meteor/model";
-import { defaultLiveDoppler } from "../meteor/live-doppler";
-import { referenceSettings } from "../meteor/model";
-import type { ReplayOptions } from "../meteor/types";
-import { DEFAULT_REPLAY, validateReplay } from "../meteor/replay";
-import { inspectIq, type IqSource } from "../meteor/iq";
-import { importMeteorProfile } from "../meteor/profile";
-import { SATELLITES, validateSettings } from "../meteor/settings";
-import { parseTle, predictPasses, tleAgeDays } from "../meteor/tracking";
-import type { ReplayState } from "../radio";
-import { MeteorConstellation } from "./MeteorConstellation";
-import { MeteorImageChannel, meteorPng } from "./MeteorImageChannel";
-import type { NoteTarget } from "../library/db";
-import { uploadFile, listAssets, storageError } from "../library/storage";
-import { MeteorPassList, type MeteorPassPrediction } from "./MeteorPassList";
+import {defaultLiveDoppler} from "../meteor/live-doppler";
+import {referenceSettings} from "../meteor/model";
+import type {ReplayOptions} from "../meteor/types";
+import {DEFAULT_REPLAY, validateReplay} from "../meteor/replay";
+import {inspectIq, type IqSource} from "../meteor/iq";
+import {importMeteorProfile} from "../meteor/profile";
+import {SATELLITES, validateSettings} from "../meteor/settings";
+import {parseTle, predictPasses, tleAgeDays} from "../meteor/tracking";
+import type {ReplayState} from "../radio";
+import {MeteorConstellation} from "./MeteorConstellation";
+import {MeteorImageChannel, meteorPng} from "./MeteorImageChannel";
+import type {NoteTarget} from "../library/db";
+import {uploadFile, listAssets, storageError} from "../library/storage";
+import {MeteorPassList, type MeteorPassPrediction} from "./MeteorPassList";
 export interface MeteorReplayRequest {
   file: File;
   source: IqSource;
@@ -42,12 +43,12 @@ export function MeteorPanel({
   replay,
   onApply,
   onReplay,
-  onBiasControl,
+  onBiasControl
 }: {
   settings: Settings;
   passSettings: Settings;
   capture?: string;
-  onNote(target: NoteTarget): void;
+  onNote: (target: NoteTarget) => void;
   status: MeteorStatus | null;
   images: ChannelImage[];
   constellation: Float32Array | null;
@@ -58,19 +59,19 @@ export function MeteorPanel({
   onReplay: (request: MeteorReplayRequest) => Promise<void>;
   onBiasControl: (command: MeteorBiasCommand) => void;
 }) {
-  const [draft, setDraft] = useState(settings.meteor),
-    [error, setError] = useState("");
-  const [enhance, setEnhance] = useState(false),
-    [channel, setChannel] = useState(64);
-  const [file, setFile] = useState<File | null>(null),
-    [format, setFormat] = useState<IqFormat>("cu8"),
-    [rate, setRate] = useState(2400000);
-  const [center, setCenter] = useState(String(settings.center / 1e6)),
-    [frequency, setFrequency] = useState(String(settings.channel / 1e6));
-  const [options, setOptions] = useState<ReplayOptions>({ ...DEFAULT_REPLAY }),
-    [expectedBytes, setExpectedBytes] = useState<number>();
+  const [draft, setDraft] = useState(settings.meteor);
+  const [error, setError] = useState("");
+  const [enhance, setEnhance] = useState(false);
+  const [channel, setChannel] = useState(64);
+  const [file, setFile] = useState<File | null>(null);
+  const [format, setFormat] = useState<IqFormat>("cu8");
+  const [rate, setRate] = useState(2400000);
+  const [center, setCenter] = useState(String(settings.center / 1e6));
+  const [frequency, setFrequency] = useState(String(settings.channel / 1e6));
+  const [options, setOptions] = useState<ReplayOptions>({...DEFAULT_REPLAY});
+  const [expectedBytes, setExpectedBytes] = useState<number>();
   const [prediction, setPrediction] = useState<MeteorPassPrediction | null>(
-    null,
+    null
   );
   const replayIntent = useRef(false);
   const metadataInput = useRef<HTMLInputElement>(null);
@@ -82,13 +83,14 @@ export function MeteorPanel({
     setSavingPass(true);
     setPassError("");
     try {
-      const { passNote } = await import("../library/report");
+      const {passNote} = await import("../library/report");
       const recording = capture
         ? (await listAssets()).find((f) => f.recording && f.name === capture)
         : undefined;
       const pictures = [];
-      for (const image of images)
+      for (const image of images) {
         pictures.push(await uploadFile(await meteorPng(image)));
+      }
       onNote(passNote(passSettings, status, pictures, recording, source));
     } catch (e) {
       setPassError(storageError(e));
@@ -102,22 +104,29 @@ export function MeteorPanel({
     setFrequency(String(settings.channel / 1e6));
   }, [settings.meteor, settings.center, settings.channel]);
   const patch = (p: Partial<MeteorOptions>) =>
-    setDraft((d) => defaultLiveDoppler({ ...d, ...p }));
+    setDraft((d) => defaultLiveDoppler({...d, ...p}));
   const replaying = source === "replay";
   const selected = images.find((i) => i.apid === channel) ?? images[0];
   function biasCommand(command: MeteorBiasCommand) {
     const replayContext =
       source === "replay" || (source === "idle" && status?.bias?.replay);
     if (replayContext) {
-      if (command.action === "apply")
-        setOptions((o) => ({ ...o, frequencyOffsetHz: command.biasHz }));
-      if (command.action === "auto")
-        setOptions((o) => ({ ...o, autoBias: command.enabled }));
-      if (source === "replay") onBiasControl(command);
+      if (command.action === "apply") {
+        setOptions((o) => ({...o, frequencyOffsetHz: command.biasHz}));
+      }
+      if (command.action === "auto") {
+        setOptions((o) => ({...o, autoBias: command.enabled}));
+      }
+      if (source === "replay") {
+        onBiasControl(command);
+      }
     } else {
-      if (command.action === "apply")
-        patch({ frequencyBiasHz: command.biasHz });
-      if (command.action === "auto") patch({ autoBias: command.enabled });
+      if (command.action === "apply") {
+        patch({frequencyBiasHz: command.biasHz});
+      }
+      if (command.action === "auto") {
+        patch({autoBias: command.enabled});
+      }
       onBiasControl(command);
     }
   }
@@ -127,15 +136,16 @@ export function MeteorPanel({
     try {
       const response = await fetch(`/api/tle?id=${draft.satellite}`);
       const text = await response.text();
-      if (!response.ok)
+      if (!response.ok) {
         throw Error(
           response.headers.get("content-type")?.startsWith("text/plain") &&
             text.trim()
             ? text.trim().slice(0, 500)
-            : `TLE refresh failed (HTTP ${response.status}). Your existing elements are unchanged. Try again later or paste orbital elements below.`,
+            : `TLE refresh failed (HTTP ${response.status}). Your existing elements are unchanged. Try again later or paste orbital elements below.`
         );
+      }
       parseTle(text, draft.satellite);
-      patch({ tle: text });
+      patch({tle: text});
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -152,8 +162,8 @@ export function MeteorPanel({
         observer: {
           latitude: draft.latitude,
           longitude: draft.longitude,
-          altitude: draft.altitude,
-        },
+          altitude: draft.altitude
+        }
       });
       setError("");
     } catch (e) {
@@ -166,10 +176,11 @@ export function MeteorPanel({
       setDraft(next);
       if (next.doppler) {
         const sat = parseTle(next.tle, next.satellite);
-        if (Math.abs(tleAgeDays(sat)) > 14)
+        if (Math.abs(tleAgeDays(sat)) > 14) {
           throw Error(
-            "Refresh Meteor orbital elements before enabling live Doppler (TLE older than 14 days).",
+            "Refresh Meteor orbital elements before enabling live Doppler (TLE older than 14 days)."
           );
+        }
       }
       setError("");
       await onApply(next, frequency);
@@ -178,11 +189,13 @@ export function MeteorPanel({
     }
   }
   async function loadMetadata(metadata: File | undefined) {
-    if (!metadata) return;
+    if (!metadata) {
+      return;
+    }
     try {
       const profile = importMeteorProfile(JSON.parse(await metadata.text()), {
         ...settings,
-        meteor: draft,
+        meteor: draft
       });
       setDraft(profile.settings.meteor);
       setCenter(String(profile.settings.center / 1e6));
@@ -197,21 +210,24 @@ export function MeteorPanel({
     }
   }
   async function startReplay(estimateBias = false) {
-    if (!file || replayIntent.current) return;
+    if (!file || replayIntent.current) {
+      return;
+    }
     replayIntent.current = true;
     setPreparing(true);
     try {
-      if (expectedBytes !== undefined && expectedBytes !== file.size)
+      if (expectedBytes !== undefined && expectedBytes !== file.size) {
         throw Error(
-          "IQ byte count does not match the imported capture metadata.",
+          "IQ byte count does not match the imported capture metadata."
         );
+      }
       const s: Settings = {
         ...settings,
         decoder: "meteor",
         center: Number(center) * 1e6,
         channel: Number(frequency) * 1e6,
         bandwidth: 180000,
-        meteor: draft,
+        meteor: draft
       };
       if (file.name === "meteor_m2_72k.wav") {
         s.meteor = {
@@ -219,24 +235,28 @@ export function MeteorPanel({
           mode: "qpsk",
           nrzm: false,
           interleaved: false,
-          symbolRate: 72000,
+          symbolRate: 72000
         };
         s.center = s.channel;
       }
       const source = await inspectIq(file, {
         ...referenceSettings(s),
         sampleRate: rate,
-        replayFormat: format,
+        replayFormat: format
       });
       const r = referenceSettings(s, {
         sampleRate: source.sampleRate,
-        format: source.format,
+        format: source.format
       });
       const problem = validateSettings(r) || validateReplay(options, r);
-      if (problem) throw Error(problem);
+      if (problem) {
+        throw Error(problem);
+      }
       // Choosing the manual action explicitly requests a one-shot replay,
       // independently of the continuous replay default.
-      if (estimateBias) setOptions((o) => ({ ...o, autoBias: false }));
+      if (estimateBias) {
+        setOptions((o) => ({...o, autoBias: false}));
+      }
       setError("");
       await onReplay({
         file,
@@ -244,8 +264,8 @@ export function MeteorPanel({
         settings: s,
         options: {
           ...options,
-          ...(estimateBias ? { estimateBias: true, autoBias: false } : {}),
-        },
+          ...(estimateBias ? {estimateBias: true, autoBias: false} : {})
+        }
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -262,14 +282,14 @@ export function MeteorPanel({
       | "longitude"
       | "altitude"
       | "minElevation"
-      | "reacquireSeconds",
+      | "reacquireSeconds"
   ) => (
     <label>
       {label}
       <input
         type="number"
-        value={draft[key] ?? 0}
-        onChange={(e) => patch({ [key]: Number(e.target.value) })}
+        value={own(draft, key) ?? 0}
+        onChange={(e) => patch({[key]: Number(e.target.value)})}
       />
     </label>
   );
@@ -277,6 +297,27 @@ export function MeteorPanel({
     status?.lastFrameSample !== null &&
     status?.lastFrameSample !== undefined &&
     status.samples - status.lastFrameSample < status.sampleRate * 2;
+  const signalStatus = () => {
+    if (source === "idle") {
+      return "Stopped";
+    }
+    if (fresh) {
+      return "Frames synchronized";
+    }
+    if (status?.pll) {
+      return "Carrier tracking · awaiting frames";
+    }
+    return "Acquiring";
+  };
+  const replayStatus = () => {
+    if (replay?.phase === "complete") {
+      return "Replay complete";
+    }
+    if (replay?.phase === "playing") {
+      return "Replaying";
+    }
+    return "Replay stopped";
+  };
   return (
     <CollapsibleSection
       className="meteor-panel"
@@ -294,13 +335,7 @@ export function MeteorPanel({
             </p>
           </div>
           <span className={`chip ${fresh ? "locked" : ""}`}>
-            {source === "idle"
-              ? "Stopped"
-              : fresh
-                ? "Frames synchronized"
-                : status?.pll
-                  ? "Carrier tracking · awaiting frames"
-                  : "Acquiring"}
+            {signalStatus()}
           </span>
         </div>
       }
@@ -410,7 +445,7 @@ export function MeteorPanel({
                   satellite,
                   mode: satellite === 40069 ? "qpsk" : "oqpsk",
                   nrzm: satellite !== 40069,
-                  tle: "",
+                  tle: ""
                 });
               }}
             >
@@ -426,7 +461,7 @@ export function MeteorPanel({
             <select
               value={draft.mode}
               onChange={(e) =>
-                patch({ mode: e.target.value as MeteorOptions["mode"] })
+                patch({mode: e.target.value as MeteorOptions["mode"]})
               }
             >
               <option value="oqpsk">OQPSK</option>
@@ -437,7 +472,7 @@ export function MeteorPanel({
             Symbol rate
             <select
               value={draft.symbolRate}
-              onChange={(e) => patch({ symbolRate: Number(e.target.value) })}
+              onChange={(e) => patch({symbolRate: Number(e.target.value)})}
             >
               <option value="72000">72 ksym/s</option>
               <option value="80000">
@@ -449,7 +484,7 @@ export function MeteorPanel({
             <input
               type="checkbox"
               checked={draft.nrzm}
-              onChange={(e) => patch({ nrzm: e.target.checked })}
+              onChange={(e) => patch({nrzm: e.target.checked})}
             />
             NRZ-M differential transport
           </label>
@@ -457,7 +492,7 @@ export function MeteorPanel({
             <input
               type="checkbox"
               checked={draft.interleaved}
-              onChange={(e) => patch({ interleaved: e.target.checked })}
+              onChange={(e) => patch({interleaved: e.target.checked})}
             />
             Interleaved · experimental, unvalidated
           </label>
@@ -471,14 +506,14 @@ export function MeteorPanel({
               onChange={(e) =>
                 patch({
                   carrierLimitHz:
-                    e.target.value === "" ? undefined : Number(e.target.value),
+                    e.target.value === "" ? undefined : Number(e.target.value)
                 })
               }
             />
           </label>
           {numberField(
             "Live reacquire after no frames (s; 0 = off)",
-            "reacquireSeconds",
+            "reacquireSeconds"
           )}
           <label className="checkbox-label">
             <input
@@ -487,7 +522,7 @@ export function MeteorPanel({
               onChange={(e) =>
                 patch({
                   doppler: e.target.checked,
-                  dopplerPreference: e.target.checked ? "on" : "off",
+                  dopplerPreference: e.target.checked ? "on" : "off"
                 })
               }
             />
@@ -503,7 +538,7 @@ export function MeteorPanel({
               aria-label="Meteor orbital elements"
               rows={3}
               value={draft.tle}
-              onChange={(e) => patch({ tle: e.target.value })}
+              onChange={(e) => patch({tle: e.target.value})}
             />
           </label>
           <div className="meteor-actions meteor-wide">
@@ -633,7 +668,7 @@ export function MeteorPanel({
               onChange={(e) =>
                 setOptions((o) => ({
                   ...o,
-                  startSeconds: Number(e.target.value),
+                  startSeconds: Number(e.target.value)
                 }))
               }
             />
@@ -648,7 +683,7 @@ export function MeteorPanel({
                 setOptions((o) => ({
                   ...o,
                   durationSeconds:
-                    e.target.value === "" ? null : Number(e.target.value),
+                    e.target.value === "" ? null : Number(e.target.value)
                 }))
               }
             />
@@ -662,7 +697,7 @@ export function MeteorPanel({
               onChange={(e) =>
                 setOptions((o) => ({
                   ...o,
-                  frequencyOffsetHz: Number(e.target.value),
+                  frequencyOffsetHz: Number(e.target.value)
                 }))
               }
             />
@@ -676,7 +711,7 @@ export function MeteorPanel({
               onChange={(e) =>
                 setOptions((o) => ({
                   ...o,
-                  reacquireSeconds: Number(e.target.value),
+                  reacquireSeconds: Number(e.target.value)
                 }))
               }
             />
@@ -691,7 +726,7 @@ export function MeteorPanel({
                 setOptions((o) => ({
                   ...o,
                   carrierLimitHz:
-                    e.target.value === "" ? undefined : Number(e.target.value),
+                    e.target.value === "" ? undefined : Number(e.target.value)
                 }))
               }
             />
@@ -702,7 +737,7 @@ export function MeteorPanel({
               aria-label="Meteor capture UTC"
               value={options.recordingStartUtc ?? ""}
               onChange={(e) =>
-                setOptions((o) => ({ ...o, recordingStartUtc: e.target.value }))
+                setOptions((o) => ({...o, recordingStartUtc: e.target.value}))
               }
             />
           </label>
@@ -713,7 +748,7 @@ export function MeteorPanel({
               onChange={(e) =>
                 setOptions((o) => ({
                   ...o,
-                  historicalDoppler: e.target.checked,
+                  historicalDoppler: e.target.checked
                 }))
               }
             />
@@ -725,7 +760,7 @@ export function MeteorPanel({
               type="checkbox"
               checked={options.autoBias ?? true}
               onChange={(e) =>
-                setOptions((o) => ({ ...o, autoBias: e.target.checked }))
+                setOptions((o) => ({...o, autoBias: e.target.checked}))
               }
             />
             Continuously estimate and correct replay bias
@@ -734,14 +769,16 @@ export function MeteorPanel({
             className="button meteor-wide"
             onClick={() => {
               setExpectedBytes(undefined);
-              setOptions({ ...DEFAULT_REPLAY });
+              setOptions({...DEFAULT_REPLAY});
               setRate(2400000);
               setFormat("cu8");
               setDraft(settings.meteor);
               setCenter(String(settings.center / 1e6));
               setFrequency(String(settings.channel / 1e6));
               setError("");
-              if (metadataInput.current) metadataInput.current.value = "";
+              if (metadataInput.current) {
+                metadataInput.current.value = "";
+              }
             }}
           >
             Reset replay controls
@@ -763,12 +800,7 @@ export function MeteorPanel({
         </p>
         {replay && (
           <p role="status" data-testid="meteor-replay-status">
-            {replay.phase === "complete"
-              ? "Replay complete"
-              : replay.phase === "playing"
-                ? "Replaying"
-                : "Replay stopped"}{" "}
-            · {replay.name} · {replay.seconds.toFixed(2)} s ·{" "}
+            {replayStatus()} · {replay.name} · {replay.seconds.toFixed(2)} s ·{" "}
             {((replay.bytes / replay.total) * 100).toFixed(1)}%
           </p>
         )}

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
-import { CollapsibleSection } from "./CollapsibleSection";
-import { TrackingMap, type MapEntity } from "./TrackingMap";
-import { distanceBearing } from "../adsb/model";
+import {own} from "../own";
+import {useEffect, useMemo, useState} from "react";
+import {CollapsibleSection} from "./CollapsibleSection";
+import {TrackingMap, type MapEntity} from "./TrackingMap";
+import {distanceBearing} from "../adsb/model";
 import {
-  AIS_CENTER,
   AIS_CHANNELS,
   navStatuses,
   validateAis,
@@ -11,16 +11,16 @@ import {
   type AisBatch,
   type AisMessage,
   type AisOptions,
-  type Vessel,
+  type Vessel
 } from "../ais/model";
-import { aisField, aisPosition } from "../ais/tracker";
-import { aisNmea } from "../ais/parse";
-import { generatedReceiver } from "../sources/provenance";
-import { download } from "../meteor/iq";
-import type { IqReplayRequest } from "../recording/replay";
-import { IqReplayControls } from "./IqReplayControls";
-import type { Settings } from "../model";
-import type { ReplayState } from "../radio";
+import {aisField, aisPosition} from "../ais/tracker";
+import {aisNmea} from "../ais/parse";
+import {generatedReceiver} from "../sources/provenance";
+import {download} from "../meteor/iq";
+import type {IqReplayRequest} from "../recording/replay";
+import {IqReplayControls} from "./IqReplayControls";
+import type {Settings} from "../model";
+import type {ReplayState} from "../radio";
 
 interface Props {
   batch: AisBatch | null;
@@ -29,17 +29,17 @@ interface Props {
   busy: boolean;
   backlog: number;
   replay: ReplayState | null;
-  onApply(options: AisOptions): Promise<unknown>;
-  onReplay(request: IqReplayRequest): Promise<void>;
-  onStop(): Promise<void>;
+  onApply: (options: AisOptions) => Promise<unknown>;
+  onReplay: (request: IqReplayRequest) => Promise<void>;
+  onStop: () => Promise<void>;
 }
 const number = (value: number | null | undefined, digits = 1) =>
   value == null
     ? "—"
-    : value.toLocaleString(undefined, { maximumFractionDigits: digits });
+    : value.toLocaleString(undefined, {maximumFractionDigits: digits});
 export default function AisPanel(p: Props) {
-  const o = p.settings.ais,
-    b = p.batch;
+  const o = p.settings.ais;
+  const b = p.batch;
   const [now, setNow] = useState(0);
   useEffect(() => {
     if (!b || b.source === "replay") {
@@ -56,24 +56,24 @@ export default function AisPanel(p: Props) {
     const received = performance.now();
     const timer = setInterval(
       () => setNow(current + (performance.now() - received) / 1000),
-      500,
+      500
     );
     return () => clearInterval(timer);
   }, [b]);
-  const [draft, setDraft] = useState(o),
-    [lat, setLat] = useState(o.receiver?.lat.toString() ?? ""),
-    [lon, setLon] = useState(o.receiver?.lon.toString() ?? "");
-  const [selected, setSelected] = useState<string | null>(null),
-    [filter, setFilter] = useState(""),
-    [kind, setKind] = useState("all"),
-    [sort, setSort] = useState("last"),
-    [descending, setDescending] = useState(true);
-  const [tiles, setTiles] = useState(true),
-    [rings, setRings] = useState(true),
-    [follow, setFollow] = useState(false),
-    [fit, setFit] = useState(0);
-  const [error, setError] = useState(""),
-    [message, setMessage] = useState<AisMessage | null>(null);
+  const [draft, setDraft] = useState(o);
+  const [lat, setLat] = useState(o.receiver?.lat.toString() ?? "");
+  const [lon, setLon] = useState(o.receiver?.lon.toString() ?? "");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const [kind, setKind] = useState("all");
+  const [sort, setSort] = useState("last");
+  const [descending, setDescending] = useState(true);
+  const [tiles, setTiles] = useState(true);
+  const [rings, setRings] = useState(true);
+  const [follow, setFollow] = useState(false);
+  const [fit, setFit] = useState(0);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState<AisMessage | null>(null);
   useEffect(() => {
     setDraft(o);
     setLat(o.receiver?.lat.toString() ?? "");
@@ -87,7 +87,7 @@ export default function AisPanel(p: Props) {
   }, [!!b]);
   const field = <K extends keyof import("../ais/model").AisFields>(
     v: Vessel,
-    k: K,
+    k: K
   ) => aisField(v, k, now, o);
   const location = (v: Vessel) => aisPosition(v, now, o);
   const distance = (v: Vessel) =>
@@ -103,23 +103,38 @@ export default function AisPanel(p: Props) {
         (!search ||
           `${v.mmsi} ${field(v, "name") ?? ""} ${field(v, "callsign") ?? ""} ${field(v, "destination") ?? ""}`
             .toLowerCase()
-            .includes(search)),
+            .includes(search))
     );
     const value = (v: Vessel): number | string | undefined => {
-      if (sort === "name") return field(v, "name") ?? undefined;
-      if (sort === "type")
+      if (sort === "name") {
+        return field(v, "name") ?? undefined;
+      }
+      if (sort === "type") {
         return v.kind === "ship" ? vesselType(field(v, "shipType")) : v.kind;
-      if (sort === "speed") return field(v, "sog") ?? undefined;
-      if (sort === "course") return field(v, "cog") ?? undefined;
-      if (sort === "distance") return distance(v)?.distance;
-      if (sort === "mmsi") return v.mmsi;
+      }
+      if (sort === "speed") {
+        return field(v, "sog") ?? undefined;
+      }
+      if (sort === "course") {
+        return field(v, "cog") ?? undefined;
+      }
+      if (sort === "distance") {
+        return distance(v)?.distance;
+      }
+      if (sort === "mmsi") {
+        return v.mmsi;
+      }
       return v.lastSeen;
     };
     return vessels.sort((a, b) => {
-      const x = value(a),
-        y = value(b);
-      if (x === undefined) return y === undefined ? 0 : 1;
-      if (y === undefined) return -1;
+      const x = value(a);
+      const y = value(b);
+      if (x === undefined) {
+        return y === undefined ? 0 : 1;
+      }
+      if (y === undefined) {
+        return -1;
+      }
       return (
         (typeof x === "number" && typeof y === "number"
           ? x - y
@@ -130,34 +145,47 @@ export default function AisPanel(p: Props) {
   }, [b, filter, kind, sort, descending, o, now]);
   const entities: MapEntity[] = rows.flatMap((v) => {
     const position = location(v);
-    if (!position) return [];
+    if (!position) {
+      return [];
+    }
     const heading = field(v, "heading") ?? field(v, "cog") ?? undefined;
+    const markerColor = () => {
+      if (v.kind === "ship") {
+        return "#91e5c0";
+      }
+      if (v.kind === "base") {
+        return "#e7bb7e";
+      }
+      if (v.kind === "aid") {
+        return "#b79aee";
+      }
+      return "#87c6ee";
+    };
+    const markerShape = () => {
+      if (v.kind === "base") {
+        return "base";
+      }
+      if (v.kind === "aid") {
+        return "aid";
+      }
+      if (v.kind === "sar") {
+        return "plane";
+      }
+      if (v.kind === "unknown") {
+        return "dot";
+      }
+      return "ship";
+    };
     return [
       {
         ...position,
         id: v.mmsi,
         label: `${field(v, "name") ?? v.mmsi} · ${v.kind} · ${number(field(v, "sog"))} kn`,
         heading,
-        color:
-          v.kind === "ship"
-            ? "#91e5c0"
-            : v.kind === "base"
-              ? "#e7bb7e"
-              : v.kind === "aid"
-                ? "#b79aee"
-                : "#87c6ee",
-        shape:
-          v.kind === "base"
-            ? "base"
-            : v.kind === "aid"
-              ? "aid"
-              : v.kind === "sar"
-                ? "plane"
-                : v.kind === "unknown"
-                  ? "dot"
-                  : "ship",
-        trail: v.trail.filter((t) => now - t.at <= o.historySeconds),
-      },
+        color: markerColor(),
+        shape: markerShape(),
+        trail: v.trail.filter((t) => now - t.at <= o.historySeconds)
+      }
     ];
   });
   const currentVessels =
@@ -165,17 +193,19 @@ export default function AisPanel(p: Props) {
   const vessel = currentVessels.find((v) => v.mmsi === selected);
   const readOnly = p.busy || (p.active && b?.source === "replay");
   function exportMessages(nmea: boolean) {
-    if (!b) return;
+    if (!b) {
+      return;
+    }
     const text = nmea
       ? b.messages.flatMap((m, i) => aisNmea(m, i)).join("\r\n") + "\r\n"
       : JSON.stringify(
-          { receiver: "Spectrum AIS", version: 1, options: o, ...b },
+          {receiver: "Spectrum AIS", version: 1, options: o, ...b},
           null,
-          2,
+          2
         );
     download(
-      new Blob([text], { type: nmea ? "text/plain" : "application/json" }),
-      nmea ? "ais-messages.nmea" : "ais-reception.json",
+      new Blob([text], {type: nmea ? "text/plain" : "application/json"}),
+      nmea ? "ais-messages.nmea" : "ais-reception.json"
     );
   }
   const summaryColumns = [
@@ -188,8 +218,32 @@ export default function AisPanel(p: Props) {
     ["", "Destination"],
     ["distance", "Distance"],
     ["", "Bearing"],
-    ["last", "Last seen"],
+    ["last", "Last seen"]
   ];
+  const accuracyLabel = () => {
+    if (!vessel) {
+      return "—";
+    }
+    if (field(vessel, "accuracy") == null) {
+      return "—";
+    }
+    if (field(vessel, "accuracy")) {
+      return "≤10 m reported";
+    }
+    return ">10 m reported";
+  };
+  const raimLabel = () => {
+    if (!vessel) {
+      return "—";
+    }
+    if (field(vessel, "raim") == null) {
+      return "—";
+    }
+    if (field(vessel, "raim")) {
+      return "In use";
+    }
+    return "Not in use";
+  };
   return (
     <CollapsibleSection
       className="ais-panel"
@@ -330,34 +384,61 @@ export default function AisPanel(p: Props) {
         <table className="ais-table" data-testid="ais-vessels">
           <thead>
             <tr>
-              {summaryColumns.map(([key, label]) => (
-                <th key={label}>
-                  {key ? (
-                    <button
-                      className="ais-sort"
-                      onClick={() => {
-                        if (sort === key) setDescending(!descending);
-                        else {
-                          setSort(key);
-                          setDescending(key === "last");
-                        }
-                      }}
-                    >
-                      {label}
-                      {sort === key ? (descending ? " ↓" : " ↑") : ""}
-                    </button>
-                  ) : (
-                    label
-                  )}
-                </th>
-              ))}
+              {summaryColumns.map(([key, label]) => {
+                const sortIndicator = () => {
+                  if (sort === key) {
+                    if (descending) {
+                      return " ↓";
+                    }
+                    return " ↑";
+                  }
+                  return "";
+                };
+                return (
+                  <th key={label}>
+                    {key ? (
+                      <button
+                        className="ais-sort"
+                        onClick={() => {
+                          if (sort === key) {
+                            setDescending(!descending);
+                          } else {
+                            setSort(key);
+                            setDescending(key === "last");
+                          }
+                        }}
+                      >
+                        {label}
+                        {sortIndicator()}
+                      </button>
+                    ) : (
+                      label
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
             {rows.map((v) => {
-              const dist = distance(v),
-                status = field(v, "navStatus"),
-                pos = location(v);
+              const dist = distance(v);
+              const status = field(v, "navStatus");
+              const pos = location(v);
+              const stationType = () => {
+                if (v.kind === "ship") {
+                  return vesselType(field(v, "shipType"));
+                }
+                if (v.kind === "base") {
+                  return "Base station";
+                }
+                if (v.kind === "aid") {
+                  return "Navigation aid";
+                }
+                if (v.kind === "sar") {
+                  return "SAR aircraft";
+                }
+                return "Unknown";
+              };
               return (
                 <tr
                   key={v.mmsi}
@@ -379,17 +460,7 @@ export default function AisPanel(p: Props) {
                     )}
                   </td>
                   <td>{field(v, "name") ?? "—"}</td>
-                  <td>
-                    {v.kind === "ship"
-                      ? vesselType(field(v, "shipType"))
-                      : v.kind === "base"
-                        ? "Base station"
-                        : v.kind === "aid"
-                          ? "Navigation aid"
-                          : v.kind === "sar"
-                            ? "SAR aircraft"
-                            : "Unknown"}
-                  </td>
+                  <td>{stationType()}</td>
                   <td>
                     {number(field(v, "sog"))}
                     {field(v, "speedOverRange") ? "+" : ""} kn
@@ -398,7 +469,7 @@ export default function AisPanel(p: Props) {
                   <td>
                     {status == null
                       ? "—"
-                      : (navStatuses[status] ?? `Status ${status}`)}
+                      : (navStatuses.at(status) ?? `Status ${status}`)}
                   </td>
                   <td>{field(v, "destination") ?? "—"}</td>
                   <td>{dist ? `${number(dist.distance)} NM` : "—"}</td>
@@ -444,22 +515,12 @@ export default function AisPanel(p: Props) {
               ETA: field(vessel, "eta")
                 ? JSON.stringify(field(vessel, "eta"))
                 : "—",
-              "Position accuracy":
-                field(vessel, "accuracy") == null
-                  ? "—"
-                  : field(vessel, "accuracy")
-                    ? "≤10 m reported"
-                    : ">10 m reported",
-              RAIM:
-                field(vessel, "raim") == null
-                  ? "—"
-                  : field(vessel, "raim")
-                    ? "In use"
-                    : "Not in use",
+              "Position accuracy": accuracyLabel(),
+              RAIM: raimLabel(),
               Channel: vessel.channel,
               "Signal (filtered IQ)": `${number(vessel.signalDbfs)} dBFS`,
               Messages: vessel.messages,
-              "First / last seen": `${vessel.firstSeen.toFixed(3)} / ${vessel.lastSeen.toFixed(3)} s`,
+              "First / last seen": `${vessel.firstSeen.toFixed(3)} / ${vessel.lastSeen.toFixed(3)} s`
             }).map(([key, value]) => (
               <div key={key}>
                 <span>{key}</span>
@@ -500,7 +561,7 @@ export default function AisPanel(p: Props) {
               onChange={(e) =>
                 setDraft({
                   ...draft,
-                  channels: e.target.value as AisOptions["channels"],
+                  channels: e.target.value as AisOptions["channels"]
                 })
               }
             >
@@ -541,7 +602,7 @@ export default function AisPanel(p: Props) {
               ["expireSeconds", "Expire vessels after (s)", 60, 86400],
               ["positionSeconds", "Position freshness (s)", 10, 3600],
               ["staticSeconds", "Static-field freshness (s)", 60, 86400],
-              ["historySeconds", "Trail retention (s)", 60, 86400],
+              ["historySeconds", "Trail retention (s)", 60, 86400]
             ] as const
           ).map(([key, label, min, max]) => (
             <label key={key}>
@@ -551,10 +612,10 @@ export default function AisPanel(p: Props) {
                 type="number"
                 min={min}
                 max={max}
-                value={draft[key]}
+                value={own(draft, key)}
                 disabled={readOnly}
                 onChange={(e) =>
-                  setDraft({ ...draft, [key]: Number(e.target.value) })
+                  setDraft({...draft, [key]: Number(e.target.value)})
                 }
               />
             </label>
@@ -566,12 +627,13 @@ export default function AisPanel(p: Props) {
           onClick={async () => {
             setError("");
             try {
-              if ((lat === "") !== (lon === ""))
+              if ((lat === "") !== (lon === "")) {
                 throw Error("Enter both receiver coordinates, or clear both.");
+              }
               const next = {
                 ...draft,
                 receiver:
-                  lat === "" ? null : { lat: Number(lat), lon: Number(lon) },
+                  lat === "" ? null : {lat: Number(lat), lon: Number(lon)}
               };
               validateAis(next);
               await p.onApply(next);
@@ -664,34 +726,39 @@ export default function AisPanel(p: Props) {
               {b?.messages
                 .slice()
                 .reverse()
-                .map((m, i) => (
-                  <tr
-                    key={`${m.channel}:${m.sample}:${i}`}
-                    onClick={() => setMessage(m)}
-                  >
-                    <td>
-                      <button
-                        className="ais-mmsi"
-                        onClick={() => setMessage(m)}
-                      >
-                        {m.seconds.toFixed(3)} s
-                      </button>
-                    </td>
-                    <td>{m.channel}</td>
-                    <td>{m.mmsi}</td>
-                    <td>
-                      {m.type} · {m.description}
-                    </td>
-                    <td>{number(m.signalDbfs)} dBFS</td>
-                    <td>
-                      {m.valid
-                        ? m.supported
-                          ? "Parsed · FCS valid"
-                          : "Raw · FCS valid"
-                        : "Malformed · FCS valid"}
-                    </td>
-                  </tr>
-                ))}
+                .map((m, i) => {
+                  const messageStatus = () => {
+                    if (m.valid) {
+                      if (m.supported) {
+                        return "Parsed · FCS valid";
+                      }
+                      return "Raw · FCS valid";
+                    }
+                    return "Malformed · FCS valid";
+                  };
+                  return (
+                    <tr
+                      key={`${m.channel}:${m.sample}:${i}`}
+                      onClick={() => setMessage(m)}
+                    >
+                      <td>
+                        <button
+                          className="ais-mmsi"
+                          onClick={() => setMessage(m)}
+                        >
+                          {m.seconds.toFixed(3)} s
+                        </button>
+                      </td>
+                      <td>{m.channel}</td>
+                      <td>{m.mmsi}</td>
+                      <td>
+                        {m.type} · {m.description}
+                      </td>
+                      <td>{number(m.signalDbfs)} dBFS</td>
+                      <td>{messageStatus()}</td>
+                    </tr>
+                  );
+                })}
             </tbody>
           </table>
         </div>

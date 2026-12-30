@@ -1,32 +1,36 @@
-import type { Settings } from "../model";
-import type { DecoderInput } from "../meteor/model";
-import type { DecoderEvent } from "../types";
-import type { DecoderPlugin } from "./plugins";
+import type {Settings} from "../model";
+import type {DecoderInput} from "../meteor/model";
+import type {DecoderEvent} from "../types";
+import type {DecoderPlugin} from "./plugins";
 import * as native from "../wasm/goes";
-import { Assembler } from "../goes/assembler";
-import { iqStride } from "../meteor/input";
+import {Assembler} from "../goes/assembler";
+import {iqFormatCode, iqStride} from "../meteor/input";
 
 export async function goesPlugin(
   s: Settings,
-  input?: DecoderInput,
+  input?: DecoderInput
 ): Promise<DecoderPlugin> {
   await native.default();
-  const rate = input?.sampleRate ?? s.sampleRate,
-    format = input?.format ?? "cu8";
+  const rate = input?.sampleRate ?? s.sampleRate;
+  const format = input?.format ?? "cu8";
   const rx = new native.GoesReceiver(
     rate,
     s.channel - s.center,
-    { cu8: 0, cs16: 1, cf32: 2 }[format],
+    iqFormatCode(format)
   );
   const assembler = new Assembler(native);
-  let seconds = 0,
-    last = -1;
+  let seconds = 0;
+  let last = -1;
   let constellation = new Float32Array(0) as Float32Array;
   function decode(data: Uint8Array): DecoderEvent[] {
     assembler.push(rx.process(data), seconds);
-    if (data.length && !assembler.hasFiles && seconds - last < 0.25) return [];
+    if (data.length && !assembler.hasFiles && seconds - last < 0.25) {
+      return [];
+    }
     last = seconds;
-    if (data.length) constellation = rx.constellation();
+    if (data.length) {
+      constellation = rx.constellation();
+    }
     return [
       {
         type: "telemetry",
@@ -43,9 +47,9 @@ export async function goesPlugin(
           offset: rx.carrier_hz(),
           quality: rx.quality(),
           locked: rx.locked(),
-          constellation: constellation.slice(),
-        },
-      },
+          constellation: constellation.slice()
+        }
+      }
     ];
   }
   return {
@@ -54,6 +58,6 @@ export async function goesPlugin(
       return decode(iq);
     },
     finish: () => decode(new Uint8Array()),
-    dispose: () => rx.free(),
+    dispose: () => rx.free()
   };
 }

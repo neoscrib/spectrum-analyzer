@@ -1,22 +1,22 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { receiverModule } from "./wasm-receivers.mjs";
-const { Receiver, P25TestSource } = await receiverModule("p25");
-const center = 852400000,
-  control = 853075000,
-  rate = 2400000;
-const receiver = new Receiver(center, control, rate),
-  muted = new Receiver(center, control, rate),
-  source = new P25TestSource();
+import {readFile} from "node:fs/promises";
+import {receiverModule} from "./wasm-receivers.mjs";
+const {Receiver, P25TestSource} = await receiverModule("p25");
+const center = 852400000;
+const control = 853075000;
+const rate = 2400000;
+const receiver = new Receiver(center, control, rate);
+const muted = new Receiver(center, control, rate);
+const source = new P25TestSource();
 const enabled = new Uint8Array(65536).fill(1);
 enabled[0] = 0;
 receiver.set_enabled(enabled);
 muted.set_enabled(new Uint8Array(65536));
-const audioGroups = new Set(),
-  events = [];
-let pcmCount = 0,
-  mutedGrants = 0,
-  elapsed = performance.now();
+const audioGroups = new Set();
+const events = [];
+let pcmCount = 0;
+let mutedGrants = 0;
+let elapsed = performance.now();
 for (let sample = 0; sample < rate * 9; sample += 65536) {
   const iq = source.process(center, 65536);
   receiver.process(iq);
@@ -29,19 +29,19 @@ for (let sample = 0; sample < rate * 9; sample += 65536) {
   }
   events.push(...JSON.parse(receiver.take_events()));
   mutedGrants += JSON.parse(muted.take_events()).filter(
-    (e) => e.kind === "grant",
+    (e) => e.kind === "grant"
   ).length;
   assert.equal(
     muted.take_audio().length,
     0,
-    "Muted policy must never emit PCM",
+    "Muted policy must never emit PCM"
   );
 }
 assert(
   events.some(
     (e) =>
-      e.kind === "site" && e.rfss === 5 && e.site === 75 && e.system === 0x40f,
-  ),
+      e.kind === "site" && e.rfss === 5 && e.site === 75 && e.system === 0x40f
+  )
 );
 assert(events.some((e) => e.kind === "network" && e.wacn === 0xbee07));
 const stationId = events.find((e) => e.control?.station)?.control;
@@ -51,22 +51,22 @@ assert.deepEqual(stationId?.station, {
   callsign: "TEST123",
   valid: true,
   channel: 0x014b,
-  frequency: 853075000,
+  frequency: 853075000
 });
 assert(events.some((e) => e.control?.text.includes("NET_STS")));
 const information = JSON.parse(receiver.information());
 assert.deepEqual(information.primary, {
   id: 331,
   downlink: 853075000,
-  uplink: 808075000,
+  uplink: 808075000
 });
 assert.deepEqual(information.secondary, [
-  { id: 459, downlink: 853875000, uplink: 808875000 },
+  {id: 459, downlink: 853875000, uplink: 808875000}
 ]);
 assert.deepEqual(information.neighbors[0].control, {
   id: 233,
   downlink: 852462500,
-  uplink: 807462500,
+  uplink: 807462500
 });
 assert.equal(information.site.flags, 1);
 assert.equal(information.neighbors[0].flags, 3);
@@ -77,19 +77,22 @@ assert.equal(information.bands[1].offset, 30000000);
 assert(events.some((e) => e.talkgroup === 6670 && e.encrypted === true));
 assert(
   events.some(
-    (e) => e.talkgroup === 43216 && e.message === "Outside receiver bandwidth",
-  ),
+    (e) => e.talkgroup === 43216 && e.message === "Outside receiver bandwidth"
+  )
 );
-assert.deepEqual([...audioGroups].sort(), [6620, 6640]);
+assert.deepEqual(
+  [...audioGroups].sort((a, b) => a - b),
+  [6620, 6640]
+);
 assert(pcmCount > 10000);
 assert(mutedGrants > 40);
 const stats = JSON.parse(receiver.stats());
 const activity = JSON.parse(receiver.activity());
 assert(
-  activity.some((c) => c.talkgroup === 6620 && c.selected && c.source === 42),
+  activity.some((c) => c.talkgroup === 6620 && c.selected && c.source === 42)
 );
 assert(
-  activity.some((c) => c.talkgroup === 43216 && !c.inCapture && !c.selected),
+  activity.some((c) => c.talkgroup === 43216 && !c.inCapture && !c.selected)
 );
 assert(JSON.parse(muted.activity()).every((c) => !c.selected));
 assert(stats.valid > 200);
@@ -99,7 +102,7 @@ console.log("P25 Trunking generated CU8 → actual WASM:", {
   pcmCount,
   audioGroups: [...audioGroups],
   mutedGrants,
-  elapsedMs: Math.round(performance.now() - elapsed),
+  elapsedMs: Math.round(performance.now() - elapsed)
 });
 receiver.free();
 muted.free();
@@ -107,8 +110,8 @@ source.free();
 
 // The physical center changes while protocol state and RF time remain live.
 {
-  const source = new P25TestSource(),
-    r = new Receiver(854100000, control, rate);
+  const source = new P25TestSource();
+  const r = new Receiver(854100000, control, rate);
   r.set_enabled(enabled);
   const feed = (center, blocks) => {
     let audio = 0;
@@ -120,16 +123,16 @@ source.free();
     return audio;
   };
   assert.equal(feed(854100000, 28), 0);
-  const before = JSON.parse(r.stats()),
-    info = r.information();
+  const before = JSON.parse(r.stats());
+  const info = r.information();
   assert(
-    JSON.parse(r.activity()).some((c) => c.talkgroup === 6620 && !c.inCapture),
+    JSON.parse(r.activity()).some((c) => c.talkgroup === 6620 && !c.inCapture)
   );
   assert.equal(r.recenter(852900000), true);
   assert.deepEqual(JSON.parse(r.stats()), before);
   assert.equal(r.information(), info);
   assert(
-    JSON.parse(r.activity()).some((c) => c.talkgroup === 6620 && c.inCapture),
+    JSON.parse(r.activity()).some((c) => c.talkgroup === 6620 && c.inCapture)
   );
   const audio = feed(852900000, 28);
   assert(audio > 1440);
@@ -138,27 +141,33 @@ source.free();
   console.log("P25 Trunking state-preserving center retune:", {
     before,
     after: JSON.parse(r.stats()),
-    audio,
+    audio
   });
   r.free();
   source.free();
 }
 
 if (process.env.P25_CAPTURE) {
-  const iq = await readFile(process.env.P25_CAPTURE),
-    r = new Receiver(center, control, rate);
+  const iq = await readFile(process.env.P25_CAPTURE);
+  const r = new Receiver(center, control, rate);
   r.set_enabled(enabled);
-  let audio = 0,
-    site = false,
-    network = false,
-    grants = 0;
+  let audio = 0;
+  let site = false;
+  let network = false;
+  let grants = 0;
   for (let at = 0; at < iq.length; at += 131072) {
     r.process(iq.subarray(at, at + 131072));
     audio += r.take_audio().length;
     for (const e of JSON.parse(r.take_events())) {
-      if (e.kind === "site" && e.site === 75 && e.system === 0x40f) site = true;
-      if (e.kind === "network" && e.wacn === 0xbee07) network = true;
-      if (e.kind === "grant") grants++;
+      if (e.kind === "site" && e.site === 75 && e.system === 0x40f) {
+        site = true;
+      }
+      if (e.kind === "network" && e.wacn === 0xbee07) {
+        network = true;
+      }
+      if (e.kind === "grant") {
+        grants++;
+      }
     }
   }
   assert(site && network);
@@ -167,7 +176,7 @@ if (process.env.P25_CAPTURE) {
     bytes: iq.length,
     audioSamples: audio,
     grants,
-    ...JSON.parse(r.stats()),
+    ...JSON.parse(r.stats())
   });
   r.free();
 }

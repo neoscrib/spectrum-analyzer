@@ -1,15 +1,15 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import type { Settings } from "../model";
-import type { ReplayState } from "../radio";
-import type { IqReplayRequest } from "../recording/replay";
-import { IqReplayControls } from "./IqReplayControls";
+import {CollapsibleSection} from "./CollapsibleSection";
+import type {Settings} from "../model";
+import type {ReplayState} from "../radio";
+import type {IqReplayRequest} from "../recording/replay";
+import {IqReplayControls} from "./IqReplayControls";
 export function SpectrumReplay({
   settings,
   active,
   busy,
   replay,
   onReplay,
-  onStop,
+  onStop
 }: {
   settings: Settings;
   active: boolean;
@@ -31,7 +31,7 @@ export function SpectrumReplay({
       <IqReplayControls
         label="Spectrum"
         className="gps-controls"
-        settings={{ ...settings, decoder: "none" }}
+        settings={{...settings, decoder: "none"}}
         active={active}
         busy={busy}
         replay={replay}

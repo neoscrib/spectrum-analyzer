@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { GpsPositionActions } from "./GpsPositionActions";
-import { CollapsibleSection } from "./CollapsibleSection";
+import {useEffect, useState} from "react";
+import {GpsPositionActions} from "./GpsPositionActions";
+import {CollapsibleSection} from "./CollapsibleSection";
 import {
   GPS_BANDWIDTH,
   gpsFrequency,
@@ -9,19 +9,19 @@ import {
   validateGps,
   type GpsBatch,
   type GpsOptions,
-  type GpsPeak,
+  type GpsPeak
 } from "../gps/model";
-import type { Settings } from "../model";
-import type { IqReplayRequest } from "../recording/replay";
-import { IqReplayControls } from "./IqReplayControls";
-import type { ReplayState } from "../radio";
-import type { GpsDiagnostics } from "../gps/diagnostics";
-import { generatedReceiver } from "../sources/provenance";
+import type {Settings} from "../model";
+import type {IqReplayRequest} from "../recording/replay";
+import {IqReplayControls} from "./IqReplayControls";
+import type {ReplayState} from "../radio";
+import type {GpsDiagnostics} from "../gps/diagnostics";
+import {generatedReceiver} from "../sources/provenance";
 
 function Correlation({
   peak,
   period,
-  rate,
+  rate
 }: {
   peak: GpsPeak;
   period: number;
@@ -47,7 +47,7 @@ function Correlation({
           points={peak.correlation
             .map(
               (value, i) =>
-                `${42 + (i / Math.max(1, peak.correlation.length - 1)) * 610},${y(value)}`,
+                `${42 + (i / Math.max(1, peak.correlation.length - 1)) * 610},${y(value)}`
             )
             .join(" ")}
           fill="none"
@@ -90,7 +90,7 @@ function Correlation({
     </div>
   );
 }
-function Sky({ batch }: { batch: GpsBatch }) {
+function Sky({batch}: {batch: GpsBatch}) {
   return (
     <svg
       className="skyplot"
@@ -119,10 +119,10 @@ function Sky({ batch }: { batch: GpsBatch }) {
         </text>
       </g>
       {batch.fix?.satellites.map((sat) => {
-        const radius = ((90 - sat.elevationDeg) / 90) * 80,
-          az = (sat.azimuthDeg * Math.PI) / 180;
-        const x = 100 + radius * Math.sin(az),
-          y = 100 - radius * Math.cos(az);
+        const radius = ((90 - sat.elevationDeg) / 90) * 80;
+        const az = (sat.azimuthDeg * Math.PI) / 180;
+        const x = 100 + radius * Math.sin(az);
+        const y = 100 - radius * Math.cos(az);
         return (
           <g key={sat.prn}>
             <circle cx={x} cy={y} r="4" fill="#91e5c0" />
@@ -135,14 +135,14 @@ function Sky({ batch }: { batch: GpsBatch }) {
     </svg>
   );
 }
-function LossDiagnostics({ diagnostics }: { diagnostics: GpsDiagnostics }) {
+function LossDiagnostics({diagnostics}: {diagnostics: GpsDiagnostics}) {
   const status = diagnostics.status;
   const [interval, setIntervalMs] = useState(diagnostics.intervalMs);
   function download(rolling: boolean) {
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(diagnostics.report(rolling))], {
-        type: "application/json",
-      }),
+        type: "application/json"
+      })
     );
     const link = document.createElement("a");
     link.href = url;
@@ -150,6 +150,15 @@ function LossDiagnostics({ diagnostics }: { diagnostics: GpsDiagnostics }) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
+  const captureLabel = () => {
+    if (status.phase === "collecting") {
+      return `Capturing ${status.remainingSeconds.toFixed(1)} s more`;
+    }
+    if (status.phase === "partial") {
+      return "Stopped before the end of capture";
+    }
+    return "Capture ready";
+  };
   return (
     <details className="gps-loss">
       <summary>
@@ -200,18 +209,12 @@ function LossDiagnostics({ diagnostics }: { diagnostics: GpsDiagnostics }) {
       {status.count > 0 && (
         <p className="caption" role="status">
           Latest group at {status.triggerSeconds?.toFixed(3)} s ·{" "}
-          {status.prns.map((p) => "G" + p).join(", ")} ·{" "}
-          {status.phase === "collecting"
-            ? `Capturing ${status.remainingSeconds.toFixed(1)} s more`
-            : status.phase === "partial"
-              ? "Stopped before the end of capture"
-              : "Capture ready"}
-          .
+          {status.prns.map((p) => "G" + p).join(", ")} · {captureLabel()}.
           {status.clockExcessMs !== undefined && (
             <>
               {" "}
               GPS time advanced {Math.abs(status.clockExcessMs).toFixed(
-                2,
+                2
               )} ms {status.clockExcessMs >= 0 ? "more" : "less"} than the
               sample clock across reacquisition.
             </>
@@ -237,7 +240,7 @@ export default function GpsPanel({
   replay,
   onApply,
   onReplay,
-  onStop,
+  onStop
 }: {
   batch: GpsBatch | null;
   diagnostics?: GpsDiagnostics;
@@ -245,9 +248,9 @@ export default function GpsPanel({
   active: boolean;
   busy: boolean;
   replay: ReplayState | null;
-  onApply(options: GpsOptions): Promise<unknown>;
-  onReplay(request: IqReplayRequest): Promise<void>;
-  onStop(): Promise<void>;
+  onApply: (options: GpsOptions) => Promise<unknown>;
+  onReplay: (request: IqReplayRequest) => Promise<void>;
+  onStop: () => Promise<void>;
 }) {
   const l2 = settings.gps.signal === "l2c";
   const name = l2 ? "GPS L2C" : "GPS L1 C/A";
@@ -258,14 +261,14 @@ export default function GpsPanel({
   const [draft, setDraft] = useState(settings.gps);
   const [prns, setPrns] = useState(formatPrns(settings.gps));
   const [error, setError] = useState("");
-  const [inspectPrn, setInspectPrn] = useState<number>(),
-    [frameKey, setFrameKey] = useState("");
+  const [inspectPrn, setInspectPrn] = useState<number>();
+  const [frameKey, setFrameKey] = useState("");
   useEffect(() => {
     setDraft(settings.gps);
     setPrns(formatPrns(settings.gps));
   }, [settings.gps]);
-  const results = batch?.acquisition.results ?? [],
-    channels = batch?.channels ?? [];
+  const results = batch?.acquisition.results ?? [];
+  const channels = batch?.channels ?? [];
   const inspected =
     results.find((p) => p.prn === inspectPrn) ??
     results.find((p) => channels.some((c) => c.prn === p.prn)) ??
@@ -275,8 +278,8 @@ export default function GpsPanel({
     ...new Set([
       ...results.map((p) => p.prn),
       ...channels.map((c) => c.prn),
-      ...(batch?.acquisition.prn ? [batch.acquisition.prn] : []),
-    ]),
+      ...(batch?.acquisition.prn ? [batch.acquisition.prn] : [])
+    ])
   ].sort((a, b) => a - b);
   const frames = [...(batch?.subframes ?? [])].reverse();
   const frame =
@@ -287,7 +290,9 @@ export default function GpsPanel({
   const seconds = batch ? batch.sample / batch.sampleRate : 0;
   const readOnly = busy || (active && batch?.source === "replay");
   function exportData() {
-    if (!batch) return;
+    if (!batch) {
+      return;
+    }
     const blob = new Blob(
       [
         JSON.stringify(
@@ -295,21 +300,148 @@ export default function GpsPanel({
             receiver: "Spectrum " + name,
             version: 1,
             options: settings.gps,
-            ...batch,
+            ...batch
           },
           null,
-          2,
-        ),
+          2
+        )
       ],
-      { type: "application/json" },
+      {type: "application/json"}
     );
-    const url = URL.createObjectURL(blob),
-      a = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
     a.href = url;
     a.download = "gps-reception.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
+  const positionLabel = () => {
+    if (fix) {
+      if (active) {
+        return "SDR position fix";
+      }
+      return "Last SDR position fix";
+    }
+    return "No position fix";
+  };
+  const renderSignalInfo = () => {
+    if (generator) {
+      return `${generator}; not received satellite RF.`;
+    }
+    if (l2) {
+      return "PRN 1 at +1,250 Hz, CM and CL with noise, CNAV default pages and a two-second outage every 40 seconds. No position data.";
+    }
+    return (
+      <>
+        PRN 1 at +1,250 Hz, with noise and a 2-second outage every 10 seconds.
+        This acquisition/tracking fixture contains no valid navigation message
+        or position.
+      </>
+    );
+  };
+  const receiverState = () => {
+    if (active) {
+      if (batch?.source === "replay") {
+        return "Replaying IQ";
+      }
+      return "Processing IQ";
+    }
+    return "Stopped · last processed data";
+  };
+  const renderAcquisition = () => {
+    if (!batch) {
+      return null;
+    }
+    if (batch.acquisition.prn) {
+      return (
+        <>
+          PRN {batch.acquisition.prn} ·{" "}
+          {batch.acquisition.verifying
+            ? "Checking an independent fresh dwell"
+            : `carrier bin ${Math.min(batch.acquisition.bin, batch.acquisition.bins)} / ${batch.acquisition.bins}`}
+        </>
+      );
+    }
+    if (batch.acquisition.capacityReached) {
+      return "Tracking channel capacity reached";
+    }
+    return "Waiting for samples or all selected PRNs are being tracked";
+  };
+  const acquisitionMode = () => {
+    if (batch?.runtime?.acquisitionMode === "worker") {
+      return " · Dedicated acquisition worker";
+    }
+    if (batch?.runtime?.acquisitionMode === "fallback") {
+      return " · Single-worker fallback";
+    }
+    return " · Fixed replay schedule";
+  };
+  const renderNavigation = () => {
+    if (frame) {
+      return (
+        <>
+          <label>
+            {l2 ? "Inspect CNAV message" : "Inspect subframe"}
+            <select
+              aria-label="GPS navigation subframe"
+              value={`${frame.prn}:${frame.startSample}`}
+              onChange={(e) => setFrameKey(e.target.value)}
+            >
+              {frames.map((f) => (
+                <option
+                  key={`${f.prn}:${f.startSample}`}
+                  value={`${f.prn}:${f.startSample}`}
+                >
+                  G{f.prn} · {l2 ? "MT" : "SF"} {f.id} · TOW {f.tow} · sample{" "}
+                  {f.startSample.toFixed(3)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="caption">
+            {l2 ? "CRC-24Q passed." : "All 10 word parities passed."} Carrier
+            polarity {frame.polarity > 0 ? "normal" : "inverted"}.{" "}
+            {frame.alert ? "Broadcast alert flag set." : ""}
+          </p>
+          {l2 && <p className="caption">Decoded CNAV bits · 300</p>}
+          <pre>{frame.bits}</pre>
+          {frame.cnav ? (
+            <>
+              <p className="caption">Received CM symbols · 600</p>
+              <pre>{frame.cnav.symbols}</pre>
+            </>
+          ) : (
+            <>
+              <p className="caption">
+                Uncomplemented data words (24 bits each)
+              </p>
+              <pre>
+                {frame.data
+                  .map((word) =>
+                    word.toString(16).toUpperCase().padStart(6, "0")
+                  )
+                  .join(" ")}
+              </pre>
+            </>
+          )}
+        </>
+      );
+    }
+    if (l2) {
+      return (
+        <p className="caption">
+          Waiting for a complete 12-second CNAV message. A standalone fix needs
+          matching orbit and clock messages on at least four healthy satellites.
+        </p>
+      );
+    }
+    return (
+      <p className="caption">
+        No validated navigation subframe yet. A full subframe takes six seconds;
+        a cold-start ephemeris set commonly needs 30 seconds or more.
+      </p>
+    );
+  };
   return (
     <CollapsibleSection
       className="gps-panel"
@@ -327,11 +459,7 @@ export default function GpsPanel({
             className={`chip${fix ? " gps-fix-chip" : ""}`}
             data-testid="gps-fix-status"
           >
-            {fix
-              ? active
-                ? "SDR position fix"
-                : "Last SDR position fix"
-              : "No position fix"}
+            {positionLabel()}
           </span>
         </div>
       }
@@ -345,12 +473,14 @@ export default function GpsPanel({
             disabled={readOnly || (active && !!replay)}
             onChange={async (e) => {
               const choice = e.target.value;
-              const options =
-                settings.gpsAlternate?.signal === choice
-                  ? settings.gpsAlternate
-                  : choice === "l2c"
-                    ? l2Defaults
-                    : gpsDefaults;
+              let options;
+              if (settings.gpsAlternate?.signal === choice) {
+                options = settings.gpsAlternate;
+              } else if (choice === "l2c") {
+                options = l2Defaults;
+              } else {
+                options = gpsDefaults;
+              }
               try {
                 await onApply(options);
               } catch (e) {
@@ -376,18 +506,7 @@ export default function GpsPanel({
       </p>
       {generated && (
         <p className="p25-test-note">
-          GENERATED RF TEST ·{" "}
-          {generator ? (
-            `${generator}; not received satellite RF.`
-          ) : l2 ? (
-            "PRN 1 at +1,250 Hz, CM and CL with noise, CNAV default pages and a two-second outage every 40 seconds. No position data."
-          ) : (
-            <>
-              PRN 1 at +1,250 Hz, with noise and a 2-second outage every 10
-              seconds. This acquisition/tracking fixture contains no valid
-              navigation message or position.
-            </>
-          )}
+          GENERATED RF TEST · {renderSignalInfo()}
         </p>
       )}
       <div className="gps-controls">
@@ -412,7 +531,7 @@ export default function GpsPanel({
             value={draft.dopplerMaxHz}
             disabled={readOnly}
             onChange={(e) =>
-              setDraft({ ...draft, dopplerMaxHz: Number(e.target.value) })
+              setDraft({...draft, dopplerMaxHz: Number(e.target.value)})
             }
           />
         </label>
@@ -423,7 +542,7 @@ export default function GpsPanel({
             value={draft.dopplerStepHz}
             disabled={readOnly}
             onChange={(e) =>
-              setDraft({ ...draft, dopplerStepHz: Number(e.target.value) })
+              setDraft({...draft, dopplerStepHz: Number(e.target.value)})
             }
           >
             {(l2 ? [12.5, 25] : [125, 250, 500])
@@ -442,21 +561,21 @@ export default function GpsPanel({
             value={draft.noncoherent}
             disabled={readOnly}
             onChange={(e) =>
-              setDraft({ ...draft, noncoherent: Number(e.target.value) })
+              setDraft({...draft, noncoherent: Number(e.target.value)})
             }
           >
             {(l2
               ? [
                   [1, "Fast"],
                   [2, "Balanced"],
-                  [4, "Weak signals"],
+                  [4, "Weak signals"]
                 ]
               : [
                   [4, "Fast"],
                   [8, "Moderate"],
                   [16, "Balanced"],
                   [32, "Weak signals"],
-                  [64, "Deep search"],
+                  [64, "Deep search"]
                 ]
             ).map(([n, name]) => (
               <option value={n} key={n}>
@@ -479,7 +598,7 @@ export default function GpsPanel({
               value={draft.frequencyBiasHz}
               disabled={readOnly}
               onChange={(e) =>
-                setDraft({ ...draft, frequencyBiasHz: Number(e.target.value) })
+                setDraft({...draft, frequencyBiasHz: Number(e.target.value)})
               }
             />
           </label>
@@ -495,8 +614,8 @@ export default function GpsPanel({
                   coherentMs: Number(e.target.value),
                   dopplerStepHz: Math.min(
                     draft.dopplerStepHz,
-                    500 / Number(e.target.value),
-                  ),
+                    500 / Number(e.target.value)
+                  )
                 })
               }
             >
@@ -517,7 +636,7 @@ export default function GpsPanel({
               value={draft.maxChannels}
               disabled={readOnly}
               onChange={(e) =>
-                setDraft({ ...draft, maxChannels: Number(e.target.value) })
+                setDraft({...draft, maxChannels: Number(e.target.value)})
               }
             >
               {[4, 8, 12, 16].map((n) => (
@@ -534,7 +653,7 @@ export default function GpsPanel({
               value={draft.workBudget}
               disabled={readOnly}
               onChange={(e) =>
-                setDraft({ ...draft, workBudget: Number(e.target.value) })
+                setDraft({...draft, workBudget: Number(e.target.value)})
               }
             >
               {[1, 2, 4, 8, 16].map((n) => (
@@ -551,7 +670,7 @@ export default function GpsPanel({
               aria-label="GPS false alarm target"
               disabled={readOnly}
               onChange={(e) =>
-                setDraft({ ...draft, pfa: Number(e.target.value) })
+                setDraft({...draft, pfa: Number(e.target.value)})
               }
             >
               {[0.000001, 0.0001, 0.001, 0.01].map((n) => (
@@ -584,11 +703,11 @@ export default function GpsPanel({
               ...draft,
               prns:
                 prns.trim().toLowerCase() === "all"
-                  ? Array.from({ length: 32 }, (_, i) => i + 1)
+                  ? Array.from({length: 32}, (_, i) => i + 1)
                   : prns
                       .split(/[,\s]+/)
                       .filter(Boolean)
-                      .map(Number),
+                      .map(Number)
             };
             validateGps(options);
             await onApply(options);
@@ -607,26 +726,11 @@ export default function GpsPanel({
       <div className="gps-progress" role="status" data-testid="gps-progress">
         {batch ? (
           <>
-            {active
-              ? batch.source === "replay"
-                ? "Replaying IQ"
-                : "Processing IQ"
-              : "Stopped · last processed data"}{" "}
-            · {seconds.toFixed(3)} s · {batch.sampleRate / 1e6} MSPS
+            {receiverState()} · {seconds.toFixed(3)} s ·{" "}
+            {batch.sampleRate / 1e6} MSPS
             <br />
-            {batch.acquisition.prn ? (
-              <>
-                PRN {batch.acquisition.prn} ·{" "}
-                {batch.acquisition.verifying
-                  ? "Checking an independent fresh dwell"
-                  : `carrier bin ${Math.min(batch.acquisition.bin, batch.acquisition.bins)} / ${batch.acquisition.bins}`}
-              </>
-            ) : batch.acquisition.capacityReached ? (
-              "Tracking channel capacity reached"
-            ) : (
-              "Waiting for samples or all selected PRNs are being tracked"
-            )}{" "}
-            · {batch.acquisition.searched} searches completed
+            {renderAcquisition()} · {batch.acquisition.searched} searches
+            completed
             <progress
               value={Math.min(batch.acquisition.bin, batch.acquisition.bins)}
               max={batch.acquisition.bins}
@@ -641,11 +745,7 @@ export default function GpsPanel({
           {batch.runtime.engine === "simd"
             ? "SIMD-accelerated FFT"
             : "Portable scalar FFT"}
-          {batch.runtime.acquisitionMode === "worker"
-            ? " · Dedicated acquisition worker"
-            : batch.runtime.acquisitionMode === "fallback"
-              ? " · Single-worker fallback"
-              : " · Fixed replay schedule"}
+          {acquisitionMode()}
           {batch.runtime.restoredEphemerides !== undefined &&
             ` · ${batch.runtime.restoredEphemerides} ${l2 ? "L2C" : "L1"} orbit${batch.runtime.restoredEphemerides === 1 ? "" : "s"} restored`}
           {batch.acquisition.priorityPrns?.length ? (
@@ -784,8 +884,73 @@ export default function GpsPanel({
           </thead>
           <tbody>
             {rows.map((prn) => {
-              const c = channels.find((c) => c.prn === prn),
-                p = results.find((p) => p.prn === prn);
+              const c = channels.find((c) => c.prn === prn);
+              const p = results.find((p) => p.prn === prn);
+              const searchStatus = () => {
+                if (batch?.acquisition.prn === prn) {
+                  return "Searching";
+                }
+                if (p?.accepted) {
+                  return "Detected";
+                }
+                return "Rejected";
+              };
+              const clStatus = () => {
+                if (c?.clEpoch != null) {
+                  return `Locked · ${c.clEpoch + 1}/75`;
+                }
+                if (c) {
+                  return "Searching";
+                }
+                return "—";
+              };
+              const bitStatus = () => {
+                if (c?.bitSync) {
+                  return "Locked";
+                }
+                if (c) {
+                  return "Searching";
+                }
+                return "—";
+              };
+              const ephemerisStatus = () => {
+                if (c?.ephemeris) {
+                  if (
+                    batch?.ephemerides.find((e) => e.prn === prn)?.cnav
+                      ?.integrity
+                  ) {
+                    return "Enhanced";
+                  }
+                  return "Legacy";
+                }
+                return "—";
+              };
+              const ephemerisSource = () => {
+                if (c?.ephemeris) {
+                  if (
+                    batch?.ephemerides.some((e) => e.prn === c.prn && e.cached)
+                  ) {
+                    return "Cached";
+                  }
+                  return "Ready";
+                }
+                if (c) {
+                  if (l2) {
+                    return "Waiting for CNAV";
+                  }
+                  return "Waiting for SF 1–3";
+                }
+                return "—";
+              };
+              const healthLabel = () => {
+                if (c?.health == null) {
+                  return "Unknown";
+                }
+                if (c.health === 0) {
+                  return "Healthy";
+                }
+                return `Unhealthy (${c.health})`;
+              };
               return (
                 <tr key={prn} data-prn={prn}>
                   <td>G{prn.toString().padStart(2, "0")}</td>
@@ -793,65 +958,25 @@ export default function GpsPanel({
                     <span
                       className={`gps-state ${c?.state === "tracking" ? "locked" : ""}`}
                     >
-                      {c?.state ??
-                        (batch?.acquisition.prn === prn
-                          ? "Searching"
-                          : p?.accepted
-                            ? "Detected"
-                            : "Rejected")}
+                      {c?.state ?? searchStatus()}
                     </span>
                   </td>
-                  {l2 && (
-                    <td>
-                      {c?.clEpoch != null
-                        ? `Locked · ${c.clEpoch + 1}/75`
-                        : c
-                          ? "Searching"
-                          : "—"}
-                    </td>
-                  )}
+                  {l2 && <td>{clStatus()}</td>}
                   <td>{c?.cn0?.toFixed(1) ?? "—"}</td>
                   <td>{(c?.dopplerHz ?? p?.dopplerHz)?.toFixed(1) ?? "—"}</td>
                   <td>{c?.codePhaseChips.toFixed(3) ?? "—"}</td>
                   <td>{c?.codeErrorChips.toFixed(3) ?? "—"}</td>
                   <td>{c?.lockSeconds.toFixed(1) ?? "—"}</td>
-                  <td>{c?.bitSync ? "Locked" : c ? "Searching" : "—"}</td>
+                  <td>{bitStatus()}</td>
                   <td>{c?.validSubframes ?? "—"}</td>
-                  {l2 && (
-                    <td>
-                      {c?.ephemeris
-                        ? batch?.ephemerides.find((e) => e.prn === prn)?.cnav
-                            ?.integrity
-                          ? "Enhanced"
-                          : "Legacy"
-                        : "—"}
-                    </td>
-                  )}
+                  {l2 && <td>{ephemerisStatus()}</td>}
                   <td>
                     {c?.tow != null
                       ? `${c.gpsWeek ?? "?"}${l2 || c.weekEraResolved ? "" : " mod 1024"} / ${c.tow.toFixed(3)}`
                       : "—"}
                   </td>
-                  <td>
-                    {c?.ephemeris
-                      ? batch?.ephemerides.some(
-                          (e) => e.prn === c.prn && e.cached,
-                        )
-                        ? "Cached"
-                        : "Ready"
-                      : c
-                        ? l2
-                          ? "Waiting for CNAV"
-                          : "Waiting for SF 1–3"
-                        : "—"}
-                  </td>
-                  <td>
-                    {c?.health == null
-                      ? "Unknown"
-                      : c.health === 0
-                        ? "Healthy"
-                        : `Unhealthy (${c.health})`}
-                  </td>
+                  <td>{ephemerisSource()}</td>
+                  <td>{healthLabel()}</td>
                 </tr>
               );
             })}
@@ -895,66 +1020,7 @@ export default function GpsPanel({
           Navigation messages · {frames.length} retained{" "}
           {l2 ? "CRC-valid CNAV messages" : "parity-valid subframes"}
         </summary>
-        {frame ? (
-          <>
-            <label>
-              {l2 ? "Inspect CNAV message" : "Inspect subframe"}
-              <select
-                aria-label="GPS navigation subframe"
-                value={`${frame.prn}:${frame.startSample}`}
-                onChange={(e) => setFrameKey(e.target.value)}
-              >
-                {frames.map((f) => (
-                  <option
-                    key={`${f.prn}:${f.startSample}`}
-                    value={`${f.prn}:${f.startSample}`}
-                  >
-                    G{f.prn} · {l2 ? "MT" : "SF"} {f.id} · TOW {f.tow} · sample{" "}
-                    {f.startSample.toFixed(3)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="caption">
-              {l2 ? "CRC-24Q passed." : "All 10 word parities passed."} Carrier
-              polarity {frame.polarity > 0 ? "normal" : "inverted"}.{" "}
-              {frame.alert ? "Broadcast alert flag set." : ""}
-            </p>
-            {l2 && <p className="caption">Decoded CNAV bits · 300</p>}
-            <pre>{frame.bits}</pre>
-            {frame.cnav ? (
-              <>
-                <p className="caption">Received CM symbols · 600</p>
-                <pre>{frame.cnav.symbols}</pre>
-              </>
-            ) : (
-              <>
-                <p className="caption">
-                  Uncomplemented data words (24 bits each)
-                </p>
-                <pre>
-                  {frame.data
-                    .map((word) =>
-                      word.toString(16).toUpperCase().padStart(6, "0"),
-                    )
-                    .join(" ")}
-                </pre>
-              </>
-            )}
-          </>
-        ) : l2 ? (
-          <p className="caption">
-            Waiting for a complete 12-second CNAV message. A standalone fix
-            needs matching orbit and clock messages on at least four healthy
-            satellites.
-          </p>
-        ) : (
-          <p className="caption">
-            No validated navigation subframe yet. A full subframe takes six
-            seconds; a cold-start ephemeris set commonly needs 30 seconds or
-            more.
-          </p>
-        )}
+        {renderNavigation()}
       </details>
       <button className="button" disabled={!batch} onClick={exportData}>
         Export GPS observations & navigation
@@ -972,7 +1038,7 @@ export default function GpsPanel({
             ...settings,
             decoder: "gps",
             channel: gpsFrequency(settings.gps),
-            bandwidth: GPS_BANDWIDTH,
+            bandwidth: GPS_BANDWIDTH
           }}
           active={active}
           busy={busy}

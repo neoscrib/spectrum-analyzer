@@ -1,9 +1,9 @@
-import { metadataName, type RecordingSink } from "./model";
+import {metadataName, type RecordingSink} from "./model";
 // A minimal boundary keeps the optional Chromium picker out of shared DOM types.
 interface CaptureDirectory {
   getFileHandle(
     name: string,
-    options: { create: boolean },
+    options: {create: boolean}
   ): Promise<{
     createWritable(): Promise<{
       write(data: Uint8Array | string): Promise<void>;
@@ -25,13 +25,14 @@ export function canStreamToFolder(): boolean {
 /** Invoke directly inside the button gesture, before any await in the caller. */
 export async function folderSink(filename: string): Promise<RecordingSink> {
   const picker = (window as PickerWindow).showDirectoryPicker;
-  if (!picker)
+  if (!picker) {
     throw Error("Folder saving is unavailable. Choose Download instead.");
+  }
   const directory = await picker.call(window, {
     id: "spectrum-iq",
-    mode: "readwrite",
+    mode: "readwrite"
   });
-  const file = await directory.getFileHandle(filename, { create: true });
+  const file = await directory.getFileHandle(filename, {create: true});
   const stream = await file.createWritable();
   if (filename.endsWith(".wav")) {
     try {
@@ -56,7 +57,7 @@ export async function folderSink(filename: string): Promise<RecordingSink> {
     abort: () => stream.abort(),
     saveMetadata: async (text) => {
       const meta = await directory.getFileHandle(metadataName(filename), {
-        create: true,
+        create: true
       });
       const out = await meta.createWritable();
       try {
@@ -68,7 +69,7 @@ export async function folderSink(filename: string): Promise<RecordingSink> {
         } catch {}
         throw error;
       }
-    },
+    }
   };
 }
 export function downloadSink(filename: string): RecordingSink {
@@ -80,13 +81,20 @@ export function downloadSink(filename: string): RecordingSink {
       chunks.push(data as Uint8Array<ArrayBuffer>);
     },
     close: async (header) => {
-      if (header) chunks.unshift(header);
+      if (header) {
+        chunks.unshift(header);
+      }
+      const mediaType = () => {
+        if (header) {
+          return "audio/wav";
+        }
+        if (filename.endsWith(".opus")) {
+          return "audio/ogg";
+        }
+        return "application/octet-stream";
+      };
       const blob = new Blob(chunks, {
-        type: header
-          ? "audio/wav"
-          : filename.endsWith(".opus")
-            ? "audio/ogg"
-            : "application/octet-stream",
+        type: mediaType()
       });
       chunks = [];
       return blob;
@@ -94,12 +102,12 @@ export function downloadSink(filename: string): RecordingSink {
     abort: async () => {
       chunks = [];
     },
-    saveMetadata: async () => {},
+    saveMetadata: async () => {}
   };
 }
 export function downloadBlob(filename: string, blob: Blob) {
-  const url = URL.createObjectURL(blob),
-    a = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   a.click();

@@ -2,9 +2,9 @@ import {
   validatePlan,
   type CapacityPlan,
   type CapacityMessage,
-  type CapacityStatus,
+  type CapacityStatus
 } from "./capacity";
-import type { ReceiverLocation } from "../adsb/model";
+import type {ReceiverLocation} from "../adsb/model";
 
 export interface DmrOptions {
   capacity?: CapacityPlan;
@@ -23,10 +23,12 @@ export const dmrDefaults: DmrOptions = {
   limit: 256,
   network: 0,
   groupNetwork: 0,
-  receiver: null,
+  receiver: null
 };
 export function validateDmr(o: DmrOptions) {
-  if (o?.capacity !== undefined) validatePlan(o.capacity);
+  if (o?.capacity !== undefined) {
+    validatePlan(o.capacity);
+  }
   const inRange = (v: number, l: number, h: number) =>
     Number.isInteger(v) && v >= l && v <= h;
   if (
@@ -35,25 +37,28 @@ export function validateDmr(o: DmrOptions) {
     !inRange(o.stale, 1, 3600) ||
     !inRange(o.retention, o.stale, 86400) ||
     !inRange(o.limit, 16, 1024)
-  )
+  ) {
     throw Error(
-      "Choose a stale interval of 1–3600 seconds, retention at least as long (up to one day) and 16–1024 records.",
+      "Choose a stale interval of 1–3600 seconds, retention at least as long (up to one day) and 16–1024 records."
     );
+  }
   if (
     !inRange(o.network, 0, 222) ||
     (o.groupNetwork !== 0 && !inRange(o.groupNetwork, 224, 239))
-  )
+  ) {
     throw Error(
-      "Choose a radio network from 1–222 and group network from 224–239, or leave blank.",
+      "Choose a radio network from 1–222 and group network from 224–239, or leave blank."
     );
+  }
   if (
     o.receiver !== null &&
     (!Number.isFinite(o.receiver.lat) ||
       !Number.isFinite(o.receiver.lon) ||
       Math.abs(o.receiver.lat) > 85 ||
       Math.abs(o.receiver.lon) > 180)
-  )
+  ) {
     throw Error("Check receiver coordinates (latitude ±85°, longitude ±180°).");
+  }
 }
 export type Position = {
   Lat: number;
@@ -153,19 +158,22 @@ export interface DmrBatch {
   processingMs: number;
 }
 export function receiveUTC(reference: string | undefined, at: number) {
-  if (reference === undefined) return;
+  if (reference === undefined) {
+    return;
+  }
   const ms = Date.parse(reference) + at * 1000;
-  if (Number.isFinite(ms) && Math.abs(ms) <= 8640000000000000)
+  if (Number.isFinite(ms) && Math.abs(ms) <= 8640000000000000) {
     return new Date(ms).toISOString();
+  }
 }
 export function observation(
   e: DmrEvent,
   frequency: number,
-  reference?: string,
+  reference?: string
 ): Observation | undefined {
-  const a = e.App,
-    p = a?.Position,
-    h = e.Header;
+  const a = e.App;
+  const p = a?.Position;
+  const h = e.Header;
   if (
     e.State !== "verified" ||
     a?.Confidence !== "confirmed" ||
@@ -175,8 +183,9 @@ export function observation(
     !Number.isFinite(p.Lon) ||
     Math.abs(p.Lat) > 90 ||
     Math.abs(p.Lon) > 180
-  )
+  ) {
     return;
+  }
   return {
     id: String(h.Source),
     radio: h.Source,
@@ -196,7 +205,7 @@ export function observation(
     radius: p.Radius,
     accuracy: p.Accuracy,
     status: a.Message ?? a.Protocol,
-    validated: true,
+    validated: true
   };
 }
 export class History {
@@ -211,22 +220,35 @@ export class History {
   private hexChars = 0;
   constructor(
     private o: DmrOptions,
-    private freq: number,
+    private freq: number
   ) {}
   add(e: DmrEvent, reference?: string) {
-    if (e.Burst !== "Assembly") this.bursts++;
+    if (e.Burst !== "Assembly") {
+      this.bursts++;
+    }
     if (
       e.State === "verified" ||
       e.State === "IP fragment" ||
       e.State === "fragment"
-    )
+    ) {
       this.packets++;
-    if (["rejected", "incomplete"].includes(e.State)) this.rejected++;
-    if (e.State === "privacy") this.privacy++;
-    if (e.State === "protected") this.protected++;
-    if (e.State === "unsupported") this.unsupported++;
+    }
+    if (["rejected", "incomplete"].includes(e.State)) {
+      this.rejected++;
+    }
+    if (e.State === "privacy") {
+      this.privacy++;
+    }
+    if (e.State === "protected") {
+      this.protected++;
+    }
+    if (e.State === "unsupported") {
+      this.unsupported++;
+    }
     const pos = observation(e, e.Frequency ?? this.freq, reference);
-    if (pos) this.observations.push(pos);
+    if (pos) {
+      this.observations.push(pos);
+    }
     this.events.push(e);
     this.hexChars += e.IP?.length ?? 0;
     this.trim(e.At);
@@ -246,26 +268,30 @@ export class History {
       this.observations.length &&
       (this.observations.length > this.o.limit ||
         this.observations[0].at <= cutoff)
-    )
+    ) {
       this.observations.shift();
+    }
   }
 }
 export function groupFleet(
   history: Observation[],
   now: number,
-  options: DmrOptions,
+  options: DmrOptions
 ) {
   const groups = new Map<string, Observation[]>();
   for (const v of history) {
-    if (now - v.at >= options.retention) continue;
+    if (now - v.at >= options.retention) {
+      continue;
+    }
     const trail = groups.get(v.id) ?? [];
     const prev = trail.at(-1);
     if (
       prev?.positionUTC &&
       v.positionUTC &&
       Date.parse(v.positionUTC) < Date.parse(prev.positionUTC)
-    )
+    ) {
       continue;
+    }
     trail.push(v);
     groups.set(v.id, trail);
   }
@@ -290,9 +316,9 @@ export function groupFleet(
             age,
             latest.elapsedCode === undefined
               ? 0
-              : ([5, 300, 1800][latest.elapsedCode] ?? Infinity),
+              : ([5, 300, 1800][latest.elapsedCode] ?? Infinity)
           ) >=
-          options.stale,
+          options.stale
     };
   });
 }
@@ -300,10 +326,12 @@ export function groupFleet(
 export const suppressionLabels = {
   privacy: "Privacy indicated",
   protected: "Protected",
-  unsupported: "Unsupported",
+  unsupported: "Unsupported"
 };
 export function eventLabel(state: string) {
-  if (state === "clear") return "Unencrypted";
+  if (state === "clear") {
+    return "Unencrypted";
+  }
   return Object.hasOwn(suppressionLabels, state)
     ? suppressionLabels[state as keyof typeof suppressionLabels]
     : state;

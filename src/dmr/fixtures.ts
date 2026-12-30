@@ -5,16 +5,19 @@ import slots from "./signal.json";
 export class DmrSignal {
   private symbols: number[];
   constructor(withVoice: boolean | string[] = true) {
-    this.symbols = (
-      Array.isArray(withVoice)
-        ? withVoice
-        : withVoice
-          ? [...voice, ...slots]
-          : slots
-    ).flatMap((hex) =>
+    const voiceSlots = () => {
+      if (Array.isArray(withVoice)) {
+        return withVoice;
+      }
+      if (withVoice) {
+        return [...voice, ...slots];
+      }
+      return slots;
+    };
+    this.symbols = voiceSlots().flatMap((hex) =>
       Array.from(hex, (ch) => parseInt(ch, 16))
         .flatMap((n) => [n >> 2, n & 3])
-        .map((n) => [648, 1944, -648, -1944][n]),
+        .map((n) => [648, 1944, -648, -1944].at(n)!)
     );
   }
   private at = 0;
@@ -23,9 +26,9 @@ export class DmrSignal {
     const offset = carrier - center;
     const iq = new Uint8Array(count * 2);
     for (let n = 0; n < count; n++, this.at++) {
-      const i = Math.floor(this.at / 500) % this.symbols.length,
-        a = this.symbols[i],
-        b = this.symbols[(i + 1) % this.symbols.length];
+      const i = Math.floor(this.at / 500) % this.symbols.length;
+      const a = this.symbols.at(i)!;
+      const b = this.symbols[(i + 1) % this.symbols.length];
       const hz =
         a + (b - a) * (0.5 - 0.5 * Math.cos((Math.PI * (this.at % 500)) / 500));
       this.phase += ((offset + hz) * Math.PI) / 1200000;

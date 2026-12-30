@@ -1,37 +1,42 @@
-import { useEffect, useMemo, useState } from "react";
+import {own} from "../own";
+import {useEffect, useMemo, useState} from "react";
 import {
   receiveUTC,
   suppressionLabels,
   type DmrBatch,
   type DmrCall,
-  type DmrControls,
+  type DmrControls
 } from "../dmr/model";
-import { audibleTalkgroup, DEFAULT_P25_MIX } from "../p25/audio";
-import { callLabels } from "../p25/now-playing";
-import { validRadioId } from "../p25/radio-aliases";
-import { CallAudioControls } from "./CallAudioControls";
-import { P25RadioAliasProvider, P25RadioId } from "./P25RadioAlias";
+import {audibleTalkgroup, DEFAULT_P25_MIX} from "../p25/audio";
+import {callLabels} from "../p25/now-playing";
+import {validRadioId} from "../p25/radio-aliases";
+import {CallAudioControls} from "./CallAudioControls";
+import {P25RadioAliasProvider, P25RadioId} from "./P25RadioAlias";
 
-const labelsByState = { ...callLabels, ...suppressionLabels };
+const labelsByState = {...callLabels, ...suppressionLabels};
 const storageKey = "spectrum.dmr.voice.v1";
-type Preferences = Omit<DmrControls, "mix"> & { names: Record<number, string> };
+type Preferences = Omit<DmrControls, "mix"> & {names: Record<number, string>};
 function readPreferences(): Preferences {
   const prefs: Preferences = {
     defaultListen: true,
     privateCalls: true,
     names: {},
-    listen: {},
+    listen: {}
   };
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     prefs.privateCalls = stored.privateCalls !== false;
     prefs.defaultListen = stored.defaultListen !== false;
-    for (const [id, name] of Object.entries(stored.names ?? {}))
-      if (validRadioId(+id) && typeof name === "string" && name.length <= 64)
+    for (const [id, name] of Object.entries(stored.names ?? {})) {
+      if (validRadioId(+id) && typeof name === "string" && name.length <= 64) {
         prefs.names[+id] = name;
-    for (const [id, enabled] of Object.entries(stored.listen ?? {}))
-      if (validRadioId(+id) && typeof enabled === "boolean")
+      }
+    }
+    for (const [id, enabled] of Object.entries(stored.listen ?? {})) {
+      if (validRadioId(+id) && typeof enabled === "boolean") {
         prefs.listen[+id] = enabled;
+      }
+    }
   } catch {
     /* Storage may be disabled. */
   }
@@ -40,10 +45,10 @@ function readPreferences(): Preferences {
 function laneName(lane: number) {
   return lane <= 2 ? "Slot " + lane : "Phase " + (lane - 2);
 }
-function Target({ call }: { call: DmrCall }) {
+function Target({call}: {call: DmrCall}) {
   return call.Group ? <>TG {call.Target}</> : <P25RadioId id={call.Target} />;
 }
-function Caller({ call }: { call: DmrCall }) {
+function Caller({call}: {call: DmrCall}) {
   return (
     <>
       <P25RadioId id={call.Source} />
@@ -66,12 +71,12 @@ export function DmrVoice({
   playing,
   labels,
   onLabels,
-  onControls,
+  onControls
 }: Props) {
   const [prefs, setPrefs] = useState(readPreferences);
   const [mix, setMix] = useState(DEFAULT_P25_MIX);
   const [newId, setNewId] = useState("");
-  const { names, defaultListen, privateCalls, listen } = prefs;
+  const {names, defaultListen, privateCalls, listen} = prefs;
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(prefs));
@@ -80,15 +85,15 @@ export function DmrVoice({
     }
   }, [prefs]);
   useEffect(
-    () => onControls({ mix, defaultListen, privateCalls, listen }),
-    [mix, defaultListen, privateCalls, listen, onControls],
+    () => onControls({mix, defaultListen, privateCalls, listen}),
+    [mix, defaultListen, privateCalls, listen, onControls]
   );
   const aliases = useMemo(
     () =>
       Object.entries(labels)
-        .map(([id, name]) => ({ id: Number(id), name, group: "" }))
+        .map(([id, name]) => ({id: Number(id), name, group: ""}))
         .filter((a) => validRadioId(a.id)),
-    [labels],
+    [labels]
   );
   const calls = batch?.calls ?? [];
   const current = active ? calls.filter((c) => !c.End) : [];
@@ -99,43 +104,66 @@ export function DmrVoice({
         .filter((a) => a.Group)
         .map((a) => a.Target),
       ...Object.keys(names).map(Number),
-      ...Object.keys(listen).map(Number),
-    ]),
+      ...Object.keys(listen).map(Number)
+    ])
   )
     .filter(validRadioId)
     .sort((a, b) => a - b);
   const capacity = batch?.capacity;
   const following = !!capacity?.following;
   useEffect(() => setMix(DEFAULT_P25_MIX), [following]);
-  const nameOf = (n: number) =>
-    following
-      ? n <= 16
-        ? "LSN " + n
-        : "R" + Math.ceil((n - 16) / 2) + " phase " + (n % 2 ? 1 : 2)
-      : laneName(n);
-  const lanes = following
-    ? Array.from(
-        new Set([
-          ...capacity.monitored.flatMap((r) => [
-            r.number * 2 - 1,
-            r.number * 2,
-          ]),
-          ...current.map((c) => c.Lane),
-        ]),
-      )
-    : current.some((c) => !c.slot)
-      ? current.map((c) => c.Lane).sort()
-      : [1, 2];
+  const nameOf = (n: number) => {
+    if (following) {
+      if (n <= 16) {
+        return "LSN " + n;
+      }
+      return "R" + Math.ceil((n - 16) / 2) + " phase " + (n % 2 ? 1 : 2);
+    }
+    return laneName(n);
+  };
+  let lanes;
+  if (following) {
+    lanes = Array.from(
+      new Set([
+        ...capacity.monitored.flatMap((r) => [r.number * 2 - 1, r.number * 2]),
+        ...current.map((c) => c.Lane)
+      ])
+    );
+  } else if (current.some((c) => !c.slot)) {
+    lanes = current.map((c) => c.Lane).sort((a, b) => a - b);
+  } else {
+    lanes = [1, 2];
+  }
   function state(c: DmrCall) {
-    if (c.Suppression) return c.Suppression;
+    if (c.Suppression) {
+      return c.Suppression;
+    }
     if (
       !(c.Group ? (listen[c.Target] ?? defaultListen) : privateCalls) ||
       !audibleTalkgroup(c.Lane, mix)
-    )
+    ) {
       return "muted";
-    if (!c.bursts || batch?.fast) return "receiving";
+    }
+    if (!c.bursts || batch?.fast) {
+      return "receiving";
+    }
     return playing ? "playing" : "paused";
   }
+  const audioStatus = () => {
+    if (batch?.fast) {
+      return "Fast replay skips audio. Turn off “Process as fast as possible” to listen.";
+    }
+    if (following) {
+      if (playing) {
+        return "Listening on all mapped slots in capture.";
+      }
+      return "Select Play audio to hear clear calls on mapped slots.";
+    }
+    if (playing) {
+      return "Listening for clear voice on the tuned channel.";
+    }
+    return "Select Play audio to hear clear voice on both slots.";
+  };
   return (
     <P25RadioAliasProvider
       fleet
@@ -149,7 +177,7 @@ export function DmrVoice({
           <div className="p25-playback-heading">
             <h3>Now Playing</h3>
             {mix.solo !== null && (
-              <button onClick={() => setMix({ ...mix, solo: null })}>
+              <button onClick={() => setMix({...mix, solo: null})}>
                 Clear solo · {nameOf(mix.solo)}
               </button>
             )}
@@ -165,7 +193,7 @@ export function DmrVoice({
                     "Alias",
                     "Radio",
                     "Status",
-                    "Audio",
+                    "Audio"
                   ].map((h) => (
                     <th key={h}>{h}</th>
                   ))}
@@ -189,8 +217,41 @@ export function DmrVoice({
                   const frequency =
                     c?.frequency ??
                     capacity?.monitored.find(
-                      (r) => r.number === Math.ceil(lane / 2),
+                      (r) => r.number === Math.ceil(lane / 2)
                     )?.hz;
+                  const renderTarget = () => {
+                    if (c) {
+                      return <Target call={c} />;
+                    }
+                    if (ad) {
+                      return (ad.Group ? "TG " : "Radio ") + ad.Target;
+                    }
+                    return "—";
+                  };
+                  const callLabel = () => {
+                    if (c) {
+                      if (c.Group) {
+                        return names[c.Target] || "Unlisted talkgroup";
+                      }
+                      return "Individual";
+                    }
+                    return "—";
+                  };
+                  const slotStatus = () => {
+                    if (rest) {
+                      return "Rest";
+                    }
+                    if (status) {
+                      return own(labelsByState, status);
+                    }
+                    if (ad) {
+                      return "Announced";
+                    }
+                    if (active) {
+                      return "Idle";
+                    }
+                    return "Stopped";
+                  };
                   return (
                     <tr key={lane}>
                       <td>
@@ -204,22 +265,8 @@ export function DmrVoice({
                           <small className="p25-call-mode">CC {c.color}</small>
                         )}
                       </td>
-                      <td>
-                        {c ? (
-                          <Target call={c} />
-                        ) : ad ? (
-                          (ad.Group ? "TG " : "Radio ") + ad.Target
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="p25-now-alias">
-                        {c
-                          ? c.Group
-                            ? names[c.Target] || "Unlisted talkgroup"
-                            : "Individual"
-                          : "—"}
-                      </td>
+                      <td>{renderTarget()}</td>
+                      <td className="p25-now-alias">{callLabel()}</td>
                       <td>{c ? <Caller call={c} /> : "—"}</td>
                       <td>
                         <span
@@ -227,15 +274,7 @@ export function DmrVoice({
                           title={c?.Reason}
                           data-state={rest ? "control" : status}
                         >
-                          {rest
-                            ? "Rest"
-                            : status
-                              ? labelsByState[status]
-                              : ad
-                                ? "Announced"
-                                : active
-                                  ? "Idle"
-                                  : "Stopped"}
+                          {slotStatus()}
                         </span>
                         {c?.Emergency && (
                           <small className="p25-call-mode">Emergency</small>
@@ -256,15 +295,7 @@ export function DmrVoice({
             </table>
           </div>
           <p className="caption">
-            {batch?.fast
-              ? "Fast replay skips audio. Turn off “Process as fast as possible” to listen."
-              : following
-                ? playing
-                  ? "Listening on all mapped slots in capture."
-                  : "Select Play audio to hear clear calls on mapped slots."
-                : playing
-                  ? "Listening for clear voice on the tuned channel."
-                  : "Select Play audio to hear clear voice on both slots."}{" "}
+            {audioStatus()}{" "}
             {current.some((c) => !c.slot) &&
               "Phase indicates alternating bursts while slot numbers are unknown."}
           </p>
@@ -285,7 +316,7 @@ export function DmrVoice({
                     "Alias",
                     "Radio",
                     "Duration",
-                    "Voice",
+                    "Voice"
                   ].map((h) => (
                     <th key={h}>{h}</th>
                   ))}
@@ -294,6 +325,15 @@ export function DmrVoice({
               <tbody>
                 {calls.map((c) => {
                   const utc = receiveUTC(batch?.referenceTime, c.start);
+                  const privacyLabel = () => {
+                    if (c.Suppression) {
+                      return suppressionLabels[c.Suppression];
+                    }
+                    if (c.bursts) {
+                      return "Unencrypted";
+                    }
+                    return "Header only";
+                  };
                   return (
                     <tr key={c.ID}>
                       <td title={utc}>
@@ -319,11 +359,7 @@ export function DmrVoice({
                       <td>{(c.last - c.start).toFixed(1)} s</td>
                       <td title={c.Reason ?? c.concealed + " concealed frames"}>
                         {c.Emergency ? "Emergency · " : ""}
-                        {c.Suppression
-                          ? suppressionLabels[c.Suppression]
-                          : c.bursts
-                            ? "Unencrypted"
-                            : "Header only"}
+                        {privacyLabel()}
                       </td>
                     </tr>
                   );
@@ -347,7 +383,7 @@ export function DmrVoice({
                 type="checkbox"
                 checked={defaultListen}
                 onChange={(e) =>
-                  setPrefs({ ...prefs, defaultListen: e.target.checked })
+                  setPrefs({...prefs, defaultListen: e.target.checked})
                 }
               />{" "}
               Listen to unlisted talkgroups
@@ -357,7 +393,7 @@ export function DmrVoice({
                 type="checkbox"
                 checked={privateCalls}
                 onChange={(e) =>
-                  setPrefs({ ...prefs, privateCalls: e.target.checked })
+                  setPrefs({...prefs, privateCalls: e.target.checked})
                 }
               />{" "}
               Individual calls
@@ -368,7 +404,7 @@ export function DmrVoice({
                 if (validRadioId(+newId)) {
                   setPrefs({
                     ...prefs,
-                    names: { ...names, [+newId]: names[+newId] ?? "" },
+                    names: {...names, [+newId]: names[+newId] ?? ""}
                   });
                   setNewId("");
                 }
@@ -405,13 +441,13 @@ export function DmrVoice({
                       <td>
                         <input
                           aria-label={"Alias for talkgroup " + id}
-                          value={names[id] ?? ""}
+                          value={own(names, id) ?? ""}
                           placeholder="Add alias"
                           maxLength={64}
                           onChange={(e) =>
                             setPrefs({
                               ...prefs,
-                              names: { ...names, [id]: e.target.value },
+                              names: {...names, [id]: e.target.value}
                             })
                           }
                         />
@@ -420,11 +456,11 @@ export function DmrVoice({
                         <input
                           type="checkbox"
                           aria-label={"Listen to talkgroup " + id}
-                          checked={listen[id] ?? defaultListen}
+                          checked={own(listen, id) ?? defaultListen}
                           onChange={(e) =>
                             setPrefs({
                               ...prefs,
-                              listen: { ...listen, [id]: e.target.checked },
+                              listen: {...listen, [id]: e.target.checked}
                             })
                           }
                         />
@@ -432,16 +468,17 @@ export function DmrVoice({
                       <td>
                         <button
                           disabled={
-                            names[id] === undefined && listen[id] === undefined
+                            own(names, id) === undefined &&
+                            own(listen, id) === undefined
                           }
                           onClick={() => {
                             const next = {
                               ...prefs,
-                              names: { ...names },
-                              listen: { ...listen },
+                              names: {...names},
+                              listen: {...listen}
                             };
-                            delete next.names[id];
-                            delete next.listen[id];
+                            Reflect.deleteProperty(next.names, id);
+                            Reflect.deleteProperty(next.listen, id);
                             setPrefs(next);
                           }}
                         >

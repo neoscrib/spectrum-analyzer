@@ -1,36 +1,34 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
-import { chromium, expect } from "@playwright/test";
+import {mkdir} from "node:fs/promises";
+import {chromium, expect} from "@playwright/test";
 
 const tle = `METEOR-M2 4
 1 59051U 24039A   26323.63845458  .00000023  00000+0  30271-4 0  9998
 2 59051  98.7252 281.1433 0008139  81.1004 279.1095 14.22443947141360`;
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
-  headless: true,
+  headless: true
 });
 try {
   const context = await browser.newContext({
     serviceWorkers: "block",
     locale: "en-US",
     timezoneId: "America/Chicago",
-    viewport: { width: 1440, height: 1000 },
+    viewport: {width: 1440, height: 1000}
   });
-  const page = await context.newPage(),
-    errors = [];
+  const page = await context.newPage();
+  const errors = [];
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.clock.setFixedTime(new Date("2026-11-24T18:00:00Z"));
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
-  await page.getByLabel("Decoder", { exact: true }).selectOption("meteor");
+  await page.getByLabel("Decoder", {exact: true}).selectOption("meteor");
   await page
-    .getByText("Transmission and Doppler settings", { exact: true })
+    .getByText("Transmission and Doppler settings", {exact: true})
     .click();
-  await page.getByLabel("Meteor orbital elements", { exact: true }).fill(tle);
-  await page
-    .getByRole("button", { name: "Predict passes", exact: true })
-    .click();
-  const list = page.getByRole("region", { name: "Predicted passes" });
+  await page.getByLabel("Meteor orbital elements", {exact: true}).fill(tle);
+  await page.getByRole("button", {name: "Predict passes", exact: true}).click();
+  const list = page.getByRole("region", {name: "Predicted passes"});
   const cards = list.getByRole("article");
   await expect(cards).toHaveCount(8);
   const first = cards.first();
@@ -41,10 +39,10 @@ try {
     new Set(
       await cards
         .locator("polyline")
-        .evaluateAll((paths) => paths.map((p) => p.getAttribute("points"))),
+        .evaluateAll((paths) => paths.map((p) => p.getAttribute("points")))
     ).size,
     8,
-    "Each card must show its own sky track",
+    "Each card must show its own sky track"
   );
   const [start, end] = await first
     .locator("time")
@@ -63,7 +61,7 @@ try {
   assert.equal(
     await list.locator('svg circle[fill="#83ddbd"]').count(),
     1,
-    "Only the current pass may show the satellite's live position",
+    "Only the current pass may show the satellite's live position"
   );
   const position = await first
     .locator('svg circle[fill="#83ddbd"]')
@@ -73,14 +71,14 @@ try {
   await expect(timer).not.toHaveText(countdown);
   await expect(first.locator('svg circle[fill="#83ddbd"]')).not.toHaveAttribute(
     "cx",
-    position,
+    position
   );
-  await mkdir("artifacts", { recursive: true });
-  await list.screenshot({ path: "artifacts/meteor-pass-cards-desktop.png" });
+  await mkdir("artifacts", {recursive: true});
+  await list.screenshot({path: "artifacts/meteor-pass-cards-desktop.png"});
 
   // Keep the sky plot on the left and all card content inside its border on mobile.
   for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 1000 });
+    await page.setViewportSize({width, height: 1000});
     const layout = await first.evaluate((card) => {
       const bounds = card.getBoundingClientRect();
       const sky = card.querySelector("svg").getBoundingClientRect();
@@ -94,17 +92,18 @@ try {
         left: bounds.left,
         right: bounds.right,
         overflow: card.scrollWidth - card.clientWidth,
-        pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+        pageOverflow: document.documentElement.scrollWidth - window.innerWidth
       };
     });
     assert.ok(
-      layout.skyLeft >= layout.left && layout.skyRight <= layout.dataLeft,
+      layout.skyLeft >= layout.left && layout.skyRight <= layout.dataLeft
     );
     assert.ok(layout.right <= width, `Card overflows ${width}px viewport`);
     assert.ok(layout.overflow <= 1, `Card content overflows at ${width}px`);
     assert.ok(layout.pageOverflow <= 1, `Page overflows at ${width}px`);
-    if (width === 390)
-      await first.screenshot({ path: "artifacts/meteor-pass-card-mobile.png" });
+    if (width === 390) {
+      await first.screenshot({path: "artifacts/meteor-pass-card-mobile.png"});
+    }
   }
   await page.clock.setFixedTime(new Date(end - 1));
   await expect(timer).toHaveText("Ends in1s");
@@ -114,14 +113,14 @@ try {
   await expect(first.locator('svg circle[fill="#83ddbd"]')).toHaveCount(0);
 
   // Editing the next prediction must not relabel the already predicted orbit.
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize({width: 1440, height: 1000});
   await page.getByLabel(/^Satellite profile/).selectOption("57166");
   await expect(first).toHaveAccessibleName(/Meteor-M2-4/);
-  await page.getByLabel("Decoder", { exact: true }).selectOption("wfm");
+  await page.getByLabel("Decoder", {exact: true}).selectOption("wfm");
   await expect(list).toHaveCount(0);
   assert.deepEqual(errors, []);
   console.log(
-    "Meteor pass cards: unique sky tracks, live start/end countdowns, current position, snapshot identity and responsive layouts passed.",
+    "Meteor pass cards: unique sky tracks, live start/end countdowns, current position, snapshot identity and responsive layouts passed."
   );
 } finally {
   await browser.close();

@@ -1,5 +1,5 @@
-import type { ControlQuality } from "./quality";
-import type { RadioAlias } from "./radio-aliases";
+import type {ControlQuality} from "./quality";
+import type {RadioAlias} from "./radio-aliases";
 export interface TalkgroupRule {
   id: number;
   max?: number;
@@ -150,8 +150,8 @@ export interface SystemInformation {
     offset: number;
     slots: number;
   }[];
-  patches: { group: number; members: number[]; expiresIn: number }[];
-  station: { callsign: string; valid: boolean; control: ControlChannel } | null;
+  patches: {group: number; members: number[]; expiresIn: number}[];
+  station: {callsign: string; valid: boolean; control: ControlChannel} | null;
 }
 export interface P25Feed {
   status: P25Status | null;
@@ -172,10 +172,11 @@ export const ruleKey = (r: Pick<TalkgroupRule, "id" | "max">) =>
 export const validId = (id: number) =>
   Number.isInteger(id) && id >= 1 && id <= 65535;
 export function validateRules(
-  rules: unknown,
+  rules: unknown
 ): asserts rules is TalkgroupRule[] {
-  if (!Array.isArray(rules) || rules.length > 10000)
+  if (!Array.isArray(rules) || rules.length > 10000) {
     throw Error("Use at most 10,000 talkgroup rules.");
+  }
   const keys = new Set<string>();
   for (const r of rules) {
     if (
@@ -188,16 +189,19 @@ export function validateRules(
       r.group.length > 240 ||
       (r.listen !== undefined && typeof r.listen !== "boolean") ||
       !["manual", "local", "radioreference", "import"].includes(r.origin)
-    )
+    ) {
       throw Error("Invalid talkgroup rule. IDs must be 1–65535.");
+    }
     const key = ruleKey(r);
-    if (keys.has(key)) throw Error(`Duplicate talkgroup rule: ${r.id}.`);
+    if (keys.has(key)) {
+      throw Error(`Duplicate talkgroup rule: ${r.id}.`);
+    }
     keys.add(key);
   }
 }
 export function resolver(policy: P25Policy) {
   const exact = new Map(
-    policy.rules.filter((r) => r.max === undefined).map((r) => [r.id, r]),
+    policy.rules.filter((r) => r.max === undefined).map((r) => [r.id, r])
   );
   const ranges = policy.rules
     .filter((r) => r.max !== undefined)
@@ -210,15 +214,17 @@ export function listens(id: number, policy: P25Policy): boolean {
 }
 export function policyBitmap(policy: P25Policy): Uint8Array {
   validateRules(policy.rules);
-  const resolve = resolver(policy),
-    enabled = new Uint8Array(65536);
-  for (let id = 1; id <= 65535; id++)
+  const resolve = resolver(policy);
+  const enabled = new Uint8Array(65536);
+  for (let id = 1; id <= 65535; id++) {
+    // oxlint-disable-next-line security/detect-object-injection -- Talkgroup IDs 1 through 65535 index the fixed policy bitmap.
     enabled[id] = Number(resolve(id)?.listen ?? policy.defaultListen);
+  }
   return enabled;
 }
 export function mergeAliases(
   existing: TalkgroupRule[],
-  incoming: TalkgroupRule[],
+  incoming: TalkgroupRule[]
 ): TalkgroupRule[] {
   validateRules(incoming);
   const map = new Map(existing.map((r) => [ruleKey(r), r]));
@@ -231,17 +237,22 @@ export function mergeAliases(
     const preserveName =
       item.origin === "radioreference" &&
       ["manual", "import"].includes(old.origin);
+    const aliasMetadata = () => {
+      if (item.origin === "radioreference") {
+        return {listen: old.listen};
+      }
+      if (item.listen === undefined) {
+        return {listen: old.listen};
+      }
+      return {};
+    };
     map.set(ruleKey(item), {
       ...old,
       ...item,
-      ...(item.origin === "radioreference"
-        ? { listen: old.listen }
-        : item.listen === undefined
-          ? { listen: old.listen }
-          : {}),
+      ...aliasMetadata(),
       ...(preserveName
-        ? { name: old.name, group: old.group, origin: old.origin }
-        : {}),
+        ? {name: old.name, group: old.group, origin: old.origin}
+        : {})
     });
   }
   const result = [...map.values()];

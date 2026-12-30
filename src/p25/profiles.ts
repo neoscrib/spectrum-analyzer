@@ -1,4 +1,5 @@
-import type { Settings } from "../model";
+import {own} from "../own";
+import type {Settings} from "../model";
 import {
   mergeAliases,
   validateRules,
@@ -6,10 +7,10 @@ import {
   validId,
   type P25Config,
   type SeenTalkgroup,
-  type TalkgroupRule,
+  type TalkgroupRule
 } from "./model";
-import { mergeRadioAliases, validateRadioAliases } from "./radio-aliases";
-import type { ImportedPlaylist } from "./xml";
+import {mergeRadioAliases, validateRadioAliases} from "./radio-aliases";
+import type {ImportedPlaylist} from "./xml";
 import minnesotaAliases from "./minnesota-armer.json";
 
 export const PROFILE_KEY = "spectrum-p25-v1";
@@ -26,7 +27,7 @@ export const newSite = (control: number): P25Config => ({
   controls: [control],
   defaultListen: true,
   rules: [],
-  radioAliases: [],
+  radioAliases: []
 });
 
 export const minnesotaArmer: P25Config = {
@@ -35,7 +36,7 @@ export const minnesotaArmer: P25Config = {
   systemName: "ARMER",
   siteName: "Ogilvie 5-75",
   directoryId: 3508,
-  rules: minnesotaAliases as TalkgroupRule[],
+  rules: minnesotaAliases as TalkgroupRule[]
 };
 
 // Preserve narrow channel steps while retaining four decimals for whole kHz.
@@ -52,41 +53,52 @@ export function siteFor(sites: readonly P25Config[], hz: number) {
 // The first control is a stable key. Alternates share this profile and history.
 export function saveSite(profiles: P25Profiles, site: P25Config): P25Profiles {
   const sites = profiles.sites.filter(
-    (s) => s.controls[0] !== site.controls[0],
+    (s) => s.controls[0] !== site.controls[0]
   );
-  if (site.controls.some((hz) => siteFor(sites, hz)))
+  if (site.controls.some((hz) => siteFor(sites, hz))) {
     throw Error("A control frequency already belongs to another saved site.");
-  return { ...profiles, sites: [site, ...sites] };
+  }
+  return {...profiles, sites: [site, ...sites]};
 }
 
 export function importSite(
   sites: P25Config[],
   playlist: ImportedPlaylist,
-  index: number,
+  index: number
 ): P25Config {
-  const site = playlist.sites[index];
-  if (!site?.supported) throw Error("Choose a supported P25 tuner channel.");
+  const site =
+    Number.isInteger(index) && index >= 0
+      ? playlist.sites.at(index)
+      : undefined;
+  if (!site?.supported) {
+    throw Error("Choose a supported P25 tuner channel.");
+  }
   const matches = sites.filter((s) =>
-    site.frequencies.some((hz) => s.controls.includes(hz)),
+    site.frequencies.some((hz) => s.controls.includes(hz))
   );
-  if (matches.length > 1)
+  if (matches.length > 1) {
     throw Error(
-      "This playlist spans more than one saved site. Check its control frequencies.",
+      "This playlist spans more than one saved site. Check its control frequencies."
     );
+  }
   const target = matches[0] ?? newSite(site.frequencies[0]);
   const controls = [...new Set([...target.controls, ...site.frequencies])];
-  if (controls.length > MAX_CONTROLS)
+  if (controls.length > MAX_CONTROLS) {
     throw Error("Use at most 32 control frequencies per site.");
+  }
   return {
     ...target,
     controls,
     siteName: site.name.slice(0, 160),
     systemName: site.system.slice(0, 160) || target.systemName,
-    rules: mergeAliases(target.rules, playlist.lists[site.aliasList] ?? []),
+    rules: mergeAliases(
+      target.rules,
+      own(playlist.lists, site.aliasList) ?? []
+    ),
     radioAliases: mergeRadioAliases(
       target.radioAliases ?? [],
-      playlist.radioLists[site.aliasList] ?? [],
-    ),
+      own(playlist.radioLists, site.aliasList) ?? []
+    )
   };
 }
 
@@ -102,20 +114,21 @@ function parseSite(data: P25Config): P25Config {
     !data.controls.length ||
     data.controls.length > MAX_CONTROLS ||
     !data.controls.every(validControl)
-  )
+  ) {
     throw Error("Invalid saved P25 site.");
+  }
   return {
     ...data,
     controls: [...new Set(data.controls)],
     autoControl: data.autoControl === true,
     autoCenter: data.autoCenter !== false,
     radioAliases: data.radioAliases ?? [],
-    maxVoices: voiceLimit(data),
+    maxVoices: voiceLimit(data)
   };
 }
 
 export function loadProfiles(settings: Settings): P25Profiles {
-  const profiles: P25Profiles = { sites: [] };
+  const profiles: P25Profiles = {sites: []};
   try {
     const saved = localStorage.getItem(PROFILE_KEY);
     if (saved) {
@@ -123,8 +136,9 @@ export function loadProfiles(settings: Settings): P25Profiles {
       for (const candidate of data.sites) {
         try {
           const site = parseSite(candidate);
-          if (!site.controls.some((hz) => siteFor(profiles.sites, hz)))
+          if (!site.controls.some((hz) => siteFor(profiles.sites, hz))) {
             profiles.sites.push(site);
+          }
         } catch {
           /* A damaged profile does not invalidate other sites. */
         }
@@ -132,10 +146,12 @@ export function loadProfiles(settings: Settings): P25Profiles {
       if (
         data.legacyPrimary &&
         profiles.sites.some((s) => s.controls[0] === data.legacyPrimary)
-      )
+      ) {
         profiles.legacyPrimary = data.legacyPrimary;
-      if (data.lastControl && validControl(data.lastControl))
+      }
+      if (data.lastControl && validControl(data.lastControl)) {
         profiles.lastControl = data.lastControl;
+      }
       return profiles;
     }
 
@@ -150,7 +166,7 @@ export function loadProfiles(settings: Settings): P25Profiles {
       ) {
         profiles.sites.push({
           ...newSite(settings.channel),
-          autoCenter: false,
+          autoCenter: false
         });
         profiles.lastControl = settings.channel;
       }
@@ -197,7 +213,7 @@ export function loadSeen(primary: number, legacy: boolean): SeenTalkgroup[] {
     const data = JSON.parse(
       localStorage.getItem(seenKey(primary)) ??
         (legacy ? localStorage.getItem("spectrum-armer-seen-v1") : null) ??
-        "[]",
+        "[]"
     );
     return Array.isArray(data)
       ? data
@@ -207,7 +223,7 @@ export function loadSeen(primary: number, legacy: boolean): SeenTalkgroup[] {
               validId(r.id) &&
               Number.isFinite(r.count) &&
               Number.isFinite(r.lastSeen) &&
-              Number.isFinite(r.frequency),
+              Number.isFinite(r.frequency)
           )
           .slice(-2000)
       : [];

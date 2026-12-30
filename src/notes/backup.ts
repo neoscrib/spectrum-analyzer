@@ -1,12 +1,12 @@
-import { decoders } from "../decoders";
-import type { Note } from "./store";
-import { ancestors, folderPath } from "./folders";
-import { assetId } from "../library/links";
+import {decoders} from "../decoders";
+import type {Note} from "./store";
+import {ancestors, folderPath} from "./folders";
+import {assetId} from "../library/links";
 
 const format = "spectrum-operator-notes";
 
 export function exportBackup(notes: Note[], folders: string[] = []) {
-  return JSON.stringify({ format, version: 1, notes, folders }, null, 2);
+  return JSON.stringify({format, version: 1, notes, folders}, null, 2);
 }
 
 export function parseBackup(text: string): Note[] {
@@ -19,18 +19,24 @@ export function parseNotebook(text: string) {
   } catch {
     throw Error("Choose a JSON file created with Export all.");
   }
-  if (data?.format !== format || !Array.isArray(data.notes))
+  if (data?.format !== format || !Array.isArray(data.notes)) {
     throw Error("This file is not an Operator's Notes backup.");
-  if (data.version !== 1) throw Error("Unsupported notebook backup version.");
+  }
+  if (data.version !== 1) {
+    throw Error("Unsupported notebook backup version.");
+  }
 
   const folders = new Set<string>();
   function include(path: unknown) {
-    if (typeof path !== "string" || folderPath(path) !== path)
+    if (typeof path !== "string" || folderPath(path) !== path) {
       throw Error("Invalid folder in backup.");
+    }
     ancestors(path).forEach((f) => folders.add(f));
   }
   if (data.folders !== undefined) {
-    if (!Array.isArray(data.folders)) throw Error("Invalid folders in backup.");
+    if (!Array.isArray(data.folders)) {
+      throw Error("Invalid folders in backup.");
+    }
     data.folders.forEach(include);
   }
   const ids = new Set<string>();
@@ -50,22 +56,24 @@ export function parseNotebook(text: string) {
       (note.attachments !== undefined &&
         (!Array.isArray(note.attachments) ||
           note.attachments.some(
-            (id) => typeof id !== "string" || !assetId.test(id),
+            (id) => typeof id !== "string" || !assetId.test(id)
           ) ||
           new Set(note.attachments).size !== note.attachments.length)) ||
       (note.decoder !== undefined &&
         !decoders.some((d) => d.id === note.decoder))
     ) {
       throw Error(
-        `Invalid note at position ${index + 1}. No notes were imported.`,
+        `Invalid note at position ${index + 1}. No notes were imported.`
       );
     }
-    const { id, title, body, decoder, updated, folder, attachments } = note;
-    if (folder !== undefined && folder !== "") include(folder);
+    const {id, title, body, decoder, updated, folder, attachments} = note;
+    if (folder !== undefined && folder !== "") {
+      include(folder);
+    }
     ids.add(id);
-    return { id, title, body, decoder, updated, folder, attachments };
+    return {id, title, body, decoder, updated, folder, attachments};
   });
-  return { notes, folders: [...folders] };
+  return {notes, folders: [...folders]};
 }
 
 // Compare saved content, ignoring edits that only changed the timestamp.
@@ -75,7 +83,7 @@ const content = (note: Note) =>
     note.body,
     note.decoder,
     note.folder ?? "",
-    note.attachments ?? [],
+    note.attachments ?? []
   ]);
 
 export function planImport(current: Note[], incoming: Note[]) {
@@ -84,15 +92,19 @@ export function planImport(current: Note[], incoming: Note[]) {
   const additions: Note[] = [];
   let copies = 0;
   for (const note of incoming) {
-    if (saved.has(content(note))) continue;
+    if (saved.has(content(note))) {
+      continue;
+    }
     if (ids.has(note.id)) {
-      const copy = { ...note, title: note.title + " (imported)" };
-      if (saved.has(content(copy))) continue;
-      additions.push({ ...copy, id: crypto.randomUUID() });
+      const copy = {...note, title: note.title + " (imported)"};
+      if (saved.has(content(copy))) {
+        continue;
+      }
+      additions.push({...copy, id: crypto.randomUUID()});
       copies++;
     } else {
       additions.push(note);
     }
   }
-  return { additions, copies, skipped: incoming.length - additions.length };
+  return {additions, copies, skipped: incoming.length - additions.length};
 }

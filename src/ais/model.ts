@@ -1,6 +1,6 @@
-import type { ReceiverLocation } from "../adsb/model";
+import type {ReceiverLocation} from "../adsb/model";
 export const AIS_CENTER = 162000000;
-export const AIS_CHANNELS = { A: 161975000, B: 162025000 } as const;
+export const AIS_CHANNELS = {A: 161975000, B: 162025000} as const;
 export interface AisOptions {
   channels: "both" | "A" | "B";
   receiver: ReceiverLocation | null;
@@ -17,7 +17,7 @@ export const aisDefaults: AisOptions = {
   positionSeconds: 180,
   staticSeconds: 21600,
   historySeconds: 1200,
-  rangeNm: 25,
+  rangeNm: 25
 };
 export function validateAis(o: AisOptions) {
   if (
@@ -38,20 +38,22 @@ export function validateAis(o: AisOptions) {
     !Number.isFinite(o.rangeNm) ||
     o.rangeNm < 1 ||
     o.rangeNm > 200
-  )
+  ) {
     throw Error(
-      "Choose valid AIS expiration, freshness, trail and range settings.",
+      "Choose valid AIS expiration, freshness, trail and range settings."
     );
+  }
   if (
     o.receiver &&
     (!Number.isFinite(o.receiver.lat) ||
       Math.abs(o.receiver.lat) > 85 ||
       !Number.isFinite(o.receiver.lon) ||
       Math.abs(o.receiver.lon) > 180)
-  )
+  ) {
     throw Error(
-      "Receiver coordinates must be within ±85° latitude and ±180° longitude.",
+      "Receiver coordinates must be within ±85° latitude and ±180° longitude."
     );
+  }
 }
 export interface AisRawFrame {
   channel: "A" | "B";
@@ -118,7 +120,7 @@ export interface Vessel {
   messages: number;
   channel: "A" | "B";
   signalDbfs: number;
-  fields: Record<string, { value: unknown; at: number; type: number }>;
+  fields: Record<string, {value: unknown; at: number; type: number}>;
   position?: AisPosition;
   trail: AisPosition[];
   recent: AisMessage[];
@@ -172,35 +174,45 @@ export const navStatuses = [
   "Pushing/towing alongside",
   "Reserved (13)",
   "AIS-SART",
-  "Not defined",
+  "Not defined"
 ];
 export function vesselType(n: number | null | undefined): string {
-  if (n == null || n === 0) return "Not reported";
-  if (n >= 20 && n < 30) return "Wing in ground";
-  if (n >= 40 && n < 50) return "High-speed craft";
-  if (n >= 60 && n < 70) return "Passenger";
-  if (n >= 70 && n < 80) return "Cargo";
-  if (n >= 80 && n < 90) return "Tanker";
-  return (
-    (
-      {
-        30: "Fishing",
-        31: "Towing",
-        32: "Towing (large)",
-        33: "Dredging",
-        34: "Diving",
-        35: "Military",
-        36: "Sailing",
-        37: "Pleasure craft",
-        50: "Pilot",
-        51: "SAR",
-        52: "Tug",
-        53: "Port tender",
-        54: "Anti-pollution",
-        55: "Law enforcement",
-        58: "Medical",
-        59: "Special craft",
-      } as Record<number, string>
-    )[n] ?? `Other (${n})`
-  );
+  if (n == null || n === 0) {
+    return "Not reported";
+  }
+  if (n >= 20 && n < 30) {
+    return "Wing in ground";
+  }
+  if (n >= 40 && n < 50) {
+    return "High-speed craft";
+  }
+  if (n >= 60 && n < 70) {
+    return "Passenger";
+  }
+  if (n >= 70 && n < 80) {
+    return "Cargo";
+  }
+  if (n >= 80 && n < 90) {
+    return "Tanker";
+  }
+  return shipTypes.get(n) ?? `Other (${n})`;
 }
+
+const shipTypes = new Map<number, string>([
+  [30, "Fishing"],
+  [31, "Towing"],
+  [32, "Towing (large)"],
+  [33, "Dredging"],
+  [34, "Diving"],
+  [35, "Military"],
+  [36, "Sailing"],
+  [37, "Pleasure craft"],
+  [50, "Pilot"],
+  [51, "SAR"],
+  [52, "Tug"],
+  [53, "Port tender"],
+  [54, "Anti-pollution"],
+  [55, "Law enforcement"],
+  [58, "Medical"],
+  [59, "Special craft"]
+]);

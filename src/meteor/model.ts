@@ -1,10 +1,10 @@
-import type { MeteorBiasStatus } from "./bias";
+import type {MeteorBiasStatus} from "./bias";
 import {
   DEFAULT_SETTINGS,
-  validateSettings as validateReference,
+  validateSettings as validateReference
 } from "./settings";
-import type { Settings as ReferenceSettings, ReplayOptions } from "./types";
-import type { Settings } from "../model";
+import type {Settings as ReferenceSettings, ReplayOptions} from "./types";
+import type {Settings} from "../model";
 export type MeteorOptions = Pick<
   ReferenceSettings,
   | "satellite"
@@ -29,14 +29,14 @@ export type MeteorOptions = Pick<
 export type IqFormat = "cu8" | "cs16" | "cf32";
 export interface DecoderInput {
   receiverId?: string;
-  gpsCache?: { current: string; other?: string };
+  gpsCache?: {current: string; other?: string};
   metadata?: Record<string, unknown>;
   referenceTime?: string;
   sampleRate: number;
   format: IqFormat;
   replay?: ReplayOptions;
 }
-export const liveInput: DecoderInput = { sampleRate: 2400000, format: "cu8" };
+export const liveInput: DecoderInput = {sampleRate: 2400000, format: "cu8"};
 export const meteorDefaults: MeteorOptions = {
   satellite: DEFAULT_SETTINGS.satellite,
   symbolRate: 72000,
@@ -53,11 +53,11 @@ export const meteorDefaults: MeteorOptions = {
   tle: "",
   reacquireSeconds: 3,
   autoBias: true,
-  autoBiasDefaultVersion: 1,
+  autoBiasDefaultVersion: 1
 };
 export function referenceSettings(
   s: Settings,
-  input: DecoderInput = liveInput,
+  input: DecoderInput = liveInput
 ): ReferenceSettings {
   return {
     ...DEFAULT_SETTINGS,
@@ -67,25 +67,30 @@ export function referenceSettings(
     sampleRate: input.sampleRate,
     replayFormat: input.format,
     gain: s.gain ?? 0,
-    ppm: s.ppm,
+    ppm: s.ppm
   };
 }
 export function validateMeteor(options: MeteorOptions): void {
   if (
     options.dopplerPreference !== undefined &&
     !["auto", "on", "off"].includes(options.dopplerPreference)
-  )
+  ) {
     throw Error("Choose a valid live Doppler preference.");
-  if (options.autoBias !== undefined && typeof options.autoBias !== "boolean")
+  }
+  if (options.autoBias !== undefined && typeof options.autoBias !== "boolean") {
     throw Error("Choose whether Meteor bias correction is automatic.");
-  const problem = validateReference({ ...DEFAULT_SETTINGS, ...options });
-  if (problem) throw Error(problem);
+  }
+  const problem = validateReference({...DEFAULT_SETTINGS, ...options});
+  if (problem) {
+    throw Error(problem);
+  }
   if (
     !Number.isFinite(options.reacquireSeconds) ||
     options.reacquireSeconds < 0 ||
     options.reacquireSeconds > 60
-  )
+  ) {
     throw Error("Meteor reacquisition timeout must be 0–60 seconds.");
+  }
 }
 export interface MeteorStatus {
   bias?: MeteorBiasStatus;
@@ -110,4 +115,4 @@ export interface MeteorStatus {
   memoryBytes: number;
   captureTimeUtc?: string;
 }
-export type { ChannelImage } from "./types";
+export type {ChannelImage} from "./types";

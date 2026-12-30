@@ -1,5 +1,5 @@
-import { ChevronDown } from "lucide-react";
-import type { ComponentPropsWithoutRef } from "react";
+import {ChevronDown} from "lucide-react";
+import type {ComponentPropsWithoutRef} from "react";
 
 /** The decoder dropdown treatment sized to its options for inline controls. */
 export function InlineSelect(props: ComponentPropsWithoutRef<"select">) {

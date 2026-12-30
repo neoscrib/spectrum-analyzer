@@ -1,9 +1,9 @@
-import { voicePcm } from "./voice-pcm";
-import init, { Receiver } from "../wasm/p25";
-import type { Settings } from "../model";
-import type { DecoderEvent } from "../types";
-import type { DecoderPlugin } from "./plugins";
-import { ControlQualityWindow } from "../p25/quality";
+import {voicePcm} from "./voice-pcm";
+import init, {Receiver} from "../wasm/p25";
+import type {Settings} from "../model";
+import type {DecoderEvent} from "../types";
+import type {DecoderPlugin} from "./plugins";
+import {ControlQualityWindow} from "../p25/quality";
 import {
   policyBitmap,
   voiceLimit,
@@ -12,29 +12,30 @@ import {
   type P25Policy,
   type P25Event,
   type P25Stats,
-  type SystemInformation,
+  type SystemInformation
 } from "../p25/model";
 export async function p25Plugin(
   s: Settings,
-  policy: P25Policy = { defaultListen: true, rules: [] },
+  policy: P25Policy = {defaultListen: true, rules: []}
 ): Promise<DecoderPlugin> {
   await init();
   const native = new Receiver(s.center, s.channel, 2400000);
   const quality = new ControlQualityWindow();
   const streams = new Map<
     number,
-    { previous?: number; next: number; last: number; stream: P25AudioStream }
+    {previous?: number; next: number; last: number; stream: P25AudioStream}
   >();
   const setPolicy = (p: P25Policy) => {
     native.set_voice_limit(voiceLimit(p));
-    if (!native.set_enabled(policyBitmap(p)))
+    if (!native.set_enabled(policyBitmap(p))) {
       throw Error("Invalid P25 Trunking listen policy.");
+    }
   };
   let speechEnabled = false;
-  let valid = 0,
-    lastValidSeconds = -Infinity;
-  let information: SystemInformation | undefined,
-    lastInformation = -Infinity;
+  let valid = 0;
+  let lastValidSeconds = -Infinity;
+  let information: SystemInformation | undefined;
+  let lastInformation = -Infinity;
   setPolicy(policy);
   return {
     setSpeechEnabled(enabled) {
@@ -43,7 +44,7 @@ export async function p25Plugin(
     process(iq, firstSample) {
       native.process(iq);
       const events: DecoderEvent[] = JSON.parse(native.take_events()).map(
-        (event: P25Event) => ({ type: "message", protocol: "p25", event }),
+        (event: P25Event) => ({type: "message", protocol: "p25", event})
       );
       const chunks: (P25AudioStream & {
         start: number;
@@ -57,7 +58,7 @@ export async function p25Plugin(
       const captureFrame = Math.round(stats.seconds * 48000);
       for (const chunk of chunks) {
         const call = calls.find((c) => c.streamId === chunk.id);
-        if (speechEnabled && call?.encrypted === false)
+        if (speechEnabled && call?.encrypted === false) {
           events.push({
             type: "speech-audio",
             samples: pcm.slice(chunk.offset, chunk.offset + chunk.length),
@@ -74,13 +75,14 @@ export async function p25Plugin(
               source: "live",
               talkgroup: chunk.talkgroup,
               sourceRadioId: call.source,
-              slot: call.slot ?? undefined,
-            },
+              slot: call.slot ?? undefined
+            }
           });
+        }
         const old = streams.get(chunk.id);
-        const { samples, previous } = voicePcm(
+        const {samples, previous} = voicePcm(
           pcm.subarray(chunk.offset, chunk.offset + chunk.length),
-          old?.next === chunk.start ? old.previous : undefined,
+          old?.next === chunk.start ? old.previous : undefined
         );
         events.push({
           type: "audio",
@@ -94,8 +96,8 @@ export async function p25Plugin(
             frequency: chunk.frequency,
             startFrame: chunk.start * 6,
             captureFrame,
-            concealedFrames: chunk.concealedFrames,
-          },
+            concealedFrames: chunk.concealedFrames
+          }
         });
         streams.set(chunk.id, {
           previous,
@@ -104,18 +106,20 @@ export async function p25Plugin(
           stream: {
             id: chunk.id,
             talkgroup: chunk.talkgroup,
-            frequency: chunk.frequency,
-          },
+            frequency: chunk.frequency
+          }
         });
       }
       const active = new Set(
         calls
           .filter((c) => c.selected && c.encrypted === false)
-          .map((c) => c.streamId),
+          .map((c) => c.streamId)
       );
-      for (const [id, stream] of streams)
-        if (!active.has(id) || firstSample - stream.last >= 1200000)
+      for (const [id, stream] of streams) {
+        if (!active.has(id) || firstSample - stream.last >= 1200000) {
           streams.delete(id);
+        }
+      }
       const audioStreams = [...streams.values()].map((s) => s.stream);
       if (firstSample - lastInformation >= 480000) {
         information = JSON.parse(native.information());
@@ -136,19 +140,20 @@ export async function p25Plugin(
           controlLocked:
             stats.valid > 0 && stats.seconds - lastValidSeconds < 2,
           audioTalkgroup: audioStreams[0]?.talkgroup ?? 0,
-          audioStreams,
-        },
+          audioStreams
+        }
       });
       return events;
     },
     setPolicy,
     recenter(s) {
-      if (!native.recenter(s.center))
+      if (!native.recenter(s.center)) {
         throw Error(
-          "Auto-centering must keep the control channel inside the capture.",
+          "Auto-centering must keep the control channel inside the capture."
         );
+      }
       streams.clear();
     },
-    dispose: () => native.free(),
+    dispose: () => native.free()
   };
 }

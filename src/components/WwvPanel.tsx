@@ -1,12 +1,12 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import { Clock3, Radio } from "lucide-react";
-import type { WwvStatus } from "../types";
+import {CollapsibleSection} from "./CollapsibleSection";
+import {Clock3, Radio} from "lucide-react";
+import type {WwvStatus} from "../types";
 
 export function WwvPanel({
   status,
   active,
   test,
-  testSpeed,
+  testSpeed
 }: {
   status: WwvStatus | null;
   active: boolean;
@@ -16,22 +16,68 @@ export function WwvPanel({
   const frame = status?.frame;
   const epoch = frame
     ? new Date(
-        Date.UTC(frame.year, 0, frame.dayOfYear, frame.hour, frame.minute),
+        Date.UTC(frame.year, 0, frame.dayOfYear, frame.hour, frame.minute)
       )
     : null;
   const stale = !!status?.error || !active || !status?.synchronized;
-  const stage = !active
-    ? "Waiting for receiver"
-    : status?.confirmed
-      ? "Time code confirmed"
-      : frame && !stale
-        ? "Candidate · awaiting next minute"
-        : status?.synchronized
-          ? "Minute synchronized · collecting bits"
-          : "Searching for minute synchronization";
+  let stage;
+  if (!active) {
+    stage = "Waiting for receiver";
+  } else if (status?.confirmed) {
+    stage = "Time code confirmed";
+  } else if (frame && !stale) {
+    stage = "Candidate · awaiting next minute";
+  } else if (status?.synchronized) {
+    stage = "Minute synchronized · collecting bits";
+  } else {
+    stage = "Searching for minute synchronization";
+  }
   const symbols = status?.symbols ?? Array<number>(60).fill(-2);
-  const label = (s: number) =>
-    s === 2 ? "M" : s === -1 ? "—" : s === -2 ? "·" : String(s);
+  const label = (s: number) => {
+    if (s === 2) {
+      return "M";
+    }
+    if (s === -1) {
+      return "—";
+    }
+    if (s === -2) {
+      return "·";
+    }
+    return String(s);
+  };
+  const frameLabel = () => {
+    if (frame) {
+      if (stale) {
+        return "Last decoded minute · sync lost";
+      }
+      if (frame.confirmed) {
+        return "Confirmed frame start (UTC)";
+      }
+      return "Candidate frame start (UTC)";
+    }
+    return "Decoded UTC minute";
+  };
+  const symbolLabel = () => {
+    if (status) {
+      if (status.symbol === 2) {
+        return "Position marker";
+      }
+      if (status.symbol >= 0) {
+        return `Binary ${status.symbol}`;
+      }
+      return "Unclassified / no pulse";
+    }
+    return "No pulse measured";
+  };
+  const leapLabel = () => {
+    if (frame) {
+      if (frame.leapWarning) {
+        return "Yes";
+      }
+      return "No";
+    }
+    return "—";
+  };
   return (
     <CollapsibleSection
       className="wwv-panel"
@@ -61,15 +107,7 @@ export function WwvPanel({
       )}
       <div className="wwv-readout">
         <div>
-          <span className="field-label">
-            {frame
-              ? stale
-                ? "Last decoded minute · sync lost"
-                : frame.confirmed
-                  ? "Confirmed frame start (UTC)"
-                  : "Candidate frame start (UTC)"
-              : "Decoded UTC minute"}
-          </span>
+          <span className="field-label">{frameLabel()}</span>
           <time data-testid="wwv-time" dateTime={epoch?.toISOString()}>
             {epoch
               ? epoch.toISOString().slice(0, 16).replace("T", " ") + " UTC"
@@ -85,28 +123,46 @@ export function WwvPanel({
           <strong>
             {status?.pulseMs ? `${Math.round(status.pulseMs)} ms` : "—"}
           </strong>
-          <small>
-            {status
-              ? status.symbol === 2
-                ? "Position marker"
-                : status.symbol >= 0
-                  ? `Binary ${status.symbol}`
-                  : "Unclassified / no pulse"
-              : "No pulse measured"}
-          </small>
+          <small>{symbolLabel()}</small>
         </div>
       </div>
       <div className="wwv-bits" aria-label="Received 60-second frame">
-        {symbols.map((s, i) => (
-          <span
-            key={i}
-            title={`Second ${i}: ${s === 2 ? "marker" : s === -1 ? "minute gap" : s === -2 ? "not received" : `bit ${s}`}`}
-            className={`symbol symbol-${s === -2 ? "unknown" : s === -1 ? "gap" : s === 2 ? "marker" : s} ${status?.second === i ? "current" : ""}`}
-          >
-            <small>{i.toString().padStart(2, "0")}</small>
-            <b>{label(s)}</b>
-          </span>
-        ))}
+        {symbols.map((s, i) => {
+          const symbolKind = () => {
+            if (s === 2) {
+              return "marker";
+            }
+            if (s === -1) {
+              return "minute gap";
+            }
+            if (s === -2) {
+              return "not received";
+            }
+            return `bit ${s}`;
+          };
+          const symbolTitle = () => {
+            if (s === -2) {
+              return "unknown";
+            }
+            if (s === -1) {
+              return "gap";
+            }
+            if (s === 2) {
+              return "marker";
+            }
+            return s;
+          };
+          return (
+            <span
+              key={i}
+              title={`Second ${i}: ${symbolKind()}`}
+              className={`symbol symbol-${symbolTitle()} ${status?.second === i ? "current" : ""}`}
+            >
+              <small>{i.toString().padStart(2, "0")}</small>
+              <b>{label(s)}</b>
+            </span>
+          );
+        })}
       </div>
       <div className="wwv-legend">
         <span>0 ≈ 170 ms</span>
@@ -135,7 +191,7 @@ export function WwvPanel({
         </div>
         <div>
           <span>Leap warning</span>
-          <strong>{frame ? (frame.leapWarning ? "Yes" : "No") : "—"}</strong>
+          <strong>{leapLabel()}</strong>
         </div>
         <div>
           <span>Valid / rejected</span>

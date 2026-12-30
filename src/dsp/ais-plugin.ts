@@ -1,68 +1,73 @@
+import {iqStride, iqFormatCode} from "../meteor/input";
 import createAis from "../wasm-ais/ais";
 import wasmUrl from "../wasm-ais/ais.wasm?url";
-import type { Settings } from "../model";
-import type { DecoderInput } from "../meteor/model";
-import type { DecoderPlugin } from "./plugins";
-import type { DecoderEvent } from "../types";
-import type { AisRawFrame, AisStats } from "../ais/model";
-import { aisPosition, VesselTracker } from "../ais/tracker";
-import { parseAis } from "../ais/parse";
+import type {Settings} from "../model";
+import type {DecoderInput} from "../meteor/model";
+import type {DecoderPlugin} from "./plugins";
+import type {DecoderEvent} from "../types";
+import type {AisRawFrame, AisStats} from "../ais/model";
+import {aisPosition, VesselTracker} from "../ais/tracker";
+import {parseAis} from "../ais/parse";
 export async function aisPlugin(
   s: Settings,
-  input?: DecoderInput,
+  input?: DecoderInput
 ): Promise<DecoderPlugin> {
-  const rate = input?.sampleRate ?? s.sampleRate,
-    format = input?.format ?? "cu8";
-  const native = await createAis({ locateFile: () => wasmUrl });
+  const rate = input?.sampleRate ?? s.sampleRate;
+  const format = input?.format ?? "cu8";
+  const native = await createAis({locateFile: () => wasmUrl});
   const receiver = native._ais_init(
     rate,
     s.center,
-    { cu8: 0, cs16: 1, cf32: 2 }[format],
-    { both: 3, A: 1, B: 2 }[s.ais.channels],
+    iqFormatCode(format),
+    {both: 3, A: 1, B: 2}[s.ais.channels]
   );
-  if (!receiver)
+  if (!receiver) {
     throw Error(
-      "AIS needs both selected channels inside the IQ passband; dual-channel input must be at least 96 kSPS.",
+      "AIS needs both selected channels inside the IQ passband; dual-channel input must be at least 96 kSPS."
     );
+  }
   const pointer = native._malloc(65536 * 8);
   if (!pointer) {
     native._ais_free(receiver);
     throw Error("AIS input allocation failed.");
   }
   const tracker = new VesselTracker(s.ais);
-  const stride = { cu8: 2, cs16: 4, cf32: 8 }[format];
-  let next: number | undefined,
-    now = 0,
-    last = -Infinity,
-    lastWall = -Infinity,
-    processingMs = 0,
-    referenceTime = input?.referenceTime;
+  const stride = iqStride(format);
+  let next: number | undefined;
+  let now = 0;
+  let last = -Infinity;
+  let lastWall = -Infinity;
+  let processingMs = 0;
+  let referenceTime = input?.referenceTime;
   const ingest = () => {
     const frames: AisRawFrame[] = JSON.parse(
-      native.UTF8ToString(native._ais_take(receiver)),
+      native.UTF8ToString(native._ais_take(receiver))
     );
     frames.sort(
-      (a, b) => a.sample - b.sample || a.channel.localeCompare(b.channel),
+      (a, b) => a.sample - b.sample || a.channel.localeCompare(b.channel)
     );
-    for (const frame of frames) tracker.ingest(parseAis(frame));
+    for (const frame of frames) {
+      tracker.ingest(parseAis(frame));
+    }
   };
   const publish = (force = false): DecoderEvent[] => {
     if (
       !force &&
       (now - last < 0.5 ||
         (input?.replay?.fast && performance.now() - lastWall < 200))
-    )
+    ) {
       return [];
+    }
     const vessels = tracker.snapshot(now);
     const stats: AisStats = {
       ...JSON.parse(native.UTF8ToString(native._ais_stats(receiver))),
       processingMs,
-      byType: { ...tracker.byType },
+      byType: {...tracker.byType},
       unique: tracker.unique,
       active: vessels.length,
       positioned: vessels.filter((v) => aisPosition(v, now, s.ais)).length,
       evicted: tracker.evicted,
-      malformed: tracker.malformed,
+      malformed: tracker.malformed
     };
     last = now;
     lastWall = performance.now();
@@ -82,28 +87,34 @@ export async function aisPlugin(
             center: s.center,
             format,
             metadata: input?.metadata,
-            uniqueCapped: tracker.uniqueCapped,
-          },
-        },
-      },
+            uniqueCapped: tracker.uniqueCapped
+          }
+        }
+      }
     ];
   };
   return {
     process(iq, firstSample) {
       const start = performance.now();
       if (next !== undefined && firstSample !== next) {
-        if (firstSample < next) tracker.clear();
-        else tracker.discontinuity();
+        if (firstSample < next) {
+          tracker.clear();
+        } else {
+          tracker.discontinuity();
+        }
       }
-      if (!referenceTime && !input?.replay)
+      if (!referenceTime && !input?.replay) {
         referenceTime = new Date(
-          Date.now() - (firstSample / rate) * 1000,
+          Date.now() - (firstSample / rate) * 1000
         ).toISOString();
-      if (iq.length > 65536 * stride)
+      }
+      if (iq.length > 65536 * stride) {
         throw Error("AIS IQ block exceeds bounded input size.");
+      }
       native.HEAPU8.set(iq, pointer);
-      if (!native._ais_process(receiver, pointer, iq.length, firstSample))
+      if (!native._ais_process(receiver, pointer, iq.length, firstSample)) {
         throw Error("Invalid AIS IQ block or sample timestamp.");
+      }
       ingest();
       next = firstSample + iq.length / stride;
       now = next / rate;
@@ -117,6 +128,6 @@ export async function aisPlugin(
     dispose() {
       native._free(pointer);
       native._ais_free(receiver);
-    },
+    }
   };
 }

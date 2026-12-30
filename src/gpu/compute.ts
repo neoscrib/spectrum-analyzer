@@ -1,4 +1,4 @@
-import { bounded, type Hardware } from "./runtime";
+import {bounded, type Hardware} from "./runtime";
 
 /** Resources owned by one workload. A worker serializes readbacks, so a
  * single staging buffer can be reused across blocks without mapping IQ. */
@@ -14,43 +14,44 @@ export class Buffers {
     bytes: number,
     usage = GPUBufferUsage.STORAGE |
       GPUBufferUsage.COPY_DST |
-      GPUBufferUsage.COPY_SRC,
+      GPUBufferUsage.COPY_SRC
   ) {
     const size = Math.ceil(bytes / 4) * 4;
-    if (!size || size > this.device.limits.maxStorageBufferBindingSize)
+    if (!size || size > this.device.limits.maxStorageBufferBindingSize) {
       throw Error("Unsupported GPU buffer size");
-    const b = this.device.createBuffer({ size, usage });
+    }
+    const b = this.device.createBuffer({size, usage});
     this.buffers.push(b);
     return b;
   }
-  upload(data: GPUAllowSharedBufferSource & { byteLength: number }) {
+  upload(data: GPUAllowSharedBufferSource & {byteLength: number}) {
     const b = this.buffer(data.byteLength);
     this.device.queue.writeBuffer(b, 0, data);
     return b;
   }
   bind(
     pipeline: GPUComputePipeline | GPURenderPipeline,
-    buffers: Record<number, GPUBuffer>,
+    buffers: Record<number, GPUBuffer>
   ) {
     return this.device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: Object.entries(buffers).map(([key, buffer]) => ({
         binding: Number(key),
-        resource: { buffer },
-      })),
+        resource: {buffer}
+      }))
     });
   }
   kernel(
     module: GPUShaderModule,
     entryPoint: string,
-    constants?: Record<string, number>,
+    constants?: Record<string, number>
   ) {
     return bounded(
       this.device.createComputePipelineAsync({
         layout: "auto",
-        compute: { module, entryPoint, constants },
+        compute: {module, entryPoint, constants}
       }),
-      5000,
+      5000
     );
   }
   dispatch(
@@ -58,7 +59,7 @@ export class Buffers {
     pipeline: GPUComputePipeline,
     group: GPUBindGroup,
     x: number,
-    y = 1,
+    y = 1
   ) {
     const pass = encoder.beginComputePass();
     pass.setPipeline(pipeline);
@@ -70,13 +71,13 @@ export class Buffers {
     encoder: GPUCommandEncoder,
     result: GPUBuffer,
     count: number,
-    timeout = 100,
+    timeout = 100
   ) {
     this.hw.check();
     const bytes = count * 4;
     this.staging ??= this.buffer(
       result.size,
-      GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+      GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST
     );
     const target = this.staging;
     encoder.copyBufferToBuffer(result, 0, target, 0, bytes);
@@ -92,7 +93,9 @@ export class Buffers {
     }
   }
   dispose() {
-    for (const b of this.buffers) b.destroy();
+    for (const b of this.buffers) {
+      b.destroy();
+    }
     this.buffers = [];
     this.staging = undefined;
   }

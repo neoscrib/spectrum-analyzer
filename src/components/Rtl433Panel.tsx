@@ -1,11 +1,11 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import { useEffect, useState } from "react";
-import { Rtl433Message as MessageCard } from "./Rtl433Message";
+import {CollapsibleSection} from "./CollapsibleSection";
+import {useEffect, useState} from "react";
+import {Rtl433Message as MessageCard} from "./Rtl433Message";
 import type {
   Rtl433Message,
   Rtl433Options,
   Rtl433Protocol,
-  Rtl433Status,
+  Rtl433Status
 } from "../rtl433/model";
 
 export function Rtl433Panel({
@@ -17,7 +17,7 @@ export function Rtl433Panel({
   test,
   busy,
   onApply,
-  onClear,
+  onClear
 }: {
   status: Rtl433Status | null;
   protocols: Rtl433Protocol[];
@@ -26,25 +26,25 @@ export function Rtl433Panel({
   active: boolean;
   test: boolean;
   busy: boolean;
-  onApply(options: Rtl433Options): void;
-  onClear(): void;
+  onApply: (options: Rtl433Options) => void;
+  onClear: () => void;
 }) {
-  const [draft, setDraft] = useState(options),
-    [search, setSearch] = useState("");
+  const [draft, setDraft] = useState(options);
+  const [search, setSearch] = useState("");
   useEffect(() => setDraft(options), [options]);
   const filtered = messages.filter((m) =>
-    JSON.stringify(m.data).toLowerCase().includes(search.toLowerCase()),
+    JSON.stringify(m.data).toLowerCase().includes(search.toLowerCase())
   );
   function exportMessages() {
     const url = URL.createObjectURL(
       new Blob(
         [
           messages
-            .map((m) => JSON.stringify({ ...m, engine: "rtl_433 25.12" }))
-            .join("\n") + "\n",
+            .map((m) => JSON.stringify({...m, engine: "rtl_433 25.12"}))
+            .join("\n") + "\n"
         ],
-        { type: "application/x-ndjson" },
-      ),
+        {type: "application/x-ndjson"}
+      )
     );
     const a = document.createElement("a");
     a.href = url;
@@ -86,7 +86,7 @@ export function Rtl433Panel({
             onChange={(e) =>
               setDraft({
                 ...draft,
-                mode: e.target.value as Rtl433Options["mode"],
+                mode: e.target.value as Rtl433Options["mode"]
               })
             }
           >
@@ -104,7 +104,7 @@ export function Rtl433Panel({
               aria-label="rtl_433 protocol"
               value={draft.protocol}
               onChange={(e) =>
-                setDraft({ ...draft, protocol: Number(e.target.value) })
+                setDraft({...draft, protocol: Number(e.target.value)})
               }
             >
               {protocols.map((p) => (
@@ -124,7 +124,7 @@ export function Rtl433Panel({
             onChange={(e) =>
               setDraft({
                 ...draft,
-                level: e.target.value === "auto" ? null : -25,
+                level: e.target.value === "auto" ? null : -25
               })
             }
           >
@@ -142,7 +142,7 @@ export function Rtl433Panel({
               max="-1"
               value={draft.level}
               onChange={(e) =>
-                setDraft({ ...draft, level: Number(e.target.value) })
+                setDraft({...draft, level: Number(e.target.value)})
               }
             />
           </label>

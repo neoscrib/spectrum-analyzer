@@ -1,4 +1,4 @@
-import type { GpsBatch, GpsOptions } from "./model";
+import type {GpsBatch, GpsOptions} from "./model";
 
 // Cross-realm monotonic timeline. performance.now() alone has a different
 // origin in each worker. Never use these times to advance the RF clock.
@@ -56,7 +56,7 @@ interface Trace {
   losses: Loss[];
   observations: Observation[];
   promptPower: [number, number, number][];
-  searches: { sample: number; prn: number; event: string }[];
+  searches: {sample: number; prn: number; event: string}[];
   omitted: number;
 }
 interface Row extends Omit<GpsBlock, "trace"> {
@@ -115,7 +115,7 @@ function distribution(rows: Row[], value: (row: Row) => number | undefined) {
     p50: at(0.5),
     p95: at(0.95),
     p99: at(0.99),
-    max: at(1),
+    max: at(1)
   };
 }
 
@@ -123,7 +123,7 @@ function distribution(rows: Row[], value: (row: Row) => number | undefined) {
 // Ref-counted immutable rows; freezing a window copies only references.
 const capacity = 3072;
 export class GpsDiagnostics {
-  private readonly ring = new Array<Row>(capacity);
+  private readonly ring = Array<Row>(capacity);
   private written = 0;
   private recent: Loss[] = [];
   private capture?: Capture;
@@ -132,8 +132,8 @@ export class GpsDiagnostics {
   private lastSequence?: number;
   private anchors = new Map<number, Anchor>();
   private mainThread?: PerformanceObserver;
-  private longTasks: { startMs: number; durationMs: number }[] = [];
-  private changes: { atMs: number; sample: number; reason: string }[] = [];
+  private longTasks: {startMs: number; durationMs: number}[] = [];
+  private changes: {atMs: number; sample: number; reason: string}[] = [];
   private interval = 250;
   private nextSample = 0;
   private ended = false;
@@ -148,7 +148,7 @@ export class GpsDiagnostics {
     skippedWhileLoading: 0,
     sampleResets: 0,
     heapGrowths: 0,
-    omittedTraceEntries: 0,
+    omittedTraceEntries: 0
   };
   private readonly config: Configuration;
   constructor(config: Configuration) {
@@ -162,20 +162,23 @@ export class GpsDiagnostics {
         for (const e of list.getEntries()) {
           this.longTasks.push({
             startMs: performance.timeOrigin + e.startTime,
-            durationMs: e.duration,
+            durationMs: e.duration
           });
-          if (this.longTasks.length > 128) this.longTasks.shift();
+          if (this.longTasks.length > 128) {
+            this.longTasks.shift();
+          }
         }
       });
-      this.mainThread.observe({ type: "longtask" });
+      this.mainThread.observe({type: "longtask"});
     }
   }
   get intervalMs() {
     return this.interval;
   }
   set intervalMs(value: number) {
-    if (!Number.isInteger(value) || value < 25 || value > 2000)
+    if (!Number.isInteger(value) || value < 25 || value > 2000) {
       throw Error("Invalid GPS loss window");
+    }
     if (this.interval !== value) {
       this.interval = value;
       this.recent = [];
@@ -184,34 +187,46 @@ export class GpsDiagnostics {
   }
   get status() {
     const c = this.capture;
+    const captureState = () => {
+      if (!c) {
+        return "waiting";
+      }
+      if (c.complete) {
+        return "ready";
+      }
+      if (this.ended) {
+        return "partial";
+      }
+      return "collecting";
+    };
     return {
       count: this.counters.triggers,
       prns: c?.losses.map((l) => l.declaration.prn) ?? [],
       triggerSeconds: c && c.triggerSample / this.config.sampleRate,
-      phase: !c
-        ? "waiting"
-        : c.complete
-          ? "ready"
-          : this.ended
-            ? "partial"
-            : "collecting",
+      phase: captureState(),
       remainingSeconds: c
         ? Math.max(0, (c.until - this.nextSample) / this.config.sampleRate)
         : 0,
       clockExcessMs: c && consensus(c.evidence),
-      available: this.written > 0 || this.ended,
+      available: this.written > 0 || this.ended
     };
   }
   note(reason: string) {
-    this.changes.push({ atMs: stamp(), sample: this.nextSample, reason });
-    if (this.changes.length > 64) this.changes.shift();
+    this.changes.push({atMs: stamp(), sample: this.nextSample, reason});
+    if (this.changes.length > 64) {
+      this.changes.shift();
+    }
   }
   stop(reason: string, discarded = 0, overflow = false) {
-    if (this.ended) return;
+    if (this.ended) {
+      return;
+    }
     this.mainThread?.disconnect();
     this.ended = true;
     this.counters.discarded += discarded;
-    if (overflow) this.counters.overflow++;
+    if (overflow) {
+      this.counters.overflow++;
+    }
     this.note(reason);
   }
   skipped(samples: number) {
@@ -221,8 +236,8 @@ export class GpsDiagnostics {
   private rows() {
     const n = Math.min(this.written, capacity);
     return Array.from(
-      { length: n },
-      (_, i) => this.ring[(this.written - n + i) % capacity],
+      {length: n},
+      (_, i) => this.ring[(this.written - n + i) % capacity]
     );
   }
   record(
@@ -234,20 +249,22 @@ export class GpsDiagnostics {
     queueDepth: number,
     dispatchMs?: number,
     transfer?: ReadTiming,
-    batch?: GpsBatch,
+    batch?: GpsBatch
   ) {
-    if (this.ended || !samples) return;
+    if (this.ended || !samples) {
+      return;
+    }
     const receivedMs = stamp();
-    const { trace: json, ...timing } = block;
+    const {trace: json, ...timing} = block;
     const trace: Trace = JSON.parse(json);
-    const { sampleRate: fs } = this.config;
+    const {sampleRate: fs} = this.config;
     const counters = this.counters;
     const end = block.firstSample + samples;
     this.nextSample = end;
     if (trace.resetExpectedSample !== null) {
       counters.sampleResets++;
       this.note(
-        `IQ index reset: expected ${trace.resetExpectedSample}, received ${block.firstSample}`,
+        `IQ index reset: expected ${trace.resetExpectedSample}, received ${block.firstSample}`
       );
       this.recent = [];
       this.anchors.clear();
@@ -255,11 +272,17 @@ export class GpsDiagnostics {
       this.origin = undefined;
     }
     if (transfer) {
-      if (transfer.actualBytes < transfer.requestedBytes) counters.shortReads++;
+      if (transfer.actualBytes < transfer.requestedBytes) {
+        counters.shortReads++;
+      }
       if (this.lastSequence !== undefined) {
         const gap = transfer.sequence - this.lastSequence - 1;
-        if (gap > 0) counters.sequenceSkips += gap;
-        if (gap < 0) counters.repeatedOrReordered++;
+        if (gap > 0) {
+          counters.sequenceSkips += gap;
+        }
+        if (gap < 0) {
+          counters.repeatedOrReordered++;
+        }
       }
       this.lastSequence = transfer.sequence;
       this.origin ??= transfer.completedMs - (end / fs) * 1000;
@@ -267,9 +290,11 @@ export class GpsDiagnostics {
     counters.queueHighWater = Math.max(
       counters.queueHighWater,
       queueDepth,
-      transfer?.queueAtEnqueue ?? 0,
+      transfer?.queueAtEnqueue ?? 0
     );
-    if (block.heapGrowthBytes) counters.heapGrowths++;
+    if (block.heapGrowthBytes) {
+      counters.heapGrowths++;
+    }
     counters.omittedTraceEntries += trace.omitted;
     const row: Row = {
       ...timing,
@@ -287,25 +312,30 @@ export class GpsDiagnostics {
       deliveryDriftMs:
         transfer && this.origin !== undefined
           ? transfer.completedMs - this.origin - (end / fs) * 1000
-          : undefined,
+          : undefined
     };
     this.lastPower = powerDbfs;
     this.ring[this.written++ % capacity] = row;
     const current = this.capture;
-    if (current && !current.complete && current.rows.length < capacity)
+    if (current && !current.complete && current.rows.length < capacity) {
       current.rows.push(row);
+    }
     for (const loss of trace.losses.sort(
-      (a, b) => a.declaration.sample - b.declaration.sample,
+      (a, b) => a.declaration.sample - b.declaration.sample
     )) {
-      if (!loss.declaration.confirmed) continue;
+      if (!loss.declaration.confirmed) {
+        continue;
+      }
       const sample = loss.declaration.sample;
       this.recent = this.recent.filter(
         (l) =>
           sample - l.declaration.sample <= (fs * this.interval) / 1000 &&
-          l.declaration.prn !== loss.declaration.prn,
+          l.declaration.prn !== loss.declaration.prn
       );
       this.recent.push(loss);
-      if (this.recent.length < 2) continue;
+      if (this.recent.length < 2) {
+        continue;
+      }
       const c = this.capture;
       if (
         c &&
@@ -314,7 +344,7 @@ export class GpsDiagnostics {
         !c.losses.some((l) => l.declaration.prn === loss.declaration.prn)
       ) {
         const earliest = Math.min(
-          ...c.losses.map((l) => l.firstAbnormal.sample),
+          ...c.losses.map((l) => l.firstAbnormal.sample)
         );
         if (loss.firstAbnormal.sample < earliest) {
           const start = loss.firstAbnormal.sample - 10 * fs;
@@ -332,7 +362,7 @@ export class GpsDiagnostics {
           until: sample + 5 * fs,
           rows: this.rows().filter((r) => r.firstSample + r.samples > start),
           complete: false,
-          evidence: [],
+          evidence: []
         };
         counters.triggers++;
       }
@@ -341,20 +371,22 @@ export class GpsDiagnostics {
       this.capture &&
       end >= this.capture.until &&
       this.capture.rows.at(-1) === row
-    )
+    ) {
       this.capture.complete = true;
+    }
     // Reacquisition and a new parity-valid HOW may take longer than the
     // post-roll. Keep just one before/after timing pair per affected PRN.
-    if (batch)
+    if (batch) {
       for (const channel of batch.channels) {
         if (
           channel.tow === null ||
           !channel.bitSync ||
           channel.state !== "tracking"
-        )
+        ) {
           continue;
+        }
         const prn = channel.prn;
-        const after = { sample: channel.sample, tow: channel.tow };
+        const after = {sample: channel.sample, tow: channel.tow};
         const before = this.anchors.get(prn);
         const c = this.capture;
         const loss = c?.losses.find((l) => l.declaration.prn === prn);
@@ -373,15 +405,16 @@ export class GpsDiagnostics {
             (advance -
               Math.round(advance / 604800) * 604800 -
               (after.sample - before.sample) / fs);
-          c.evidence.push({ prn, before, after, excessMs });
+          c.evidence.push({prn, before, after, excessMs});
         }
         this.anchors.set(prn, after);
       }
+    }
   }
   report(rolling = false) {
     const capture = rolling ? undefined : this.capture;
     const rows = capture?.rows ?? this.rows();
-    const { sampleRate: fs } = this.config;
+    const {sampleRate: fs} = this.config;
     const first = rows[0]?.firstSample;
     const last = rows.at(-1);
     const end = last && last.firstSample + last.samples;
@@ -404,16 +437,16 @@ export class GpsDiagnostics {
         graceEpochs: this.config.options.signal === "l2c" ? 50 : 1000,
         badIncrement: this.config.options.signal === "l2c" ? 20 : 1,
         goodDecrement: this.config.options.signal === "l2c" ? 100 : 5,
-        lossAbove: 700,
+        lossAbove: 700
       },
       promptPowerColumns: [
         "endSample",
         "prn",
         this.config.options.signal === "l2c"
           ? "squaredPrompt20ms"
-          : "meanSquaredPrompt10Epochs",
+          : "meanSquaredPrompt10Epochs"
       ],
-      counters: { ...this.counters },
+      counters: {...this.counters},
       changes: this.changes,
       mainThreadLongTasks: this.mainThread ? this.longTasks : undefined,
       firstSample: first,
@@ -434,7 +467,7 @@ export class GpsDiagnostics {
                 Math.max(...capture.losses.map((l) => l.declaration.sample))) /
               fs,
         clockEvidence: capture.evidence,
-        clockExcessMs: consensus(capture.evidence),
+        clockExcessMs: consensus(capture.evidence)
       },
       latencyMs: {
         capture: distribution(rows, (r) => r.captureMs),
@@ -445,10 +478,10 @@ export class GpsDiagnostics {
         read: distribution(rows, (r) => r.transfer?.latencyMs),
         interCompletion: distribution(
           rows,
-          (r) => r.transfer?.interCompletionMs,
-        ),
+          (r) => r.transfer?.interCompletionMs
+        )
       },
-      blocks: rows,
+      blocks: rows
     };
   }
 }
@@ -458,8 +491,9 @@ export class GpsDiagnostics {
 function consensus(pairs: ClockEvidence[]) {
   const values = pairs.map((p) => p.excessMs).sort((a, b) => a - b);
   const group = values.filter(
-    (x) => Math.abs(x - values[Math.floor(values.length / 2)]) < 0.5,
+    (x) => Math.abs(x - values[Math.floor(values.length / 2)]) < 0.5
   );
-  if (group.length >= 2 && group.length > values.length / 2)
+  if (group.length >= 2 && group.length > values.length / 2) {
     return group.reduce((a, b) => a + b, 0) / group.length;
+  }
 }

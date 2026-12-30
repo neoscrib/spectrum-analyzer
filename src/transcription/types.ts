@@ -11,7 +11,7 @@ export interface TranscriptionConfig {
   maxMs: number;
   overlapMs: number;
   energyDbfs: number;
-  receivers: Record<string, { enabled?: boolean; prompt?: string }>;
+  receivers: Record<string, {enabled?: boolean; prompt?: string}>;
   persist: boolean;
   retentionHours: number;
   storageMb: number;
@@ -82,11 +82,11 @@ export interface TranscriptionProvider {
   readonly id?: string;
   initialize(
     config: TranscriptionConfig,
-    signal?: AbortSignal,
+    signal?: AbortSignal
   ): Promise<ProviderRuntime>;
   transcribe(
     request: TranscriptionRequest,
-    signal?: AbortSignal,
+    signal?: AbortSignal
   ): Promise<TranscriptionResult>;
   dispose(): Promise<void>;
 }

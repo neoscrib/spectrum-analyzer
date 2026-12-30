@@ -1,25 +1,20 @@
-import type { MeteorBiasCommand } from "./meteor/bias";
-import type { GpsBatch } from "./gps/model";
-import type { AisBatch } from "./ais/model";
-import type { SearchCommand, SearchUpdate } from "./find-frequency/model";
-import type { AdsbBatch } from "./adsb/model";
-import type { SameBatch, SameOptions } from "./same/model";
-import type { DecoderInput, MeteorStatus, ChannelImage } from "./meteor/model";
-import type { Settings } from "./model";
-import type { PlotSettings } from "./plot-settings";
-import type { RdsStatus } from "./rds/model";
-import type { Rtl433Status, Rtl433Raw } from "./rtl433/model";
-import type { OokBurst, OokStatus } from "./ook/model";
-import type {
-  P25Policy,
-  P25Status,
-  P25Event,
-  P25AudioChunk,
-} from "./p25/model";
+import type {MeteorBiasCommand} from "./meteor/bias";
+import type {GpsBatch} from "./gps/model";
+import type {AisBatch} from "./ais/model";
+import type {SearchCommand, SearchUpdate} from "./find-frequency/model";
+import type {AdsbBatch} from "./adsb/model";
+import type {SameBatch, SameOptions} from "./same/model";
+import type {DecoderInput, MeteorStatus, ChannelImage} from "./meteor/model";
+import type {Settings} from "./model";
+import type {PlotSettings} from "./plot-settings";
+import type {RdsStatus} from "./rds/model";
+import type {Rtl433Status, Rtl433Raw} from "./rtl433/model";
+import type {OokBurst, OokStatus} from "./ook/model";
+import type {P25Policy, P25Status, P25Event, P25AudioChunk} from "./p25/model";
 import type {
   NfmMonitorConfig,
   NfmTelemetry,
-  NfmActivity,
+  NfmActivity
 } from "./presets/model";
 export interface WwvTimecode {
   year: number;
@@ -58,38 +53,42 @@ export interface MultiplexSpectrum {
 /** Audio buffers are interleaved L/R at 48 kHz. Worker transfers ownership to
  * the main thread, which transfers audio onward to its AudioWorklet exactly once.
  * firstSample is the CU8 source sample index within the current revision. */
-import type { SpeechAudio } from "./transcription/types";
+import type {SpeechAudio} from "./transcription/types";
 export type DecoderEvent =
-  | { type: "telemetry"; protocol: "goes"; batch: import("./goes/model").GoesBatch }
-  | ({ type: "speech-audio" } & Omit<SpeechAudio, "epoch" | "referenceMs">)
-  | { type: "telemetry"; protocol: "dmr"; batch: import("./dmr/model").DmrBatch }
-  | { type: "telemetry"; protocol: "ais"; batch: AisBatch }
-  | { type: "telemetry"; protocol: "gps"; batch: GpsBatch }
-  | { type: "telemetry"; protocol: "adsb"; batch: AdsbBatch }
-  | { type: "same"; batch: SameBatch }
-  | { type: "reset"; protocol: "meteor" }
+  | {
+      type: "telemetry";
+      protocol: "goes";
+      batch: import("./goes/model").GoesBatch;
+    }
+  | ({type: "speech-audio"} & Omit<SpeechAudio, "epoch" | "referenceMs">)
+  | {type: "telemetry"; protocol: "dmr"; batch: import("./dmr/model").DmrBatch}
+  | {type: "telemetry"; protocol: "ais"; batch: AisBatch}
+  | {type: "telemetry"; protocol: "gps"; batch: GpsBatch}
+  | {type: "telemetry"; protocol: "adsb"; batch: AdsbBatch}
+  | {type: "same"; batch: SameBatch}
+  | {type: "reset"; protocol: "meteor"}
   | {
       type: "telemetry";
       protocol: "meteor";
       status: MeteorStatus;
       constellation: Float32Array;
     }
-  | { type: "image"; protocol: "meteor"; image: ChannelImage }
-  | { type: "spectrum"; protocol: "wfm"; multiplex: MultiplexSpectrum }
+  | {type: "image"; protocol: "meteor"; image: ChannelImage}
+  | {type: "spectrum"; protocol: "wfm"; multiplex: MultiplexSpectrum}
   | {
       type: "message";
       protocol: "rtl433";
       data: Record<string, unknown>;
       raw?: Rtl433Raw;
     }
-  | { type: "telemetry"; protocol: "rtl433"; status: Rtl433Status }
-  | { type: "telemetry"; protocol: "ook"; status: OokStatus }
-  | { type: "message"; protocol: "ook"; burst: OokBurst }
-  | { type: "telemetry"; protocol: "nfm"; status: NfmTelemetry }
-  | { type: "activity"; protocol: "nfm"; event: NfmActivity }
-  | { type: "selection"; protocol: "nfm"; id: string | null }
-  | { type: "telemetry"; protocol: "p25"; status: P25Status }
-  | { type: "message"; protocol: "p25"; event: P25Event }
+  | {type: "telemetry"; protocol: "rtl433"; status: Rtl433Status}
+  | {type: "telemetry"; protocol: "ook"; status: OokStatus}
+  | {type: "message"; protocol: "ook"; burst: OokBurst}
+  | {type: "telemetry"; protocol: "nfm"; status: NfmTelemetry}
+  | {type: "activity"; protocol: "nfm"; event: NfmActivity}
+  | {type: "selection"; protocol: "nfm"; id: string | null}
+  | {type: "telemetry"; protocol: "p25"; status: P25Status}
+  | {type: "message"; protocol: "p25"; event: P25Event}
   | {
       type: "audio";
       samples: Float32Array;
@@ -106,7 +105,7 @@ export type DecoderEvent =
       pilotLevel: number;
       rds?: RdsStatus;
     }
-  | { type: "timecode"; protocol: "wwv"; status: WwvStatus }
+  | {type: "timecode"; protocol: "wwv"; status: WwvStatus}
   | {
       type: "sync";
       protocol: "wwv";
@@ -114,16 +113,16 @@ export type DecoderEvent =
       state: "searching" | "minute" | "confirmed";
     };
 export type WorkerIn =
-  | { type: "plot-settings"; plots: PlotSettings }
-  | { type: "speech-options"; enabled: boolean }
-  | { type: "search-measure"; command: SearchCommand | null }
-  | { type: "same-options"; options: SameOptions }
-  | { type: "spectrum-visibility"; enabled: boolean }
-  | { type: "meteor-bias"; command: MeteorBiasCommand }
-  | { type: "wfm-multiplex"; enabled: boolean }
-  | { type: "wfm-stereo"; enabled: boolean }
-  | { type: "wfm-rds"; enabled: boolean }
-  | { type: "recenter"; settings: Settings; revision: number }
+  | {type: "plot-settings"; plots: PlotSettings}
+  | {type: "speech-options"; enabled: boolean}
+  | {type: "search-measure"; command: SearchCommand | null}
+  | {type: "same-options"; options: SameOptions}
+  | {type: "spectrum-visibility"; enabled: boolean}
+  | {type: "meteor-bias"; command: MeteorBiasCommand}
+  | {type: "wfm-multiplex"; enabled: boolean}
+  | {type: "wfm-stereo"; enabled: boolean}
+  | {type: "wfm-rds"; enabled: boolean}
+  | {type: "recenter"; settings: Settings; revision: number}
   | {
       type: "init";
       plots?: PlotSettings;
@@ -136,7 +135,7 @@ export type WorkerIn =
       spectrum?: boolean;
       input?: DecoderInput;
     }
-  | { type: "p25-policy"; policy: P25Policy; revision: number }
+  | {type: "p25-policy"; policy: P25Policy; revision: number}
   | {
       type: "configure";
       gpsCache?: DecoderInput["gpsCache"];
@@ -144,20 +143,20 @@ export type WorkerIn =
       revision: number;
       monitor?: NfmMonitorConfig | null;
     }
-  | { type: "nfm-hold"; id: string | null; revision: number }
-  | { type: "iq"; data: ArrayBuffer; revision: number }
-  | { type: "test"; revision: number }
-  | { type: "recording"; id: number }
-  | { type: "close" };
+  | {type: "nfm-hold"; id: string | null; revision: number}
+  | {type: "iq"; data: ArrayBuffer; revision: number}
+  | {type: "test"; revision: number}
+  | {type: "recording"; id: number}
+  | {type: "close"};
 export type WorkerOut =
-  | { type: "ready" }
-  | { type: "error"; message: string }
+  | {type: "ready"}
+  | {type: "error"; message: string}
   | {
       type: "processed";
       acceleration?: import("./gpu/runtime").Decision[];
       /** Original CU8 input returned only while recording; ownership transfers
        * worker -> main -> recorder. Never detach or mutate it after enqueue. */
-      recording?: { id: number; data: ArrayBuffer };
+      recording?: {id: number; data: ArrayBuffer};
       gps?: import("./gps/diagnostics").GpsBlock;
       spectrum?: Float32Array;
       search?: SearchUpdate;
@@ -169,4 +168,4 @@ export type WorkerOut =
       sampleRate?: number;
       revision: number;
     };
-export type Frame = Extract<WorkerOut, { type: "processed" }>;
+export type Frame = Extract<WorkerOut, {type: "processed"}>;

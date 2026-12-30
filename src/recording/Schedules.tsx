@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { CalendarClock, X, Pencil, Pause, Play, Trash2 } from "lucide-react";
-import { tuningText } from "../notes/tuning";
-import { fileSize } from "../library/links";
-import { canStoreFiles, storageError } from "../library/storage";
-import type { IqFormat } from "../meteor/model";
-import type { RecordingKind } from "./model";
-import { FormatField, NoteField } from "./Options";
-import { byteRate, noteFolder } from "./destination";
+import {useEffect, useRef, useState} from "react";
+import {CalendarClock, X, Pencil, Pause, Play, Trash2} from "lucide-react";
+import {tuningText} from "../notes/tuning";
+import {fileSize} from "../library/links";
+import {canStoreFiles, storageError} from "../library/storage";
+import type {IqFormat} from "../meteor/model";
+import type {RecordingKind} from "./model";
+import {FormatField, NoteField} from "./Options";
+import {byteRate, noteFolder} from "./destination";
 import {
   type Interval,
   type Unit,
@@ -16,14 +16,14 @@ import {
   seek,
   localStamp,
   weekday,
-  zoneOf,
+  zoneOf
 } from "./interval";
 import {
   hasAudio,
   nextTime,
   useSchedules,
   type Target,
-  type Schedule,
+  type Schedule
 } from "./schedules";
 import "./recording.css";
 
@@ -35,7 +35,7 @@ const when = (ms: number) =>
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
-    timeZoneName: "short",
+    timeZoneName: "short"
   });
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -45,7 +45,7 @@ function tuning(t: Target) {
     tuningText(t.settings),
     "Center " + t.settings.center / 1e6 + " MHz",
     t.settings.sampleRate / 1e6 + " MSPS",
-    t.monitor ? "Bank window" : "",
+    t.monitor ? "Bank window" : ""
   ]
     .filter(Boolean)
     .join(" · ");
@@ -72,7 +72,7 @@ function Editor({
   format,
   plan,
   save,
-  close,
+  close
 }: EditorProps) {
   const [snapshot, setSnapshot] = useState<Target>(() => plan ?? target);
   const [name, setName] = useState(plan?.name ?? tuningText(target.settings));
@@ -82,36 +82,55 @@ function Editor({
     () =>
       plan?.interval ?? {
         start: localStamp(
-          new Date(Math.ceil((Date.now() + 60000) / 60000) * 60000),
+          new Date(Math.ceil((Date.now() + 60000) / 60000) * 60000)
         ),
         seconds: seconds || 60,
-        every: 1,
-      },
+        every: 1
+      }
   );
   const [minute, setMinute] = useState(
-    fields.unit === "S" && fields.every % 60 === 0,
+    fields.unit === "S" && fields.every % 60 === 0
   );
-  const [scale, setScale] = useState(
-    fields.seconds % 3600 === 0 ? 3600 : fields.seconds % 60 === 0 ? 60 : 1,
-  );
+  const durationUnit = () => {
+    if (fields.seconds % 3600 === 0) {
+      return 3600;
+    }
+    if (fields.seconds % 60 === 0) {
+      return 60;
+    }
+    return 1;
+  };
+  const [scale, setScale] = useState(durationUnit());
   const [spec, setSpec] = useState<string>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const advanced = spec !== undefined;
   const offset = zoneOf(fields.start);
   const update = (patch: Partial<Interval>) => {
-    setFields({ ...fields, ...patch });
+    setFields({...fields, ...patch});
     setError("");
   };
   const changeMode = (iso: boolean) => {
-    if (iso === advanced) return;
+    if (iso === advanced) {
+      return;
+    }
     try {
-      if (iso) setSpec(formatInterval(fields));
-      else {
+      if (iso) {
+        setSpec(formatInterval(fields));
+      } else {
         const i = parseInterval(spec!);
         setFields(i);
         setMinute(i.unit === "S" && i.every % 60 === 0);
-        setScale(i.seconds % 3600 === 0 ? 3600 : i.seconds % 60 === 0 ? 60 : 1);
+        const durationUnit = () => {
+          if (i.seconds % 3600 === 0) {
+            return 3600;
+          }
+          if (i.seconds % 60 === 0) {
+            return 60;
+          }
+          return 1;
+        };
+        setScale(durationUnit());
         setSpec(undefined);
       }
       setError("");
@@ -121,26 +140,32 @@ function Editor({
   };
   function checked() {
     const i = parseInterval(spec ?? formatInterval(fields));
-    if (kind === "iq" && i.seconds > 3600)
+    if (kind === "iq" && i.seconds > 3600) {
       throw Error("IQ captures are limited to one hour.");
-    if (kind === "opus" && !opus)
+    }
+    if (kind === "opus" && !opus) {
       throw Error("Opus encoding is unavailable here. Choose WAV.");
-    if (kind !== "iq" && !hasAudio(snapshot))
+    }
+    if (kind !== "iq" && !hasAudio(snapshot)) {
       throw Error("Choose a decoder with audio or record raw IQ.");
-    if (folder !== undefined) noteFolder(folder);
+    }
+    if (folder !== undefined) {
+      noteFolder(folder);
+    }
     const cursor = seek(i, 0, Date.now() + 1);
-    if (!isFinite(occurrence(i, cursor)))
+    if (!isFinite(occurrence(i, cursor))) {
       throw Error("Choose a start or recurrence with a future recording.");
-    return { i, cursor };
+    }
+    return {i, cursor};
   }
-  let issue = "",
-    size = "",
-    preview: number[] = [];
+  let issue = "";
+  let size = "";
+  let preview: number[] = [];
   try {
-    const { i, cursor } = checked();
+    const {i, cursor} = checked();
     preview = [0, 1, 2].map((n) => occurrence(i, cursor + n)).filter(isFinite);
     size = fileSize(
-      byteRate(kind, snapshot.settings.sampleRate, format) * i.seconds,
+      byteRate(kind, snapshot.settings.sampleRate, format) * i.seconds
     );
   } catch (e) {
     issue = storageError(e);
@@ -148,8 +173,10 @@ function Editor({
   async function submit() {
     setPending(true);
     try {
-      const { i, cursor } = checked();
-      if (!name.trim()) throw Error("Enter a schedule name.");
+      const {i, cursor} = checked();
+      if (!name.trim()) {
+        throw Error("Enter a schedule name.");
+      }
       await save({
         settings: snapshot.settings,
         monitor: snapshot.monitor,
@@ -162,7 +189,7 @@ function Editor({
         interval: i,
         cursor,
         paused: plan?.paused ?? false,
-        last: plan?.last,
+        last: plan?.last
       });
       close();
     } catch (e) {
@@ -215,7 +242,9 @@ function Editor({
             type="button"
             onClick={() => {
               setSnapshot(target);
-              if (!hasAudio(target)) setKind("iq");
+              if (!hasAudio(target)) {
+                setKind("iq");
+              }
             }}
           >
             Use current tuning
@@ -275,7 +304,7 @@ function Editor({
                 step="1"
                 value={fields.start.replace(/(Z|[+-]\d\d:\d\d)$/, "")}
                 onChange={(e) =>
-                  update({ start: e.target.value + offset, days: undefined })
+                  update({start: e.target.value + offset, days: undefined})
                 }
               />
             </label>
@@ -289,7 +318,7 @@ function Editor({
                   required
                   value={fields.seconds / scale || ""}
                   onChange={(e) =>
-                    update({ seconds: Number(e.target.value) * scale })
+                    update({seconds: Number(e.target.value) * scale})
                   }
                 />
                 <select
@@ -297,7 +326,7 @@ function Editor({
                   value={scale}
                   onChange={(e) => {
                     const s = Number(e.target.value);
-                    update({ seconds: (fields.seconds / scale) * s });
+                    update({seconds: (fields.seconds / scale) * s});
                     setScale(s);
                   }}
                 >
@@ -323,7 +352,7 @@ function Editor({
                       value={fields.every / (minute ? 60 : 1) || ""}
                       onChange={(e) =>
                         update({
-                          every: Number(e.target.value) * (minute ? 60 : 1),
+                          every: Number(e.target.value) * (minute ? 60 : 1)
                         })
                       }
                     />
@@ -339,7 +368,7 @@ function Editor({
                       unit: v === "min" ? "S" : (v as Unit) || undefined,
                       days: undefined,
                       every: v === "min" ? 60 : 1,
-                      count: v ? fields.count : undefined,
+                      count: v ? fields.count : undefined
                     });
                   }}
                 >
@@ -351,7 +380,7 @@ function Editor({
                     D: "Days",
                     W: "Weeks",
                     M: "Months",
-                    Y: "Years",
+                    Y: "Years"
                   }).map(([k, v]) => (
                     <option value={k} key={k}>
                       {v}
@@ -369,7 +398,7 @@ function Editor({
                     value={fields.count === undefined ? "never" : "after"}
                     onChange={(e) =>
                       update({
-                        count: e.target.value === "never" ? undefined : 4,
+                        count: e.target.value === "never" ? undefined : 4
                       })
                     }
                   >
@@ -385,7 +414,7 @@ function Editor({
                         aria-label="Occurrences"
                         value={fields.count || ""}
                         onChange={(e) =>
-                          update({ count: Number(e.target.value) })
+                          update({count: Number(e.target.value)})
                         }
                       />
                       <span>runs</span>
@@ -409,9 +438,9 @@ function Editor({
                     onClick={() => {
                       const selected = on
                         ? days.filter((d) => d !== n + 1)
-                        : [...days, n + 1].sort();
+                        : [...days, n + 1].sort((a, b) => a - b);
                       update({
-                        days: selected.length > 1 ? selected : undefined,
+                        days: selected.length > 1 ? selected : undefined
                       });
                     }}
                   >
@@ -462,8 +491,17 @@ export function Schedules({
   active: boolean;
   onRun: (s: Schedule) => Promise<string>;
 }) {
-  const source = active ? (options.target.generated ? "test" : "live") : null;
-  const { list, save, error } = useSchedules(source, onRun);
+  let source: "test" | "live" | null;
+  if (active) {
+    if (options.target.generated) {
+      source = "test";
+    } else {
+      source = "live";
+    }
+  } else {
+    source = null;
+  }
+  const {list, save, error} = useSchedules(source, onRun);
   const [message, setMessage] = useState("");
   const [editor, setEditor] = useState<Schedule | "new" | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
@@ -474,7 +512,9 @@ export function Schedules({
   const summary = (s: Schedule) =>
     s.last?.running && !running(s) ? "Interrupted" : s.last?.status;
   useEffect(() => {
-    if (!list.length) return;
+    if (!list.length) {
+      return;
+    }
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [list.length]);
@@ -489,17 +529,18 @@ export function Schedules({
       if (
         remove &&
         !window.confirm("Delete this schedule? Saved recordings will be kept.")
-      )
+      ) {
         return;
+      }
       await save(
         {
           ...s,
           paused: !s.paused,
           cursor: s.paused
             ? seek(s.interval, s.cursor, Date.now() + 1)
-            : s.cursor,
+            : s.cursor
         },
-        remove,
+        remove
       );
     } catch (e) {
       setMessage(storageError(e));
@@ -516,61 +557,70 @@ export function Schedules({
         <CalendarClock size={15} /> Schedule recording
       </button>
       {!canStoreFiles() && <p>Scheduling requires local library storage.</p>}
-      {list.map((s) => (
-        <article key={s.id}>
-          <div>
-            <strong>{s.name}</strong> · {s.kind.toUpperCase()}
-            <br />
-            {s.paused
-              ? "Paused"
-              : running(s)
-                ? "Recording…"
-                : isFinite(nextTime(s))
-                  ? "Next · " + when(nextTime(s))
-                  : "Finished"}
-          </div>
-          <div className="schedule-actions">
-            <button
-              aria-label={"Edit " + s.name}
-              title="Edit schedule"
-              disabled={!!running(s)}
-              onClick={() => open(s)}
-            >
-              <Pencil size={14} />
-            </button>
-            <button
-              aria-label={(s.paused ? "Resume " : "Pause ") + s.name}
-              title={s.paused ? "Resume" : "Pause"}
-              disabled={!!running(s) || (!s.paused && !isFinite(nextTime(s)))}
-              onClick={() => void manage(s)}
-            >
-              {s.paused ? <Play size={14} /> : <Pause size={14} />}
-            </button>
-            <button
-              aria-label={"Delete " + s.name}
-              title="Delete schedule"
-              disabled={!!running(s)}
-              onClick={() => void manage(s, true)}
-            >
-              <Trash2 size={14} />
-            </button>
-          </div>
-          {s === next && (
-            <small>
-              {options.target.generated === s.generated && active
-                ? "Receiver ready"
-                : s.generated
-                  ? "Start a test signal"
-                  : "Connect a live receiver"}
-            </small>
-          )}
-          {s.last && (
-            <small>
-              Last · {when(s.last.at)} · {summary(s)}
-            </small>
-          )}
-        </article>
-      ))}
+      {list.map((s) => {
+        const scheduleStatus = () => {
+          if (s.paused) {
+            return "Paused";
+          }
+          if (running(s)) {
+            return "Recording…";
+          }
+          if (isFinite(nextTime(s))) {
+            return "Next · " + when(nextTime(s));
+          }
+          return "Finished";
+        };
+        const targetLabel = () => {
+          if (options.target.generated === s.generated && active) {
+            return "Receiver ready";
+          }
+          if (s.generated) {
+            return "Start a test signal";
+          }
+          return "Connect a live receiver";
+        };
+        return (
+          <article key={s.id}>
+            <div>
+              <strong>{s.name}</strong> · {s.kind.toUpperCase()}
+              <br />
+              {scheduleStatus()}
+            </div>
+            <div className="schedule-actions">
+              <button
+                aria-label={"Edit " + s.name}
+                title="Edit schedule"
+                disabled={!!running(s)}
+                onClick={() => open(s)}
+              >
+                <Pencil size={14} />
+              </button>
+              <button
+                aria-label={(s.paused ? "Resume " : "Pause ") + s.name}
+                title={s.paused ? "Resume" : "Pause"}
+                disabled={!!running(s) || (!s.paused && !isFinite(nextTime(s)))}
+                onClick={() => void manage(s)}
+              >
+                {s.paused ? <Play size={14} /> : <Pause size={14} />}
+              </button>
+              <button
+                aria-label={"Delete " + s.name}
+                title="Delete schedule"
+                disabled={!!running(s)}
+                onClick={() => void manage(s, true)}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+            {s === next && <small>{targetLabel()}</small>}
+            {s.last && (
+              <small>
+                Last · {when(s.last.at)} · {summary(s)}
+              </small>
+            )}
+          </article>
+        );
+      })}
       {(message || error) && (
         <p role="alert" className="iq-error">
           {message || error}

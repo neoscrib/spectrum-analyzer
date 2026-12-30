@@ -1,13 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { defaults } from "../model";
+import {describe, expect, it} from "vitest";
+import {defaults} from "../model";
 import {
   parseInterval,
   formatInterval,
   localStamp,
   occurrence,
-  seek,
+  seek
 } from "./interval";
-import { due, nextTime, type Schedule } from "./schedules";
+import {due, nextTime, type Schedule} from "./schedules";
 
 const date = (spec: string, n: number) =>
   new Date(occurrence(parseInterval(spec), n)).toISOString();
@@ -20,13 +20,13 @@ describe("recording intervals", () => {
     expect(date(s, 3)).toBe("2027-01-27T17:00:00.000Z");
     expect(occurrence(i, 4)).toBe(Infinity);
     expect(occurrence(parseInterval("2027-01-06T11:00Z/PT15M"), 1)).toBe(
-      Infinity,
+      Infinity
     );
   });
   it("keeps original wall time across calendar days and uses elapsed hours for hourly rules", () => {
     const i = parseInterval("R/2027-03-13T11:00:00/PT1H/F1D");
     expect(localStamp(new Date(occurrence(i, 1)))).toEqual(
-      "2027-03-14T11:00:00",
+      "2027-03-14T11:00:00"
     );
     const h = parseInterval("R/2027-03-13T11:00:00/PT1H/F24H");
     expect(occurrence(h, 1) - occurrence(h, 0)).toBe(86400000);
@@ -38,7 +38,7 @@ describe("recording intervals", () => {
       "2027-01-08",
       "2027-01-18",
       "2027-01-20",
-      "2027-01-22",
+      "2027-01-22"
     ]);
   });
   it("clamps month end without drifting and handles leap years", () => {
@@ -55,9 +55,11 @@ describe("recording intervals", () => {
     "R/2027-01-01T11:00Z/PT1H/F300S",
     "2027-01-01T11:00Z/PT0S",
     "R/2027-01-01T11:00Z/PT5M/F1WL{2,3}KN",
-    "*/10 * * * *",
+    "*/10 * * * *"
   ])("rejects invalid or ambiguous %s", (s) =>
-    expect(() => parseInterval(s)).toThrow(),
+    expect(() => parseInterval(s)).toThrow(
+      /repeat interval|duration|occurrence count|local date|start\/PT15M|Weekly days/i
+    )
   );
   it("advances past millions of missed starts without a catch-up burst", () => {
     const interval = parseInterval("R/2020-01-01T00:00Z/PT1S/F3S");
@@ -73,13 +75,13 @@ describe("recording intervals", () => {
       paused: false,
       kind: "wav",
       interval,
-      cursor: 0,
+      cursor: 0
     };
     const skipped = due(plan, now, false)!;
     expect(skipped.last?.status).toContain("Missed");
     expect(nextTime(skipped)).toBe(now);
     expect(due(skipped, now, false)).toBeUndefined();
-    expect(due({ ...skipped, paused: true }, now, true)).toBeUndefined();
+    expect(due({...skipped, paused: true}, now, true)).toBeUndefined();
     const started = due(skipped, now + 250, true)!;
     expect(started.last?.running).toBe(true);
     expect(nextTime(started)).toBe(now + 3000);

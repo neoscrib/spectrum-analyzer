@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
-import { broadcastClock, ptyLabel } from "./model";
-import { encodeRdsBlock } from "../dsp/rds-synthetic";
+import {expect, it} from "vitest";
+import {broadcastClock, ptyLabel} from "./model";
+import {encodeRdsBlock} from "../dsp/rds-synthetic";
 
 it("interprets PTY through an explicit regional standard", () => {
   expect(ptyLabel(10, "rbds")).toBe("Country (10)");
@@ -9,9 +9,9 @@ it("interprets PTY through an explicit regional standard", () => {
 });
 it("keeps broadcast UTC and the signed half-hour offset distinct", () => {
   const mjd = Date.UTC(2026, 10, 24) / 86400000 + 40587;
-  expect(
-    broadcastClock({ mjd, hour: 18, minute: 30, offsetMinutes: -360 }),
-  ).toBe("2026-11-24 18:30 UTC · local UTC−06:00");
+  expect(broadcastClock({mjd, hour: 18, minute: 30, offsetMinutes: -360})).toBe(
+    "2026-11-24 18:30 UTC · local UTC−06:00"
+  );
   expect(broadcastClock(null)).toBeNull();
 });
 it("the independent test encoder agrees with transmitted CRC vector words", () => {

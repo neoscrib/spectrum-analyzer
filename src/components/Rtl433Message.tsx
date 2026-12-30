@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
-import type { Rtl433Message as Message } from "../rtl433/model";
-import { byteMask, groupRows, packetFields } from "../rtl433/packet";
+import {own} from "../own";
+import {displayValue} from "./display-value";
+import {useMemo, useState} from "react";
+import type {Rtl433Message as Message} from "../rtl433/model";
+import {byteMask, groupRows, packetFields} from "../rtl433/packet";
 
-type Selection = { field: string } | { row: number; byte: number };
+type Selection = {field: string} | {row: number; byte: number};
 const same = (a: Selection | null, b: Selection) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-function PacketInspector({ message: { data, raw } }: { message: Message }) {
+function PacketInspector({message: {data, raw}}: {message: Message}) {
   const fields = useMemo(() => packetFields(data, raw), [data, raw]);
   const groups = useMemo(() => (raw ? groupRows(raw) : []), [raw]);
   const [hover, setHover] = useState<Selection | null>(null);
@@ -15,11 +17,15 @@ function PacketInspector({ message: { data, raw } }: { message: Message }) {
   const [bits, setBits] = useState(false);
   const selection = hover ?? focus ?? pinned;
   const activeFields = Object.entries(fields).filter(([key, field]) => {
-    if (!selection) return false;
-    if ("field" in selection) return key === selection.field;
+    if (!selection) {
+      return false;
+    }
+    if ("field" in selection) {
+      return key === selection.field;
+    }
     const group = groups.find((group) => group.row.index === selection.row);
     return group?.indexes.some((index) =>
-      byteMask(field, index, selection.byte),
+      byteMask(field, index, selection.byte)
     );
   });
   function handlers(target: Selection) {
@@ -29,9 +35,20 @@ function PacketInspector({ message: { data, raw } }: { message: Message }) {
       onFocus: () => setFocus(target),
       onBlur: () => setFocus(null),
       onClick: () => setPinned((old) => (same(old, target) ? null : target)),
-      "aria-pressed": same(pinned, target),
+      "aria-pressed": same(pinned, target)
     };
   }
+  const fieldLabel = () => {
+    if (activeFields.length) {
+      return activeFields
+        .map(([key, field]) => `${key}: ${field.description}`)
+        .join(" · ");
+    }
+    if (Object.keys(fields).length) {
+      return "Hover or focus a marked field or byte to link the views. Click to pin; Escape clears selection.";
+    }
+    return "No verified field mapping for this message. Raw data is still available.";
+  };
   return (
     <div
       className="rtl433-inspector"
@@ -52,14 +69,14 @@ function PacketInspector({ message: { data, raw } }: { message: Message }) {
             const highlighted = activeFields.some(([field]) => field === key);
             return (
               <span key={key}>
-                {fields[key] ? (
+                {own(fields, key) ? (
                   <button
                     type="button"
                     className={`rtl433-field${highlighted ? " is-highlighted" : ""}`}
                     data-field={key}
                     data-highlighted={highlighted}
-                    title={fields[key].description}
-                    {...handlers({ field: key })}
+                    title={own(fields, key)?.description}
+                    {...handlers({field: key})}
                   >
                     {text}
                   </button>
@@ -111,7 +128,7 @@ function PacketInspector({ message: { data, raw } }: { message: Message }) {
               Demodulated source rows · MSB first. Rows may include repeats or
               other packets. Brackets mark partial bytes.
             </p>
-            {groups.map(({ row, indexes }) => (
+            {groups.map(({row, indexes}) => (
               <div className="rtl433-raw-row" key={row.index}>
                 <div className="rtl433-raw-row-heading">
                   Row {row.index + 1} · {row.bits} bits
@@ -123,7 +140,7 @@ function PacketInspector({ message: { data, raw } }: { message: Message }) {
                     : ""}
                 </div>
                 <div className={`rtl433-hex-grid${bits ? " with-bits" : ""}`}>
-                  {Array.from({ length: row.hex.length / 2 }, (_, byte) => {
+                  {Array.from({length: row.hex.length / 2}, (_, byte) => {
                     const hex = row.hex.slice(byte * 2, byte * 2 + 2);
                     const valid = Math.min(8, row.bits - byte * 8);
                     const displayed =
@@ -133,13 +150,13 @@ function PacketInspector({ message: { data, raw } }: { message: Message }) {
                         mask |
                         indexes.reduce(
                           (m, index) => m | byteMask(field, index, byte),
-                          0,
+                          0
                         ),
-                      0,
+                      0
                     );
                     const mapped = Object.entries(fields)
                       .filter(([, field]) =>
-                        indexes.some((index) => byteMask(field, index, byte)),
+                        indexes.some((index) => byteMask(field, index, byte))
                       )
                       .map(([key]) => key);
                     const title = `Row ${row.index + 1}, byte ${byte + 1} (offset ${byte}): ${hex} · ${valid} captured bits${mapped.length ? ` · ${mapped.join(", ")}` : ""}${mask ? ` · selected mask 0x${mask.toString(16).padStart(2, "0").toUpperCase()}` : ""}${valid < 8 ? " · remaining bits are padding, not captured" : ""}`;
@@ -153,7 +170,7 @@ function PacketInspector({ message: { data, raw } }: { message: Message }) {
                         data-mask={mask}
                         title={title}
                         aria-label={title}
-                        {...handlers({ row: row.index, byte })}
+                        {...handlers({row: row.index, byte})}
                       >
                         <span className="rtl433-hex-value">
                           {valid < 8 && "["}
@@ -173,7 +190,7 @@ function PacketInspector({ message: { data, raw } }: { message: Message }) {
                         </span>
                         {bits && (
                           <span className="rtl433-byte-bits">
-                            {Array.from({ length: 8 }, (_, bit) => (
+                            {Array.from({length: 8}, (_, bit) => (
                               <span
                                 key={bit}
                                 className={`${bit >= valid ? "is-padding" : ""}${mask & (1 << (7 - bit)) ? " is-highlighted" : ""}`}
@@ -198,13 +215,7 @@ function PacketInspector({ message: { data, raw } }: { message: Message }) {
               </p>
             )}
             <p className="rtl433-field-help" data-testid="rtl433-field-help">
-              {activeFields.length
-                ? activeFields
-                    .map(([key, field]) => `${key}: ${field.description}`)
-                    .join(" · ")
-                : Object.keys(fields).length
-                  ? "Hover or focus a marked field or byte to link the views. Click to pin; Escape clears selection."
-                  : "No verified field mapping for this message. Raw data is still available."}
+              {fieldLabel()}
             </p>
           </>
         ) : (
@@ -219,7 +230,7 @@ function PacketInspector({ message: { data, raw } }: { message: Message }) {
 
 export function Rtl433Message({
   message: m,
-  defaultOpen,
+  defaultOpen
 }: {
   message: Message;
   defaultOpen: boolean;
@@ -233,16 +244,16 @@ export function Rtl433Message({
       onToggle={(e) => setExpanded(e.currentTarget.open)}
     >
       <summary>
-        <strong>{String(m.data.model ?? "Unknown device")}</strong>
+        <strong>{displayValue(m.data.model ?? "Unknown device")}</strong>
         <span>
           {m.data.id !== undefined
-            ? `ID ${m.data.id}`
-            : `Protocol ${m.data.protocol ?? "?"}`}
+            ? `ID ${displayValue(m.data.id)}`
+            : `Protocol ${displayValue(m.data.protocol ?? "?")}`}
         </span>
         <span>
           {(m.frequency / 1e6).toFixed(4)} MHz ·{" "}
           {m.source === "test" ? "GENERATED TEST" : "LIVE"} ·{" "}
-          {String(m.data.time ?? "—")}
+          {displayValue(m.data.time ?? "—")}
         </span>
       </summary>
       {expanded && <PacketInspector message={m} />}

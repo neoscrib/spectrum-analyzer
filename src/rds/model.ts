@@ -54,7 +54,7 @@ const rdsPty = [
   "Folk music",
   "Documentary",
   "Alarm test",
-  "Alarm",
+  "Alarm"
 ];
 const rbdsPty = [
   "None",
@@ -88,19 +88,25 @@ const rbdsPty = [
   "Unassigned",
   "Weather",
   "Emergency test",
-  "Emergency",
+  "Emergency"
 ];
 export type RdsRegion = "rds" | "rbds";
 export function ptyLabel(code: number | null, region: RdsRegion): string {
-  if (code === null) return "—";
-  return `${(region === "rbds" ? rbdsPty : rdsPty)[code] ?? "Unknown"} (${code})`;
+  if (code === null) {
+    return "—";
+  }
+  const label =
+    Number.isInteger(code) && code >= 0
+      ? (region === "rbds" ? rbdsPty : rdsPty).at(code)
+      : undefined;
+  return `${label ?? "Unknown"} (${code})`;
 }
 export function broadcastClock(clock: RdsStatus["clock"]): string | null {
-  if (!clock) return null;
+  if (!clock) {
+    return null;
+  }
   const date = new Date(
-    (clock.mjd - 40587) * 86400000 +
-      clock.hour * 3600000 +
-      clock.minute * 60000,
+    (clock.mjd - 40587) * 86400000 + clock.hour * 3600000 + clock.minute * 60000
   );
   const offset = clock.offsetMinutes;
   return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC · local UTC${offset < 0 ? "−" : "+"}${String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0")}:${String(Math.abs(offset) % 60).padStart(2, "0")}`;

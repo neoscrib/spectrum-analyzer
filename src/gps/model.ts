@@ -18,7 +18,7 @@ export interface GpsOptions {
 }
 export const gpsDefaults: GpsOptions = {
   signal: "l1",
-  prns: Array.from({ length: 32 }, (_, i) => i + 1),
+  prns: Array.from({length: 32}, (_, i) => i + 1),
   dopplerMaxHz: 10000,
   dopplerStepHz: 500,
   frequencyBiasHz: 0,
@@ -26,7 +26,7 @@ export const gpsDefaults: GpsOptions = {
   noncoherent: 16,
   maxChannels: 16,
   workBudget: 4,
-  pfa: 0.001,
+  pfa: 0.001
 };
 export const l2Defaults: GpsOptions = {
   ...gpsDefaults,
@@ -35,7 +35,7 @@ export const l2Defaults: GpsOptions = {
   dopplerStepHz: 25,
   coherentMs: 20,
   noncoherent: 1,
-  workBudget: 8,
+  workBudget: 8
 };
 export function validateGps(o: GpsOptions) {
   const l2 = o?.signal === "l2c";
@@ -50,14 +50,15 @@ export function validateGps(o: GpsOptions) {
       (p) =>
         !Number.isInteger(p) ||
         p < 1 ||
-        (l2 ? p > 63 && (p < 159 || p > 210) : p > 32),
+        (l2 ? p > 63 && (p < 159 || p > 210) : p > 32)
     )
-  )
+  ) {
     throw Error(
       l2
         ? "Choose distinct L2C codes 1–63 or 159–210."
-        : "Choose distinct GPS PRNs from 1 to 32.",
+        : "Choose distinct GPS PRNs from 1 to 32."
     );
+  }
   if (
     !Number.isFinite(o.dopplerMaxHz) ||
     o.dopplerMaxHz < 500 ||
@@ -77,10 +78,11 @@ export function validateGps(o: GpsOptions) {
     !Number.isFinite(o.pfa) ||
     o.pfa < 1e-6 ||
     o.pfa > 0.01
-  )
+  ) {
     throw Error(
-      "Choose valid GPS acquisition bounds, integrations and processing budget.",
+      "Choose valid GPS acquisition bounds, integrations and processing budget."
     );
+  }
 }
 export interface GpsPeak {
   sample: number;
@@ -266,7 +268,7 @@ export interface GpsBatch {
   channels: GpsChannel[];
   subframes: GpsSubframe[];
   ephemerides: GpsEphemeris[];
-  ionoUtc: unknown | null;
+  ionoUtc: unknown;
   fix: GpsFix | null;
   reason: string;
   clockEpoch: [number, number] | null;

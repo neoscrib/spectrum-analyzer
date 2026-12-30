@@ -5,12 +5,14 @@ export interface OfflineStatus {
 }
 export interface InstallPrompt extends Event {
   prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+  userChoice: Promise<{outcome: "accepted" | "dismissed"}>;
 }
 export function activeWorker(
-  registration: ServiceWorkerRegistration,
+  registration: ServiceWorkerRegistration
 ): Promise<ServiceWorker> {
-  if (registration.active) return Promise.resolve(registration.active);
+  if (registration.active) {
+    return Promise.resolve(registration.active);
+  }
   return new Promise((resolve, reject) => {
     const worker = registration.installing ?? registration.waiting;
     if (!worker) {
@@ -21,11 +23,13 @@ export function activeWorker(
       if (worker.state === "activated" || worker.state === "redundant") {
         clearTimeout(timeout);
         worker.removeEventListener("statechange", finish);
-        if (worker.state === "activated") resolve(worker);
-        else
+        if (worker.state === "activated") {
+          resolve(worker);
+        } else {
           reject(
-            Error("Offline files could not be saved. Reconnect and retry."),
+            Error("Offline files could not be saved. Reconnect and retry.")
           );
+        }
       }
     };
     const timeout = setTimeout(() => {
@@ -39,7 +43,7 @@ export function activeWorker(
 /** Message channels keep replies scoped to a request, including a waiting SW. */
 export function askWorker(
   worker: ServiceWorker,
-  type: string,
+  type: string
 ): Promise<OfflineStatus> {
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
@@ -47,17 +51,20 @@ export function askWorker(
       () => {
         channel.port1.close();
         reject(
-          Error("Offline setup timed out. Check your connection and retry."),
+          Error("Offline setup timed out. Check your connection and retry.")
         );
       },
-      type === "SAVE_OFFLINE" ? 60000 : 5000,
+      type === "SAVE_OFFLINE" ? 60000 : 5000
     );
-    channel.port1.onmessage = ({ data }: MessageEvent<OfflineStatus>) => {
+    channel.port1.onmessage = ({data}: MessageEvent<OfflineStatus>) => {
       clearTimeout(timeout);
       channel.port1.close();
-      if (data.error) reject(Error(data.error));
-      else resolve(data);
+      if (data.error) {
+        reject(Error(data.error));
+      } else {
+        resolve(data);
+      }
     };
-    worker.postMessage({ type }, [channel.port2]);
+    worker.postMessage({type}, [channel.port2]);
   });
 }

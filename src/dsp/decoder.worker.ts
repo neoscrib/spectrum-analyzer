@@ -1,19 +1,19 @@
-import { drainReports } from "../gpu/runtime";
-import { decoderTransfers } from "./decoder-events";
-import { liveInput, type DecoderInput } from "../meteor/model";
-import type { Settings } from "../model";
-import { createDecoder, type DecoderPlugin } from "./plugins";
-import type { DecoderRequest, DecoderReply } from "./decoder-protocol";
-import { createTestSource, type TestSource } from "./test-source";
+import {drainReports} from "../gpu/runtime";
+import {decoderTransfers} from "./decoder-events";
+import {liveInput, type DecoderInput} from "../meteor/model";
+import type {Settings} from "../model";
+import {createDecoder, type DecoderPlugin} from "./plugins";
+import type {DecoderRequest, DecoderReply} from "./decoder-protocol";
+import {createTestSource, type TestSource} from "./test-source";
 
 let settings: Settings;
 let decoder: DecoderPlugin | undefined;
 let source: TestSource | undefined;
-let configuration: Extract<DecoderRequest, { type: "configure" }>;
+let configuration: Extract<DecoderRequest, {type: "configure"}>;
 let input: DecoderInput = liveInput;
 let expectedSample: number | undefined;
 let loading = Promise.resolve();
-self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
+self.onmessage = ({data}: MessageEvent<DecoderRequest & {id: number}>) => {
   loading = loading
     .then(async () => {
       switch (data.type) {
@@ -24,11 +24,12 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
           // Optional WASM download must not block the live IQ request queue.
           // Adapter epochs cancel stale loads when disabled or disposed.
           void decoder?.setSameOptions?.(data.options);
-          settings = { ...settings, same: data.options };
+          settings = {...settings, same: data.options};
           break;
         case "configure":
-          if (settings?.gps?.signal !== data.settings.gps?.signal)
+          if (settings?.gps?.signal !== data.settings.gps?.signal) {
             source = undefined;
+          }
           configuration = data;
           input = data.input ?? liveInput;
           expectedSample = undefined;
@@ -38,7 +39,7 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
             data.settings,
             data.policy,
             data.monitor,
-            input,
+            input
           );
           settings = data.settings;
           decoder?.setMultiplexEnabled?.(data.multiplex, data.multiplexOptions);
@@ -51,28 +52,30 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
               ...settings,
               meteor: {
                 ...settings.meteor,
-                frequencyBiasHz: data.command.biasHz,
-              },
+                frequencyBiasHz: data.command.biasHz
+              }
             };
-            if (input.replay)
+            if (input.replay) {
               input = {
                 ...input,
                 replay: {
                   ...input.replay,
-                  frequencyOffsetHz: data.command.biasHz,
-                },
+                  frequencyOffsetHz: data.command.biasHz
+                }
               };
+            }
           }
           if (data.command.action === "auto") {
             settings = {
               ...settings,
-              meteor: { ...settings.meteor, autoBias: data.command.enabled },
+              meteor: {...settings.meteor, autoBias: data.command.enabled}
             };
-            if (input.replay)
+            if (input.replay) {
               input = {
                 ...input,
-                replay: { ...input.replay, autoBias: data.command.enabled },
+                replay: {...input.replay, autoBias: data.command.enabled}
               };
+            }
           }
           break;
         case "wfm-multiplex":
@@ -80,17 +83,18 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
           break;
         case "wfm-stereo":
           decoder?.setStereoEnabled?.(data.enabled);
-          settings = { ...settings, stereo: data.enabled };
+          settings = {...settings, stereo: data.enabled};
           break;
         case "wfm-rds":
           decoder?.setRdsEnabled?.(data.enabled);
-          settings = { ...settings, rds: data.enabled };
+          settings = {...settings, rds: data.enabled};
           break;
         case "recenter":
-          if (!decoder?.recenter)
+          if (!decoder?.recenter) {
             throw Error(
-              "This decoder cannot preserve state while recentering.",
+              "This decoder cannot preserve state while recentering."
             );
+          }
           decoder.recenter(data.settings);
           settings = data.settings;
           break;
@@ -105,7 +109,7 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
           const iq =
             data.type === "test"
               ? (source ??= await createTestSource(settings.decoder)).process(
-                  settings.center,
+                  settings.center
                 )
               : new Uint8Array(data.data);
           if (
@@ -120,39 +124,47 @@ self.onmessage = ({ data }: MessageEvent<DecoderRequest & { id: number }>) => {
               settings,
               configuration.policy,
               configuration.monitor,
-              input,
+              input
             );
           }
-          const events =
-            iq.length === 0 && decoder?.finish
-              ? decoder.finish()
-              : decoder?.processAsync
-                ? await decoder.processAsync(iq, data.firstSample)
-                : (decoder?.process(iq, data.firstSample) ?? []);
-          expectedSample =
-            data.firstSample +
-            iq.byteLength /
-              (input.format === "cu8" ? 2 : input.format === "cs16" ? 4 : 8);
+          let events;
+          if (iq.length === 0 && decoder?.finish) {
+            events = decoder.finish();
+          } else if (decoder?.processAsync) {
+            events = await decoder.processAsync(iq, data.firstSample);
+          } else {
+            events = decoder?.process(iq, data.firstSample) ?? [];
+          }
+          const stride = () => {
+            if (input.format === "cu8") {
+              return 2;
+            }
+            if (input.format === "cs16") {
+              return 4;
+            }
+            return 8;
+          };
+          expectedSample = data.firstSample + iq.byteLength / stride();
           const block = {
             acceleration: drainReports(),
             data: iq.buffer as ArrayBuffer,
             events,
-            gps: iq.length ? decoder?.gpsDiagnostics?.() : undefined,
+            gps: iq.length ? decoder?.gpsDiagnostics?.() : undefined
           };
           postMessage(
-            { type: "done", id: data.id, block } satisfies DecoderReply,
-            [block.data, ...decoderTransfers(events)],
+            {type: "done", id: data.id, block} satisfies DecoderReply,
+            [block.data, ...decoderTransfers(events)]
           );
           return;
         }
       }
-      postMessage({ type: "done", id: data.id } satisfies DecoderReply);
+      postMessage({type: "done", id: data.id} satisfies DecoderReply);
     })
     .catch((error) =>
       postMessage({
         type: "error",
         id: data.id,
-        message: error instanceof Error ? error.message : String(error),
-      } satisfies DecoderReply),
+        message: error instanceof Error ? error.message : String(error)
+      } satisfies DecoderReply)
     );
 };

@@ -1,7 +1,7 @@
 // Exercise the actual transfer API with controlled reply timing. The browser
 // tests cover real worker isolation, code sharing and paced input separately.
 import assert from "node:assert/strict";
-import { loadWasm } from "./wasm-receivers.mjs";
+import {loadWasm} from "./wasm-receivers.mjs";
 
 // GPS week 2060. Synthetic parity-valid LNAV at TOW 86400 and the G01
 // GNSSTk CNAV test vector used by wasm/src/gps/cnav.rs.
@@ -9,19 +9,19 @@ const now = Date.UTC(2019, 6, 1, 0, 1);
 const lnav = [
   "8B0000487082131FCFFFF07FFFFFD6000000A7FFFFFD6000000A7FFAB9E4000000000000000",
   "8B000048708420400000000000000000000000000000000000000000286C080000BFAB9FFDC",
-  "8B0000487086329FFFFFF580000029FFFFFF580000029FFFFFF580000029FFFFFF580000029",
+  "8B0000487086329FFFFFF580000029FFFFFF580000029FFFFFF580000029FFFFFF580000029"
 ];
 const cnav = [
   "8B04A1C2110184240099007726DFFD06C2B03800727D755854B824E9119076616618606303A",
   "8B04B1C220993694994A49F20ED4609DA079400F6015DFF0224015EEE02E43FF20E7C9CE3FE",
-  "8B05E1C230246CF265F190CBFFA6E8000C0FFA7E501BA0E10502FFFE2805FFF80C142A67D56",
+  "8B05E1C230246CF265F190CBFFA6E8000C0FFA7E501BA0E10502FFFE2805FFF80C142A67D56"
 ];
 
 for (const name of ["gps", "gps_simd"]) {
-  const { GpsReceiver, GpsTestSource, GpsSearch } = await loadWasm(name);
-  const fs = 2400000,
-    size = 65536,
-    center = 1575420000 - 30000;
+  const {GpsReceiver, GpsTestSource, GpsSearch} = await loadWasm(name);
+  const fs = 2400000;
+  const size = 65536;
+  const center = 1575420000 - 30000;
   for (const signal of ["l1", "l2c"]) {
     const l2 = signal === "l2c";
     const config = JSON.stringify({
@@ -29,7 +29,7 @@ for (const name of ["gps", "gps_simd"]) {
       approximateWeek: 2060,
       prns: [6, 8, 1, 5, 7],
       dopplerMaxHz: 500,
-      ...(l2 && { coherentMs: 20, noncoherent: 1, dopplerStepHz: 25 }),
+      ...(l2 && {coherentMs: 20, noncoherent: 1, dopplerStepHz: 25})
     });
     // PRN 9 is unselected. The other band also includes a corrupt LNAV
     // page or a CNAV message attributed to the wrong satellite.
@@ -37,9 +37,9 @@ for (const name of ["gps", "gps_simd"]) {
       8: lnav,
       7: lnav,
       9: lnav,
-      ...(l2 && { 1: lnav, 6: ["F".repeat(75), ...lnav.slice(1)] }),
+      ...(l2 && {1: lnav, 6: ["F".repeat(75), ...lnav.slice(1)]})
     });
-    const l2Cache = JSON.stringify({ 1: cnav, ...(!l2 && { 5: cnav }) });
+    const l2Cache = JSON.stringify({1: cnav, ...(!l2 && {5: cnav})});
     const [current, other] = l2 ? [l2Cache, l1Cache] : [l1Cache, l2Cache];
     const priority = l2 ? [1, 8, 7] : [8, 7, 1];
     const rx = new GpsReceiver(config, fs, 0, 0);
@@ -49,7 +49,7 @@ for (const name of ["gps", "gps_simd"]) {
     assert.deepEqual(state.acquisition.priorityPrns, priority);
     assert.deepEqual(
       state.ephemerides.map((e) => e.prn),
-      l2 ? [1] : [7, 8],
+      l2 ? [1] : [7, 8]
     );
     assert.equal(state.cacheUpdates, undefined);
     assert.equal(state.fix, null);
@@ -62,7 +62,9 @@ for (const name of ["gps", "gps_simd"]) {
       assert.equal(rx.search_prn(), prn);
       worker.begin(prn, size * 2, undefined, dwell);
       let result;
-      for (let i = 0; i < state.acquisition.bins; i++) result = worker.step();
+      for (let i = 0; i < state.acquisition.bins; i++) {
+        result = worker.step();
+      }
       assert.equal(JSON.parse(result).accepted, false);
       assert.equal(rx.search_progress(state.acquisition.bins, result), false);
     }
@@ -78,17 +80,23 @@ for (const name of ["gps", "gps_simd"]) {
       const status = JSON.parse(hints.status());
       assert.deepEqual(status.ephemerides, []);
       assert.equal(status.cacheUpdates, undefined);
-      assert.deepEqual(
-        status.acquisition.priorityPrns,
-        age ? undefined : l2 ? [8, 1, 7] : [1],
-      );
+      const expectedPrns = () => {
+        if (age) {
+          return undefined;
+        }
+        if (l2) {
+          return [8, 1, 7];
+        }
+        return [1];
+      };
+      assert.deepEqual(status.acquisition.priorityPrns, expectedPrns());
       hints.free();
     }
   }
   const options = JSON.stringify({
     prns: [1],
     dopplerMaxHz: 3000,
-    noncoherent: 16,
+    noncoherent: 16
   });
   function setup() {
     const receiver = new GpsReceiver(options, fs, 30000, 0);
@@ -113,7 +121,9 @@ for (const name of ["gps", "gps_simd"]) {
       for (let i = 1; !result; i++) {
         assert(i <= 13);
         result = search.step();
-        if (!result) assert(receiver.search_progress(1));
+        if (!result) {
+          assert(receiver.search_progress(1));
+        }
       }
       assert(JSON.parse(result).accepted);
       return result;
@@ -124,7 +134,7 @@ for (const name of ["gps", "gps_simd"]) {
     assert.equal(
       receiver.search_window(),
       undefined,
-      "Verification must use independent samples",
+      "Verification must use independent samples"
     );
     assert.equal(status().channels.length, 0);
     advance();
@@ -134,11 +144,11 @@ for (const name of ["gps", "gps_simd"]) {
       search.free();
       source.free();
     }
-    return { advance, receiver, status, verification, evaluate, dispose };
+    return {advance, receiver, status, verification, evaluate, dispose};
   }
   let timely;
   for (const delay of [0, 1, 2]) {
-    const { advance, receiver, status, verification, dispose } = setup();
+    const {advance, receiver, status, verification, dispose} = setup();
     advance(delay);
     assert.equal(receiver.search_progress(1, verification), false);
     assert.equal(status().channels[0].sample, status().sample);
@@ -151,19 +161,19 @@ for (const name of ["gps", "gps_simd"]) {
     assert.deepEqual(
       state.channels,
       timely,
-      "Recover every sample between verification and admission",
+      "Recover every sample between verification and admission"
     );
     dispose();
   }
   {
-    const { advance, receiver, status, verification, evaluate, dispose } =
+    const {advance, receiver, status, verification, evaluate, dispose} =
       setup();
     advance(3);
     receiver.search_progress(1, verification);
     assert.equal(status().channels.length, 0);
     assert.equal(
       JSON.parse(receiver.diagnostics()).searches.at(-1).event,
-      "verification-expired",
+      "verification-expired"
     );
     const retry = evaluate(true);
     advance();
@@ -173,7 +183,7 @@ for (const name of ["gps", "gps_simd"]) {
     dispose();
   }
   {
-    const { advance, receiver, status, verification, dispose } = setup();
+    const {advance, receiver, status, verification, dispose} = setup();
     advance(1, 1);
     assert.equal(receiver.search_progress(1, verification), false);
     assert.equal(status().channels.length, 0);
@@ -188,6 +198,6 @@ for (const name of ["gps", "gps_simd"]) {
   }
   console.log(
     name,
-    "cache priority, independent search, delayed verification, expiry, discontinuity and fallback passed",
+    "cache priority, independent search, delayed verification, expiry, discontinuity and fallback passed"
   );
 }

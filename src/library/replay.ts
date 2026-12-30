@@ -1,21 +1,24 @@
-import type { Settings } from "../model";
-import type { Asset } from "./db";
-import { assetFile } from "./storage";
+import type {Settings} from "../model";
+import type {Asset} from "./db";
+import {assetFile} from "./storage";
 import {
   metadataName,
   recordingFormat,
   recordingRate,
-  type CaptureInfo,
+  type CaptureInfo
 } from "../recording/model";
-import { inspectIqReplay, replayLimits } from "../recording/replay";
+import {inspectIqReplay, replayLimits} from "../recording/replay";
 
 export function supportsReplay(info: CaptureInfo) {
   const id = info.settings.decoder;
-  if (id === "meteor") return true;
-  if (!["am", "nfm", "wfm", "gps", "ais", "goes", "adsb", "dmr"].includes(id))
+  if (id === "meteor") {
+    return true;
+  }
+  if (!["am", "nfm", "wfm", "gps", "ais", "goes", "adsb", "dmr"].includes(id)) {
     return false;
-  const limits = replayLimits(id),
-    rate = recordingRate(info);
+  }
+  const limits = replayLimits(id);
+  const rate = recordingRate(info);
   return (
     limits.formats.includes(recordingFormat(info)) &&
     rate >= limits.minRate &&
@@ -28,14 +31,16 @@ export function supportsReplay(info: CaptureInfo) {
 export async function prepareReplay(
   item: Asset,
   current: Settings,
-  spectrum: boolean,
+  spectrum: boolean
 ) {
-  if (!item.recording) throw Error("Choose an IQ recording.");
-  const { info, metadata } = item.recording,
-    s = info.settings;
+  if (!item.recording) {
+    throw Error("Choose an IQ recording.");
+  }
+  const {info, metadata} = item.recording;
+  const s = info.settings;
   const file = await assetFile(item);
   const meta = new File([metadata], metadataName(item.name), {
-    type: "application/json",
+    type: "application/json"
   });
   const decoder = spectrum ? "none" : s.decoder;
   const settings: Settings = {
@@ -45,21 +50,21 @@ export async function prepareReplay(
     channel: s.channel,
     bandwidth: s.bandwidth,
     sampleRate: s.sampleRate,
-    span: s.span,
+    span: s.span
   };
   switch (decoder) {
     case "wfm":
       Object.assign(settings, {
         deemphasis: s.deemphasis,
         rds: s.rds,
-        stereo: s.stereo,
+        stereo: s.stereo
       });
       break;
     case "nfm":
       Object.assign(settings, {
         squelch: s.squelch,
         tone: s.tone,
-        nfmDeviation: s.nfmDeviation,
+        nfmDeviation: s.nfmDeviation
       });
       break;
     case "gps":
@@ -75,12 +80,12 @@ export async function prepareReplay(
       settings.adsb = s.adsb;
       break;
     case "meteor": {
-      const { importMeteorProfile } = await import("../meteor/profile");
+      const {importMeteorProfile} = await import("../meteor/profile");
       const {
         settings: profile,
         options,
         format,
-        sampleRate,
+        sampleRate
       } = importMeteorProfile(JSON.parse(metadata), settings);
       return {
         file,
@@ -93,11 +98,11 @@ export async function prepareReplay(
           offset: 0,
           length: file.size,
           center: profile.center,
-          referenceTime: info.startedAt,
-        },
+          referenceTime: info.startedAt
+        }
       };
     }
   }
   const request = await inspectIqReplay(file, meta, settings);
-  return { ...request, metadata: meta };
+  return {...request, metadata: meta};
 }

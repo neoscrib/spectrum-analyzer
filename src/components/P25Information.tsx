@@ -1,20 +1,20 @@
-import { useEffect, useState } from "react";
+import {useEffect, useState} from "react";
 import {
   BROADCAST_HEARTBEAT_MS,
   emptyInformation,
   opcodeKey,
   sortAnnouncements,
-  updateInformation,
+  updateInformation
 } from "../p25/information";
-import type { P25Event, SystemInformation } from "../p25/model";
-import { P25SystemSummary } from "./P25SystemSummary";
+import type {P25Event, SystemInformation} from "../p25/model";
+import {P25SystemSummary} from "./P25SystemSummary";
 
 export function P25Information({
   events,
   information,
   generation,
   test,
-  active,
+  active
 }: {
   events: P25Event[];
   information?: SystemInformation;
@@ -31,15 +31,17 @@ export function P25Information({
       ? Math.min(
           ...Object.values(messages.lastSeenByOpcode)
             .map((t) => t + BROADCAST_HEARTBEAT_MS)
-            .filter((t) => t > now),
+            .filter((t) => t > now)
         )
       : Infinity;
   useEffect(() => {
-    if (!Number.isFinite(nextExpiry)) return;
+    if (!Number.isFinite(nextExpiry)) {
+      return;
+    }
     // One wake-up for the next expiry, with no polling while collapsed or idle.
     const timer = setTimeout(
       () => refreshHeartbeat((n) => n + 1),
-      Math.max(0, nextExpiry - Date.now()) + 1,
+      Math.max(0, nextExpiry - Date.now()) + 1
     );
     return () => clearTimeout(timer);
   }, [nextExpiry]);
@@ -47,8 +49,19 @@ export function P25Information({
     setMessages(emptyInformation());
   }, [generation, test]);
   useEffect(() => {
-    if (events.length) setMessages((old) => updateInformation(old, events));
+    if (events.length) {
+      setMessages((old) => updateInformation(old, events));
+    }
   }, [events]);
+  const sourceDescription = () => {
+    if (test) {
+      return "GENERATED TEST";
+    }
+    if (active) {
+      return "P25 Phase I · C4FM";
+    }
+    return "Stopped";
+  };
   return (
     <section
       className="p25-information"
@@ -57,13 +70,7 @@ export function P25Information({
       <details className="p25-summary-accordion">
         <summary>
           <strong>System summary</strong>
-          <span>
-            {test
-              ? "GENERATED TEST"
-              : active
-                ? "P25 Phase I · C4FM"
-                : "Stopped"}
-          </span>
+          <span>{sourceDescription()}</span>
         </summary>
         <P25SystemSummary information={information} />
       </details>
@@ -94,7 +101,7 @@ export function P25Information({
               </thead>
               <tbody>
                 {sortAnnouncements(messages.announcements).map(
-                  ({ key, event, count }) => {
+                  ({key, event, count}) => {
                     const lit =
                       active &&
                       broadcastsOpen &&
@@ -149,7 +156,7 @@ export function P25Information({
                         </td>
                       </tr>
                     );
-                  },
+                  }
                 )}
               </tbody>
             </table>

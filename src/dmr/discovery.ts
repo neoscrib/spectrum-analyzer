@@ -3,10 +3,10 @@ import {
   repeaterOf,
   slotOf,
   type Assignment,
-  type Repeater,
+  type Repeater
 } from "./capacity";
-import type { DmrEvent } from "./model";
-import type { ReceiverInfo } from "../sources/model";
+import type {DmrEvent} from "./model";
+import type {ReceiverInfo} from "../sources/model";
 
 export interface ScanWindow {
   center: number;
@@ -21,23 +21,26 @@ export function scanWindows(text: string, info: ReceiverInfo): ScanWindow[] {
     .split(/[\s,;]+/)
     .filter(Boolean)) {
     const hz = Math.round(Number(token) * 1e6);
-    if (!/^\d+(?:\.\d{1,6})?$/.test(token) || hz < 100000 || hz > 7250000000)
+    if (!/^\d+(?:|\.\d{1,6})$/.test(token) || hz < 100000 || hz > 7250000000) {
       throw Error(
-        "Enter downlinks in MHz, separated by spaces, commas or new lines.",
+        "Enter downlinks in MHz, separated by spaces, commas or new lines."
       );
-    if (!ranges.some(([lo, hi]) => lo <= hz && hz <= hi))
+    }
+    if (!ranges.some(([lo, hi]) => lo <= hz && hz <= hi)) {
       throw Error(token + " MHz is outside this receiver’s tuning range.");
+    }
     values.add(hz);
   }
-  if (!values.size || values.size > 32)
+  if (!values.size || values.size > 32) {
     throw Error("Enter 1–32 different downlinks.");
+  }
   const half =
     Math.floor(
       Math.min(
         info.nativeRate,
         info.sampleRate,
-        info.usableBandwidthHz ?? Infinity,
-      ) / 2,
+        info.usableBandwidthHz ?? Infinity
+      ) / 2
     ) - 6250;
   const sorted = [...values].sort((a, b) => a - b);
   const windows: ScanWindow[] = [];
@@ -48,19 +51,20 @@ export function scanWindows(text: string, info: ReceiverInfo): ScanWindow[] {
       .slice(0, 8)
       .filter((hz) => hz <= end && hz - first <= 2 * half);
     sorted.splice(0, frequencies.length);
-    if (!frequencies.length || info.canControl === false)
+    if (!frequencies.length || info.canControl === false) {
       throw Error(
-        "Discovery needs a tunable receiver with at least 12.5 kHz of usable bandwidth.",
+        "Discovery needs a tunable receiver with at least 12.5 kHz of usable bandwidth."
       );
+    }
     // Temporary receiver indices are never used to infer site numbering.
-    const repeaters = frequencies.map((hz, i) => ({ hz, number: i + 1 }));
+    const repeaters = frequencies.map((hz, i) => ({hz, number: i + 1}));
     const center = captureCenter(
-      { enabled: true, color: null, repeaters },
+      {enabled: true, color: null, repeaters},
       first,
       undefined,
-      info,
+      info
     )!;
-    windows.push({ center, frequencies });
+    windows.push({center, frequencies});
   }
   return windows;
 }
@@ -111,7 +115,7 @@ function evidence(carrier: Carrier, lsn: number) {
   const number = repeaterOf(lsn);
   let item = carrier.evidence.find((e) => e.number === number);
   if (!item) {
-    item = { number, beacons: 0, corroborated: 0, matches: 0 };
+    item = {number, beacons: 0, corroborated: 0, matches: 0};
     carrier.evidence.push(item);
   }
   return item;
@@ -125,11 +129,15 @@ const coincidence = 0.8;
 export class SiteSurvey {
   private colors = new Map<number, Map<number, Receiver>>();
   receive(e: DmrEvent, hz: number) {
-    const { At: at, Color: color, Control: c, Slot: slot, Voice: v } = e;
-    if (color === undefined || e.State === "rejected") return;
-    if (!this.colors.has(color)) this.colors.set(color, new Map());
+    const {At: at, Color: color, Control: c, Slot: slot, Voice: v} = e;
+    if (color === undefined || e.State === "rejected") {
+      return;
+    }
+    if (!this.colors.has(color)) {
+      this.colors.set(color, new Map());
+    }
     const band = this.colors.get(color)!;
-    if (!band.has(hz))
+    if (!band.has(hz)) {
       band.set(hz, {
         carrier: {
           hz,
@@ -137,21 +145,25 @@ export class SiteSurvey {
           sites: [],
           controls: 0,
           voice: false,
-          evidence: [],
+          evidence: []
         },
-        calls: new Map(),
+        calls: new Map()
       });
+    }
     const r = band.get(hz)!;
     const row = r.carrier;
-    if (e.State === "unsupported" || e.State === "protected") return;
+    if (e.State === "unsupported" || e.State === "protected") {
+      return;
+    }
     if (c && c.Rest >= 1 && c.Rest <= 16) {
       row.controls++;
       row.rest = c.Rest;
       r.restAt = at;
-      if (c.Site !== undefined && !row.sites.includes(c.Site))
+      if (c.Site !== undefined && !row.sites.includes(c.Site)) {
         row.sites.push(c.Site);
+      }
       if (c.Kind === "Site status" && c.Activity) {
-        r.status = { at, rest: c.Rest, activity: c.Activity };
+        r.status = {at, rest: c.Rest, activity: c.Activity};
         // An idle beacon is a hint. During a call, also require the
         // announced slot and a matching report from a different carrier.
         const paired = Array.from(band.values()).some(
@@ -159,7 +171,7 @@ export class SiteSurvey {
             other !== r &&
             other.carrier.rest === c.Rest &&
             other.restAt !== undefined &&
-            Math.abs(at - other.restAt) <= coincidence,
+            Math.abs(at - other.restAt) <= coincidence
         );
         if (
           (!c.Activity.length && !slot) ||
@@ -167,22 +179,35 @@ export class SiteSurvey {
         ) {
           const hint = evidence(row, c.Rest);
           hint.beacons++;
-          if (paired) hint.corroborated++;
+          if (paired) {
+            hint.corroborated++;
+          }
         }
         for (const receiver of band.values()) {
-          for (const call of receiver.calls.values())
+          for (const call of receiver.calls.values()) {
             this.match(band, receiver.carrier, call, at);
+          }
         }
       }
     }
-    if (v?.End) r.calls.delete(slot);
-    if (!v || v.End || !v.Group || !v.Target || !v.ID) return;
+    if (v?.End) {
+      r.calls.delete(slot);
+    }
+    if (!v || v.End || !v.Group || !v.Target || !v.ID) {
+      return;
+    }
     const voice = /^Voice [A-F]$/.test(e.Burst);
-    if (voice) row.voice = true;
+    if (voice) {
+      row.voice = true;
+    }
     // Preserve a grant's rest slot for the later voice bursts, without
     // treating a header or an unrelated data burst as proof of traffic.
-    if (!voice && c?.Kind !== "Voice grant") return;
-    if (slot !== 1 && slot !== 2) return;
+    if (!voice && c?.Kind !== "Voice grant") {
+      return;
+    }
+    if (slot !== 1 && slot !== 2) {
+      return;
+    }
     let call = r.calls.get(slot);
     if (call?.id !== v.ID) {
       call = {
@@ -190,12 +215,16 @@ export class SiteSurvey {
         id: v.ID,
         group: v.Target,
         slot,
-        counted: new Set(),
+        counted: new Set()
       };
       r.calls.set(slot, call);
     }
-    if (c) call.rest = c.Rest;
-    if (!voice) return;
+    if (c) {
+      call.rest = c.Rest;
+    }
+    if (!voice) {
+      return;
+    }
     call.at = at;
     this.match(band, row, call, at);
   }
@@ -204,17 +233,20 @@ export class SiteSurvey {
     band: Map<number, Receiver>,
     row: Carrier,
     call: Call,
-    at: number,
+    at: number
   ) {
-    if (Math.abs(at - call.at) > coincidence) return;
+    if (Math.abs(at - call.at) > coincidence) {
+      return;
+    }
     const slots = new Set<number>();
-    for (const { status } of band.values()) {
+    for (const {status} of band.values()) {
       if (
         !status ||
         Math.abs(at - status.at) > coincidence ||
         (call.rest !== undefined && call.rest !== status.rest)
-      )
+      ) {
         continue;
+      }
       for (const a of status.activity) {
         if (
           a.Group &&
@@ -222,13 +254,18 @@ export class SiteSurvey {
           a.LSN >= 1 &&
           a.LSN <= 16 &&
           slotOf(a.LSN) === call.slot
-        )
+        ) {
           slots.add(a.LSN);
+        }
       }
     }
-    if (slots.size !== 1) return;
+    if (slots.size !== 1) {
+      return;
+    }
     const [lsn] = slots;
-    if (call.counted.has(lsn)) return;
+    if (call.counted.has(lsn)) {
+      return;
+    }
     call.counted.add(lsn);
     const item = evidence(row, lsn);
     item.matches++;
@@ -238,7 +275,7 @@ export class SiteSurvey {
 
   snapshot(): Carrier[] {
     return Array.from(this.colors.values()).flatMap((band) =>
-      Array.from(band.values(), (r) => r.carrier),
+      Array.from(band.values(), (r) => r.carrier)
     );
   }
 }
@@ -250,13 +287,17 @@ export interface Suggestion extends Repeater, Evidence {
 
 export function proposals(carriers: Carrier[]) {
   const seen = new Map<number, Set<number>>();
-  const candidates = carriers.flatMap(({ hz, color, evidence, sites }) => {
-    if (!seen.has(color)) seen.set(color, new Set());
-    for (const site of sites) seen.get(color)!.add(site);
+  const candidates = carriers.flatMap(({hz, color, evidence, sites}) => {
+    if (!seen.has(color)) {
+      seen.set(color, new Set());
+    }
+    for (const site of sites) {
+      seen.get(color)!.add(site);
+    }
     const matched = evidence.some((e) => e.matches);
     return evidence
       .filter((e) => (matched ? e.matches > 0 : e.beacons >= 2))
-      .map((e) => ({ hz, color, ...e }));
+      .map((e) => ({hz, color, ...e}));
   });
   return candidates.map((c): Suggestion => {
     const conflict =
@@ -267,17 +308,23 @@ export function proposals(carriers: Carrier[]) {
           other.color === c.color &&
           (other.hz === c.hz || other.number === c.number) &&
           // A weak rest hint can't overrule a verified voice match.
-          (!c.matches || !!other.matches),
+          (!c.matches || !!other.matches)
       );
+    const channelStatus = () => {
+      if (conflict) {
+        return "Conflict";
+      }
+      if (c.matches >= 2) {
+        return "High";
+      }
+      if (c.matches) {
+        return "Medium";
+      }
+      return "Low";
+    };
     return {
       ...c,
-      confidence: conflict
-        ? "Conflict"
-        : c.matches >= 2
-          ? "High"
-          : c.matches
-            ? "Medium"
-            : "Low",
+      confidence: channelStatus()
     };
   });
 }
@@ -297,17 +344,21 @@ export async function runSurvey(
   windows: ScanWindow[],
   seconds: number,
   signal: AbortSignal,
-  publish: (progress: Progress) => void,
+  publish: (progress: Progress) => void
 ) {
   let receive: ((report: ScanReport) => void) | undefined;
   const port = acquire((report) => receive?.(report));
   const completed: Carrier[] = [];
   try {
     for (const [index, window] of windows.entries()) {
-      if (signal.aborted) break;
-      publish({ index, seconds: 0, carriers: [...completed] });
+      if (signal.aborted) {
+        break;
+      }
+      publish({index, seconds: 0, carriers: [...completed]});
       await port.tune(window);
-      if (signal.aborted) break;
+      if (signal.aborted) {
+        break;
+      }
       await new Promise<void>((resolve, reject) => {
         let timer: ReturnType<typeof setTimeout>;
         function finish() {
@@ -321,8 +372,8 @@ export async function runSurvey(
           timer = setTimeout(() => {
             reject(
               Error(
-                "No DMR samples received for 10 seconds. Check the receiver.",
-              ),
+                "No DMR samples received for 10 seconds. Check the receiver."
+              )
             );
             finish();
           }, 10000);
@@ -334,7 +385,7 @@ export async function runSurvey(
           publish({
             index,
             seconds: report.seconds,
-            carriers: [...completed, ...report.carriers],
+            carriers: [...completed, ...report.carriers]
           });
           if (report.seconds >= seconds) {
             completed.push(...report.carriers);

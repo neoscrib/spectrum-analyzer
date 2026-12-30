@@ -1,7 +1,7 @@
-import { describe, it, expect } from "vitest";
-import { defaults, validateSettings } from "../model";
-import { captureMetadata } from "../recording/model";
-import { inspectIqReplay } from "../recording/replay";
+import {describe, it, expect} from "vitest";
+import {defaults, validateSettings} from "../model";
+import {captureMetadata} from "../recording/model";
+import {inspectIqReplay} from "../recording/replay";
 import {
   History,
   eventLabel,
@@ -10,11 +10,11 @@ import {
   observation,
   validateDmr,
   type DmrEvent,
-  type DmrBatch,
+  type DmrBatch
 } from "./model";
-import { diagnostics, geojson, pcap, canExport } from "./export";
-const freq = 438500000,
-  epoch = "2026-12-01T00:00:00.123456Z";
+import {diagnostics, geojson, pcap, canExport} from "./export";
+const freq = 438500000;
+const epoch = "2026-12-01T00:00:00.123456Z";
 const message: DmrEvent = {
   At: 2.125,
   Slot: 2,
@@ -30,17 +30,17 @@ const message: DmrEvent = {
     Source: 25,
     Destination: 42,
     Group: false,
-    Blocks: 4,
+    Blocks: 4
   },
   App: {
     Protocol: "LRRP",
     Confidence: "confirmed",
     Evidence: "document",
     Message: "Report",
-    Position: { Lat: 44.2, Lon: -91.5, Heading: 0, Speed: 0 },
+    Position: {Lat: 44.2, Lon: -91.5, Heading: 0, Speed: 0}
   },
-  Transport: { Kind: "IPv4", Integrity: "IPv4 checksum valid" },
-  IP: "45000014000000004000a7a50c0000190c00002a",
+  Transport: {Kind: "IPv4", Integrity: "IPv4 checksum valid"},
+  IP: "45000014000000004000a7a50c0000190c00002a"
 };
 const o = observation(message, freq, epoch)!;
 const batch: DmrBatch = {
@@ -56,19 +56,19 @@ const batch: DmrBatch = {
   protected: 0,
   privacy: 0,
   unsupported: 0,
-  seconds: 3,
+  seconds: 3
 };
 describe("DMR telemetry", () => {
   it("withholds unverified, uncertain, malformed or unidentified reports", () => {
     for (const e of [
-      { State: "protected" },
-      { State: "rejected" },
-      { Header: undefined },
-      { App: { ...message.App!, Confidence: "probable" as const } },
-      { App: { ...message.App!, Position: { Lat: 91, Lon: 0 } } },
-      { App: { ...message.App!, Position: { Lat: 0, Lon: NaN } } },
+      {State: "protected"},
+      {State: "rejected"},
+      {Header: undefined},
+      {App: {...message.App!, Confidence: "probable" as const}},
+      {App: {...message.App!, Position: {Lat: 91, Lon: 0}}},
+      {App: {...message.App!, Position: {Lat: 0, Lon: NaN}}}
     ]) {
-      expect(observation({ ...message, ...e }, freq)).toBeUndefined();
+      expect(observation({...message, ...e}, freq)).toBeUndefined();
     }
     expect(o.receivedUTC).toEqual("2026-12-01T00:00:02.248Z");
     expect(o.positionUTC).toBeUndefined();
@@ -86,32 +86,32 @@ describe("DMR telemetry", () => {
       "unsupported",
       "unsupported",
       "unsupported",
-      "clear",
+      "clear"
     ]) {
-      h.add({ ...message, State });
-      expect(observation({ ...message, State }, freq)).toBeUndefined();
-      expect(canExport({ ...message, State }, epoch)).toBe(false);
+      h.add({...message, State});
+      expect(observation({...message, State}, freq)).toBeUndefined();
+      expect(canExport({...message, State}, epoch)).toBe(false);
     }
     expect(h).toMatchObject({
       privacy: 2,
       protected: 1,
       unsupported: 3,
-      bursts: 7,
+      bursts: 7
     });
     expect(
-      ["privacy", "protected", "unsupported", "clear"].map(eventLabel),
+      ["privacy", "protected", "unsupported", "clear"].map(eventLabel)
     ).toEqual(["Privacy indicated", "Protected", "Unsupported", "Unencrypted"]);
   });
   it("groups independent trails, drops time regressions and expires on the sample clock", () => {
-    const first = { ...o, positionUTC: epoch };
+    const first = {...o, positionUTC: epoch};
     const second = {
       ...first,
       at: 3,
       lat: 45,
-      positionUTC: "2026-12-01T00:00:01Z",
+      positionUTC: "2026-12-01T00:00:01Z"
     };
-    const old = { ...first, at: 4 };
-    const another = { ...o, id: "45", at: 5 };
+    const old = {...first, at: 4};
+    const another = {...o, id: "45", at: 5};
     const data = [first, second, old, another];
     const fleet = groupFleet(data, 6, dmrDefaults);
     expect(fleet.map((f) => f.latest)).toEqual([second, another]);
@@ -119,35 +119,38 @@ describe("DMR telemetry", () => {
     expect(fleet[0].stale).toBe(false);
     expect(groupFleet(data, 62, dmrDefaults).map((f) => f.stale)).toEqual([
       true,
-      false,
+      false
     ]);
     expect(groupFleet(data, 605, dmrDefaults)).toEqual([]);
     expect(
       groupFleet(
-        [{ ...first, positionUTC: "2026-11-30T23:00:00Z" }],
+        [{...first, positionUTC: "2026-11-30T23:00:00Z"}],
         4,
-        dmrDefaults,
-      )[0].stale,
+        dmrDefaults
+      )[0].stale
     ).toBe(true);
     expect(
-      groupFleet([{ ...first, elapsedCode: 2 }], 4, dmrDefaults)[0].stale,
+      groupFleet([{...first, elapsedCode: 2}], 4, dmrDefaults)[0].stale
     ).toBe(true);
   });
   it("bounds both histories even across a long replay and large IP packets", () => {
-    const h = new History({ ...dmrDefaults, limit: 32 }, freq);
-    for (let n = 0; n < 100000; n++) h.add({ ...message, At: n * 0.03 });
+    const h = new History({...dmrDefaults, limit: 32}, freq);
+    for (let n = 0; n < 100000; n++) {
+      h.add({...message, At: n * 0.03});
+    }
     expect(h.events).toHaveLength(32);
     expect(h.observations).toHaveLength(32);
     expect(h.bursts).toBe(100000);
-    for (let i = 0; i < 40; i++)
-      h.add({ ...message, At: 3000 + i, IP: "45".repeat(65535) });
+    for (let i = 0; i < 40; i++) {
+      h.add({...message, At: 3000 + i, IP: "45".repeat(65535)});
+    }
     expect(h.events).toHaveLength(16);
     h.trim(4000);
     expect(h.events).toEqual([]);
     expect(h.observations).toEqual([]);
   });
   it("exports GeoJSON in longitude, latitude order, keeping source and receive times separate", () => {
-    const f = geojson([o], { "25": "Van" }).features[0];
+    const f = geojson([o], {"25": "Van"}).features[0];
     expect(f.geometry.coordinates).toEqual([-91.5, 44.2]);
     expect(f.properties).toMatchObject({
       label: "Van",
@@ -155,21 +158,23 @@ describe("DMR telemetry", () => {
       id: "25",
       slot: 2,
       protocol: "LRRP",
-      frequency: freq,
+      frequency: freq
     });
     expect(diagnostics(batch).events[0]).not.toHaveProperty("IP");
   });
   it("writes only complete IP at capture time with microsecond precision", async () => {
     expect(canExport(message)).toBe(false);
-    expect(canExport({ ...message, IP: undefined }, epoch)).toBe(false);
-    expect(() => pcap({ ...batch, referenceTime: undefined })).toThrow();
+    expect(canExport({...message, IP: undefined}, epoch)).toBe(false);
+    expect(() => pcap({...batch, referenceTime: undefined})).toThrow(
+      /IPv4 packets/i
+    );
     const data = await pcap({
       ...batch,
       events: [
         message,
-        { ...message, State: "IP fragment" },
-        { ...message, State: "protected" },
-      ],
+        {...message, State: "IP fragment"},
+        {...message, State: "protected"}
+      ]
     }).arrayBuffer();
     const read = (at: number) => new DataView(data).getUint32(at, true);
     expect(data.byteLength).toBe(60);
@@ -185,33 +190,36 @@ describe("DMR telemetry", () => {
       decoder: "dmr" as const,
       center: 438400000,
       channel: freq,
-      bandwidth: 12500,
+      bandwidth: 12500
     };
     validateSettings(s);
     for (const bad of [
-      { limit: 0 },
-      { receiver: { lat: 90, lon: 1 } },
-      { network: 255 },
-      { retention: 10 },
-      { stale: 0 },
-      { groupNetwork: 2 },
-    ])
-      expect(() => validateDmr({ ...dmrDefaults, ...bad })).toThrow();
+      {limit: 0},
+      {receiver: {lat: 90, lon: 1}},
+      {network: 255},
+      {retention: 10},
+      {stale: 0},
+      {groupNetwork: 2}
+    ]) {
+      expect(() => validateDmr({...dmrDefaults, ...bad})).toThrow(
+        /coordinates|radio network|stale interval/i
+      );
+    }
     const file = new File([new Uint8Array(100)], "test.cu8");
     const meta = captureMetadata(
-      { settings: s, source: "test", startedAt: epoch, filename: file.name },
+      {settings: s, source: "test", startedAt: epoch, filename: file.name},
       100,
-      "test",
+      "test"
     );
     const got = await inspectIqReplay(
       file,
       new File([meta], "test.sigmf-meta"),
-      { ...s, channel: 100e6 },
+      {...s, channel: 100e6}
     );
     expect(got.settings.channel).toEqual(freq);
     expect(got.source.referenceTime).toBe(epoch);
     await expect(
-      inspectIqReplay(file, undefined, { ...s, sampleRate: 1000000 }),
-    ).rejects.toThrow();
+      inspectIqReplay(file, undefined, {...s, sampleRate: 1000000})
+    ).rejects.toThrow(/CU8 recordings/i);
   });
 });

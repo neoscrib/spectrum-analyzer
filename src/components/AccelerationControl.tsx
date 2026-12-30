@@ -1,17 +1,17 @@
-import { useEffect, useState } from "react";
+import {useEffect, useState} from "react";
 import {
   observe,
   probe,
   isAcceleration,
   type Acceleration,
-  type Decision,
+  type Decision
 } from "../gpu/runtime";
 
 export function AccelerationControl({
   value,
   disabled,
   speechEnabled,
-  onChange,
+  onChange
 }: {
   value: Acceleration;
   disabled: boolean;
@@ -22,15 +22,21 @@ export function AccelerationControl({
   const [checks, setChecks] = useState<Decision[]>([]);
   useEffect(() => {
     let cancelled = false;
-    if (value === "cpu") return;
+    if (value === "cpu") {
+      return;
+    }
     setCapability("Checking WebGPU…");
     void probe().then(
       (s) => {
-        if (!cancelled) setCapability(s);
+        if (!cancelled) {
+          setCapability(s);
+        }
       },
       () => {
-        if (!cancelled) setCapability("WebGPU unavailable · using CPU");
-      },
+        if (!cancelled) {
+          setCapability("WebGPU unavailable · using CPU");
+        }
+      }
     );
     return () => {
       cancelled = true;
@@ -40,11 +46,20 @@ export function AccelerationControl({
     () =>
       observe((d) =>
         setChecks((old) =>
-          [d, ...old.filter((x) => x.workload !== d.workload)].slice(0, 12),
-        ),
+          [d, ...old.filter((x) => x.workload !== d.workload)].slice(0, 12)
+        )
       ),
-    [],
+    []
   );
+  const lockedReason = () => {
+    if (speechEnabled) {
+      return " · Stop reception and transcription to change";
+    }
+    if (disabled) {
+      return " · Stop reception to change";
+    }
+    return "";
+  };
   return (
     <div className="acceleration-control">
       <label className="field-label" htmlFor="dsp-acceleration">
@@ -68,11 +83,7 @@ export function AccelerationControl({
       </select>
       <p className="caption" role="status">
         {value === "cpu" ? "WebGPU off" : capability}
-        {speechEnabled
-          ? " · Stop reception and transcription to change"
-          : disabled
-            ? " · Stop reception to change"
-            : ""}
+        {lockedReason()}
       </p>
       {value !== "cpu" && checks.length > 0 && (
         <details>

@@ -2,10 +2,10 @@ import type {
   SameOptions,
   SameNativeEvent,
   SameDiagnostics,
-  SameBatch,
+  SameBatch
 } from "../same/model";
-import type { DecoderEvent } from "../types";
-import type { SameDecoder } from "../wasm/same";
+import type {DecoderEvent} from "../types";
+import type {SameDecoder} from "../wasm/same";
 let loaded: Promise<typeof import("../wasm/same")> | undefined;
 function loadSame() {
   return (loaded ??= (async () => {
@@ -31,7 +31,7 @@ export class SameAudio {
   constructor(
     private rate: number,
     private stream: string,
-    private frequency: number | null,
+    private frequency: number | null
   ) {}
   async configure(options: SameOptions) {
     const revision = ++this.revision;
@@ -44,12 +44,15 @@ export class SameAudio {
       try {
         module = await loadSame();
       } catch (error) {
-        if (revision === this.revision)
+        if (revision === this.revision) {
           this.failure = `SAME could not load: ${String(error)}`;
+        }
         loaded = undefined;
         return;
       }
-      if (revision !== this.revision) return;
+      if (revision !== this.revision) {
+        return;
+      }
       this.native = new module.SameDecoder(this.rate);
       this.origin = undefined;
       this.samples = this.reported = this.elapsed = 0;
@@ -58,7 +61,9 @@ export class SameAudio {
   }
   process(samples: Float32Array, firstSeconds: number): DecoderEvent[] {
     if (!this.native) {
-      if (!this.failure) return [];
+      if (!this.failure) {
+        return [];
+      }
       const reason = this.failure;
       this.failure = undefined;
       return [
@@ -70,12 +75,14 @@ export class SameAudio {
             sampleRate: this.rate,
             sourceSeconds: firstSeconds,
             processingMs: 0,
-            events: [{ kind: "rejected", reason, seconds: 0 }],
-          },
-        },
+            events: [{kind: "rejected", reason, seconds: 0}]
+          }
+        }
       ];
     }
-    if (!samples.length) return [];
+    if (!samples.length) {
+      return [];
+    }
     this.origin ??= firstSeconds;
     const start = performance.now();
     this.native.process_audio(samples);
@@ -84,17 +91,22 @@ export class SameAudio {
     return this.drain();
   }
   finish(): DecoderEvent[] {
-    if (!this.native) return [];
+    if (!this.native) {
+      return [];
+    }
     const start = performance.now();
     this.native.finish();
     this.elapsed += performance.now() - start;
     return this.drain(true);
   }
   private drain(force = false): DecoderEvent[] {
-    if (!this.native) return [];
-    const hasEvents = this.native.has_events();
-    if (!force && !hasEvents && this.samples - this.reported < this.rate / 4)
+    if (!this.native) {
       return [];
+    }
+    const hasEvents = this.native.has_events();
+    if (!force && !hasEvents && this.samples - this.reported < this.rate / 4) {
+      return [];
+    }
     const batch: SameBatch = {
       stream: `${this.stream}@${this.frequency ?? "audio"}`,
       frequency: this.frequency,
@@ -104,11 +116,11 @@ export class SameAudio {
       events: hasEvents
         ? (JSON.parse(this.native.take_events()) as SameNativeEvent[])
         : [],
-      diagnostics: JSON.parse(this.native.status()) as SameDiagnostics,
+      diagnostics: JSON.parse(this.native.status()) as SameDiagnostics
     };
     this.reported = this.samples;
     this.elapsed = 0;
-    return [{ type: "same", batch }];
+    return [{type: "same", batch}];
   }
   dispose() {
     ++this.revision;

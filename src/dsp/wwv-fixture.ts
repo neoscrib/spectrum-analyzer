@@ -1,19 +1,20 @@
 /** Independent NIST-format test encoder. Fixed test epoch, never computer time. */
 export const WWV_TEST_EPOCH = Date.UTC(2026, 10, 20, 12, 33);
 export function encodeWwvMinute(epoch: number): number[] {
-  const d = new Date(epoch),
-    year = d.getUTCFullYear() % 100;
+  const d = new Date(epoch);
+  const year = d.getUTCFullYear() % 100;
   const day = Math.floor(
     (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) -
       Date.UTC(d.getUTCFullYear(), 0, 0)) /
-      86400000,
+      86400000
   );
-  const bits = Array<number>(60).fill(0);
+  const bits = Array.from<number, number>({length: 60}, (_, i) =>
+    i % 10 === 9 ? 2 : 0
+  );
   bits[0] = -1;
-  for (const i of [9, 19, 29, 39, 49, 59]) bits[i] = 2;
   const put = (value: number, indices: number[]) =>
     indices.forEach((index, n) => {
-      bits[index] = (value >> n) & 1;
+      bits.fill((value >> n) & 1, index, index + 1);
     });
   put(year % 10, [4, 5, 6, 7]);
   put(Math.floor(year / 10), [51, 52, 53, 54]);
@@ -39,10 +40,19 @@ export class WwvAudioFixture {
       this.minute = minute;
       this.bits = encodeWwvMinute(WWV_TEST_EPOCH + minute * 60000);
     }
-    const second = Math.floor(absolute) % 60,
-      phase = absolute - Math.floor(absolute);
-    const bit = this.bits[second],
-      width = bit === 0 ? 0.17 : bit === 1 ? 0.47 : bit === 2 ? 0.77 : 0;
+    const second = Math.floor(absolute) % 60;
+    const phase = absolute - Math.floor(absolute);
+    const bit = this.bits.at(second)!;
+    let width;
+    if (bit === 0) {
+      width = 0.17;
+    } else if (bit === 1) {
+      width = 0.47;
+    } else if (bit === 2) {
+      width = 0.77;
+    } else {
+      width = 0;
+    }
     const code =
       phase >= 0.03 && phase < 0.03 + width
         ? 0.5 * Math.sin(2 * Math.PI * 100 * t + 0.8)

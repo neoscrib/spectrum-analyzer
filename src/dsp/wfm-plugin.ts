@@ -1,18 +1,18 @@
-import init, { WfmDecoder } from "../wasm/wfm";
-import { initCore, createChannelizer } from "./channelizer";
-import type { Settings } from "../model";
-import type { DecoderPlugin } from "./plugins";
-import type { DecoderEvent } from "../types";
-import type { RdsStatus } from "../rds/model";
-import { MultiplexStream } from "./multiplex-stream";
-import { SameAudio } from "./same-audio";
+import init, {WfmDecoder} from "../wasm/wfm";
+import {initCore, createChannelizer} from "./channelizer";
+import type {Settings} from "../model";
+import type {DecoderPlugin} from "./plugins";
+import type {DecoderEvent} from "../types";
+import type {RdsStatus} from "../rds/model";
+import {MultiplexStream} from "./multiplex-stream";
+import {SameAudio} from "./same-audio";
 export async function wfmPlugin(s: Settings): Promise<DecoderPlugin> {
   await Promise.all([init(), initCore()]);
   const front = createChannelizer(s);
   const native = new WfmDecoder(
     s.channel - s.center,
     s.bandwidth,
-    s.deemphasis,
+    s.deemphasis
   );
   native.set_stereo_enabled(s.stereo);
   native.set_rds_enabled(s.rds);
@@ -22,27 +22,33 @@ export async function wfmPlugin(s: Settings): Promise<DecoderPlugin> {
   const setSameOptions = async (options: Settings["same"]) => {
     nativeSameEnabled = options.enabled;
     await same.configure(options);
-    if (!disposed) native.set_audio_tap_enabled(same.active);
+    if (!disposed) {
+      native.set_audio_tap_enabled(same.active);
+    }
   };
   await setSameOptions(s.same);
-  let samplesSinceRds = 0,
-    rdsDue = true;
+  let samplesSinceRds = 0;
+  let rdsDue = true;
   let multiplex: MultiplexStream | undefined;
   return {
     setSameOptions,
     finish: () => same.finish(),
     setMultiplexEnabled(enabled, options) {
       if (enabled && multiplex) {
-        if (options) multiplex = multiplex.reconfigure(options);
+        if (options) {
+          multiplex = multiplex.reconfigure(options);
+        }
         return;
       }
-      if (!enabled && !multiplex) return;
+      if (!enabled && !multiplex) {
+        return;
+      }
       multiplex?.dispose();
       multiplex = enabled
         ? new MultiplexStream(
             native.multiplex_sample_rate(),
             s.acceleration,
-            options,
+            options
           )
         : undefined;
       native.set_multiplex_enabled(enabled);
@@ -70,24 +76,25 @@ export async function wfmPlugin(s: Settings): Promise<DecoderPlugin> {
           samples,
           sampleRate: 48000,
           channels: 2,
-          firstSample,
+          firstSample
         },
         {
           type: "telemetry",
           protocol: "wfm",
           stereo: native.stereo_locked(),
           pilotLevel: native.pilot_level(),
-          rds,
-        },
+          rds
+        }
       ];
       if (nativeSameEnabled) {
         events.push(
-          ...same.process(native.take_audio_tap(), firstSample / 2400000),
+          ...same.process(native.take_audio_tap(), firstSample / 2400000)
         );
       }
       const frame = multiplex?.process(native.take_multiplex());
-      if (frame)
-        events.push({ type: "spectrum", protocol: "wfm", multiplex: frame });
+      if (frame) {
+        events.push({type: "spectrum", protocol: "wfm", multiplex: frame});
+      }
       return events;
     },
     dispose() {
@@ -96,6 +103,6 @@ export async function wfmPlugin(s: Settings): Promise<DecoderPlugin> {
       same.dispose();
       native.free();
       front.free();
-    },
+    }
   };
 }

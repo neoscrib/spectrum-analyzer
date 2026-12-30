@@ -1,39 +1,40 @@
-import { useEffect, useRef, useState } from "react";
-import { Download } from "lucide-react";
-import { InlineSelect } from "./InlineSelect";
-import type { ChannelImage } from "../meteor/types";
-import { CHANNEL_NAMES } from "../meteor/settings";
-import { download } from "../meteor/iq";
-import { contrastLevels } from "../meteor/images";
+import {useEffect, useRef, useState} from "react";
+import {Download} from "lucide-react";
+import {InlineSelect} from "./InlineSelect";
+import type {ChannelImage} from "../meteor/types";
+import {CHANNEL_NAMES} from "../meteor/settings";
+import {download} from "../meteor/iq";
+import {contrastLevels} from "../meteor/images";
 export function meteorPng(image: ChannelImage) {
   const canvas = document.createElement("canvas");
   canvas.width = image.width;
   canvas.height = image.height;
-  const ctx = canvas.getContext("2d")!,
-    rgba = ctx.createImageData(image.width, image.height);
+  const ctx = canvas.getContext("2d")!;
+  const rgba = ctx.createImageData(image.width, image.height);
   for (let n = 0; n < image.width * image.height; n++) {
-    rgba.data[n * 4] =
-      rgba.data[n * 4 + 1] =
-      rgba.data[n * 4 + 2] =
-        image.pixels[n];
+    // oxlint-disable-next-line security/detect-object-injection -- Linear grayscale pixel offset.
+    const pixel = image.pixels[n];
+    rgba.data[n * 4] = rgba.data[n * 4 + 1] = rgba.data[n * 4 + 2] = pixel;
     rgba.data[n * 4 + 3] = 255;
   }
   ctx.putImageData(rgba, 0, 0);
   return new Promise<File>((resolve, reject) =>
     canvas.toBlob((blob) => {
-      if (blob)
+      if (blob) {
         resolve(
           new File([blob], `meteor-apid-${image.apid}.png`, {
-            type: "image/png",
-          }),
+            type: "image/png"
+          })
         );
-      else reject(Error("Unable to encode channel image."));
-    }, "image/png"),
+      } else {
+        reject(Error("Unable to encode channel image."));
+      }
+    }, "image/png")
   );
 }
 export function MeteorImageChannel({
   image,
-  enhance = false,
+  enhance = false
 }: {
   image: ChannelImage;
   enhance?: boolean;
@@ -50,7 +51,9 @@ export function MeteorImageChannel({
   const previousLevels = useRef<[number, number]>([0, 255]);
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas) return;
+    if (!canvas) {
+      return;
+    }
     if (canvas.height !== image.height || canvas.width !== image.width) {
       const old = document.createElement("canvas");
       old.width = canvas.width;
@@ -64,31 +67,33 @@ export function MeteorImageChannel({
       ? contrastLevels(image.pixels)
       : [0, 255];
     const changed = levels.some(
-      (value, index) => value !== previousLevels.current[index],
+      (value, index) => value !== previousLevels.current.at(index)
     );
     const startRow = changed
       ? 0
       : Math.max(0, Math.min(drawnHeight.current, image.height) - 8);
     const pixels = image.pixels.subarray(
       startRow * image.width,
-      image.height * image.width,
+      image.height * image.width
     );
-    const context = canvas.getContext("2d")!,
-      data = context.createImageData(image.width, image.height - startRow);
+    const context = canvas.getContext("2d")!;
+    const data = context.createImageData(image.width, image.height - startRow);
     for (let n = 0; n < pixels.length; n++) {
+      // oxlint-disable-next-line security/detect-object-injection -- Linear offset into the visible strip.
+      const pixel = pixels[n];
       data.data[n * 4] =
         data.data[n * 4 + 1] =
         data.data[n * 4 + 2] =
-          pixels[n] === 0
+          pixel === 0
             ? 0
             : Math.round(
                 Math.max(
                   0,
                   Math.min(
                     255,
-                    ((pixels[n] - levels[0]) * 255) / (levels[1] - levels[0]),
-                  ),
-                ),
+                    ((pixel - levels[0]) * 255) / (levels[1] - levels[0])
+                  )
+                )
               );
       data.data[n * 4 + 3] = 255;
     }
@@ -137,7 +142,7 @@ export function MeteorImageChannel({
               x: e.clientX,
               y: e.clientY,
               left: e.currentTarget.scrollLeft,
-              top: e.currentTarget.scrollTop,
+              top: e.currentTarget.scrollTop
             };
           }
         }}
@@ -160,7 +165,7 @@ export function MeteorImageChannel({
           style={{
             width:
               scale === "fit" ? "100%" : `${image.width * Number(scale)}px`,
-            maxWidth: "none",
+            maxWidth: "none"
           }}
           ref={ref}
           width={1568}

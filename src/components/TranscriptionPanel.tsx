@@ -1,56 +1,57 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AudioLines } from "lucide-react";
-import { CollapsibleSection } from "./CollapsibleSection";
-import type { TranscriptionController } from "../transcription/controller";
+import {own} from "../own";
+import {useEffect, useRef, useState, useSyncExternalStore} from "react";
+import {AudioLines} from "lucide-react";
+import {CollapsibleSection} from "./CollapsibleSection";
+import type {TranscriptionController} from "../transcription/controller";
 import type {
   TranscriptionConfig,
-  TransmissionTranscript,
+  TransmissionTranscript
 } from "../transcription/types";
-import { speechModels } from "../transcription/models";
+import {speechModels} from "../transcription/models";
 
 const mb = (bytes: number) => (bytes / 1048576).toFixed(1) + " MiB";
 const textExport = (rows: TransmissionTranscript[]) =>
   rows
     .map(
       (r) =>
-        `${new Date(r.startedAt).toISOString()} · ${r.receiver.label} · ${r.receiver.frequencyHz ? (r.receiver.frequencyHz / 1e6).toFixed(6) + " MHz" : "PCM"} · ${r.receiver.modulation} · ${r.receiver.source}\n${r.text || `[${r.status}]`}`,
+        `${new Date(r.startedAt).toISOString()} · ${r.receiver.label} · ${r.receiver.frequencyHz ? (r.receiver.frequencyHz / 1e6).toFixed(6) + " MHz" : "PCM"} · ${r.receiver.modulation} · ${r.receiver.source}\n${r.text || `[${r.status}]`}`
     )
     .join("\n\n");
 function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type })),
-    a = document.createElement("a");
+  const url = URL.createObjectURL(new Blob([text], {type}));
+  const a = document.createElement("a");
   a.href = url;
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export default function TranscriptionPanel({
-  controller,
+  controller
 }: {
   controller: TranscriptionController;
 }) {
   const state = useSyncExternalStore(
     controller.subscribe,
-    controller.getSnapshot,
+    controller.getSnapshot
   );
   const [draft, setDraft] = useState<TranscriptionConfig>(() =>
-    controller.getConfig(),
+    controller.getConfig()
   );
-  const [cached, setCached] = useState<string[]>([]),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const [modelProgress, setModelProgress] = useState<number | null>(null),
-    [downloadId, setDownloadId] = useState("");
-  const [search, setSearch] = useState(""),
-    [receiver, setReceiver] = useState(""),
-    [frequency, setFrequency] = useState(""),
-    [since, setSince] = useState(""),
-    [until, setUntil] = useState("");
-  const [follow, setFollow] = useState(true),
-    [benchmarkSeconds, setBenchmarkSeconds] = useState(30);
-  const scroll = useRef<HTMLDivElement>(null),
-    lastScrollGesture = useRef(-Infinity),
-    downloadAbort = useRef<AbortController | null>(null);
+  const [cached, setCached] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [modelProgress, setModelProgress] = useState<number | null>(null);
+  const [downloadId, setDownloadId] = useState("");
+  const [search, setSearch] = useState("");
+  const [receiver, setReceiver] = useState("");
+  const [frequency, setFrequency] = useState("");
+  const [since, setSince] = useState("");
+  const [until, setUntil] = useState("");
+  const [follow, setFollow] = useState(true);
+  const [benchmarkSeconds, setBenchmarkSeconds] = useState(30);
+  const scroll = useRef<HTMLDivElement>(null);
+  const lastScrollGesture = useRef(-Infinity);
+  const downloadAbort = useRef<AbortController | null>(null);
   const refresh = async () =>
     setCached((await controller.models.list()).map((m) => m.id));
   useEffect(() => {
@@ -58,8 +59,9 @@ export default function TranscriptionPanel({
     return () => downloadAbort.current?.abort();
   }, [controller]);
   useEffect(() => {
-    if (follow && scroll.current)
+    if (follow && scroll.current) {
       scroll.current.scrollTop = scroll.current.scrollHeight;
+    }
   }, [state.rows, follow]);
   const run = async (fn: () => Promise<unknown>) => {
     setError("");
@@ -75,8 +77,8 @@ export default function TranscriptionPanel({
   };
   const update = <K extends keyof TranscriptionConfig>(
     key: K,
-    value: TranscriptionConfig[K],
-  ) => setDraft((d) => ({ ...d, [key]: value }));
+    value: TranscriptionConfig[K]
+  ) => setDraft((d) => ({...d, [key]: value}));
   const apply = () => run(() => controller.configure(draft));
   const modelDownload = (id: string) =>
     run(async () => {
@@ -87,7 +89,7 @@ export default function TranscriptionPanel({
         await controller.models.ensure(
           id,
           setModelProgress,
-          downloadAbort.current.signal,
+          downloadAbort.current.signal
         );
       } finally {
         setModelProgress(null);
@@ -104,16 +106,28 @@ export default function TranscriptionPanel({
       (!frequency ||
         Math.abs(r.receiver.frequencyHz - Number(frequency) * 1e6) < 500) &&
       (!since || r.startedAt >= new Date(since).getTime()) &&
-      (!until || r.startedAt <= new Date(until).getTime()),
+      (!until || r.startedAt <= new Date(until).getTime())
   );
   const receivers = [
     ...new Map(
       [...state.rows.map((r) => r.receiver), ...state.receivers].map((r) => [
         r.id,
-        r,
-      ]),
-    ).values(),
+        r
+      ])
+    ).values()
   ];
+  const transcriptionStatus = () => {
+    if (state.enabled) {
+      if (state.phase === "loading") {
+        return `Loading ${Math.round(state.progress * 100)}%`;
+      }
+      if (state.runtime) {
+        return `${state.runtime.engine} · ${state.runtime.threads} threads`;
+      }
+      return "Model unavailable";
+    }
+    return "Disabled · no inference resources allocated";
+  };
   return (
     <CollapsibleSection
       className="panel transcription-panel"
@@ -151,21 +165,15 @@ export default function TranscriptionPanel({
                 if (e.target.checked) {
                   await controller.configure(draft);
                   await controller.enable();
-                } else await controller.disable();
+                } else {
+                  await controller.disable();
+                }
               })
             }
           />
           Enable transcription
         </label>
-        <span>
-          {state.enabled
-            ? state.phase === "loading"
-              ? `Loading ${Math.round(state.progress * 100)}%`
-              : state.runtime
-                ? `${state.runtime.engine} · ${state.runtime.threads} threads`
-                : "Model unavailable"
-            : "Disabled · no inference resources allocated"}
-        </span>
+        <span>{transcriptionStatus()}</span>
         {state.phase === "loading" && (
           <progress
             aria-label="Speech model loading"
@@ -274,20 +282,22 @@ export default function TranscriptionPanel({
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
-                  if (file)
+                  if (file) {
                     void run(async () => {
                       const expected = speechModels.find(
-                        (m) => m.id === draft.model,
+                        (m) => m.id === draft.model
                       )!;
-                      if (file.size !== expected.bytes)
+                      if (file.size !== expected.bytes) {
                         throw Error(
-                          "Model file size does not match the selected model.",
+                          "Model file size does not match the selected model."
                         );
+                      }
                       await controller.models.import(
                         draft.model,
-                        await file.arrayBuffer(),
+                        await file.arrayBuffer()
                       );
                     });
+                  }
                 }}
               />
             </label>
@@ -358,15 +368,15 @@ export default function TranscriptionPanel({
                     "energyDbfs",
                     "Energy gate without RF squelch (dBFS)",
                     -90,
-                    -5,
-                  ],
+                    -5
+                  ]
                 ] as const
               ).map(([key, label, min, max]) => (
                 <label key={key}>
                   {label}
                   <input
                     type="number"
-                    value={draft[key]}
+                    value={own(draft, key)}
                     min={min}
                     max={max}
                     onChange={(e) => update(key, Number(e.target.value))}
@@ -379,8 +389,8 @@ export default function TranscriptionPanel({
             <summary>Receiver preferences ({receivers.length})</summary>
             <p className="caption">
               All available voice receivers are included by default. NFM bank
-              channels remain separate; P25 Trunking follows the decoder’s selected
-              clear calls and voice limit.
+              channels remain separate; P25 Trunking follows the decoder’s
+              selected clear calls and voice limit.
             </p>
             {receivers.map((r) => (
               <div className="transcription-receiver" key={r.id}>
@@ -394,8 +404,8 @@ export default function TranscriptionPanel({
                         ...draft.receivers,
                         [r.id]: {
                           ...draft.receivers[r.id],
-                          enabled: e.target.checked,
-                        },
+                          enabled: e.target.checked
+                        }
                       })
                     }
                   />
@@ -411,8 +421,8 @@ export default function TranscriptionPanel({
                       ...draft.receivers,
                       [r.id]: {
                         ...draft.receivers[r.id],
-                        prompt: e.target.value || undefined,
-                      },
+                        prompt: e.target.value || undefined
+                      }
                     })
                   }
                 />
@@ -483,7 +493,7 @@ export default function TranscriptionPanel({
             <strong>
               {mb(
                 speechModels.find((m) => m.id === controller.getConfig().model)!
-                  .bytes,
+                  .bytes
               )}
             </strong>
           </span>
@@ -549,12 +559,13 @@ export default function TranscriptionPanel({
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
-                if (file)
+                if (file) {
                   try {
                     controller.benchmark(file, benchmarkSeconds);
                   } catch (e) {
                     setError(String(e));
                   }
+                }
               }}
             />
           </label>
@@ -644,8 +655,8 @@ export default function TranscriptionPanel({
           onClick={() =>
             download(
               "spectrum-transcripts.json",
-              JSON.stringify({ version: 1, transcripts: rows }, null, 2),
-              "application/json",
+              JSON.stringify({version: 1, transcripts: rows}, null, 2),
+              "application/json"
             )
           }
         >
@@ -685,8 +696,9 @@ export default function TranscriptionPanel({
           if (
             performance.now() - lastScrollGesture.current < 2000 &&
             el.scrollHeight - el.scrollTop - el.clientHeight > 45
-          )
+          ) {
             setFollow(false);
+          }
         }}
         aria-label="Transcript history"
         tabIndex={0}

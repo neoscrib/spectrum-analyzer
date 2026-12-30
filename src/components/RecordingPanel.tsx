@@ -1,7 +1,7 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import { Circle, Download, Square, LibraryBig } from "lucide-react";
-import { canStoreFiles } from "../library/storage";
-import { useState, useEffect } from "react";
+import {CollapsibleSection} from "./CollapsibleSection";
+import {Circle, Download, Square, LibraryBig} from "lucide-react";
+import {canStoreFiles} from "../library/storage";
+import {useState, useEffect} from "react";
 import {
   MEMORY_LIMIT,
   metadataName,
@@ -11,16 +11,16 @@ import {
   type RecordingRequest,
   recordingFormat,
   type RecordingState,
-  type RecordingSink,
+  type RecordingSink
 } from "../recording/model";
-import { canStreamToFolder, downloadBlob } from "../recording/storage";
-import type { ReceiverInfo } from "../sources/model";
-import type { IqFormat } from "../meteor/model";
-import { FormatField, NoteField } from "../recording/Options";
-import { hasAudio, type Schedule, type Target } from "../recording/schedules";
-import { Schedules } from "../recording/Schedules";
-import { opusAvailable } from "../recording/opus";
-import { byteRate as bytesPerSecond } from "../recording/destination";
+import {canStreamToFolder, downloadBlob} from "../recording/storage";
+import type {ReceiverInfo} from "../sources/model";
+import type {IqFormat} from "../meteor/model";
+import {FormatField, NoteField} from "../recording/Options";
+import {hasAudio, type Schedule, type Target} from "../recording/schedules";
+import {Schedules} from "../recording/Schedules";
+import {opusAvailable} from "../recording/opus";
+import {byteRate as bytesPerSecond} from "../recording/destination";
 const size = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
 export function RecordingPanel({
   state,
@@ -35,7 +35,7 @@ export function RecordingPanel({
   onLibrary,
   receiver,
   sampleRate = 2400000,
-  format = "cu8",
+  format = "cu8"
 }: {
   target: Target;
   onScheduled: (s: Schedule) => Promise<string>;
@@ -52,9 +52,16 @@ export function RecordingPanel({
   onClear: () => void;
 }) {
   const folderAvailable = canStreamToFolder();
-  const [mode, setMode] = useState<RecordingSink["mode"]>(
-    canStoreFiles() ? "library" : folderAvailable ? "disk" : "download",
-  );
+  const defaultDestination = () => {
+    if (canStoreFiles()) {
+      return "library";
+    }
+    if (folderAvailable) {
+      return "disk";
+    }
+    return "download";
+  };
+  const [mode, setMode] = useState<RecordingSink["mode"]>(defaultDestination);
   const [preference, choose] = useState<RecordingKind>("wav");
   const [folder, setFolder] = useState<string | undefined>("Recordings");
   const [opus, setOpus] = useState(false);
@@ -66,18 +73,81 @@ export function RecordingPanel({
     preparing || state.phase === "recording" || state.phase === "saving";
   const result = state.phase === "complete" || state.phase === "error";
   const audio = hasAudio(target);
-  const savedKind = state.info?.audio
-    ? state.info.opus
-      ? "opus"
-      : "wav"
-    : "iq";
-  const kind = locked && state.info ? savedKind : audio ? preference : "iq";
+  let savedKind: RecordingKind;
+  if (state.info?.audio) {
+    if (state.info.opus) {
+      savedKind = "opus";
+    } else {
+      savedKind = "wav";
+    }
+  } else {
+    savedKind = "iq";
+  }
+  let kind: RecordingKind;
+  if (locked && state.info) {
+    kind = savedKind;
+  } else if (audio) {
+    kind = preference;
+  } else {
+    kind = "iq";
+  }
   const currentFormat = kind === "iq" ? format : kind;
   const byteRate = bytesPerSecond(kind, sampleRate, format);
   const savedRate = state.info
     ? recordingRate(state.info) * recordingStride(state.info)
     : byteRate;
   const label = kind === "iq" ? "IQ" : "audio";
+  const destinationHint = () => {
+    if (mode === "disk") {
+      return "Choose a folder once for this recording.";
+    }
+    if (mode === "library") {
+      return "Saved locally in browser storage. Clearing site data deletes these recordings.";
+    }
+    return `Kept in memory until downloaded. Stops at ${size(MEMORY_LIMIT)} (about ${(MEMORY_LIMIT / byteRate).toFixed(1)} seconds), even if a longer duration is selected.`;
+  };
+  const actionLabel = () => {
+    if (preparing) {
+      if (mode === "disk") {
+        return "Choosing folder…";
+      }
+      return "Preparing…";
+    }
+    if (state.phase === "saving") {
+      return "Saving…";
+    }
+    if (result) {
+      return "New " + label + " recording";
+    }
+    return "Record " + label;
+  };
+  const captureLabel = () => {
+    if (preparing) {
+      return "Preparing recording";
+    }
+    if (state.phase === "recording") {
+      return "Recording";
+    }
+    if (state.phase === "saving") {
+      return "Finishing file…";
+    }
+    if (state.phase === "complete") {
+      if (state.mode === "disk") {
+        return "Saved to chosen folder";
+      }
+      if (state.mode === "library") {
+        return "Saved to library";
+      }
+      return "Ready to download";
+    }
+    if (state.phase === "error") {
+      return "Save needs attention";
+    }
+    if (active) {
+      return "Ready";
+    }
+    return "Start a source to record";
+  };
   return (
     <CollapsibleSection
       className="panel iq-panel"
@@ -158,13 +228,7 @@ export function RecordingPanel({
       {mode === "library" && (
         <NoteField folder={folder} change={setFolder} disabled={locked} />
       )}
-      <p className="caption iq-storage-note">
-        {mode === "disk"
-          ? "Choose a folder once for this recording."
-          : mode === "library"
-            ? "Saved locally in browser storage. Clearing site data deletes these recordings."
-            : `Kept in memory until downloaded. Stops at ${size(MEMORY_LIMIT)} (about ${(MEMORY_LIMIT / byteRate).toFixed(1)} seconds), even if a longer duration is selected.`}
-      </p>
+      <p className="caption iq-storage-note">{destinationHint()}</p>
       {state.phase === "recording" ? (
         <button className="button stop-button" onClick={() => void onStop()}>
           <Square size={14} fill="currentColor" />
@@ -174,40 +238,14 @@ export function RecordingPanel({
         <button
           className="button"
           disabled={!active || busy || locked}
-          onClick={() => void onStart({ mode, seconds, kind, folder })}
+          onClick={() => void onStart({mode, seconds, kind, folder})}
         >
           <Circle size={14} />
-          {preparing
-            ? mode === "disk"
-              ? "Choosing folder…"
-              : "Preparing…"
-            : state.phase === "saving"
-              ? "Saving…"
-              : result
-                ? "New " + label + " recording"
-                : "Record " + label}
+          {actionLabel()}
         </button>
       )}
       <div className="iq-progress" role="status" aria-live="polite">
-        <strong data-testid="iq-recording-status">
-          {preparing
-            ? "Preparing recording"
-            : state.phase === "recording"
-              ? "Recording"
-              : state.phase === "saving"
-                ? "Finishing file…"
-                : state.phase === "complete"
-                  ? state.mode === "disk"
-                    ? "Saved to chosen folder"
-                    : state.mode === "library"
-                      ? "Saved to library"
-                      : "Ready to download"
-                  : state.phase === "error"
-                    ? "Save needs attention"
-                    : active
-                      ? "Ready"
-                      : "Start a source to record"}
-        </strong>
+        <strong data-testid="iq-recording-status">{captureLabel()}</strong>
         {state.info && (
           <>
             <span>
@@ -228,7 +266,7 @@ export function RecordingPanel({
                 ? "~" +
                   size(
                     (state.bytes / savedRate) *
-                      bytesPerSecond("opus", sampleRate, format),
+                      bytesPerSecond("opus", sampleRate, format)
                   )
                 : size(state.bytes)}
               {state.phase === "recording" || state.phase === "saving"
@@ -265,7 +303,7 @@ export function RecordingPanel({
                 onClick={() =>
                   downloadBlob(
                     metadataName(state.info!.filename),
-                    new Blob([state.metadata!], { type: "application/json" }),
+                    new Blob([state.metadata!], {type: "application/json"})
                   )
                 }
               >

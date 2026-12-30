@@ -6,29 +6,33 @@ export class OokTestSignal {
   private im = 0;
   private rng = 1;
   process(center: number, count = 65536): Uint8Array {
-    const iq = new Uint8Array(count * 2),
-      rate = 2400000;
-    const step = (2 * Math.PI * (433920000 - center)) / rate,
-      wr = Math.cos(step),
-      wi = Math.sin(step);
+    const iq = new Uint8Array(count * 2);
+    const rate = 2400000;
+    const step = (2 * Math.PI * (433920000 - center)) / rate;
+    const wr = Math.cos(step);
+    const wi = Math.sin(step);
     const widths = [1000, 500, 1000, 500, 500, 1000, 1000, 500]; // A6
     for (let i = 0; i < count; i++, this.n++) {
-      const second = Math.floor(this.n / rate),
-        us = (this.n % rate) / 2.4;
-      let at = 100000,
-        high = false;
+      const second = Math.floor(this.n / rate);
+      const us = (this.n % rate) / 2.4;
+      let at = 100000;
+      let high = false;
       for (const width of widths) {
-        if (us >= at && us < at + width) high = true;
+        if (us >= at && us < at + width) {
+          high = true;
+        }
         at += width + 500;
       }
-      const amplitude =
-        Math.abs(433920000 - center) > 1100000
-          ? 0
-          : high
-            ? 55
-            : second % 2
-              ? 10
-              : 0;
+      let amplitude;
+      if (Math.abs(433920000 - center) > 1100000) {
+        amplitude = 0;
+      } else if (high) {
+        amplitude = 55;
+      } else if (second % 2) {
+        amplitude = 10;
+      } else {
+        amplitude = 0;
+      }
       this.rng = (Math.imul(this.rng, 1664525) + 1013904223) >>> 0;
       const a = (this.rng >>> 24) / 256 - 0.5;
       this.rng = (Math.imul(this.rng, 1664525) + 1013904223) >>> 0;

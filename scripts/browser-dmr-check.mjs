@@ -1,23 +1,23 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile } from "node:fs/promises";
-import { spawnSync } from "node:child_process";
-import { chromium, expect } from "@playwright/test";
+import {mkdir, readFile} from "node:fs/promises";
+import {spawnSync} from "node:child_process";
+import {chromium, expect} from "@playwright/test";
 const dir = "artifacts/dmr";
-await mkdir(dir, { recursive: true });
+await mkdir(dir, {recursive: true});
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
+  executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome"
 });
 const page = await browser.newPage({
   serviceWorkers: "block",
-  viewport: { width: 1440, height: 1120 },
+  viewport: {width: 1440, height: 1120}
 });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.setDefaultTimeout(12000);
-const panel = page.getByLabel("DMR reception", { exact: true });
+const panel = page.getByLabel("DMR reception", {exact: true});
 async function save(name, file) {
   const next = page.waitForEvent("download");
-  await panel.getByRole("button", { name, exact: true }).click();
+  await panel.getByRole("button", {name, exact: true}).click();
   const path = dir + "/" + file;
   await (await next).saveAs(path);
   return path;
@@ -40,7 +40,7 @@ try {
           const bins = new Float32Array(a.frequencyBinCount);
           a.getFloatFrequencyData(bins);
           return [1000, 1500].map(
-            (hz) => bins[Math.round((hz * a.fftSize) / this.sampleRate)] > -75,
+            (hz) => bins[Math.round((hz * a.fftSize) / this.sampleRate)] > -75
           );
         };
         return gain;
@@ -48,21 +48,21 @@ try {
     };
   });
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
-  await page.getByLabel("Decoder", { exact: true }).selectOption("dmr");
-  await page.getByRole("button", { name: "Try DMR test signal" }).click();
-  const now = panel.getByRole("table", { name: "Active DMR channels" });
-  const recent = panel.getByRole("table", { name: "Recent DMR calls" });
+  await page.getByLabel("Decoder", {exact: true}).selectOption("dmr");
+  await page.getByRole("button", {name: "Try DMR test signal"}).click();
+  const now = panel.getByRole("table", {name: "Active DMR channels"});
+  const recent = panel.getByRole("table", {name: "Recent DMR calls"});
   const tones = () => page.evaluate(() => window.dmrTones?.());
-  await page.getByRole("button", { name: "Play audio", exact: true }).click();
-  await expect.poll(tones, { timeout: 10000 }).toEqual([true, true]);
+  await page.getByRole("button", {name: "Play audio", exact: true}).click();
+  await expect.poll(tones, {timeout: 10000}).toEqual([true, true]);
   await expect(now.locator('[data-state="playing"]')).toHaveCount(2);
   await expect(now).toContainText("TG 70001");
   await now.getByLabel("Solo slot 2").click();
   await expect.poll(tones).toEqual([false, true]);
   await now.getByLabel("Solo slot 2").click();
   await expect.poll(tones).toEqual([true, true]);
-  await panel.locator(".dmr-voice").screenshot({ path: dir + "/voice.png" });
-  await expect(recent).toContainText("Privacy indicated", { timeout: 12000 });
+  await panel.locator(".dmr-voice").screenshot({path: dir + "/voice.png"});
+  await expect(recent).toContainText("Privacy indicated", {timeout: 12000});
   await expect(recent).not.toContainText("Encrypted");
   await expect(recent).toContainText("Unencrypted");
   await panel.getByText(/^Talkgroups & listening/).click();
@@ -72,17 +72,17 @@ try {
   await panel.getByText(/^Talkgroups & listening/).click();
   const markers = panel.locator(".leaflet-marker-icon");
   const table = panel.getByTestId("dmr-fleet");
-  await expect(markers).toHaveCount(4, { timeout: 15000 });
+  await expect(markers).toHaveCount(4, {timeout: 15000});
   await expect(table.locator("tbody tr")).toHaveCount(4);
   await expect(table).toContainText("LRRP");
   await expect(table).toContainText("NMEA");
   await markers.first().click();
   await expect(table.locator("tr.selected")).toHaveCount(1);
-  await table.getByRole("button", { name: "1001" }).click();
+  await table.getByRole("button", {name: "1001"}).click();
   await expect(panel.getByTestId("dmr-entity")).toContainText("Radio 1001");
   await recent.getByLabel("Edit alias for radio 1001").first().click();
-  await page.getByLabel("Radio alias", { exact: true }).fill("Patrol");
-  await page.getByRole("button", { name: "Save alias", exact: true }).click();
+  await page.getByLabel("Radio alias", {exact: true}).fill("Patrol");
+  await page.getByRole("button", {name: "Save alias", exact: true}).click();
   await expect(panel.getByLabel("Fleet label")).toHaveValue("Patrol");
   await panel.getByLabel("Fleet label").fill("North crew");
   await panel.getByText("Save label").click();
@@ -98,7 +98,7 @@ try {
   await panel.getByLabel("Filter packets").fill("HDAP");
   await expect(panel.getByTestId("dmr-layers")).toContainText("checksum");
   await panel.getByLabel("Filter packets").clear();
-  await page.getByRole("button", { name: "Stop test signal" }).click();
+  await page.getByRole("button", {name: "Stop test signal"}).click();
   await expect.poll(() => page.workers().length).toBe(0);
   const demo = await json("Export diagnostics", "demo.json");
   assert.equal(demo.source, "test");
@@ -110,7 +110,7 @@ try {
   assert.equal(demo.unsupported, 0);
   assert.equal(
     new Set(demo.events.flatMap((e) => (e.App ? [e.App.Protocol] : []))).size,
-    6,
+    6
   );
   assert.equal(new Set(demo.observations.map((v) => v.id)).size, 4);
   assert(demo.observations.length > 4);
@@ -119,59 +119,59 @@ try {
   const overlay = panel.locator(".leaflet-overlay-pane canvas").first();
   const pixels = () => overlay.evaluate((node) => node.toDataURL());
   const before = await pixels();
-  await panel.getByLabel("Trails", { exact: true }).uncheck();
+  await panel.getByLabel("Trails", {exact: true}).uncheck();
   await expect.poll(pixels).not.toBe(before);
-  await panel.getByLabel("Trails", { exact: true }).check();
+  await panel.getByLabel("Trails", {exact: true}).check();
   await expect(markers).toHaveCount(4);
   for (const width of [1440, 768, 390]) {
-    await page.setViewportSize({ width, height: 1120 });
-    await panel.screenshot({ path: dir + "/panel-" + width + ".png" });
+    await page.setViewportSize({width, height: 1120});
+    await panel.screenshot({path: dir + "/panel-" + width + ".png"});
     assert(
       await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
+        () => document.documentElement.scrollWidth <= innerWidth
       ),
-      "DMR overflow " + width,
+      "DMR overflow " + width
     );
   }
-  await page.setViewportSize({ width: 1440, height: 1120 });
+  await page.setViewportSize({width: 1440, height: 1120});
   await panel.locator(".ais-replay summary").click();
   const epoch = "2026-12-01T12:34:06.123456Z";
   const test = await page.evaluate(async (epoch) => {
-    const { DmrSignal } = await import("/src/dmr/fixtures.ts");
-    const { dmrPlugin } = await import("/src/dsp/dmr-plugin.ts");
-    const { defaults } = await import("/src/model.ts");
-    const { captureMetadata } = await import("/src/recording/model.ts");
+    const {DmrSignal} = await import("/src/dmr/fixtures.ts");
+    const {dmrPlugin} = await import("/src/dsp/dmr-plugin.ts");
+    const {defaults} = await import("/src/model.ts");
+    const {captureMetadata} = await import("/src/recording/model.ts");
     const settings = {
       ...defaults,
       center: 438400000,
       channel: 438500000,
       decoder: "dmr",
-      bandwidth: 12500,
+      bandwidth: 12500
     };
     const iq = new DmrSignal(false).process(settings.center, 2400000 * 7.2);
     const filename = "demo.cu8";
     const file = new File([iq], filename);
     const meta = captureMetadata(
-      { filename, source: "test", settings, startedAt: epoch },
+      {filename, source: "test", settings, startedAt: epoch},
       iq.byteLength,
-      "test",
+      "test"
     );
     function choose(name, file) {
       const input = document.querySelector(
-        'input[aria-label="DMR ' + name + '"]',
+        'input[aria-label="DMR ' + name + '"]'
       );
       const transfer = new DataTransfer();
       transfer.items.add(file);
       input.files = transfer.files;
-      input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.dispatchEvent(new Event("change", {bubbles: true}));
     }
     window.chooseVoice = async () => {
       const voice = new DmrSignal().process(settings.center, 2400000 * 5.76);
       const name = "voice.cu8";
       const meta = captureMetadata(
-        { filename: name, source: "test", settings, startedAt: epoch },
+        {filename: name, source: "test", settings, startedAt: epoch},
         voice.byteLength,
-        "test",
+        "test"
       );
       choose("IQ recording", new File([voice], name));
       await new Promise((r) => requestAnimationFrame(r));
@@ -186,7 +186,7 @@ try {
         format: "cu8",
         sampleRate: 2400000,
         referenceTime: epoch,
-        replay: { fast: true },
+        replay: {fast: true}
       });
       for (let at = 0, k = 0; at < iq.length / 2; k++) {
         const size = sizes[k % sizes.length];
@@ -198,7 +198,7 @@ try {
       batches.push({
         events: b.events,
         observations: b.observations,
-        processingMs: b.processingMs,
+        processingMs: b.processingMs
       });
     }
     return batches;
@@ -208,11 +208,11 @@ try {
   await panel.getByLabel("Process as fast as possible").check();
   const replay = async () => {
     const started = page.waitForEvent("worker");
-    await panel.getByRole("button", { name: "Replay DMR IQ" }).click();
+    await panel.getByRole("button", {name: "Replay DMR IQ"}).click();
     await started;
     await expect(panel.locator(".ais-replay")).toContainText(
       "Replay complete",
-      { timeout: 20000 },
+      {timeout: 20000}
     );
     await expect.poll(() => page.workers().length).toBe(0);
   };
@@ -222,10 +222,10 @@ try {
   assert.equal(b.referenceTime, epoch);
   assert.deepEqual(
     b.observations,
-    JSON.parse(JSON.stringify(test[0].observations)),
+    JSON.parse(JSON.stringify(test[0].observations))
   );
   assert(
-    b.observations.every((v) => v.receivedUTC.startsWith("2026-12-01T12:34:")),
+    b.observations.every((v) => v.receivedUTC.startsWith("2026-12-01T12:34:"))
   );
   assert.equal(b.frequency, 438500000);
   assert.equal(b.seconds, 7.2);
@@ -241,23 +241,25 @@ try {
   assert(features.some((f) => f.properties.label === "North crew"));
   const path = await save("Export IP PCAP", "verified.pcap");
   const tcp = spawnSync("tcpdump", ["-nn", "-tt", "-r", path], {
-    encoding: "utf8",
+    encoding: "utf8"
   });
   if (!tcp.error || tcp.error.code !== "ENOENT") {
     assert.equal(tcp.status, 0, tcp.stderr);
     assert.match(tcp.stdout, /12\.0\.3\.233\.4001 > 12\.0\.0\.99\.4001: UDP/);
     assert.equal(
       tcp.stdout.trim().split("\n").length,
-      b.events.filter((e) => e.ipBytes).length,
+      b.events.filter((e) => e.ipBytes).length
     );
     console.log("tcpdump", tcp.stdout.split("\n")[0]);
-  } else console.log("tcpdump unavailable, skipping independent PCAP read");
+  } else {
+    console.log("tcpdump unavailable, skipping independent PCAP read");
+  }
   console.log({
     RF: b.seconds,
     processingMs: b.processingMs,
     irregularMs: test[1].processingMs,
     packets: b.packets,
-    fixes: b.observations.length,
+    fixes: b.observations.length
   });
   await panel.getByText(/^Decoder settings/).click();
   await panel.getByLabel("Identify applications").uncheck();
@@ -280,7 +282,7 @@ try {
   const privacy = scan.events.filter((e) => e.State === "privacy");
   assert.equal(privacy.length, scan.privacy);
   assert(
-    privacy.some((e) => e.Voice?.ID === held.ID && e.Reason === held.Reason),
+    privacy.some((e) => e.Voice?.ID === held.ID && e.Reason === held.Reason)
   );
   assert(scan.events.every((e) => !("Audio" in e)));
   const filter = panel.getByLabel("Filter packets");
@@ -295,15 +297,15 @@ try {
   await filter.clear();
   await panel.getByLabel("Include RF bursts").uncheck();
   await panel.getByLabel("Process as fast as possible").uncheck();
-  await panel.getByRole("button", { name: "Replay DMR IQ" }).click();
-  const play = page.getByRole("button", { name: "Play audio", exact: true });
+  await panel.getByRole("button", {name: "Replay DMR IQ"}).click();
+  const play = page.getByRole("button", {name: "Play audio", exact: true});
   await play.click();
   await expect.poll(tones).toEqual([false, true]); // TG 70001 remains disabled.
   await expect(now).toContainText("Muted");
   await expect(now).toContainText("Dispatch");
   await expect(recent).toContainText("12:34:06Z");
   await expect(panel.locator(".ais-replay")).toContainText("Replay complete", {
-    timeout: 12000,
+    timeout: 12000
   });
   await expect(play).toBeDisabled();
   const paced = await json("Export diagnostics", "paced.json");

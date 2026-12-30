@@ -1,3 +1,4 @@
+import {own} from "../own";
 export interface ReceiverLocation {
   lat: number;
   lon: number;
@@ -12,7 +13,7 @@ export const adsbDefaults: AdsbOptions = {
   correction: false,
   receiver: null,
   localCpr: false,
-  rangeNm: 180,
+  rangeNm: 180
 };
 export function validateAdsb(o: AdsbOptions) {
   if (
@@ -22,20 +23,22 @@ export function validateAdsb(o: AdsbOptions) {
     !Number.isFinite(o.rangeNm) ||
     o.rangeNm < 1 ||
     o.rangeNm > 300
-  )
+  ) {
     throw Error(
-      "Choose valid ADS-B correction and receiver range settings (1–300 NM).",
+      "Choose valid ADS-B correction and receiver range settings (1–300 NM)."
     );
+  }
   if (
     o.receiver &&
     (!Number.isFinite(o.receiver.lat) ||
       Math.abs(o.receiver.lat) > 85 ||
       !Number.isFinite(o.receiver.lon) ||
       Math.abs(o.receiver.lon) > 180)
-  )
+  ) {
     throw Error(
-      "Receiver coordinates must be within ±85° latitude and ±180° longitude.",
+      "Receiver coordinates must be within ±85° latitude and ±180° longitude."
     );
+  }
 }
 export interface Cpr {
   lat: number;
@@ -102,7 +105,7 @@ export interface Aircraft {
   messages: number;
   corrected: number;
   signal: number;
-  fields: Partial<{ [K in keyof ModeSFrame]: Fresh<ModeSFrame[K]> }>;
+  fields: Partial<{[K in keyof ModeSFrame]: Fresh<ModeSFrame[K]>}>;
   position?: Position;
   trail: Position[];
   recent: ModeSFrame[];
@@ -146,21 +149,21 @@ export const FIELD_TTL: Partial<Record<keyof ModeSFrame, number>> = {
   baroRate: 15,
   gnssRate: 15,
   ias: 15,
-  tas: 15,
+  tas: 15
 };
 export function field<K extends keyof ModeSFrame>(
   a: Aircraft,
   key: K,
-  now: number,
+  now: number
 ): ModeSFrame[K] | undefined {
-  const f = a.fields[key];
-  return f && now - f.at <= (FIELD_TTL[key] ?? 30) ? f.value : undefined;
+  const f = own(a.fields, key);
+  return f && now - f.at <= (own(FIELD_TTL, key) ?? 30) ? f.value : undefined;
 }
 export function distanceBearing(a: ReceiverLocation, b: ReceiverLocation) {
-  const r = Math.PI / 180,
-    p = a.lat * r,
-    q = b.lat * r,
-    d = (b.lon - a.lon) * r;
+  const r = Math.PI / 180;
+  const p = a.lat * r;
+  const q = b.lat * r;
+  const d = (b.lon - a.lon) * r;
   const h =
     Math.sin((q - p) / 2) ** 2 +
     Math.cos(p) * Math.cos(q) * Math.sin(d / 2) ** 2;
@@ -169,10 +172,10 @@ export function distanceBearing(a: ReceiverLocation, b: ReceiverLocation) {
     bearing:
       (Math.atan2(
         Math.sin(d) * Math.cos(q),
-        Math.cos(p) * Math.sin(q) - Math.sin(p) * Math.cos(q) * Math.cos(d),
+        Math.cos(p) * Math.sin(q) - Math.sin(p) * Math.cos(q) * Math.cos(d)
       ) /
         r +
         360) %
-      360,
+      360
   };
 }

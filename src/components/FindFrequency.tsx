@@ -1,24 +1,24 @@
-import { CollapsibleSection, usePhoneLayout } from "./CollapsibleSection";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, Plus, X } from "lucide-react";
-import type { Settings } from "../model";
-import type { ReceiverInfo } from "../sources/model";
+import {CollapsibleSection, usePhoneLayout} from "./CollapsibleSection";
+import {useEffect, useMemo, useRef, useState} from "react";
+import {Crosshair, Plus, X} from "lucide-react";
+import type {Settings} from "../model";
+import type {ReceiverInfo} from "../sources/model";
 import {
   normalizeRanges,
   planWindows,
-  type Candidate,
+  type Candidate
 } from "../find-frequency/model";
 import {
   FrequencySearch,
   initialSearch,
   type SearchPort,
-  type SearchState,
+  type SearchState
 } from "../find-frequency/workflow";
 const mhz = (hz: number) =>
   (hz / 1e6).toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
 const editable = (s: Settings, r: ReceiverInfo) => ({
   low: mhz(Math.max(r.minHz, s.center - s.span / 2)),
-  high: mhz(Math.min(r.maxHz, s.center + s.span / 2)),
+  high: mhz(Math.min(r.maxHz, s.center + s.span / 2))
 });
 export function FindFrequency({
   settings,
@@ -27,7 +27,7 @@ export function FindFrequency({
   disabled,
   onAcquire,
   onCandidates,
-  onTune,
+  onTune
 }: {
   settings: Settings;
   receiver: ReceiverInfo;
@@ -45,19 +45,19 @@ export function FindFrequency({
   const [ranges, setRanges] = useState(() => [editable(settings, receiver)]);
   const [gain, setGain] = useState(
     settings.gain ??
-      Math.max(receiver.gain.min, Math.min(receiver.gain.max, 25.4)),
+      Math.max(receiver.gain.min, Math.min(receiver.gain.max, 25.4))
   );
   const [state, setState] = useState<SearchState>(initialSearch);
   const [problem, setProblem] = useState("");
   const [ending, setEnding] = useState(false);
   const runner = useRef<FrequencySearch | null>(null);
   const held = useRef(false);
-  const callbacks = useRef({ onCandidates, onAcquire, onTune });
-  callbacks.current = { onCandidates, onAcquire, onTune };
+  const callbacks = useRef({onCandidates, onAcquire, onTune});
+  callbacks.current = {onCandidates, onAcquire, onTune};
   useEffect(() => {
     if (!live && held.current) {
       setProblem(
-        "Receiver disconnected. The search stopped; reconnect before trying again.",
+        "Receiver disconnected. The search stopped; reconnect before trying again."
       );
       void runner.current?.cancel().finally(() => {
         held.current = false;
@@ -68,15 +68,17 @@ export function FindFrequency({
     () => () => {
       void runner.current?.cancel();
     },
-    [],
+    []
   );
   const publish = (s: SearchState) => {
     setState(s);
     callbacks.current.onCandidates(s.candidates);
-    if (s.stage === "error" || s.stage === "canceled") held.current = false;
+    if (s.stage === "error" || s.stage === "canceled") {
+      held.current = false;
+    }
   };
   const searching = ["baseline", "discovery", "confirmation"].includes(
-    state.stage,
+    state.stage
   );
   const locked = held.current;
   const estimate = useMemo(() => {
@@ -84,14 +86,14 @@ export function FindFrequency({
       const normalized = normalizeRanges(
         ranges.map((r) => ({
           low: Number(r.low) * 1e6,
-          high: Number(r.high) * 1e6,
+          high: Number(r.high) * 1e6
         })),
-        receiver.frequencyRanges ?? [[receiver.minHz, receiver.maxHz]],
+        receiver.frequencyRanges ?? [[receiver.minHz, receiver.maxHz]]
       );
       const count = planWindows(
         normalized,
         Math.min(settings.sampleRate, receiver.nativeRate),
-        receiver.frequencyRanges ?? [[receiver.minHz, receiver.maxHz]],
+        receiver.frequencyRanges ?? [[receiver.minHz, receiver.maxHz]]
       ).length;
       const seconds = Math.ceil(count * (2 * 0.47 + 3 * 0.62));
       return `${count.toLocaleString()} overlapping tuning windows · at least ${seconds < 60 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`} for background and discovery, plus tuning time and confirmation.`;
@@ -105,60 +107,62 @@ export function FindFrequency({
     receiver.nativeRate,
     receiver.minHz,
     receiver.maxHz,
-    JSON.stringify(receiver.frequencyRanges),
+    JSON.stringify(receiver.frequencyRanges)
   ]);
   function begin() {
     setProblem("");
     let acquired: SearchPort | undefined;
     try {
       const limits = receiver.frequencyRanges ?? [
-        [receiver.minHz, receiver.maxHz],
+        [receiver.minHz, receiver.maxHz]
       ];
       const selected = normalizeRanges(
         ranges.map((r) => ({
           low: Number(r.low) * 1e6,
-          high: Number(r.high) * 1e6,
+          high: Number(r.high) * 1e6
         })),
-        limits,
+        limits
       );
       planWindows(
         selected,
         Math.min(settings.sampleRate, receiver.nativeRate),
-        limits,
+        limits
       );
       if (
         !Number.isFinite(gain) ||
         gain < receiver.gain.min ||
         gain > receiver.gain.max
-      )
+      ) {
         throw Error("Choose a gain within the receiver’s supported limits.");
+      }
       const fixedGain = Number(
         (
           receiver.gain.min +
           Math.round((gain - receiver.gain.min) / receiver.gain.step) *
             receiver.gain.step
-        ).toFixed(6),
+        ).toFixed(6)
       );
       const port = (acquired = callbacks.current.onAcquire(
-        Math.max(receiver.gain.min, Math.min(receiver.gain.max, fixedGain)),
+        Math.max(receiver.gain.min, Math.min(receiver.gain.max, fixedGain))
       ));
       held.current = true;
       runner.current = new FrequencySearch(
-        { ...settings, gain: fixedGain },
+        {...settings, gain: fixedGain},
         receiver,
         selected,
         port,
-        publish,
+        publish
       );
       void runner.current.baseline();
     } catch (error) {
-      if (acquired)
+      if (acquired) {
         void acquired
           .restore()
           .catch(() => {})
           .finally(() => {
             held.current = false;
           });
+      }
       setProblem(error instanceof Error ? error.message : String(error));
     }
   }
@@ -209,13 +213,16 @@ export function FindFrequency({
             setRanges([editable(settings, receiver)]);
             setGain(
               settings.gain ??
-                Math.max(receiver.gain.min, Math.min(receiver.gain.max, 25.4)),
+                Math.max(receiver.gain.min, Math.min(receiver.gain.max, 25.4))
             );
           }
           setOpen(true);
         } else {
-          if (held.current) void cancel();
-          else callbacks.current.onCandidates([]);
+          if (held.current) {
+            void cancel();
+          } else {
+            callbacks.current.onCandidates([]);
+          }
           setOpen(false);
         }
       }}
@@ -241,19 +248,28 @@ export function FindFrequency({
         <ol className="find-stages" aria-label="Search stages">
           {["Set up", "Background", "Discover", "Confirm", "Result"].map(
             (label, i) => {
-              const active =
+              let active;
+              if (
                 state.stage === "setup" ||
                 state.stage === "canceled" ||
                 state.stage === "error"
-                  ? 0
-                  : state.stage === "baseline"
-                    ? 1
-                    : state.stage === "ready" || state.stage === "discovery"
-                      ? 2
-                      : state.stage === "shortlist" ||
-                          state.stage === "confirmation"
-                        ? 3
-                        : 4;
+              ) {
+                active = 0;
+              } else if (state.stage === "baseline") {
+                active = 1;
+              } else if (
+                state.stage === "ready" ||
+                state.stage === "discovery"
+              ) {
+                active = 2;
+              } else if (
+                state.stage === "shortlist" ||
+                state.stage === "confirmation"
+              ) {
+                active = 3;
+              } else {
+                active = 4;
+              }
               return (
                 <li
                   key={label}
@@ -263,7 +279,7 @@ export function FindFrequency({
                   {i + 1}. {label}
                 </li>
               );
-            },
+            }
           )}
         </ol>
         {!locked && (
@@ -285,8 +301,8 @@ export function FindFrequency({
                     onChange={(e) =>
                       setRanges((old) =>
                         old.map((r, j) =>
-                          j === i ? { ...r, low: e.target.value } : r,
-                        ),
+                          j === i ? {...r, low: e.target.value} : r
+                        )
                       )
                     }
                   />
@@ -302,8 +318,8 @@ export function FindFrequency({
                     onChange={(e) =>
                       setRanges((old) =>
                         old.map((r, j) =>
-                          j === i ? { ...r, high: e.target.value } : r,
-                        ),
+                          j === i ? {...r, high: e.target.value} : r
+                        )
                       )
                     }
                   />
@@ -475,63 +491,73 @@ export function FindFrequency({
                 </tr>
               </thead>
               <tbody>
-                {state.candidates.map((c, i) => (
-                  <tr
-                    key={c.id}
-                    className={state.currentId === c.id ? "observing" : ""}
-                  >
-                    <td>
-                      <strong>
-                        {i + 1}. {mhz(c.frequency)} MHz
-                      </strong>
-                      <small>
-                        ~{(c.bandwidth / 1000).toFixed(1)} kHz observed
-                      </small>
-                    </td>
-                    <td>
-                      +{c.riseDb.toFixed(1)} dB peak vs. background
-                      <small>
-                        Changed in {c.activeVisits} of {c.visits} dwells
-                      </small>
-                    </td>
-                    <td>
-                      <span
-                        className={`find-badge ${c.confirmed ? "confirmed" : ""}`}
-                      >
-                        {c.confirmed
-                          ? "Follows prompts"
-                          : c.triggerTrials
-                            ? "Unconfirmed"
-                            : "Not tested"}
-                      </span>
-                      {c.triggerTrials > 0 && (
-                        <>
-                          <small>
-                            Detected after {c.triggerHits} of {c.triggerTrials}{" "}
-                            trigger prompts and during {c.idleHits} of{" "}
-                            {c.idleTrials} idle intervals.
-                          </small>
-                          <small>
-                            {c.stableFrequency === true
-                              ? "Same absolute frequency at both tuner positions."
-                              : c.stableFrequency === false
-                                ? "Peak shifted with the tuner; may be an artifact."
-                                : "Offset frequency check incomplete."}
-                          </small>
-                        </>
-                      )}
-                    </td>
-                    <td>
-                      <button
-                        className="button small"
-                        disabled={searching || ending || !live}
-                        onClick={() => void useCandidate(c)}
-                      >
-                        Use frequency
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {state.candidates.map((c, i) => {
+                  const confirmationLabel = () => {
+                    if (c.confirmed) {
+                      return "Follows prompts";
+                    }
+                    if (c.triggerTrials) {
+                      return "Unconfirmed";
+                    }
+                    return "Not tested";
+                  };
+                  const stabilityLabel = () => {
+                    if (c.stableFrequency === true) {
+                      return "Same absolute frequency at both tuner positions.";
+                    }
+                    if (c.stableFrequency === false) {
+                      return "Peak shifted with the tuner; may be an artifact.";
+                    }
+                    return "Offset frequency check incomplete.";
+                  };
+                  return (
+                    <tr
+                      key={c.id}
+                      className={state.currentId === c.id ? "observing" : ""}
+                    >
+                      <td>
+                        <strong>
+                          {i + 1}. {mhz(c.frequency)} MHz
+                        </strong>
+                        <small>
+                          ~{(c.bandwidth / 1000).toFixed(1)} kHz observed
+                        </small>
+                      </td>
+                      <td>
+                        +{c.riseDb.toFixed(1)} dB peak vs. background
+                        <small>
+                          Changed in {c.activeVisits} of {c.visits} dwells
+                        </small>
+                      </td>
+                      <td>
+                        <span
+                          className={`find-badge ${c.confirmed ? "confirmed" : ""}`}
+                        >
+                          {confirmationLabel()}
+                        </span>
+                        {c.triggerTrials > 0 && (
+                          <>
+                            <small>
+                              Detected after {c.triggerHits} of{" "}
+                              {c.triggerTrials} trigger prompts and during{" "}
+                              {c.idleHits} of {c.idleTrials} idle intervals.
+                            </small>
+                            <small>{stabilityLabel()}</small>
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        <button
+                          className="button small"
+                          disabled={searching || ending || !live}
+                          onClick={() => void useCandidate(c)}
+                        >
+                          Use frequency
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             <p className="caption">

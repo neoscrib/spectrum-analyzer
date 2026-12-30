@@ -16,11 +16,11 @@ export function sameFixture(
     eom?: boolean;
     prefixSeconds?: number;
     highPadding?: boolean;
-  } = {},
+  } = {}
 ): Float32Array {
   const parts: number[] = [];
-  let seed = 3456789,
-    phase = 0;
+  let seed = 3456789;
+  let phase = 0;
   const add = (sample: number) => {
     seed ^= seed << 13;
     seed ^= seed >>> 17;
@@ -28,19 +28,21 @@ export function sameFixture(
     const value =
       sample + (options.noise ?? 0) * ((seed >>> 0) / 2147483648 - 1);
     parts.push(
-      options.distorted ? Math.max(-0.23, Math.min(0.23, value)) : value,
+      options.distorted ? Math.max(-0.23, Math.min(0.23, value)) : value
     );
   };
   const silence = (seconds: number) => {
-    for (let n = 0; n < rate * seconds; n++) add(0);
+    for (let n = 0; n < rate * seconds; n++) {
+      add(0);
+    }
   };
   const burst = (text: string) => {
     const bytes = [
       ...Array<number>(16).fill(0xab),
       ...Array.from(
         text,
-        (c) => c.charCodeAt(0) | (options.highPadding ? 0x80 : 0),
-      ),
+        (c) => c.charCodeAt(0) | (options.highPadding ? 0x80 : 0)
+      )
     ];
     const baud = (6250 / 12) * (1 + (options.ppm ?? 0) / 1e6);
     const count = Math.ceil((bytes.length * 8 * rate) / baud);
@@ -66,12 +68,16 @@ export function sameFixture(
           ? 0.5 * Math.sin(2 * Math.PI * 1050 * t)
           : 0.25 *
               (Math.sin(2 * Math.PI * 853 * t) +
-                Math.sin(2 * Math.PI * 960 * t)),
+                Math.sin(2 * Math.PI * 960 * t))
       );
     }
     silence(0.4);
   }
-  if (options.eom !== false) for (let n = 0; n < 3; n++) burst("NNNN");
+  if (options.eom !== false) {
+    for (let n = 0; n < 3; n++) {
+      burst("NNNN");
+    }
+  }
   silence(6);
   return Float32Array.from(parts);
 }

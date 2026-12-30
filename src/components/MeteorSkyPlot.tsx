@@ -1,16 +1,10 @@
-import type { Pass, Look } from "../meteor/tracking";
+import type {Pass, Look} from "../meteor/tracking";
 function xy(p: Look) {
-  const r = ((90 - Math.max(0, p.elevation)) / 90) * 80,
-    a = (p.azimuth * Math.PI) / 180;
+  const r = ((90 - Math.max(0, p.elevation)) / 90) * 80;
+  const a = (p.azimuth * Math.PI) / 180;
   return [100 + r * Math.sin(a), 100 - r * Math.cos(a)];
 }
-export function MeteorSkyPlot({
-  pass,
-  current,
-}: {
-  pass?: Pass;
-  current?: Look;
-}) {
+export function MeteorSkyPlot({pass, current}: {pass?: Pass; current?: Look}) {
   const point = current && current.elevation >= 0 ? xy(current) : undefined;
   return (
     <svg

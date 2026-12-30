@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import type { IqFormat } from "../meteor/model";
+import {createContext, useContext, useState, type ReactNode} from "react";
+import type {IqFormat} from "../meteor/model";
 
 interface ReplayFiles {
   file?: File;
@@ -15,16 +15,16 @@ const ReplayFilesContext = createContext<{
 
 /** Keep File handles for this page session; never read the whole recording or
  * persist its contents. Decoder switches can reuse the same selected capture. */
-export function ReplayFilesProvider({ children }: { children: ReactNode }) {
+export function ReplayFilesProvider({children}: {children: ReactNode}) {
   const [files, setFiles] = useState<ReplayFiles>({
     format: "cu8",
-    fast: false,
+    fast: false
   });
   return (
     <ReplayFilesContext.Provider
       value={{
         files,
-        update: (patch) => setFiles((previous) => ({ ...previous, ...patch })),
+        update: (patch) => setFiles((previous) => ({...previous, ...patch}))
       }}
     >
       {children}
@@ -33,6 +33,8 @@ export function ReplayFilesProvider({ children }: { children: ReactNode }) {
 }
 export function useReplayFiles() {
   const value = useContext(ReplayFilesContext);
-  if (!value) throw Error("Replay controls require ReplayFilesProvider");
+  if (!value) {
+    throw Error("Replay controls require ReplayFilesProvider");
+  }
   return value;
 }

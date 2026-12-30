@@ -1,7 +1,9 @@
 export function encryptionLabel(encrypted: boolean | null): string {
-  return encrypted === true
-    ? "Encrypted"
-    : encrypted === false
-      ? "Unencrypted"
-      : "Pending";
+  if (encrypted === true) {
+    return "Encrypted";
+  }
+  if (encrypted === false) {
+    return "Unencrypted";
+  }
+  return "Pending";
 }

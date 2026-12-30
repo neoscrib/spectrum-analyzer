@@ -1,8 +1,8 @@
-import init, { WwvDecoder } from "../wasm/wwv";
-import { initCore, createChannelizer } from "./channelizer";
-import type { Settings } from "../model";
-import type { DecoderEvent, WwvStatus } from "../types";
-import type { DecoderPlugin } from "./plugins";
+import init, {WwvDecoder} from "../wasm/wwv";
+import {initCore, createChannelizer} from "./channelizer";
+import type {Settings} from "../model";
+import type {DecoderEvent, WwvStatus} from "../types";
+import type {DecoderPlugin} from "./plugins";
 export async function wwvPlugin(s: Settings): Promise<DecoderPlugin> {
   await Promise.all([init(), initCore()]);
   const front = createChannelizer(s);
@@ -17,24 +17,29 @@ export async function wwvPlugin(s: Settings): Promise<DecoderPlugin> {
           samples,
           sampleRate: 48000,
           channels: 2,
-          firstSample,
-        },
+          firstSample
+        }
       ];
       // Use stream time so accelerated tests/replay preserve status transitions.
       if (firstSample - lastStatus >= 2400000 / 5) {
         const status: WwvStatus = JSON.parse(native.status());
+        const syncState = () => {
+          if (status.confirmed) {
+            return "confirmed";
+          }
+          if (status.synchronized) {
+            return "minute";
+          }
+          return "searching";
+        };
         events.push(
-          { type: "timecode", protocol: "wwv", status },
+          {type: "timecode", protocol: "wwv", status},
           {
             type: "sync",
             protocol: "wwv",
             locked: status.confirmed,
-            state: status.confirmed
-              ? "confirmed"
-              : status.synchronized
-                ? "minute"
-                : "searching",
-          },
+            state: syncState()
+          }
         );
         lastStatus = firstSample;
       }
@@ -43,6 +48,6 @@ export async function wwvPlugin(s: Settings): Promise<DecoderPlugin> {
     dispose() {
       native.free();
       front.free();
-    },
+    }
   };
 }

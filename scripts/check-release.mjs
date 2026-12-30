@@ -1,13 +1,14 @@
-import { spawn } from "node:child_process";
-import { chromium } from "@playwright/test";
+import {spawn} from "node:child_process";
+import {chromium} from "@playwright/test";
 
 // Run release checks locally before pushing. Browser fixtures generate RF
 // without a receiver, credentials, API server or private recordings.
 const env = {
   ...process.env,
-  CHROME_PATH: process.env.CHROME_PATH || chromium.executablePath(),
+  CHROME_PATH: process.env.CHROME_PATH || chromium.executablePath()
 };
-let running, server;
+let running;
+let server;
 function stop(signal) {
   running?.kill(signal);
   server?.kill(signal);
@@ -16,21 +17,24 @@ function stop(signal) {
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 async function run(script) {
-  if (process.exitCode) throw Error("Quality gate interrupted");
+  if (process.exitCode) {
+    throw Error("Quality gate interrupted");
+  }
   console.log(`\nRelease check: ${script}`);
-  const child = spawn("npm", ["run", script], { env, stdio: "inherit" });
+  const child = spawn("npm", ["run", script], {env, stdio: "inherit"});
   running = child;
   await new Promise((resolve, reject) => {
     child.once("error", reject);
     child.once("exit", (code, signal) =>
       code === 0
         ? resolve()
-        : reject(Error(`${script} failed (${signal || code})`)),
+        : reject(Error(`${script} failed (${signal || code})`))
     );
   });
   running = undefined;
 }
 try {
+  await run("lint");
   await run("test");
   await run("test:api");
   await run("test:bridge");
@@ -40,15 +44,15 @@ try {
     process.execPath,
     ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "0"],
     {
-      env: { ...env, NO_COLOR: "1" },
-      stdio: ["ignore", "pipe", "inherit"],
-    },
+      env: {...env, NO_COLOR: "1"},
+      stdio: ["ignore", "pipe", "inherit"]
+    }
   );
   env.APP_URL = await new Promise((resolve, reject) => {
     let output = "";
     const timer = setTimeout(
       () => reject(Error("Vite did not start within 20 seconds")),
-      20000,
+      20000
     );
     server.stdout.on("data", (data) => {
       output += data;

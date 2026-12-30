@@ -1,5 +1,5 @@
-import { parseSame, matchesLocation, headerPrefix } from "./parse";
-import type { SameBatch, SameRecord, SameHeader } from "./model";
+import {parseSame, matchesLocation, headerPrefix} from "./parse";
+import type {SameBatch, SameRecord, SameHeader} from "./model";
 
 /** Bounded session history; display filters never modify the received records.
  * Single bursts are parsed candidates, not confirmed warnings. SAME has no CRC
@@ -10,7 +10,7 @@ export class SameHistory {
   private lastHeader = new Map<string, number>();
   ingest(batch: SameBatch, received = new Date(), reference = received) {
     for (const event of [...batch.events].sort(
-      (a, b) => a.seconds - b.seconds,
+      (a, b) => a.seconds - b.seconds
     )) {
       const common = {
         stream: batch.stream,
@@ -19,10 +19,10 @@ export class SameHistory {
         received: received.toISOString(),
         lastReceived: received.toISOString(),
         seconds: batch.sourceSeconds + event.seconds,
-        lastSeconds: batch.sourceSeconds + event.seconds,
+        lastSeconds: batch.sourceSeconds + event.seconds
       };
       const existing = this.records.find(
-        (r) => r.id === this.lastHeader.get(batch.stream),
+        (r) => r.id === this.lastHeader.get(batch.stream)
       );
       if (event.kind === "tone") {
         let record = this.records.find(
@@ -30,7 +30,7 @@ export class SameHistory {
             r.stream === batch.stream &&
             r.kind === "tone" &&
             r.tone === event.tone &&
-            Math.abs(r.seconds - batch.sourceSeconds - event.start) < 0.05,
+            Math.abs(r.seconds - batch.sourceSeconds - event.start) < 0.05
         );
         if (!record) {
           record = {
@@ -42,7 +42,7 @@ export class SameHistory {
             raw: [],
             observations: 1,
             retransmissions: 0,
-            tone: event.tone,
+            tone: event.tone
           };
           this.records.unshift(record);
         }
@@ -60,7 +60,7 @@ export class SameHistory {
           raw: [],
           observations: 1,
           retransmissions: 0,
-          reason: event.reason,
+          reason: event.reason
         });
         continue;
       }
@@ -71,7 +71,7 @@ export class SameHistory {
             r.kind === "eom" &&
             r.stream === batch.stream &&
             common.seconds - r.seconds < 20 &&
-            common.seconds >= r.seconds,
+            common.seconds >= r.seconds
         );
         if (!end) {
           end = {
@@ -81,7 +81,7 @@ export class SameHistory {
             verification: event.kind === "message" ? "recovered" : "single",
             raw: [],
             observations: 0,
-            retransmissions: 0,
+            retransmissions: 0
           };
           this.records.unshift(end);
         }
@@ -90,17 +90,21 @@ export class SameHistory {
           end.raw = [...end.raw, raw].slice(-12);
         }
         const exactMarkers = end.raw.filter((s) => s.startsWith("NNNN")).length;
-        end.verification =
-          exactMarkers >= 2
-            ? "agreed"
-            : exactMarkers === 1
-              ? "single"
-              : "recovered";
+        if (exactMarkers >= 2) {
+          end.verification = "agreed";
+        } else if (exactMarkers === 1) {
+          end.verification = "single";
+        } else {
+          end.verification = "recovered";
+        }
         end.lastReceived = common.lastReceived;
-        if (existing) existing.ended = common.lastReceived;
+        if (existing) {
+          existing.ended = common.lastReceived;
+        }
         continue;
       }
-      let header: SameHeader | undefined, reason: string | undefined;
+      let header: SameHeader | undefined;
+      let reason: string | undefined;
       const canonical = headerPrefix(raw) ?? raw;
       try {
         header = parseSame(canonical, reference);
@@ -111,7 +115,7 @@ export class SameHistory {
         (r) =>
           r.stream === batch.stream &&
           (r.raw.includes(raw) || r.header?.raw === canonical) &&
-          r.kind !== "eom",
+          r.kind !== "eom"
       );
       if (!record) {
         // A recovered transport message folds the three recent burst records
@@ -124,7 +128,7 @@ export class SameHistory {
                     r.stream === batch.stream &&
                     (r.kind === "candidate" || r.kind === "alert") &&
                     common.seconds - r.seconds >= 0 &&
-                    common.seconds - r.seconds <= 25,
+                    common.seconds - r.seconds <= 25
                 )
                 .slice(0, 3)
             : [];
@@ -137,13 +141,13 @@ export class SameHistory {
           observations: 0,
           retransmissions: 0,
           header,
-          reason,
+          reason
         };
         if (
           candidates.length &&
           !candidates.some(
             (r) =>
-              r.header && r.header.raw !== raw && r.verification !== "single",
+              r.header && r.header.raw !== raw && r.verification !== "single"
           )
         ) {
           record.raw = candidates
@@ -152,7 +156,7 @@ export class SameHistory {
             .slice(-12);
           record.observations = candidates.reduce(
             (n, r) => n + r.observations,
-            0,
+            0
           );
           this.records = this.records.filter((r) => !candidates.includes(r));
         }
@@ -171,11 +175,13 @@ export class SameHistory {
       if (event.kind === "burst") {
         record.observations++;
         record.raw = [...record.raw, raw].slice(-12);
-        if (gap > 30) record.retransmissions++;
+        if (gap > 30) {
+          record.retransmissions++;
+        }
       }
       if (event.kind === "message" && header) {
         const exact = record.raw.filter(
-          (r) => headerPrefix(r) === canonical,
+          (r) => headerPrefix(r) === canonical
         ).length;
         record.verification = exact >= 2 ? "agreed" : "recovered";
         record.voted = event.voted;
@@ -191,21 +197,26 @@ export class SameHistory {
     }
     this.records = this.records.slice(0, 200);
     const ids = new Set(this.records.map((r) => r.id));
-    for (const [stream, id] of this.lastHeader)
-      if (!ids.has(id)) this.lastHeader.delete(stream);
+    for (const [stream, id] of this.lastHeader) {
+      if (!ids.has(id)) {
+        this.lastHeader.delete(stream);
+      }
+    }
   }
 }
 export function matchesFilters(
   record: SameRecord,
   locations: string[],
-  events: string[],
+  events: string[]
 ) {
-  if (!record.header) return true;
+  if (!record.header) {
+    return true;
+  }
   return (
     (!events.length || events.includes(record.header.event)) &&
     (!locations.length ||
       record.header.locations.some((a) =>
-        locations.some((b) => matchesLocation(a.code, b)),
+        locations.some((b) => matchesLocation(a.code, b))
       ))
   );
 }

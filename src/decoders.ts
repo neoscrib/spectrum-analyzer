@@ -1,6 +1,6 @@
-import { GOES_BAND } from "./goes/model";
+import {GOES_BAND} from "./goes/model";
 /** Discoverable decoder manifests. Only implemented modules appear in Decode as. */
-import type { IqFormat } from "./meteor/model";
+import type {IqFormat} from "./meteor/model";
 export type DecoderId =
   | "goes"
   | "dmr"
@@ -40,10 +40,10 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 12500,
       bandwidthHz: 12500,
-      inputSampleRate: 2400000,
+      inputSampleRate: 2400000
     },
     outputs: ["audio", "telemetry", "message"],
-    bandwidths: [12500],
+    bandwidths: [12500]
   },
   {
     id: "ais",
@@ -53,10 +53,10 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 48000,
       bandwidthHz: 25000,
-      inputFormats: ["cu8", "cs16", "cf32"],
+      inputFormats: ["cu8", "cs16", "cf32"]
     },
     outputs: ["telemetry", "message"],
-    bandwidths: [75000, 25000],
+    bandwidths: [75000, 25000]
   },
   {
     id: "gps",
@@ -67,10 +67,10 @@ export const decoders: DecoderManifest[] = [
       minSampleRate: 2046000,
       maxSampleRate: 8000000,
       inputFormats: ["cu8", "cs16", "cf32"],
-      bandwidthHz: 2046000,
+      bandwidthHz: 2046000
     },
     outputs: ["telemetry", "message"],
-    bandwidths: [2046000],
+    bandwidths: [2046000]
   },
   {
     id: "adsb",
@@ -80,10 +80,10 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 2400000,
       bandwidthHz: 2000000,
-      inputSampleRate: 2400000,
+      inputSampleRate: 2400000
     },
     outputs: ["telemetry", "message"],
-    bandwidths: [2000000],
+    bandwidths: [2000000]
   },
   {
     id: "none",
@@ -92,10 +92,10 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 0,
       bandwidthHz: 0,
-      inputFormats: ["cu8", "cs16", "cf32"],
+      inputFormats: ["cu8", "cs16", "cf32"]
     },
     outputs: [],
-    bandwidths: [],
+    bandwidths: []
   },
   {
     id: "wfm",
@@ -104,10 +104,10 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 240000,
       bandwidthHz: 200000,
-      inputSampleRate: 2400000,
+      inputSampleRate: 2400000
     },
     outputs: ["audio", "telemetry"],
-    bandwidths: [150000, 180000, 200000, 220000],
+    bandwidths: [150000, 180000, 200000, 220000]
   },
   {
     id: "am",
@@ -116,10 +116,10 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 48000,
       bandwidthHz: 10000,
-      inputSampleRate: 2400000,
+      inputSampleRate: 2400000
     },
     outputs: ["audio"],
-    bandwidths: [6000, 8000, 10000, 12000, 16000],
+    bandwidths: [6000, 8000, 10000, 12000, 16000]
   },
   {
     id: "nfm",
@@ -128,10 +128,10 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 24000,
       bandwidthHz: 12500,
-      inputSampleRate: 2400000,
+      inputSampleRate: 2400000
     },
     outputs: ["audio", "telemetry", "message"],
-    bandwidths: [10000, 12500, 15000, 20000, 25000],
+    bandwidths: [10000, 12500, 15000, 20000, 25000]
   },
   {
     id: "ook",
@@ -140,10 +140,10 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 240000,
       bandwidthHz: 50000,
-      inputSampleRate: 2400000,
+      inputSampleRate: 2400000
     },
     outputs: ["telemetry", "message"],
-    bandwidths: [10000, 25000, 50000, 100000],
+    bandwidths: [10000, 25000, 50000, 100000]
   },
   {
     id: "rtl433",
@@ -152,10 +152,10 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 240000,
       bandwidthHz: 200000,
-      inputSampleRate: 2400000,
+      inputSampleRate: 2400000
     },
     outputs: ["message", "telemetry"],
-    bandwidths: [50000, 100000, 150000, 200000],
+    bandwidths: [50000, 100000, 150000, 200000]
   },
   {
     id: "goes",
@@ -165,10 +165,10 @@ export const decoders: DecoderManifest[] = [
       minSampleRate: 1500000,
       maxSampleRate: 6000000,
       bandwidthHz: GOES_BAND,
-      inputFormats: ["cu8", "cs16", "cf32"],
+      inputFormats: ["cu8", "cs16", "cf32"]
     },
     outputs: ["image", "message", "telemetry", "sync"],
-    bandwidths: [GOES_BAND],
+    bandwidths: [GOES_BAND]
   },
   {
     id: "meteor",
@@ -178,10 +178,10 @@ export const decoders: DecoderManifest[] = [
       minSampleRate: 180000,
       inputFormats: ["cu8", "cs16", "cf32"],
       maxSampleRate: 2400000,
-      bandwidthHz: 180000,
+      bandwidthHz: 180000
     },
     outputs: ["image", "telemetry"],
-    bandwidths: [180000],
+    bandwidths: [180000]
   },
   {
     id: "p25",
@@ -190,10 +190,10 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 2400000,
       bandwidthHz: 12500,
-      inputSampleRate: 2400000,
+      inputSampleRate: 2400000
     },
     outputs: ["audio", "telemetry", "message"],
-    bandwidths: [12500],
+    bandwidths: [12500]
   },
   {
     id: "wwv",
@@ -202,47 +202,52 @@ export const decoders: DecoderManifest[] = [
     requirements: {
       minSampleRate: 48000,
       bandwidthHz: 10000,
-      inputSampleRate: 2400000,
+      inputSampleRate: 2400000
     },
     outputs: ["audio", "timecode", "sync"],
-    bandwidths: [6000, 10000, 12000],
-  },
+    bandwidths: [6000, 10000, 12000]
+  }
 ];
 export const receiverCapabilities = {
   sampleRate: 2400000,
   minHz: 24000000,
-  maxHz: 1766000000,
+  maxHz: 1766000000
 };
 export function compatibility(
   manifest: DecoderManifest,
   receiver: typeof receiverCapabilities & {
     availableSampleRate?: number;
     format?: IqFormat;
-  } = receiverCapabilities,
+  } = receiverCapabilities
 ): string | null {
   const available = receiver.availableSampleRate ?? receiver.sampleRate;
   if (
     !(manifest.requirements.inputFormats ?? ["cu8"]).includes(
-      receiver.format ?? "cu8",
+      receiver.format ?? "cu8"
     )
-  )
+  ) {
     return "This decoder requires CU8 IQ. Stop reception and choose CU8 bridge output to use it.";
+  }
   if (
     manifest.requirements.maxSampleRate &&
     receiver.sampleRate > manifest.requirements.maxSampleRate
-  )
+  ) {
     return `This decoder supports capture rates up to ${manifest.requirements.maxSampleRate / 1e6} MSPS.`;
-  if (manifest.requirements.minSampleRate > available)
+  }
+  if (manifest.requirements.minSampleRate > available) {
     return `Needs ${(manifest.requirements.minSampleRate / 1e6).toFixed(1)} MSPS; this receiver captures ${(available / 1e6).toFixed(3)} MSPS.`;
-  if (manifest.requirements.bandwidthHz > available)
+  }
+  if (manifest.requirements.bandwidthHz > available) {
     return "Decoder bandwidth exceeds the captured band.";
+  }
   if (
     manifest.requirements.inputSampleRate &&
     manifest.requirements.inputSampleRate !== receiver.sampleRate
-  )
+  ) {
     return `This decoder pipeline currently requires ${manifest.requirements.inputSampleRate / 1e6} MSPS input.`;
+  }
   return null;
 }
 export const wwvFrequencies = [
-  2500000, 5000000, 10000000, 15000000, 20000000, 25000000,
+  2500000, 5000000, 10000000, 15000000, 20000000, 25000000
 ];

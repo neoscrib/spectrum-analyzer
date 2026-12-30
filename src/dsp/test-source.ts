@@ -1,11 +1,11 @@
-import type { Settings } from "../model";
+import type {Settings} from "../model";
 export interface TestSource {
   process(center: number, count?: number): Uint8Array;
 }
 
 /** Fixtures are optional dependencies of the selected decoder worker. */
 export async function createTestSource(
-  kind: Settings["decoder"],
+  kind: Settings["decoder"]
 ): Promise<TestSource> {
   switch (kind) {
     case "goes":
@@ -15,10 +15,10 @@ export async function createTestSource(
     case "ais":
       return new (await import("../ais/fixtures")).AisTestSignal();
     case "gps": {
-      const { module: native } = await (await import("./gps-wasm")).loadGpsWasm();
+      const {module: native} = await (await import("./gps-wasm")).loadGpsWasm();
       const source = new native.GpsTestSource();
       return {
-        process: (center, count = 65536) => source.process(center, count),
+        process: (center, count = 65536) => source.process(center, count)
       };
     }
     case "adsb":
@@ -27,15 +27,13 @@ export async function createTestSource(
       let seed = 123456789;
       return {
         process: (_center, count = 65536) => {
-          const iq = new Uint8Array(count * 2);
-          for (let n = 0; n < iq.length; n++) {
+          return Uint8Array.from({length: count * 2}, () => {
             seed ^= seed << 13;
             seed ^= seed >>> 17;
             seed ^= seed << 5;
-            iq[n] = 128 + ((seed >>> 0) % 7) - 3;
-          }
-          return iq;
-        },
+            return 128 + ((seed >>> 0) % 7) - 3;
+          });
+        }
       };
     }
     case "p25": {
@@ -43,7 +41,7 @@ export async function createTestSource(
       await native.default();
       const source = new native.P25TestSource();
       return {
-        process: (center, count = 65536) => source.process(center, count),
+        process: (center, count = 65536) => source.process(center, count)
       };
     }
     case "am":

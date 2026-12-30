@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import {useEffect, useState} from "react";
 import {
   lookAt,
   type Observer,
   type Pass,
-  type parseTle,
+  type parseTle
 } from "../meteor/tracking";
-import { MeteorSkyPlot } from "./MeteorSkyPlot";
+import {MeteorSkyPlot} from "./MeteorSkyPlot";
 
 export interface MeteorPassPrediction {
   passes: Pass[];
@@ -16,18 +16,18 @@ export interface MeteorPassPrediction {
 
 const passDate = new Intl.DateTimeFormat(undefined, {
   month: "long",
-  day: "numeric",
+  day: "numeric"
 });
 const passTime = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
   minute: "2-digit",
-  second: "2-digit",
+  second: "2-digit"
 });
 const passEndTime = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
   minute: "2-digit",
   second: "2-digit",
-  timeZoneName: "short",
+  timeZoneName: "short"
 });
 
 function duration(milliseconds: number) {
@@ -39,14 +39,14 @@ function duration(milliseconds: number) {
     days ? `${days}d` : "",
     days || hours ? `${hours}h` : "",
     days || hours || minutes ? `${minutes}m` : "",
-    `${seconds % 60}s`,
+    `${seconds % 60}s`
   ]
     .filter(Boolean)
     .join(" ");
 }
 
 export function MeteorPassList({
-  prediction,
+  prediction
 }: {
   prediction: MeteorPassPrediction;
 }) {
@@ -63,23 +63,34 @@ export function MeteorPassList({
     };
   }, []);
 
-  const { passes, satellite, orbit, observer } = prediction;
+  const {passes, satellite, orbit, observer} = prediction;
   return (
     <section className="meteor-passes" aria-label="Predicted passes">
       {passes.slice(0, 8).map((pass) => {
         const active = now >= pass.start && now < pass.end;
         const ended = now >= pass.end;
         const peak = Math.round(pass.maximum);
-        const quality =
-          peak >= 60
-            ? { label: "Excellent pass", level: "excellent" }
-            : peak >= 30
-              ? { label: "Good pass", level: "good" }
-              : { label: "Low pass", level: "low" };
+        let quality;
+        if (peak >= 60) {
+          quality = {label: "Excellent pass", level: "excellent"};
+        } else if (peak >= 30) {
+          quality = {label: "Good pass", level: "good"};
+        } else {
+          quality = {label: "Low pass", level: "low"};
+        }
         const crossesMidnight =
           new Date(pass.start).toDateString() !==
           new Date(pass.end).toDateString();
         const title = `${satellite} · ${passDate.format(pass.start)}`;
+        const countdownLabel = () => {
+          if (ended) {
+            return "Pass ended";
+          }
+          if (active) {
+            return "Ends in";
+          }
+          return "Starts in";
+        };
         return (
           <article
             className={`meteor-pass-card${active ? " is-active" : ""}${ended ? " is-ended" : ""}`}
@@ -108,9 +119,7 @@ export function MeteorPassList({
                     role="timer"
                     aria-live="off"
                   >
-                    <span>
-                      {ended ? "Pass ended" : active ? "Ends in" : "Starts in"}
-                    </span>
+                    <span>{countdownLabel()}</span>
                     {!ended && (
                       <strong>
                         {duration((active ? pass.end : pass.start) - now)}

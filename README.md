@@ -639,7 +639,7 @@ Composition uses JavaScript's block-level adapter calls: CU8 2.4 MSPS enters the
 The [validation matrix](docs/validation.md) distinguishes generated tests, recorded
 real RF and user-confirmed live operation, and lists the remaining field work.
 
-Run `npm run test:release` locally before pushing to `master`. It runs the
+Run `npm run test:release` locally before pushing to `master`. It runs type-aware Oxlint (including Prettier), the
 frontend, Go API, Python bridge, shipped WASM, build, desktop/mobile and
 offline browser checks. GitHub Actions publishes without running tests.
 Pull requests do not trigger the publish workflow.
@@ -652,6 +652,10 @@ sources and close them afterward. See the [improvement roadmap](docs/roadmap.md)
 for follow-on work.
 
 ```sh
+npm run lint             # Type-aware Oxlint and Prettier for maintained JS and TS
+npm run lint:fix         # Apply automatic fixes, then review the diff
+npm run format:check     # Check formatting alone
+npm run format           # Format JS and TS with Prettier
 npm test                 # Tuning/FFT mapping, USB lifecycle and failures, audio resampling
 npm run test:api         # Go SOAP/HTTP, bounds, origin checks and credential handling
 npm run test:wasm        # Native tests, isolated-module exports and actual WASM decoding

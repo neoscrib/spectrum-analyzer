@@ -1,18 +1,19 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import { InlineSelect } from "./InlineSelect";
-import { useEffect, useMemo, useState, useRef, type RefObject } from "react";
-import { AdsbMap } from "./AdsbMap";
+import {displayValue} from "./display-value";
+import {CollapsibleSection} from "./CollapsibleSection";
+import {InlineSelect} from "./InlineSelect";
+import {useEffect, useMemo, useState, useRef, type RefObject} from "react";
+import {AdsbMap} from "./AdsbMap";
 import {
   distanceBearing,
   field,
   type AdsbBatch,
-  type Aircraft,
+  type Aircraft
 } from "../adsb/model";
-import type { Settings } from "../model";
-import { download } from "../meteor/iq";
-import type { IqReplayRequest } from "../recording/replay";
-import type { ReplayState } from "../radio";
-import { IqReplayControls } from "./IqReplayControls";
+import type {Settings} from "../model";
+import {download} from "../meteor/iq";
+import type {IqReplayRequest} from "../recording/replay";
+import type {ReplayState} from "../radio";
+import {IqReplayControls} from "./IqReplayControls";
 interface Props {
   queue: RefObject<AdsbBatch[]>;
   session: number;
@@ -29,7 +30,7 @@ const methods = {
   global: "Global even/odd CPR",
   "local-aircraft": "Local CPR · recent aircraft position",
   "local-receiver": "Local CPR · receiver reference",
-  "surface-pair": "Surface CPR pair · nearby reference",
+  "surface-pair": "Surface CPR pair · nearby reference"
 };
 const emergency = [
   "None",
@@ -39,29 +40,33 @@ const emergency = [
   "No communications",
   "Unlawful interference",
   "Downed aircraft",
-  "Reserved",
+  "Reserved"
 ];
 const number = (n: number | undefined, digits = 0) =>
   n === undefined
     ? "—"
-    : n.toLocaleString(undefined, { maximumFractionDigits: digits });
+    : n.toLocaleString(undefined, {maximumFractionDigits: digits});
 export function AdsbPanel(p: Props) {
-  const [batch, setBatch] = useState<AdsbBatch | null>(null),
-    [now, setNow] = useState(0),
-    [selected, setSelected] = useState<string | null>(null);
-  const [tiles, setTiles] = useState(true),
-    [rings, setRings] = useState(true),
-    [follow, setFollow] = useState(false),
-    [fit, setFit] = useState(0),
-    [trailSeconds, setTrailSeconds] = useState(120);
-  const [sort, setSort] = useState("last"),
-    [descending, setDescending] = useState(true),
-    [lat, setLat] = useState(p.settings.adsb.receiver?.lat.toString() ?? ""),
-    [lon, setLon] = useState(p.settings.adsb.receiver?.lon.toString() ?? "");
+  const [batch, setBatch] = useState<AdsbBatch | null>(null);
+  const [now, setNow] = useState(0);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [tiles, setTiles] = useState(true);
+  const [rings, setRings] = useState(true);
+  const [follow, setFollow] = useState(false);
+  const [fit, setFit] = useState(0);
+  const [trailSeconds, setTrailSeconds] = useState(120);
+  const [sort, setSort] = useState("last");
+  const [descending, setDescending] = useState(true);
+  const [lat, setLat] = useState(
+    p.settings.adsb.receiver?.lat.toString() ?? ""
+  );
+  const [lon, setLon] = useState(
+    p.settings.adsb.receiver?.lon.toString() ?? ""
+  );
   const [error, setError] = useState("");
-  const latest = useRef<AdsbBatch | null>(null),
-    received = useRef(0),
-    active = useRef(p.active);
+  const latest = useRef<AdsbBatch | null>(null);
+  const received = useRef(0);
+  const active = useRef(p.active);
   active.current = p.active;
   useEffect(() => {
     latest.current = null;
@@ -78,19 +83,20 @@ export function AdsbPanel(p: Props) {
         setBatch(latest.current);
       }
       const b = latest.current;
-      if (b)
+      if (b) {
         setNow(
           b.seconds +
             (active.current || b.source !== "replay"
               ? (performance.now() - received.current) / 1000
-              : 0),
+              : 0)
         );
+      }
     }, 500);
     return () => clearInterval(id);
   }, [p.queue]);
   const aircraft = useMemo(
     () => batch?.aircraft.filter((a) => now - a.lastSeen <= 60) ?? [],
-    [batch, now],
+    [batch, now]
   );
   const rows = useMemo(() => {
     const value = (a: Aircraft): number | string => {
@@ -126,8 +132,8 @@ export function AdsbPanel(p: Props) {
       }
     };
     return [...aircraft].sort((a, b) => {
-      const x = value(a),
-        y = value(b);
+      const x = value(a);
+      const y = value(b);
       return (
         (typeof x === "string" && typeof y === "string"
           ? x.localeCompare(y)
@@ -135,26 +141,47 @@ export function AdsbPanel(p: Props) {
       );
     });
   }, [aircraft, now, sort, descending, p.settings.adsb.receiver]);
-  const chosen = batch?.aircraft.find((a) => a.id === selected),
-    stats = batch?.stats;
+  const chosen = batch?.aircraft.find((a) => a.id === selected);
+  const stats = batch?.stats;
   function select(id: string) {
     setSelected(id);
   }
-  const sortButton = (id: string, label: string) => (
-    <button
-      onClick={() => {
-        if (sort === id) setDescending(!descending);
-        else {
-          setSort(id);
-          setDescending(false);
+  const sortButton = (id: string, label: string) => {
+    const sortIndicator = () => {
+      if (sort === id) {
+        if (descending) {
+          return " ↓";
         }
-      }}
-      aria-label={`Sort by ${label}`}
-    >
-      {label}
-      {sort === id ? (descending ? " ↓" : " ↑") : ""}
-    </button>
-  );
+        return " ↑";
+      }
+      return "";
+    };
+    return (
+      <button
+        onClick={() => {
+          if (sort === id) {
+            setDescending(!descending);
+          } else {
+            setSort(id);
+            setDescending(false);
+          }
+        }}
+        aria-label={`Sort by ${label}`}
+      >
+        {label}
+        {sortIndicator()}
+      </button>
+    );
+  };
+  const sourceLabel = () => {
+    if (batch?.source === "test") {
+      return "Generated IQ · synthetic aircraft";
+    }
+    if (batch?.source === "replay") {
+      return "Recorded IQ replay";
+    }
+    return "Live receiver";
+  };
   return (
     <CollapsibleSection
       className="adsb-panel"
@@ -165,13 +192,8 @@ export function AdsbPanel(p: Props) {
           <div>
             <h2>Aircraft · 1090 MHz</h2>
             <p className="caption">
-              Locally received Mode S / 1090ES ·{" "}
-              {batch?.source === "test"
-                ? "Generated IQ · synthetic aircraft"
-                : batch?.source === "replay"
-                  ? "Recorded IQ replay"
-                  : "Live receiver"}{" "}
-              · {p.active ? "Receiving" : "Receiver stopped"}
+              Locally received Mode S / 1090ES · {sourceLabel()} ·{" "}
+              {p.active ? "Receiving" : "Receiver stopped"}
             </p>
           </div>
           <span className="chip">
@@ -251,10 +273,9 @@ export function AdsbPanel(p: Props) {
         fit={fit}
       />
       <p className="caption">
-        Altitude colors:{" "}
-        <span style={{ color: "#59d3a8" }}>below 10,000 ft</span> ·{" "}
-        <span style={{ color: "#65adf5" }}>10,000–25,000 ft</span> ·{" "}
-        <span style={{ color: "#be96ff" }}>above 25,000 ft</span>. Dots indicate
+        Altitude colors: <span style={{color: "#59d3a8"}}>below 10,000 ft</span>{" "}
+        · <span style={{color: "#65adf5"}}>10,000–25,000 ft</span> ·{" "}
+        <span style={{color: "#be96ff"}}>above 25,000 ft</span>. Dots indicate
         unavailable ground track. Positions older than 15 s are hidden; aircraft
         expire from the active list after 60 s.
       </p>
@@ -271,31 +292,33 @@ export function AdsbPanel(p: Props) {
                 ["distance", "Distance NM"],
                 ["bearing", "Bearing °"],
                 ["last", "Last seen"],
-                ["messages", "Messages"],
-              ].map(([id, name]) => (
-                <th
-                  key={id}
-                  aria-sort={
-                    sort === id
-                      ? descending
-                        ? "descending"
-                        : "ascending"
-                      : "none"
+                ["messages", "Messages"]
+              ].map(([id, name]) => {
+                const sortDirection = () => {
+                  if (sort === id) {
+                    if (descending) {
+                      return "descending";
+                    }
+                    return "ascending";
                   }
-                >
-                  {sortButton(id, name)}
-                </th>
-              ))}
+                  return "none";
+                };
+                return (
+                  <th key={id} aria-sort={sortDirection()}>
+                    {sortButton(id, name)}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
             {rows.map((a) => {
               const pos =
-                  a.position && now - a.position.at <= 15 ? a.position : null,
-                range =
-                  pos && p.settings.adsb.receiver
-                    ? distanceBearing(p.settings.adsb.receiver, pos)
-                    : null;
+                a.position && now - a.position.at <= 15 ? a.position : null;
+              const range =
+                pos && p.settings.adsb.receiver
+                  ? distanceBearing(p.settings.adsb.receiver, pos)
+                  : null;
               return (
                 <tr
                   key={a.id}
@@ -319,7 +342,7 @@ export function AdsbPanel(p: Props) {
                   <td>
                     {number(
                       field(a, "baroAltitude", now) ??
-                        field(a, "gnssAltitude", now),
+                        field(a, "gnssAltitude", now)
                     )}
                   </td>
                   <td>{number(field(a, "groundSpeed", now), 1)}</td>
@@ -328,7 +351,7 @@ export function AdsbPanel(p: Props) {
                       field(a, "headingType", now) === 1
                         ? field(a, "heading", now)
                         : undefined,
-                      1,
+                      1
                     )}
                   </td>
                   <td>{number(range?.distance, 1)}</td>
@@ -364,7 +387,7 @@ export function AdsbPanel(p: Props) {
             Last reception:{" "}
             {batch?.referenceTime
               ? new Date(
-                  Date.parse(batch.referenceTime) + chosen.lastSeen * 1000,
+                  Date.parse(batch.referenceTime) + chosen.lastSeen * 1000
                 ).toISOString()
               : `${chosen.lastSeen.toFixed(6)} s into recording`}{" "}
             · host/capture reference, not a hardware timestamp.
@@ -388,7 +411,7 @@ export function AdsbPanel(p: Props) {
                 <dd>
                   {key === "emergency"
                     ? (emergency[Number(item?.value)] ?? "Unknown")
-                    : String(item?.value)}{" "}
+                    : displayValue(item?.value)}{" "}
                   <small>
                     · {Math.max(0, now - item!.at).toFixed(1)} s old
                     {field(chosen, key as keyof typeof chosen.fields, now) ===
@@ -402,25 +425,32 @@ export function AdsbPanel(p: Props) {
           </dl>
           <details>
             <summary>Recent raw Mode S frames · latest 12</summary>
-            {[...chosen.recent].reverse().map((m, i) => (
-              <div className="adsb-raw" key={`${m.seconds}-${i}`}>
-                <code>{m.hex}</code>
-                <small>
-                  {" "}
-                  DF{m.df} · type {m.typeCode}/{m.subtype} ·{" "}
-                  {m.corrected
-                    ? `${m.corrected}-bit corrected`
-                    : m.df === 17 || m.df === 18
-                      ? "Clean CRC"
-                      : m.df === 11
-                        ? "Parity / interrogator"
-                        : "Address parity · known ICAO"}{" "}
-                  · {m.seconds.toFixed(6)} s
-                </small>
-                {m.corrected > 0 && <code>Received: {m.original}</code>}
-                <pre>{JSON.stringify(m, null, 2)}</pre>
-              </div>
-            ))}
+            {[...chosen.recent].reverse().map((m, i) => {
+              const integrityLabel = () => {
+                if (m.corrected) {
+                  return `${m.corrected}-bit corrected`;
+                }
+                if (m.df === 17 || m.df === 18) {
+                  return "Clean CRC";
+                }
+                if (m.df === 11) {
+                  return "Parity / interrogator";
+                }
+                return "Address parity · known ICAO";
+              };
+              return (
+                <div className="adsb-raw" key={`${m.seconds}-${i}`}>
+                  <code>{m.hex}</code>
+                  <small>
+                    {" "}
+                    DF{m.df} · type {m.typeCode}/{m.subtype} ·{" "}
+                    {integrityLabel()} · {m.seconds.toFixed(6)} s
+                  </small>
+                  {m.corrected > 0 && <code>Received: {m.original}</code>}
+                  <pre>{JSON.stringify(m, null, 2)}</pre>
+                </div>
+              );
+            })}
           </details>
         </section>
       )}
@@ -440,12 +470,13 @@ export function AdsbPanel(p: Props) {
               const receiver =
                 lat.trim() === "" && lon.trim() === ""
                   ? null
-                  : { lat: Number(lat), lon: Number(lon) };
-              if ((lat.trim() === "") !== (lon.trim() === ""))
+                  : {lat: Number(lat), lon: Number(lon)};
+              if ((lat.trim() === "") !== (lon.trim() === "")) {
                 throw Error("Enter both coordinates.");
+              }
               p.onSettings({
                 ...p.settings,
-                adsb: { ...p.settings.adsb, receiver },
+                adsb: {...p.settings.adsb, receiver}
               });
               setError("");
             } catch (err) {
@@ -493,7 +524,7 @@ export function AdsbPanel(p: Props) {
               onChange={(e) =>
                 p.onSettings({
                   ...p.settings,
-                  adsb: { ...p.settings.adsb, correction: e.target.checked },
+                  adsb: {...p.settings.adsb, correction: e.target.checked}
                 })
               }
             />{" "}
@@ -507,7 +538,7 @@ export function AdsbPanel(p: Props) {
               onChange={(e) =>
                 p.onSettings({
                   ...p.settings,
-                  adsb: { ...p.settings.adsb, localCpr: e.target.checked },
+                  adsb: {...p.settings.adsb, localCpr: e.target.checked}
                 })
               }
             />{" "}
@@ -522,7 +553,7 @@ export function AdsbPanel(p: Props) {
               onChange={(e) =>
                 p.onSettings({
                   ...p.settings,
-                  adsb: { ...p.settings.adsb, rangeNm: Number(e.target.value) },
+                  adsb: {...p.settings.adsb, rangeNm: Number(e.target.value)}
                 })
               }
             >
@@ -579,9 +610,9 @@ export function AdsbPanel(p: Props) {
         onClick={() =>
           download(
             new Blob([JSON.stringify(batch, null, 2)], {
-              type: "application/json",
+              type: "application/json"
             }),
-            "adsb-session.json",
+            "adsb-session.json"
           )
         }
       >

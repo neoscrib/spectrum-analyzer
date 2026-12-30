@@ -1,13 +1,13 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import { InlineSelect } from "./InlineSelect";
-import { PlotRefresh } from "./PlotRefresh";
-import { decayTimesMs, type MultiplexOptions } from "../plot-settings";
-import { useEffect, useRef, useState, type RefObject } from "react";
-import type { MultiplexSpectrum } from "../types";
-import { MULTIPLEX_MAX_HZ } from "../dsp/multiplex-spectrum";
-import { spectrumPath } from "./spectrum-path";
-import { Trial } from "../gpu/trial";
-import type { Acceleration } from "../gpu/runtime";
+import {CollapsibleSection} from "./CollapsibleSection";
+import {InlineSelect} from "./InlineSelect";
+import {PlotRefresh} from "./PlotRefresh";
+import {decayTimesMs, type MultiplexOptions} from "../plot-settings";
+import {useEffect, useRef, useState, type RefObject} from "react";
+import type {MultiplexSpectrum} from "../types";
+import {MULTIPLEX_MAX_HZ} from "../dsp/multiplex-spectrum";
+import {spectrumPath} from "./spectrum-path";
+import {Trial} from "../gpu/trial";
+import type {Acceleration} from "../gpu/runtime";
 
 type MultiplexPlot = Awaited<
   ReturnType<typeof import("../gpu/plot").multiplexPlot>
@@ -21,7 +21,7 @@ export function MultiplexSpectrumView({
   active,
   test,
   expanded,
-  onExpandedChange,
+  onExpandedChange
 }: {
   data: RefObject<MultiplexSpectrum | null>;
   options: MultiplexOptions;
@@ -35,13 +35,15 @@ export function MultiplexSpectrumView({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [range, setRange] = useState(80);
   const [ceiling, setCeiling] = useState(0);
-  const current = useRef({ range, ceiling, active });
-  current.current = { range, ceiling, active };
+  const current = useRef({range, ceiling, active});
+  current.current = {range, ceiling, active};
 
   useEffect(() => {
-    if (!expanded) return;
-    const c = canvas.current!,
-      ctx = c.getContext("2d")!;
+    if (!expanded) {
+      return;
+    }
+    const c = canvas.current!;
+    const ctx = c.getContext("2d")!;
     let trial: Trial<MultiplexPlot> | undefined;
     let lastFrame: MultiplexSpectrum | null | undefined;
     let lastControls: typeof current.current | undefined;
@@ -51,11 +53,13 @@ export function MultiplexSpectrumView({
       animation = requestAnimationFrame(draw);
       const rect = c.getBoundingClientRect();
       const dpr = Math.min(devicePixelRatio || 1, 2);
-      const width = Math.round(rect.width * dpr),
-        height = Math.round(rect.height * dpr);
-      if (width <= 68 * dpr || height <= 74 * dpr) return;
+      const width = Math.round(rect.width * dpr);
+      const height = Math.round(rect.height * dpr);
+      if (width <= 68 * dpr || height <= 74 * dpr) {
+        return;
+      }
       const frame = data.current;
-      const { range, ceiling, active } = current.current;
+      const {range, ceiling, active} = current.current;
       const resized =
         c.width !== width || c.height !== height || dpr !== lastDpr;
       const fresh = frame !== lastFrame;
@@ -65,8 +69,9 @@ export function MultiplexSpectrumView({
         lastControls?.range === range &&
         lastControls.ceiling === ceiling &&
         lastControls.active === active
-      )
+      ) {
         return;
+      }
       if (
         resized ||
         frame?.sampleRate !== lastFrame?.sampleRate ||
@@ -75,7 +80,9 @@ export function MultiplexSpectrumView({
         trial?.dispose();
         trial = undefined;
       }
-      if (trial?.ready?.busy) return;
+      if (trial?.ready?.busy) {
+        return;
+      }
       lastFrame = frame;
       lastControls = current.current;
       lastDpr = dpr;
@@ -83,11 +90,11 @@ export function MultiplexSpectrumView({
         c.width = width;
         c.height = height;
       }
-      const left = Math.round(52 * dpr),
-        right = width - Math.round(16 * dpr),
-        w = right - left;
-      const top = Math.round(38 * dpr),
-        bottom = height - Math.round(36 * dpr);
+      const left = Math.round(52 * dpr);
+      const right = width - Math.round(16 * dpr);
+      const w = right - left;
+      const top = Math.round(38 * dpr);
+      const bottom = height - Math.round(36 * dpr);
       const xFor = (hz: number) => left + (hz / MULTIPLEX_MAX_HZ) * w;
       const yFor = (db: number) =>
         top + Math.max(0, Math.min(1, (ceiling - db) / range)) * (bottom - top);
@@ -95,7 +102,7 @@ export function MultiplexSpectrumView({
       ctx.fillRect(0, 0, width, height);
       for (const [lo, hi, color] of [
         [0, 15000, "#8ae3bf0a"],
-        [23000, 53000, "#8abfe30b"],
+        [23000, 53000, "#8abfe30b"]
       ] as const) {
         ctx.fillStyle = color;
         ctx.fillRect(xFor(lo), top, xFor(hi) - xFor(lo), bottom - top);
@@ -103,8 +110,8 @@ export function MultiplexSpectrumView({
       ctx.lineWidth = dpr;
       ctx.font = `${10 * dpr}px 'IBM Plex Mono',monospace`;
       for (let i = 0; i <= 4; i++) {
-        const db = ceiling - (i * range) / 4,
-          y = yFor(db);
+        const db = ceiling - (i * range) / 4;
+        const y = yFor(db);
         ctx.strokeStyle = "#202b35";
         ctx.beginPath();
         ctx.moveTo(left, y);
@@ -115,7 +122,9 @@ export function MultiplexSpectrumView({
         ctx.fillText(String(db), left - 9 * dpr, y + 4 * dpr);
       }
       for (const hz of [0, 10000, 20000, 30000, 40000, 50000, 60000, 65000]) {
-        if (rect.width < 500 && hz === 60000) continue;
+        if (rect.width < 500 && hz === 60000) {
+          continue;
+        }
         const x = xFor(hz);
         ctx.strokeStyle = "#1b252f";
         ctx.beginPath();
@@ -123,7 +132,13 @@ export function MultiplexSpectrumView({
         ctx.lineTo(x, bottom);
         ctx.stroke();
         ctx.fillStyle = "#8f9ca9";
-        ctx.textAlign = hz === 0 ? "left" : hz === 65000 ? "right" : "center";
+        if (hz === 0) {
+          ctx.textAlign = "left";
+        } else if (hz === 65000) {
+          ctx.textAlign = "right";
+        } else {
+          ctx.textAlign = "center";
+        }
         ctx.fillText(String(hz / 1000), x, bottom + 21 * dpr);
       }
       if (frame) {
@@ -137,8 +152,8 @@ export function MultiplexSpectrumView({
             lo,
             Math.min(
               count,
-              Math.max(lo + 1, Math.ceil((px + 1) * binsPerPixel)),
-            ),
+              Math.max(lo + 1, Math.ceil((px + 1) * binsPerPixel))
+            )
           ];
         };
         trial ??= new Trial(acceleration, "WFM multiplex plot", async (hw) =>
@@ -148,8 +163,8 @@ export function MultiplexSpectrumView({
             bottom - top,
             dpr,
             count,
-            binsForPixel,
-          ),
+            binsForPixel
+          )
         );
         const gpu = trial.ready;
         const start = performance.now();
@@ -181,13 +196,15 @@ export function MultiplexSpectrumView({
           ctx.fill();
           ctx.restore();
         }
-        if (fresh) trial.record(drawn ? "gpu" : "cpu", start);
+        if (fresh) {
+          trial.record(drawn ? "gpu" : "cpu", start);
+        }
       }
       const separator = w < 240 * dpr ? " " : " · ";
       for (const [hz, label, color] of [
         [19000, "pilot", "#eac17a"],
         [38000, "L−R", "#8abfe3"],
-        [57000, "RDS", "#d6a4e7"],
+        [57000, "RDS", "#d6a4e7"]
       ] as const) {
         const x = xFor(hz);
         ctx.strokeStyle = color;
@@ -210,21 +227,22 @@ export function MultiplexSpectrumView({
           ? `${frame.sampleRate / 1000} kSPS · ${(frame.sampleRate / frame.fftSize).toFixed(1)} Hz/bin`
           : "Awaiting multiplex samples",
         right,
-        13 * dpr,
+        13 * dpr
       );
       ctx.fillText("kHz", right, height - 3 * dpr);
       if (!frame) {
         ctx.textAlign = "center";
         ctx.font = `${13 * dpr}px 'DM Sans',sans-serif`;
-        ctx.fillText(
-          active
-            ? "Averaging multiplex power…"
-            : w < 300 * dpr
-              ? "Start WFM or try a test signal"
-              : "Start WFM reception or try the FM test signal",
-          left + w / 2,
-          (top + bottom) / 2,
-        );
+        const emptyMessage = () => {
+          if (active) {
+            return "Averaging multiplex power…";
+          }
+          if (w < 300 * dpr) {
+            return "Start WFM or try a test signal";
+          }
+          return "Start WFM reception or try the FM test signal";
+        };
+        ctx.fillText(emptyMessage(), left + w / 2, (top + bottom) / 2);
       }
     };
     animation = requestAnimationFrame(draw);
@@ -285,7 +303,7 @@ export function MultiplexSpectrumView({
           <PlotRefresh
             multiplex
             fps={options.fps}
-            onChange={(fps) => onOptionsChange({ ...options, fps })}
+            onChange={(fps) => onOptionsChange({...options, fps})}
           />
           <label>
             Decay
@@ -293,7 +311,7 @@ export function MultiplexSpectrumView({
               aria-label="Multiplex decay time"
               value={options.decayMs}
               onChange={(e) =>
-                onOptionsChange({ ...options, decayMs: Number(e.target.value) })
+                onOptionsChange({...options, decayMs: Number(e.target.value)})
               }
             >
               {decayTimesMs.map((ms) => (

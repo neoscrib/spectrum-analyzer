@@ -1,5 +1,5 @@
-import type { ReplayOptions, Settings } from "./types.ts";
-import { parseTle, tleAgeDays, dopplerHz } from "./tracking.ts";
+import type {ReplayOptions, Settings} from "./types.ts";
+import {parseTle, tleAgeDays, dopplerHz} from "./tracking.ts";
 
 /** Recorded sample time, independent of replay speed and today's wall clock. */
 export function createReplayTuning(settings: Settings, options: ReplayOptions) {
@@ -11,16 +11,18 @@ export function createReplayTuning(settings: Settings, options: ReplayOptions) {
       typeof start !== "string" ||
       !/(Z|[+-]\d\d:\d\d)$/.test(start) ||
       !Number.isFinite(Date.parse(start))
-    )
+    ) {
       throw Error(
-        "Recorded Doppler requires the original capture start with an explicit UTC offset. Import its capture metadata.",
+        "Recorded Doppler requires the original capture start with an explicit UTC offset. Import its capture metadata."
       );
+    }
     captureStart = Date.parse(start);
     sat = parseTle(settings.tle, settings.satellite);
-    if (Math.abs(tleAgeDays(sat, captureStart)) > 14)
+    if (Math.abs(tleAgeDays(sat, captureStart)) > 14) {
       throw Error(
-        "The recorded TLE is more than 14 days from the capture time. Import matching orbital elements.",
+        "The recorded TLE is more than 14 days from the capture time. Import matching orbital elements."
       );
+    }
   }
   return (processedSamples: number) => {
     const seconds =
@@ -42,7 +44,7 @@ export function createReplayTuning(settings: Settings, options: ReplayOptions) {
         options.frequencyOffsetHz +
         shift,
       dopplerHz: shift,
-      captureTimeUtc: sat ? new Date(time).toISOString() : undefined,
+      captureTimeUtc: sat ? new Date(time).toISOString() : undefined
     };
   };
 }

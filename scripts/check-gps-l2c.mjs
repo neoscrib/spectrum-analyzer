@@ -1,13 +1,13 @@
 // Exercise the same block API used by the browser, with a deterministic
 // 2.4 MSPS CM/CL signal, transmitter clock drift and two-second fades.
 import assert from "node:assert/strict";
-import { loadWasm } from "./wasm-receivers.mjs";
+import {loadWasm} from "./wasm-receivers.mjs";
 
 const engine = process.env.GPS_WASM_MODULE || "gps_simd";
 const mod = await loadWasm(engine);
-const { memory } = await mod.default();
-const rate = 2400000,
-  rf = 1227600000;
+const {memory} = await mod.default();
+const rate = 2400000;
+const rf = 1227600000;
 const config = {
   signal: "l2c",
   prns: [1],
@@ -16,27 +16,27 @@ const config = {
   coherentMs: 20,
   noncoherent: 1,
   maxChannels: 16,
-  workBudget: 8,
+  workBudget: 8
 };
 const make = (overrides = {}) =>
-  new mod.GpsReceiver(JSON.stringify({ ...config, ...overrides }), rate, 0, 0);
+  new mod.GpsReceiver(JSON.stringify({...config, ...overrides}), rate, 0, 0);
 const state = (r) => JSON.parse(r.status());
 const phase = (n) => 235.25 + (n * 1023000 * (1 + 1250 / rf + 0.25e-6)) / rate;
 const error = (x) => Math.abs((((x % 20460) + 30690) % 20460) - 10230);
 const source = new mod.GpsTestSource();
 const rx = make();
-let acquisition = 0,
-  tracking = 0,
-  firstPeak = false,
-  frame = false,
-  fade = false,
-  bytes;
+let acquisition = 0;
+let tracking = 0;
+let firstPeak = false;
+let frame = false;
+let fade = false;
+let bytes;
 const seconds = Number(process.env.GPS_L2_SECONDS || 44);
 let sample = 0;
 for (let i = 0; sample < rate * seconds; i++) {
   const count = Math.min(
     [65536, 29003, 65521, 16673][i % 4],
-    rate * seconds - sample,
+    rate * seconds - sample
   );
   const iq = source.process(rf, count);
   const before = performance.now();
@@ -45,11 +45,15 @@ for (let i = 0; sample < rate * seconds; i++) {
   if (!firstPeak || sample >= 38 * rate) {
     const t = performance.now();
     rx.search(8);
-    if (!firstPeak) acquisition += performance.now() - t;
+    if (!firstPeak) {
+      acquisition += performance.now() - t;
+    }
   }
-  if (i % 8) continue;
-  const s = state(rx),
-    c = s.channels[0];
+  if (i % 8) {
+    continue;
+  }
+  const s = state(rx);
+  const c = s.channels[0];
   assert.equal(s.fix, null);
   if (!firstPeak && c) {
     const p = s.acquisition.results[0];
@@ -73,14 +77,18 @@ for (let i = 0; sample < rate * seconds; i++) {
             f.id === 0 &&
             f.cnav.crcValid &&
             f.cnav.consistent &&
-            f.bits.length === 300,
-        ),
+            f.bits.length === 300
+        )
       );
       frame = true;
     }
   }
-  if (s.losses && !c) fade = true;
-  if (sample > rate * 37) bytes ??= memory.buffer.byteLength;
+  if (s.losses && !c) {
+    fade = true;
+  }
+  if (sample > rate * 37) {
+    bytes ??= memory.buffer.byteLength;
+  }
 }
 assert(firstPeak && fade && frame);
 assert.equal(state(rx).channels[0].state, "tracking");
@@ -92,7 +100,7 @@ assert.equal(
   reset.channels.length +
     reset.subframes.length +
     reset.acquisition.results.length,
-  0,
+  0
 );
 rx.free();
 source.free();
@@ -100,10 +108,10 @@ source.free();
 for (const [prn, center, noncoherent] of [
   [2, rf, 1],
   [1, 0, 2],
-  [1, rf, 4],
+  [1, rf, 4]
 ]) {
-  const test = new mod.GpsTestSource(),
-    r = make({ prns: [prn], dopplerStepHz: 12.5, noncoherent });
+  const test = new mod.GpsTestSource();
+  const r = make({prns: [prn], dopplerStepHz: 12.5, noncoherent});
   let n = 0;
   for (let i = 0; i < 35; i++) {
     n += r.process(test.process(center, 65536), n);
@@ -124,5 +132,5 @@ console.log(
   (tracking / seconds).toFixed(2),
   "ms/RF s, heap",
   (bytes / 1048576).toFixed(1),
-  "MiB",
+  "MiB"
 );

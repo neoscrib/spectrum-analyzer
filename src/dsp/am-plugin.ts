@@ -1,8 +1,8 @@
-import init, { AmDecoder } from "../wasm/am";
-import { initCore, createChannelizer } from "./channelizer";
-import type { Settings } from "../model";
-import type { DecoderPlugin } from "./plugins";
-import { SameAudio } from "./same-audio";
+import init, {AmDecoder} from "../wasm/am";
+import {initCore, createChannelizer} from "./channelizer";
+import type {Settings} from "../model";
+import type {DecoderPlugin} from "./plugins";
+import {SameAudio} from "./same-audio";
 export async function amPlugin(s: Settings): Promise<DecoderPlugin> {
   await Promise.all([init(), initCore()]);
   const front = createChannelizer(s);
@@ -13,7 +13,9 @@ export async function amPlugin(s: Settings): Promise<DecoderPlugin> {
   const setSameOptions = async (options: Settings["same"]) => {
     sameEnabled = options.enabled;
     await same.configure(options);
-    if (!disposed) native.set_audio_tap_enabled(same.active);
+    if (!disposed) {
+      native.set_audio_tap_enabled(same.active);
+    }
   };
   await setSameOptions(s.same);
   return {
@@ -27,11 +29,11 @@ export async function amPlugin(s: Settings): Promise<DecoderPlugin> {
           samples,
           sampleRate: 48000,
           channels: 2,
-          firstSample,
+          firstSample
         },
         ...(sameEnabled
           ? same.process(native.take_audio_tap(), firstSample / 2400000)
-          : []),
+          : [])
       ];
     },
     dispose() {
@@ -39,6 +41,6 @@ export async function amPlugin(s: Settings): Promise<DecoderPlugin> {
       same.dispose();
       native.free();
       front.free();
-    },
+    }
   };
 }

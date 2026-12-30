@@ -1,13 +1,13 @@
-import { DmrCapacity } from "./DmrCapacity";
-import { DmrVoice } from "./DmrVoice";
-import { memo, useEffect, useMemo, useState } from "react";
-import { CollapsibleSection } from "./CollapsibleSection";
-import { TrackingMap, type MapEntity } from "./TrackingMap";
-import { IqReplayControls } from "./IqReplayControls";
-import { download } from "../meteor/iq";
-import type { IqReplayRequest } from "../recording/replay";
-import type { Settings } from "../model";
-import type { ReplayState } from "../radio";
+import {DmrCapacity} from "./DmrCapacity";
+import {DmrVoice} from "./DmrVoice";
+import {memo, useEffect, useMemo, useState} from "react";
+import {CollapsibleSection} from "./CollapsibleSection";
+import {TrackingMap, type MapEntity} from "./TrackingMap";
+import {IqReplayControls} from "./IqReplayControls";
+import {download} from "../meteor/iq";
+import type {IqReplayRequest} from "../recording/replay";
+import type {Settings} from "../model";
+import type {ReplayState} from "../radio";
 import {
   groupFleet,
   eventLabel,
@@ -16,33 +16,27 @@ import {
   type DmrEvent,
   type DmrOptions,
   type DmrBatch,
-  type Observation,
+  type Observation
 } from "../dmr/model";
-import {
-  canExport,
-  diagnostic,
-  diagnostics,
-  geojson,
-  pcap,
-} from "../dmr/export";
+import {canExport, diagnostic, diagnostics, geojson, pcap} from "../dmr/export";
 
 interface Props {
   receiver: import("../sources/model").ReceiverInfo;
   onAcquire: import("../dmr/discovery").AcquireSurvey;
   fixed: boolean;
   playing: boolean;
-  onControls(controls: import("../dmr/model").DmrControls): void;
+  onControls: (controls: import("../dmr/model").DmrControls) => void;
   batch: DmrBatch | null;
   settings: Settings;
   active: boolean;
   busy: boolean;
   replay: ReplayState | null;
-  onApply(
+  onApply: (
     options: DmrOptions,
-    tune?: Pick<Settings, "center" | "channel">,
-  ): Promise<boolean>;
-  onReplay(request: IqReplayRequest): Promise<void>;
-  onStop(): Promise<void>;
+    tune?: Pick<Settings, "center" | "channel">
+  ) => Promise<boolean>;
+  onReplay: (request: IqReplayRequest) => Promise<void>;
+  onStop: () => Promise<void>;
 }
 const labelKey = "spectrum.dmr.labels.v1";
 function readLabels(): Record<string, string> {
@@ -54,9 +48,9 @@ function readLabels(): Record<string, string> {
           ([id, name]) =>
             /^\d{1,8}$/.test(id) &&
             typeof name === "string" &&
-            name.length <= 64,
+            name.length <= 64
         )
-        .slice(-1024),
+        .slice(-1024)
     );
   } catch {
     return {};
@@ -77,13 +71,7 @@ const accuracy = (v: Observation) =>
   v.accuracy ??
   (v.radius !== undefined ? "Radius " + fmt(v.radius, " m") : "—");
 
-function Options({
-  settings: { dmr: o },
-  onApply,
-  busy,
-  active,
-  replay,
-}: Props) {
+function Options({settings: {dmr: o}, onApply, busy, active, replay}: Props) {
   const [error, setError] = useState("");
   return (
     <details className="ais-details">
@@ -102,7 +90,7 @@ function Options({
               ? null
               : {
                   lat: data.get("lat") === "" ? NaN : get("lat"),
-                  lon: data.get("lon") === "" ? NaN : get("lon"),
+                  lon: data.get("lon") === "" ? NaN : get("lon")
                 };
           const next = {
             ...o,
@@ -112,7 +100,7 @@ function Options({
             limit: get("limit"),
             stale: get("stale"),
             retention: get("retention"),
-            classify: data.has("classify"),
+            classify: data.has("classify")
           };
           try {
             validateDmr(next);
@@ -226,10 +214,33 @@ function Options({
   );
 }
 
-function Layers({ e, b }: { e: DmrEvent; b: DmrBatch }) {
-  const h = e.Header,
-    t = e.Transport,
-    a = e.App;
+function Layers({e, b}: {e: DmrEvent; b: DmrBatch}) {
+  const h = e.Header;
+  const t = e.Transport;
+  const a = e.App;
+  const renderHeader = () => {
+    if (h) {
+      return (
+        <>
+          {h.Format} · SAP {h.SAP} {h.Service}
+          <br />
+          {h.Source} → {h.Group ? "Group " : ""}
+          {h.Destination} · {h.Blocks} blocks {h.Detail}{" "}
+          {h.Sequence !== undefined && "SSN " + h.Sequence}{" "}
+          {h.FSN !== undefined && "FSN " + h.FSN}
+        </>
+      );
+    }
+    if (e.Voice) {
+      return (
+        <>
+          Radio {e.Voice.Source} → {e.Voice.Group ? "TG" : "Radio"}{" "}
+          {e.Voice.Target}
+        </>
+      );
+    }
+    return "—";
+  };
   return (
     <div className="dmr-layer" data-testid="dmr-layers">
       <div className="ais-detail-readings">
@@ -249,25 +260,7 @@ function Layers({ e, b }: { e: DmrEvent; b: DmrBatch }) {
             {e.Voice && !h ? "Voice" : "DMR data"} ·{" "}
             {e.State === "verified" ? "CRC verified" : eventLabel(e.State)}
           </span>
-          <strong>
-            {h ? (
-              <>
-                {h.Format} · SAP {h.SAP} {h.Service}
-                <br />
-                {h.Source} → {h.Group ? "Group " : ""}
-                {h.Destination} · {h.Blocks} blocks {h.Detail}{" "}
-                {h.Sequence !== undefined && "SSN " + h.Sequence}{" "}
-                {h.FSN !== undefined && "FSN " + h.FSN}
-              </>
-            ) : e.Voice ? (
-              <>
-                Radio {e.Voice.Source} → {e.Voice.Group ? "TG" : "Radio"}{" "}
-                {e.Voice.Target}
-              </>
-            ) : (
-              "—"
-            )}
-          </strong>
+          <strong>{renderHeader()}</strong>
         </div>
         <div>
           <span>Transport</span>
@@ -318,7 +311,7 @@ function Layers({ e, b }: { e: DmrEvent; b: DmrBatch }) {
     </div>
   );
 }
-const Inspector = memo(function Inspector({ b }: { b: DmrBatch }) {
+const Inspector = memo(function Inspector({b}: {b: DmrBatch}) {
   const [pick, setPick] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const [query, setQuery] = useState("");
@@ -341,11 +334,11 @@ const Inspector = memo(function Inspector({ b }: { b: DmrBatch }) {
             e.App?.Protocol,
             e.App?.Message,
             e.Transport?.Kind,
-            e.Reason,
+            e.Reason
           ]
             .join(" ")
             .toLowerCase()
-            .includes(query.toLowerCase())),
+            .includes(query.toLowerCase()))
     )
     .reverse();
   const key = (e: DmrEvent) =>
@@ -397,54 +390,61 @@ const Inspector = memo(function Inspector({ b }: { b: DmrBatch }) {
                     "State",
                     "Transport",
                     "Application",
-                    "Confidence",
+                    "Confidence"
                   ].map((c) => (
                     <th key={c}>{c}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {events.map((e) => (
-                  <tr
-                    key={key(e)}
-                    className={chosen === e ? "selected" : ""}
-                    onClick={() => setPick(key(e))}
-                  >
-                    <td>
-                      <button className="ais-mmsi">{time(e, b)}</button>
-                    </td>
-                    {b.capacity?.following && (
-                      <td>{mhz(e.Frequency ?? b.frequency)}</td>
-                    )}
-                    <td>
-                      {e.Slot || "?"} / {e.Color ?? "—"}
-                    </td>
-                    <td>
-                      {e.Control
-                        ? "Capacity Plus · " + e.Control.Kind
-                        : e.Burst}
-                    </td>
-                    <td>{e.Header?.Format ?? "—"}</td>
-                    <td>{e.Header?.SAP ?? "—"}</td>
-                    <td>
-                      {e.Header
-                        ? e.Header.Source + " → " + e.Header.Destination
-                        : e.Voice
-                          ? e.Voice.Source +
-                            " → " +
-                            (e.Voice.Group ? "TG " : "") +
-                            e.Voice.Target
-                          : "—"}
-                    </td>
-                    <td title={e.Reason}>
-                      {eventLabel(e.State)}
-                      {e.Reason && " · See details"}
-                    </td>
-                    <td>{e.Transport?.Kind ?? "—"}</td>
-                    <td>{e.App?.Protocol ?? "—"}</td>
-                    <td>{e.App?.Confidence ?? "—"}</td>
-                  </tr>
-                ))}
+                {events.map((e) => {
+                  const addresses = () => {
+                    if (e.Header) {
+                      return e.Header.Source + " → " + e.Header.Destination;
+                    }
+                    if (e.Voice) {
+                      return (
+                        e.Voice.Source +
+                        " → " +
+                        (e.Voice.Group ? "TG " : "") +
+                        e.Voice.Target
+                      );
+                    }
+                    return "—";
+                  };
+                  return (
+                    <tr
+                      key={key(e)}
+                      className={chosen === e ? "selected" : ""}
+                      onClick={() => setPick(key(e))}
+                    >
+                      <td>
+                        <button className="ais-mmsi">{time(e, b)}</button>
+                      </td>
+                      {b.capacity?.following && (
+                        <td>{mhz(e.Frequency ?? b.frequency)}</td>
+                      )}
+                      <td>
+                        {e.Slot || "?"} / {e.Color ?? "—"}
+                      </td>
+                      <td>
+                        {e.Control
+                          ? "Capacity Plus · " + e.Control.Kind
+                          : e.Burst}
+                      </td>
+                      <td>{e.Header?.Format ?? "—"}</td>
+                      <td>{e.Header?.SAP ?? "—"}</td>
+                      <td>{addresses()}</td>
+                      <td title={e.Reason}>
+                        {eventLabel(e.State)}
+                        {e.Reason && " · See details"}
+                      </td>
+                      <td>{e.Transport?.Kind ?? "—"}</td>
+                      <td>{e.App?.Protocol ?? "—"}</td>
+                      <td>{e.App?.Confidence ?? "—"}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -468,7 +468,7 @@ const columns = [
   "Accuracy / radius",
   "Channel (MHz)",
   "State",
-  "Message",
+  "Message"
 ];
 function sortValue(o: Observation, index: number, stale: boolean) {
   return [
@@ -481,17 +481,19 @@ function sortValue(o: Observation, index: number, stale: boolean) {
     accuracy(o),
     channel(o),
     Number(stale),
-    o.status,
-  ][index];
+    o.status
+  ].at(index);
 }
 export default function DmrPanel(p: Props) {
   const {
-    settings: { dmr: o },
-    batch,
+    settings: {dmr: o},
+    batch
   } = p;
   const [tick, setTick] = useState(Date.now);
   useEffect(() => {
-    if (!batch || batch.source === "replay") return;
+    if (!batch || batch.source === "replay") {
+      return;
+    }
     const timer = setInterval(() => setTick(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [p.active, batch?.source]);
@@ -505,11 +507,11 @@ export default function DmrPanel(p: Props) {
         ...batch,
         calls: batch.calls?.filter((c) => now - c.last < o.retention),
         observations: batch.observations.filter(
-          (v) => now - v.at < o.retention,
+          (v) => now - v.at < o.retention
         ),
-        events: batch.events.filter((v) => now - v.At < o.retention),
+        events: batch.events.filter((v) => now - v.At < o.retention)
       },
-    [batch, now, o.retention],
+    [batch, now, o.retention]
   );
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -522,7 +524,7 @@ export default function DmrPanel(p: Props) {
       /* session-only */
     }
   }
-  const [sort, setSort] = useState({ column: 2, asc: false });
+  const [sort, setSort] = useState({column: 2, asc: false});
   const [showMap, setMap] = useState(true);
   const [tiles, setTiles] = useState(false);
   const [rings, setRings] = useState(true);
@@ -533,42 +535,75 @@ export default function DmrPanel(p: Props) {
   const fleet = useMemo(
     () =>
       groupFleet(b?.observations ?? [], now, o)
-        .filter(({ latest: v }) =>
+        .filter(({latest: v}) =>
           [v.id, labels[v.id], v.protocol, v.status]
             .join(" ")
             .toLowerCase()
-            .includes(query.toLowerCase()),
+            .includes(query.toLowerCase())
         )
         .sort((x, y) => {
-          const a = sortValue(x.latest, sort.column, x.stale),
-            b = sortValue(y.latest, sort.column, y.stale);
-          if (a === undefined) return b === undefined ? 0 : 1;
-          if (b === undefined) return -1;
-          return (sort.asc ? 1 : -1) * (a < b ? -1 : a > b ? 1 : 0);
+          const a = sortValue(x.latest, sort.column, x.stale);
+          const b = sortValue(y.latest, sort.column, y.stale);
+          if (a === undefined) {
+            return b === undefined ? 0 : 1;
+          }
+          if (b === undefined) {
+            return -1;
+          }
+          const compareValues = () => {
+            if (a < b) {
+              return -1;
+            }
+            if (a > b) {
+              return 1;
+            }
+            return 0;
+          };
+          return (sort.asc ? 1 : -1) * compareValues();
         }),
-    [b, now, o, query, sort, labels],
+    [b, now, o, query, sort, labels]
   );
-  const chosen = fleet.find(({ latest }) => latest.id === selected)?.latest;
+  const chosen = fleet.find(({latest}) => latest.id === selected)?.latest;
   const entities: MapEntity[] = useMemo(
     () =>
       showMap
-        ? fleet.map(({ latest: v, trail, stale }) => ({
+        ? fleet.map(({latest: v, trail, stale}) => ({
             ...v,
             label: [labels[v.id], v.id, v.protocol, stale ? "stale" : ""]
               .filter(Boolean)
               .join(" · "),
             color: stale ? "#8995a0" : "#81e4c3",
             shape: v.heading === undefined ? "dot" : "arrow",
-            trail: trails ? trail : [],
+            trail: trails ? trail : []
           }))
         : [],
-    [fleet, trails, labels, showMap],
+    [fleet, trails, labels, showMap]
   );
   const visible = entities.length > 0;
   useEffect(() => {
-    if (visible) setFit((n) => n + 1);
+    if (visible) {
+      setFit((n) => n + 1);
+    }
   }, [visible]);
   const haveIP = b?.events.some((e) => canExport(e, b.referenceTime));
+  const receiverStatus = () => {
+    if (p.active) {
+      if (b?.source === "replay") {
+        return "Replay";
+      }
+      return "Receiving";
+    }
+    return "Stopped";
+  };
+  const sourceLabel = () => {
+    if (b?.source === "test") {
+      return "Generated IQ · test tones and synthetic fleet. ";
+    }
+    if (b?.source === "replay") {
+      return "Recording · positions and age use replay time. ";
+    }
+    return "";
+  };
   return (
     <CollapsibleSection
       className="ais-panel dmr-panel"
@@ -580,22 +615,12 @@ export default function DmrPanel(p: Props) {
             DMR voice & data{" "}
             <small>{mhz(b?.frequency ?? p.settings.channel)} MHz · WASM</small>
           </h2>
-          <span className="chip">
-            {p.active
-              ? b?.source === "replay"
-                ? "Replay"
-                : "Receiving"
-              : "Stopped"}
-          </span>
+          <span className="chip">{receiverStatus()}</span>
         </div>
       }
     >
       <p className="caption">
-        {b?.source === "test"
-          ? "Generated IQ · test tones and synthetic fleet. "
-          : b?.source === "replay"
-            ? "Recording · positions and age use replay time. "
-            : ""}
+        {sourceLabel()}
         {b?.capacity?.following
           ? "Monitoring both slots of each mapped repeater in the capture."
           : "Tune the decoder to a 12.5 kHz DMR channel. Both slots are monitored."}{" "}
@@ -617,8 +642,8 @@ export default function DmrPanel(p: Props) {
               Math.round(b.processingMs) +
                 " ms / " +
                 b.seconds.toFixed(1) +
-                " s",
-          ],
+                " s"
+          ]
         ].map(([k, v]) => (
           <div key={k}>
             <span>{k}</span>
@@ -676,10 +701,11 @@ export default function DmrPanel(p: Props) {
           referenceTime={() => {
             if (
               epoch &&
-              (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(epoch) ||
+              (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:|\.\d+)Z$/.test(epoch) ||
                 !Number.isFinite(Date.parse(epoch)))
-            )
+            ) {
               throw Error("Enter an ISO timestamp ending in Z.");
+            }
             return epoch || undefined;
           }}
         />
@@ -780,57 +806,72 @@ export default function DmrPanel(p: Props) {
         <table className="ais-table" data-testid="dmr-fleet">
           <thead>
             <tr>
-              {columns.map((c, i) => (
-                <th key={c}>
-                  <button
-                    className="ais-sort"
-                    onClick={() =>
-                      setSort({
-                        column: i,
-                        asc: sort.column === i ? !sort.asc : true,
-                      })
+              {columns.map((c, i) => {
+                const sortIndicator = () => {
+                  if (sort.column === i) {
+                    if (sort.asc) {
+                      return " ↑";
                     }
-                  >
-                    {c}
-                    {sort.column === i ? (sort.asc ? " ↑" : " ↓") : ""}
-                  </button>
-                </th>
-              ))}
+                    return " ↓";
+                  }
+                  return "";
+                };
+                return (
+                  <th key={c}>
+                    <button
+                      className="ais-sort"
+                      onClick={() =>
+                        setSort({
+                          column: i,
+                          asc: sort.column === i ? !sort.asc : true
+                        })
+                      }
+                    >
+                      {c}
+                      {sortIndicator()}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
-            {fleet.map(({ latest: v, stale }) => (
-              <tr
-                key={v.id}
-                className={v.id === selected ? "selected" : ""}
-                onClick={() => setSelected(v.id)}
-              >
-                <td>
-                  <button className="ais-mmsi">
-                    {labels[v.id] ? labels[v.id] + " · " : ""}
-                    {v.id}
-                  </button>
-                </td>
-                <td>{v.protocol}</td>
-                <td title={v.receivedUTC}>
-                  {Math.max(0, now - v.at).toFixed(1)} s ago
-                </td>
-                <td>{v.positionUTC ?? "—"}</td>
-                <td>{fmt(v.speed, " m/s")}</td>
-                <td>{fmt(v.heading, "°")}</td>
-                <td>{accuracy(v)}</td>
-                <td>{channel(v)}</td>
-                <td>
-                  {stale
-                    ? "Stale"
-                    : v.positionUTC || v.elapsedCode !== undefined
-                      ? "Current"
-                      : "Recent RX"}{" "}
-                  · verified
-                </td>
-                <td>{v.status}</td>
-              </tr>
-            ))}
+            {fleet.map(({latest: v, stale}) => {
+              const positionState = () => {
+                if (stale) {
+                  return "Stale";
+                }
+                if (v.positionUTC || v.elapsedCode !== undefined) {
+                  return "Current";
+                }
+                return "Recent RX";
+              };
+              return (
+                <tr
+                  key={v.id}
+                  className={v.id === selected ? "selected" : ""}
+                  onClick={() => setSelected(v.id)}
+                >
+                  <td>
+                    <button className="ais-mmsi">
+                      {labels[v.id] ? labels[v.id] + " · " : ""}
+                      {v.id}
+                    </button>
+                  </td>
+                  <td>{v.protocol}</td>
+                  <td title={v.receivedUTC}>
+                    {Math.max(0, now - v.at).toFixed(1)} s ago
+                  </td>
+                  <td>{v.positionUTC ?? "—"}</td>
+                  <td>{fmt(v.speed, " m/s")}</td>
+                  <td>{fmt(v.heading, "°")}</td>
+                  <td>{accuracy(v)}</td>
+                  <td>{channel(v)}</td>
+                  <td>{positionState()} · verified</td>
+                  <td>{v.status}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -870,14 +911,17 @@ export default function DmrPanel(p: Props) {
             className="ais-toolbar ais-filter"
             onSubmit={(e) => {
               e.preventDefault();
-              const next = { ...labels },
-                label = String(
-                  new FormData(e.currentTarget).get("label"),
-                ).trim();
-              if (label) next[chosen.id] = label;
-              else delete next[chosen.id];
-              if (Object.keys(next).length > 1024)
+              const next = {...labels};
+              const field = new FormData(e.currentTarget).get("label");
+              const label = typeof field === "string" ? field.trim() : "";
+              if (label) {
+                next[chosen.id] = label;
+              } else {
+                delete next[chosen.id];
+              }
+              if (Object.keys(next).length > 1024) {
                 delete next[Object.keys(next).find((id) => id !== chosen.id)!];
+              }
               saveLabels(next);
             }}
           >
@@ -915,9 +959,9 @@ export default function DmrPanel(p: Props) {
             b &&
             download(
               new Blob([JSON.stringify(diagnostics(b), null, 2)], {
-                type: "application/json",
+                type: "application/json"
               }),
-              "dmr-diagnostics.json",
+              "dmr-diagnostics.json"
             )
           }
         >
@@ -937,9 +981,9 @@ export default function DmrPanel(p: Props) {
             b &&
             download(
               new Blob([JSON.stringify(geojson(b.observations, labels))], {
-                type: "application/geo+json",
+                type: "application/geo+json"
               }),
-              "dmr-fleet.geojson",
+              "dmr-fleet.geojson"
             )
           }
         >

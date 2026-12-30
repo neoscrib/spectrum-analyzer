@@ -1,14 +1,17 @@
-import { afterEach, expect, it, vi } from "vitest";
-import type { GpsReceiver } from "../wasm/gps";
-import { LiveSearch } from "./gps-search";
+import {afterEach, expect, it, vi} from "vitest";
+import type {GpsReceiver} from "../wasm/gps";
+import {LiveSearch} from "./gps-search";
 
 function makeSearch() {
-  const postMessage = vi.fn(),
-    terminate = vi.fn();
+  const postMessage =
+    vi.fn<
+      (message: {dwell: {iq: Float32Array}}, transfers?: Transferable[]) => void
+    >();
+  const terminate = vi.fn<() => void>();
   const worker = {
     postMessage,
     terminate,
-    onmessage: (_event: { data: unknown }) => {},
+    onmessage: (_event: {data: unknown}) => {}
   };
   vi.stubGlobal(
     "Worker",
@@ -16,20 +19,22 @@ function makeSearch() {
       constructor() {
         return worker;
       }
-    },
+    }
   );
   const live = new LiveSearch({
     type: "init",
     compiled: {} as WebAssembly.Module,
     config: "{}",
     engine: "simd",
-    sampleRate: 2400000,
+    sampleRate: 2400000
   });
   const native = {
-    search_window: vi.fn(() => new Float32Array(10)),
+    search_window: vi.fn<GpsReceiver["search_window"]>(
+      () => new Float32Array(10)
+    ),
     search_prn: () => 7,
     verify_hz: () => undefined,
-    search_progress: vi.fn(() => true),
+    search_progress: vi.fn<GpsReceiver["search_progress"]>(() => true)
   };
   let end = 0;
   const tick = () =>
@@ -40,7 +45,7 @@ function makeSearch() {
     native,
     postMessage,
     terminate,
-    reply: (data: unknown) => worker.onmessage({ data }),
+    reply: (data: unknown) => worker.onmessage({data})
   };
 }
 
@@ -50,22 +55,24 @@ afterEach(() => {
 });
 
 it("allows just one outstanding search slice and transfers each dwell once", () => {
-  const { live, tick, native, postMessage, terminate, reply } = makeSearch();
+  const {live, tick, native, postMessage, terminate, reply} = makeSearch();
   tick();
   expect(native.search_window).not.toHaveBeenCalled();
-  reply({ type: "ready" });
+  reply({type: "ready"});
   tick();
   expect(postMessage.mock.calls[1][0].dwell).toMatchObject({
     prn: 7,
-    end: 131072,
+    end: 131072
   });
   expect(postMessage.mock.calls[1][1]).toEqual([
-    postMessage.mock.calls[1][0].dwell.iq.buffer,
+    postMessage.mock.calls[1][0].dwell.iq.buffer
   ]);
-  for (let i = 0; i < 40; i++) tick();
+  for (let i = 0; i < 40; i++) {
+    tick();
+  }
   expect(postMessage).toHaveBeenCalledTimes(2);
   expect(live.limited).toBe(true);
-  reply({ type: "progress", cells: 4, elapsedMs: 23, limited: false });
+  reply({type: "progress", cells: 4, elapsedMs: 23, limited: false});
   expect(native.search_progress).not.toHaveBeenCalled();
   expect(tick()?.elapsedMs).toBe(23);
   expect(native.search_window).toHaveBeenCalledTimes(1);
@@ -76,7 +83,7 @@ it("allows just one outstanding search slice and transfers each dwell once", () 
     cells: 1,
     result: "peak",
     elapsedMs: 1,
-    limited: false,
+    limited: false
   });
   tick();
   expect(native.search_progress).toHaveBeenLastCalledWith(1, "peak");
@@ -87,7 +94,7 @@ it("allows just one outstanding search slice and transfers each dwell once", () 
 
 it("signals a stuck worker so the decoder can resume inline search", () => {
   const now = vi.spyOn(performance, "now").mockReturnValue(0);
-  const { tick, live } = makeSearch();
+  const {tick, live} = makeSearch();
   now.mockReturnValue(5001);
   expect(tick).toThrow(/timed out/);
   live.dispose();

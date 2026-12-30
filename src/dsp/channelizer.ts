@@ -1,5 +1,5 @@
-import init, { Channelizer } from "../wasm/dsp_core";
-import type { Settings } from "../model";
+import init, {Channelizer} from "../wasm/dsp_core";
+import type {Settings} from "../model";
 
 export const initCore = () => init();
 

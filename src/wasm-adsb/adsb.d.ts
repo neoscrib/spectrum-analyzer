@@ -15,7 +15,7 @@ export interface AdsbModule {
     olat: number,
     olon: number,
     odd: number,
-    surface: number,
+    surface: number
   ): number;
   _malloc(bytes: number): number;
   _free(pointer: number): void;

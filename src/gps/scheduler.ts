@@ -18,7 +18,7 @@ export class GpsSearchScheduler {
     mandatoryMs: number,
     maximum: number,
     search: () => void,
-    clock = () => performance.now(),
+    clock = () => performance.now()
   ) {
     const budget = Math.min(6, Math.max(0, rfMs * 0.35 - mandatoryMs));
     this.budgetMs = budget;

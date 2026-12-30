@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import {useEffect, useRef, useState} from "react";
 import {
   LibraryBig,
   X,
@@ -9,9 +9,9 @@ import {
   NotebookPen,
   Upload,
   Search,
-  Pencil,
+  Pencil
 } from "lucide-react";
-import type { Asset, Note, NoteTarget } from "./db";
+import type {Asset, Note, NoteTarget} from "./db";
 import {
   assetFile,
   canStoreFiles,
@@ -19,26 +19,26 @@ import {
   removeAsset,
   storageError,
   storageSpace,
-  uploadFile,
+  uploadFile
 } from "./storage";
-import { fileSize, isPicture, referencedIds } from "./links";
-import { Media } from "./Media";
-import { downloadBlob } from "../recording/storage";
-import { supportsReplay } from "./replay";
-import { metadataName } from "../recording/model";
-import { readNotebook } from "../notes/store";
-import { assetTitle, assetStats, recordingNote } from "./report";
-import { decoderLabel } from "../notes/tuning";
+import {fileSize, isPicture, referencedIds} from "./links";
+import {Media} from "./Media";
+import {downloadBlob} from "../recording/storage";
+import {supportsReplay} from "./replay";
+import {metadataName} from "../recording/model";
+import {readNotebook} from "../notes/store";
+import {assetTitle, assetStats, recordingNote} from "./report";
+import {decoderLabel} from "../notes/tuning";
 import "./library.css";
 
 interface Props {
   focusId?: string;
   blocked?: boolean;
   playing?: string;
-  onClose(): void;
-  onReplay?(item: Asset, spectrum: boolean): Promise<void>;
-  onNote?(target: NoteTarget): void;
-  onAttach?(item: Asset): void;
+  onClose: () => void;
+  onReplay?: (item: Asset, spectrum: boolean) => Promise<void>;
+  onNote?: (target: NoteTarget) => void;
+  onAttach?: (item: Asset) => void;
 }
 export default function Library({
   focusId,
@@ -47,7 +47,7 @@ export default function Library({
   onClose,
   onReplay,
   onNote,
-  onAttach,
+  onAttach
 }: Props) {
   const modal = useRef<HTMLDialogElement>(null);
   const upload = useRef<HTMLInputElement>(null);
@@ -70,7 +70,7 @@ export default function Library({
     setNotes(data.notes);
     setSpace(await storageSpace().catch(() => undefined));
     setPersistent(
-      (await navigator.storage?.persisted?.().catch(() => false)) ?? false,
+      (await navigator.storage?.persisted?.().catch(() => false)) ?? false
     );
     return data;
   }
@@ -92,8 +92,9 @@ export default function Library({
     setSelected(focusId || "");
     void run(async () => {
       const data = await refresh();
-      if (focusId && !data.assets.some((i) => i.id === focusId))
+      if (focusId && !data.assets.some((i) => i.id === focusId)) {
         setError("This file is missing from this device.");
+      }
     });
     const saved = () => void refresh().catch((e) => setError(storageError(e)));
     window.addEventListener("spectrum-recorded", saved);
@@ -102,30 +103,36 @@ export default function Library({
       el.close();
     };
   }, [focusId]);
-  const matches = items.filter(
-    (item) =>
+  const matches = items.filter((item) => {
+    const matchesType = () => {
+      if (filter === "iq") {
+        return item.recording;
+      }
+      if (filter === "audio") {
+        return item.type.startsWith("audio/");
+      }
+      return !item.recording && !item.type.startsWith("audio/");
+    };
+    return (
       (!selected || item.id === selected) &&
-      (filter === "all" ||
-        (filter === "iq"
-          ? item.recording
-          : filter === "audio"
-            ? item.type.startsWith("audio/")
-            : !item.recording && !item.type.startsWith("audio/"))) &&
+      (filter === "all" || matchesType()) &&
       [
         item.name,
         assetTitle(item),
         item.description,
         item.recording?.info.startedAt,
-        item.recording?.info.settings.decoder,
-      ].some((v) => v?.toLowerCase().includes(query.trim().toLowerCase())),
-  );
+        item.recording?.info.settings.decoder
+      ].some((v) => v?.toLowerCase().includes(query.trim().toLowerCase()))
+    );
+  });
   const links = new Map<string, Note[]>();
-  for (const n of notes)
+  for (const n of notes) {
     for (const id of referencedIds(n)) {
       const group = links.get(id) ?? [];
       group.push(n);
       links.set(id, group);
     }
+  }
   function reset() {
     setQuery("");
     setFilter("all");
@@ -139,10 +146,14 @@ export default function Library({
       aria-labelledby="library-heading"
       onCancel={(e) => {
         e.preventDefault();
-        if (!working) onClose();
+        if (!working) {
+          onClose();
+        }
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget && !working) onClose();
+        if (e.target === e.currentTarget && !working) {
+          onClose();
+        }
       }}
     >
       <div className="library-inner">
@@ -184,10 +195,11 @@ export default function Library({
                   void run(async () => {
                     const ok = await navigator.storage.persist();
                     setPersistent(ok);
-                    if (!ok)
+                    if (!ok) {
                       setStatus(
-                        "Persistence wasn’t granted. Export important files for safekeeping.",
+                        "Persistence wasn’t granted. Export important files for safekeeping."
                       );
+                    }
                   })
                 }
               >
@@ -231,7 +243,7 @@ export default function Library({
               onChange={(e) => {
                 const files = Array.from(e.target.files ?? []);
                 e.target.value = "";
-                if (files.length)
+                if (files.length) {
                   void run(async () => {
                     reset();
                     try {
@@ -244,6 +256,7 @@ export default function Library({
                       await refresh();
                     }
                   });
+                }
               }}
             />
             <button
@@ -384,7 +397,7 @@ export default function Library({
                     disabled={working}
                     onClick={() =>
                       void run(async () =>
-                        downloadBlob(item.name, await assetFile(item)),
+                        downloadBlob(item.name, await assetFile(item))
                       )
                     }
                   >
@@ -398,8 +411,8 @@ export default function Library({
                         downloadBlob(
                           metadataName(item.name),
                           new Blob([rec.metadata], {
-                            type: "application/json",
-                          }),
+                            type: "application/json"
+                          })
                         )
                       }
                     >
@@ -423,14 +436,15 @@ export default function Library({
                           window.confirm(
                             "Permanently delete " +
                               item.name +
-                              " from the library?",
+                              " from the library?"
                           )
-                        )
+                        ) {
                           void run(async () => {
                             await removeAsset(item);
                             reset();
                             await refresh();
                           });
+                        }
                       }}
                     >
                       <Trash2 size={15} />
@@ -448,13 +462,13 @@ export default function Library({
                         <button
                           className="library-link"
                           key={note.id}
-                          onClick={() => onNote({ id: note.id })}
+                          onClick={() => onNote({id: note.id})}
                         >
                           {note.title}
                         </button>
                       ) : (
                         <span key={note.id}>{note.title}</span>
-                      ),
+                      )
                     )}
                   </div>
                 )}
@@ -466,7 +480,7 @@ export default function Library({
     </dialog>
   );
 }
-function Preview({ item, expanded }: { item: Asset; expanded: boolean }) {
+function Preview({item, expanded}: {item: Asset; expanded: boolean}) {
   const [open, setOpen] = useState(expanded);
   return (
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>

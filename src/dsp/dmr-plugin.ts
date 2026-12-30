@@ -1,29 +1,29 @@
-import { ChannelBank } from "../gpu/bank";
-import { SiteSurvey } from "../dmr/discovery";
+import {ChannelBank} from "../gpu/bank";
+import {SiteSurvey} from "../dmr/discovery";
 import {
   CapacityTracker,
   channelSet,
   mapped,
-  type Repeater,
+  type Repeater
 } from "../dmr/capacity";
-import type { ReceiverInfo } from "../sources/model";
+import type {ReceiverInfo} from "../sources/model";
 import initVoice from "../wasm/dmr_voice";
-import { VoiceTracker } from "./dmr-voice";
+import {VoiceTracker} from "./dmr-voice";
 import "../dmr/wasm_exec.js";
 import url from "../dmr/dmr.wasm?url";
-import { Channelizer } from "../wasm/dsp_core";
-import { initCore } from "./channelizer";
-import { History, type DmrEvent } from "../dmr/model";
-import type { Settings } from "../model";
-import type { DecoderInput } from "../meteor/model";
-import type { DecoderEvent } from "../types";
-import type { DecoderPlugin } from "./plugins";
+import {Channelizer} from "../wasm/dsp_core";
+import {initCore} from "./channelizer";
+import {History, type DmrEvent} from "../dmr/model";
+import type {Settings} from "../model";
+import type {DecoderInput} from "../meteor/model";
+import type {DecoderEvent} from "../types";
+import type {DecoderPlugin} from "./plugins";
 
 type Call = (
   method: string,
   value?: string | Uint8Array,
   seconds?: number,
-  index?: number,
+  index?: number
 ) => string;
 let engine: Promise<Call> | undefined;
 async function load() {
@@ -37,31 +37,34 @@ async function load() {
   const go = new scope.Go();
   const result = await WebAssembly.instantiateStreaming(
     fetch(url),
-    go.importObject,
+    go.importObject
   );
   void go.run(result.instance);
-  if (!scope.spectrumDMR) throw Error("DMR WASM did not initialize");
+  if (!scope.spectrumDMR) {
+    throw Error("DMR WASM did not initialize");
+  }
   return scope.spectrumDMR;
 }
 export async function dmrPlugin(
   s: Settings,
-  input?: DecoderInput,
+  input?: DecoderInput
 ): Promise<DecoderPlugin> {
   if (
     (input?.sampleRate ?? s.sampleRate) !== 2400000 ||
     (input?.format ?? "cu8") !== "cu8"
-  )
+  ) {
     throw Error("DMR requires 2.4 MSPS CU8");
+  }
   const [call] = await Promise.all([
     (engine ??= load()),
     initCore(),
-    initVoice(),
+    initVoice()
   ]);
   const o = s.dmr;
   const options = JSON.stringify({
     classify: o.classify,
     network: o.network,
-    groupNetwork: o.groupNetwork,
+    groupNetwork: o.groupNetwork
   });
   const info = input?.metadata?.receiver as ReceiverInfo | undefined;
   const width = input?.replay
@@ -69,50 +72,54 @@ export async function dmrPlugin(
     : Math.min(
         2400000,
         info?.nativeRate ?? 2400000,
-        info?.usableBandwidthHz ?? 2400000,
+        info?.usableBandwidthHz ?? 2400000
       );
   const survey = s.dmrScan ? new SiteSurvey() : undefined;
   const following = !survey && mapped(o.capacity, s.channel);
   const site = new CapacityTracker(following, o.capacity?.color ?? null);
-  const taps = 1201,
-    decimation = 50,
-    groupDelay = (taps - 1) / 2;
+  const taps = 1201;
+  const decimation = 50;
+  const groupDelay = (taps - 1) / 2;
   const history = new History(o, s.channel);
   const fast = !!input?.replay?.fast;
   const voice = new VoiceTracker(fast, o.retention, o.limit);
   let output: DecoderEvent[] = [];
-  let firstSample = 0,
-    now = 0,
-    origin: number | undefined,
-    reference = input?.referenceTime,
-    last = -Infinity,
-    wall = -Infinity,
-    processingMs = 0;
+  let firstSample = 0;
+  let now = 0;
+  let origin: number | undefined;
+  let reference = input?.referenceTime;
+  let last = -Infinity;
+  let wall = -Infinity;
+  let processingMs = 0;
   let monitored: Repeater[] = [];
-  let channels: { front: Channelizer; repeater: Repeater }[] = [];
-  let generation = 0,
-    settleUntil = survey ? 0.15 : 0;
+  let channels: {front: Channelizer; repeater: Repeater}[] = [];
+  let generation = 0;
+  let settleUntil = survey ? 0.15 : 0;
   let bank: ChannelBank | undefined;
   function release() {
     bank?.dispose();
     bank = undefined;
     voice.dispose();
-    for (const c of channels) c.front.free();
+    for (const c of channels) {
+      c.front.free();
+    }
     channels = [];
     call("close", "", 0, 0);
   }
   function open() {
     monitored =
-      s.dmrScan?.map((hz, i) => ({ hz, number: i + 1 })) ??
+      s.dmrScan?.map((hz, i) => ({hz, number: i + 1})) ??
       channelSet(o.capacity, s.channel, s.center, width);
     if (
       survey &&
       (monitored.length > 8 ||
         monitored.some((r) => Math.abs(r.hz - s.center) + 6250 > width / 2))
-    )
+    ) {
       throw Error("DMR discovery window exceeds usable capture.");
-    if (!monitored.length)
+    }
+    if (!monitored.length) {
       throw Error("No DMR repeater in the usable capture.");
+    }
     for (const repeater of monitored) {
       const error = call("start", options, 0, repeater.number);
       if (error) {
@@ -121,7 +128,7 @@ export async function dmrPlugin(
       }
       channels.push({
         repeater,
-        front: new Channelizer(repeater.hz - s.center, 6250, taps, decimation),
+        front: new Channelizer(repeater.hz - s.center, 6250, taps, decimation)
       });
     }
     if (
@@ -134,16 +141,16 @@ export async function dmrPlugin(
         channels.map((c) => c.front),
         channels.map((c) => c.repeater.hz - s.center),
         channels[0].front.coefficients(),
-        decimation,
+        decimation
       );
     }
   }
   open();
-  type NativeEvent = DmrEvent & { Audio?: string };
+  type NativeEvent = DmrEvent & {Audio?: string};
   function decode(iq?: Uint8Array, filtered?: Float32Array[]) {
-    const pending: { event: NativeEvent; r: Repeater }[] = [];
-    for (const [index, { front, repeater: r }] of channels.entries()) {
-      const data = iq && (filtered?.[index] ?? front.process(iq));
+    const pending: {event: NativeEvent; r: Repeater}[] = [];
+    for (const [index, {front, repeater: r}] of channels.entries()) {
+      const data = iq && (filtered?.at(index) ?? front.process(iq));
       const bytes = data
         ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
         : "";
@@ -151,42 +158,56 @@ export async function dmrPlugin(
         iq ? "feed" : "flush",
         bytes,
         now - (origin ?? 0),
-        r.number,
+        r.number
       );
-      if (!raw) continue;
-      if (!raw.startsWith("[")) throw Error(raw);
-      for (const event of JSON.parse(raw) as NativeEvent[])
-        pending.push({ event, r });
+      if (!raw) {
+        continue;
+      }
+      if (!raw.startsWith("[")) {
+        throw Error(raw);
+      }
+      for (const event of JSON.parse(raw) as NativeEvent[]) {
+        pending.push({event, r});
+      }
     }
     // One serial space and one sample clock across all mapped receivers.
     pending.sort((a, b) => a.event.At - b.event.At);
     for (const {
-      event: { Audio, ...e },
-      r,
+      event: {Audio, ...e},
+      r
     } of pending) {
       const delay = (groupDelay - (decimation - 1)) / 2400000;
       e.At = Math.max(
         0,
-        e.At + (origin ?? 0) - (e.Burst === "Assembly" ? 0 : delay),
+        e.At + (origin ?? 0) - (e.Burst === "Assembly" ? 0 : delay)
       );
       if (survey) {
         survey.receive(e, r.hz);
         continue;
       }
-      if (following) e.Frequency = r.hz;
-      if (!site.accepts(e.Color)) continue;
-      if (e.Control) site.receive(e, r.hz);
-      const { Voice } = e;
+      if (following) {
+        e.Frequency = r.hz;
+      }
+      if (!site.accepts(e.Color)) {
+        continue;
+      }
+      if (e.Control) {
+        site.receive(e, r.hz);
+      }
+      const {Voice} = e;
       if (Voice) {
         if (r.number) {
           Voice.ID = Voice.ID * 16 + r.number + generation * 2 ** 36;
           // Unknown CACH phase stays separate from confirmed logical slots.
           Voice.Lane = (r.number - 1) * 2 + (e.Slot || 16 + Voice.Lane - 2);
         }
-        if (Audio && !Voice.Suppression && e.State === "burst")
+        if (Audio && !Voice.Suppression && e.State === "burst") {
           e.State = "clear";
+        }
         const audio = voice.receive(e, Voice, Audio, now, firstSample, r.hz);
-        if (audio) output.push(audio);
+        if (audio) {
+          output.push(audio);
+        }
       }
       history.add(e, reference);
     }
@@ -198,8 +219,9 @@ export async function dmrPlugin(
       !end &&
       (now - last < 0.33 ||
         (input?.replay?.fast && performance.now() - wall < 180))
-    )
+    ) {
       return events;
+    }
     last = now;
     wall = performance.now();
     history.trim(now);
@@ -212,7 +234,7 @@ export async function dmrPlugin(
           seconds: now,
           discovery: survey && {
             seconds: now - (origin ?? now),
-            carriers: survey.snapshot(),
+            carriers: survey.snapshot()
           },
           calls: voice.snapshot(now, end),
           fast,
@@ -228,23 +250,26 @@ export async function dmrPlugin(
           protected: history.protected,
           unsupported: history.unsupported,
           observations: [...history.observations],
-          events: [...history.events],
-        },
-      },
+          events: [...history.events]
+        }
+      }
     ];
   }
   function process(
     iq: Uint8Array,
     first: number,
     filtered?: Float32Array[],
-    start = performance.now(),
+    start = performance.now()
   ) {
     firstSample = first;
     now = (first + iq.length / 2) / 2400000;
-    if (first / 2400000 < settleUntil) return [];
+    if (first / 2400000 < settleUntil) {
+      return [];
+    }
     origin ??= first / 2400000;
-    if (!reference && !input?.replay)
+    if (!reference && !input?.replay) {
       reference = new Date(Date.now() - now * 1000).toISOString();
+    }
     decode(iq, filtered);
     processingMs += performance.now() - start;
     return publish(false);
@@ -277,6 +302,6 @@ export async function dmrPlugin(
       decode();
       return publish(true);
     },
-    dispose: release,
+    dispose: release
   };
 }

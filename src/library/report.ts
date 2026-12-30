@@ -1,20 +1,22 @@
-import type { Asset, NoteTarget } from "./db";
-import { assetMarkdown, fileSize } from "./links";
+import type {Asset, NoteTarget} from "./db";
+import {assetMarkdown, fileSize} from "./links";
 import {
   recordingRate,
   recordingStride,
-  recordingFormat,
+  recordingFormat
 } from "../recording/model";
-import { SATELLITES } from "../meteor/settings";
-import { tuningText, decoderLabel } from "../notes/tuning";
-import type { MeteorStatus } from "../meteor/model";
-import type { Settings } from "../model";
+import {SATELLITES} from "../meteor/settings";
+import {tuningText, decoderLabel} from "../notes/tuning";
+import type {MeteorStatus} from "../meteor/model";
+import type {Settings} from "../model";
 
 const satelliteName = (id: number) =>
   SATELLITES.find((s) => s.id === id)?.name ?? "Meteor-M";
 export function assetTitle(a: Asset) {
   const info = a.recording?.info ?? a.audio?.info;
-  if (!info) return a.name;
+  if (!info) {
+    return a.name;
+  }
   const s = info.settings;
   return (
     (s.decoder === "meteor"
@@ -26,21 +28,24 @@ export function assetTitle(a: Asset) {
   );
 }
 export function assetStats(a: Asset) {
-  if (a.audio)
+  if (a.audio) {
     return [
       a.audio.seconds.toFixed(2) + " s",
       a.audio.info.opus ? "Ogg Opus" : "WAV PCM",
       "48 kHz stereo",
-      fileSize(a.size),
+      fileSize(a.size)
     ].join(" · ");
+  }
   const info = a.recording?.info;
-  if (!info) return fileSize(a.size);
+  if (!info) {
+    return fileSize(a.size);
+  }
   const rate = recordingRate(info);
   return [
     (a.size / rate / recordingStride(info)).toFixed(2) + " s",
     rate / 1e6 + " MSPS",
     recordingFormat(info).toUpperCase(),
-    fileSize(a.size),
+    fileSize(a.size)
   ].join(" · ");
 }
 export function recordingNote(item: Asset) {
@@ -63,13 +68,13 @@ export function recordingNote(item: Asset) {
             date,
         info && tuningText(info.settings),
         info && assetStats(item),
-        assetMarkdown(item),
+        assetMarkdown(item)
       ]
         .filter(Boolean)
         .join("\n\n") + "\n\n",
     decoder: info?.settings.decoder,
     attachments: [item.id],
-    folder: info?.settings.decoder === "meteor" ? "Meteor-M" : undefined,
+    folder: info?.settings.decoder === "meteor" ? "Meteor-M" : undefined
   };
 }
 export function passNote(
@@ -77,7 +82,7 @@ export function passNote(
   status: MeteorStatus | null,
   pictures: Asset[],
   recording?: Asset,
-  source?: string,
+  source?: string
 ): NoteTarget {
   const info = recording?.recording?.info;
   const time = info?.startedAt ?? status?.captureTimeUtc;
@@ -97,7 +102,7 @@ export function passNote(
     folder: "Meteor-M",
     attachments: [
       ...pictures.map((p) => p.id),
-      ...(recording ? [recording.id] : []),
+      ...(recording ? [recording.id] : [])
     ],
     body: [
       generated ? "## Generated IQ test" : "## Pass log",
@@ -112,7 +117,7 @@ export function passNote(
           rf.gain === null
             ? "Auto gain"
             : rf.gain + " " + (info?.receiver?.gain?.unit ?? "dB") + " gain",
-          rf.ppm + " ppm",
+          rf.ppm + " ppm"
         ].join(" · "),
       status &&
         status.frames +
@@ -123,9 +128,9 @@ export function passNote(
           " image strips",
       recording && assetMarkdown(recording),
       ...pictures.map((p) => assetMarkdown(p)),
-      "## Observations\n\n",
+      "## Observations\n\n"
     ]
       .filter(Boolean)
-      .join("\n\n"),
+      .join("\n\n")
   };
 }

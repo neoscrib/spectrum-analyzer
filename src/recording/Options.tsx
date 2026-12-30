@@ -1,13 +1,13 @@
-import { useState, useId } from "react";
-import { openNotebook } from "../library/db";
-import type { RecordingKind } from "./model";
+import {useState, useId} from "react";
+import {openNotebook} from "../library/db";
+import type {RecordingKind} from "./model";
 
 export function FormatField({
   value,
   change,
   audio,
   opus,
-  disabled = false,
+  disabled = false
 }: {
   value: RecordingKind;
   change: (kind: RecordingKind) => void;
@@ -38,7 +38,7 @@ export function FormatField({
 export function NoteField({
   folder,
   change,
-  disabled = false,
+  disabled = false
 }: {
   folder?: string;
   change: (v?: string) => void;
@@ -63,7 +63,9 @@ export function NoteField({
           checked={folder !== undefined}
           disabled={disabled}
           onChange={(e) => {
-            if (folder !== undefined) setPrevious(folder);
+            if (folder !== undefined) {
+              setPrevious(folder);
+            }
             change(e.target.checked ? previous : undefined);
           }}
         />{" "}

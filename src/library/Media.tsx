@@ -1,16 +1,16 @@
-import { useEffect, useState } from "react";
-import type { Asset } from "./db";
-import { assetFile } from "./storage";
-import { isPicture } from "./links";
+import {useEffect, useState} from "react";
+import type {Asset} from "./db";
+import {assetFile} from "./storage";
+import {isPicture} from "./links";
 
 // Resolve only IDs in the local catalog. Never put an uploaded document, HTML
 // or SVG in a browsing context. Release the URL on navigation and unmount.
-export function Media({ item, alt }: { item: Asset; alt?: string }) {
+export function Media({item, alt}: {item: Asset; alt?: string}) {
   const [url, setUrl] = useState("");
   const [missing, setMissing] = useState(false);
   useEffect(() => {
-    let active = true,
-      src = "";
+    let active = true;
+    let src = "";
     setMissing(false);
     setUrl("");
     assetFile(item)
@@ -21,16 +21,24 @@ export function Media({ item, alt }: { item: Asset; alt?: string }) {
         }
       })
       .catch(() => {
-        if (active) setMissing(true);
+        if (active) {
+          setMissing(true);
+        }
       });
     return () => {
       active = false;
-      if (src) URL.revokeObjectURL(src);
+      if (src) {
+        URL.revokeObjectURL(src);
+      }
     };
   }, [item]);
-  if (missing) return <em>Preview unavailable · {item.name}</em>;
-  if (!url) return <span>Loading {item.name}…</span>;
-  if (isPicture(item))
+  if (missing) {
+    return <em>Preview unavailable · {item.name}</em>;
+  }
+  if (!url) {
+    return <span>Loading {item.name}…</span>;
+  }
+  if (isPicture(item)) {
     return (
       <img
         className="asset-picture"
@@ -40,6 +48,7 @@ export function Media({ item, alt }: { item: Asset; alt?: string }) {
         onError={() => setMissing(true)}
       />
     );
+  }
   return (
     <audio
       controls

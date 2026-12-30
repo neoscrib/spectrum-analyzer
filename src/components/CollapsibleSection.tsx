@@ -3,9 +3,9 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentPropsWithoutRef,
-  type ReactNode,
+  type ReactNode
 } from "react";
-import { ChevronDown } from "lucide-react";
+import {ChevronDown} from "lucide-react";
 
 export const PHONE_QUERY = "(max-width: 580px)";
 const phone =
@@ -18,7 +18,7 @@ export function usePhoneLayout() {
   return useSyncExternalStore(
     subscribe,
     () => phone?.matches ?? false,
-    () => false,
+    () => false
   );
 }
 

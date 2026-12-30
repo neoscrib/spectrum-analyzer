@@ -1,8 +1,8 @@
-import { Paperclip, LibraryBig, FileDown, Image, Link, X } from "lucide-react";
-import { useRef } from "react";
-import { assetMarkdown, fileSize, isPicture } from "../library/links";
-import type { Asset } from "../library/db";
-import { canStoreFiles } from "../library/storage";
+import {Paperclip, LibraryBig, FileDown, Image, Link, X} from "lucide-react";
+import {useRef} from "react";
+import {assetMarkdown, fileSize, isPicture} from "../library/links";
+import type {Asset} from "../library/db";
+import {canStoreFiles} from "../library/storage";
 
 export function Attachments({
   ids,
@@ -13,7 +13,7 @@ export function Attachments({
   onRemove,
   onInsert,
   onFiles,
-  onLibrary,
+  onLibrary
 }: {
   ids: string[];
   items: Map<string, Asset>;
@@ -26,7 +26,9 @@ export function Attachments({
   onLibrary: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  if (!editing && !ids.length) return null;
+  if (!editing && !ids.length) {
+    return null;
+  }
   return (
     <div className="note-files">
       <div className="note-files-heading">
@@ -42,7 +44,9 @@ export function Attachments({
               onChange={(e) => {
                 const files = Array.from(e.target.files ?? []);
                 e.target.value = "";
-                if (files.length) onFiles(files);
+                if (files.length) {
+                  onFiles(files);
+                }
               }}
             />
             <button

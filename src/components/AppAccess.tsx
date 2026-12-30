@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, Download, RefreshCw, X } from "lucide-react";
-import { activeWorker, askWorker, type InstallPrompt } from "../pwa/client";
+import {useEffect, useRef, useState} from "react";
+import {Check, Download, RefreshCw, X} from "lucide-react";
+import {activeWorker, askWorker, type InstallPrompt} from "../pwa/client";
 
-export function AppAccess({ canUpdate }: { canUpdate: boolean }) {
+export function AppAccess({canUpdate}: {canUpdate: boolean}) {
   return import.meta.env.DEV ? (
     <DevelopmentAppAccess />
   ) : (
@@ -65,13 +65,13 @@ function DevelopmentAppAccess() {
 
 /** Installation/offline support belongs to production builds. The dev server
  * intentionally never registers a worker, so HMR stays network-backed. */
-function ProductionAppAccess({ canUpdate }: { canUpdate: boolean }) {
+function ProductionAppAccess({canUpdate}: {canUpdate: boolean}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const registration = useRef<ServiceWorkerRegistration | null>(null);
   const applying = useRef(false);
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [installed, setInstalled] = useState(
-    () => matchMedia("(display-mode: standalone)").matches,
+    () => matchMedia("(display-mode: standalone)").matches
   );
   const [status, setStatus] = useState<
     "preparing" | "ready" | "error" | "unsupported"
@@ -89,27 +89,36 @@ function ProductionAppAccess({ canUpdate }: { canUpdate: boolean }) {
     }
     let disposed = false;
     const fail = (error: unknown) => {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       setStatus("error");
       setError(
         error instanceof Error
           ? error.message
-          : "Offline setup failed. Reconnect and retry.",
+          : "Offline setup failed. Reconnect and retry."
       );
     };
     async function refresh() {
       const worker = registration.current?.active;
-      if (!worker) return;
+      if (!worker) {
+        return;
+      }
       try {
         const saved = await askWorker(worker, "STATUS");
-        if (!disposed) setStatus(saved.ready ? "ready" : "error");
+        if (!disposed) {
+          setStatus(saved.ready ? "ready" : "error");
+        }
       } catch (error) {
         fail(error);
       }
     }
     const controllerChanged = () => {
-      if (applying.current) location.reload();
-      else void refresh();
+      if (applying.current) {
+        location.reload();
+      } else {
+        void refresh();
+      }
     };
     const beforeInstall = (event: Event) => {
       event.preventDefault();
@@ -121,7 +130,9 @@ function ProductionAppAccess({ canUpdate }: { canUpdate: boolean }) {
     };
     const networkChanged = () => {
       setOnline(navigator.onLine);
-      if (navigator.onLine) void registration.current?.update().catch(() => {});
+      if (navigator.onLine) {
+        void registration.current?.update().catch(() => {});
+      }
     };
     window.addEventListener("beforeinstallprompt", beforeInstall);
     window.addEventListener("appinstalled", appInstalled);
@@ -129,31 +140,40 @@ function ProductionAppAccess({ canUpdate }: { canUpdate: boolean }) {
     window.addEventListener("offline", networkChanged);
     navigator.serviceWorker.addEventListener(
       "controllerchange",
-      controllerChanged,
+      controllerChanged
     );
     void navigator.serviceWorker
-      .register("/sw.js", { updateViaCache: "none" })
+      .register("/sw.js", {updateViaCache: "none"})
       .then((reg) => {
-        if (disposed) return;
+        if (disposed) {
+          return;
+        }
         registration.current = reg;
         setWaiting(!!reg.waiting);
         const observe = () => {
           const worker = reg.installing;
           worker?.addEventListener("statechange", () => {
-            if (disposed) return;
+            if (disposed) {
+              return;
+            }
             setWaiting(!!reg.waiting);
-            if (worker.state === "redundant" && !reg.active)
+            if (worker.state === "redundant" && !reg.active) {
               fail(
-                Error("Offline files could not be saved. Reconnect and retry."),
+                Error("Offline files could not be saved. Reconnect and retry.")
               );
-            if (worker.state === "activated") void refresh();
+            }
+            if (worker.state === "activated") {
+              void refresh();
+            }
           });
         };
         observe();
         reg.addEventListener("updatefound", observe);
         void refresh();
         void navigator.serviceWorker.ready.then(() => {
-          if (!disposed) void refresh();
+          if (!disposed) {
+            void refresh();
+          }
         });
       })
       .catch(fail);
@@ -165,13 +185,15 @@ function ProductionAppAccess({ canUpdate }: { canUpdate: boolean }) {
       window.removeEventListener("offline", networkChanged);
       navigator.serviceWorker.removeEventListener(
         "controllerchange",
-        controllerChanged,
+        controllerChanged
       );
     };
   }, [supported]);
 
   async function install() {
-    if (!prompt) return;
+    if (!prompt) {
+      return;
+    }
     setError("");
     try {
       await prompt.prompt();
@@ -187,23 +209,26 @@ function ProductionAppAccess({ canUpdate }: { canUpdate: boolean }) {
     setStatus("preparing");
     try {
       const reg = await navigator.serviceWorker.register("/sw.js", {
-        updateViaCache: "none",
+        updateViaCache: "none"
       });
       registration.current = reg;
       const active = await activeWorker(reg);
-      if (!(await askWorker(active, "STATUS")).ready)
+      if (!(await askWorker(active, "STATUS")).ready) {
         await askWorker(active, "SAVE_OFFLINE");
+      }
       setStatus("ready");
     } catch (error) {
       setStatus("error");
       setError(
-        error instanceof Error ? error.message : "Offline setup failed.",
+        error instanceof Error ? error.message : "Offline setup failed."
       );
     }
   }
   async function update() {
     const worker = registration.current?.waiting;
-    if (!worker || !canUpdate || applying.current) return;
+    if (!worker || !canUpdate || applying.current) {
+      return;
+    }
     setError("");
     applying.current = true;
     setUpdating(true);
@@ -215,10 +240,59 @@ function ProductionAppAccess({ canUpdate }: { canUpdate: boolean }) {
       setError(
         error instanceof Error
           ? error.message
-          : "The update could not be applied.",
+          : "The update could not be applied."
       );
     }
   }
+  const offlineTitle = () => {
+    if (status === "ready") {
+      return "Offline ready";
+    }
+    if (status === "preparing") {
+      return "Saving app for offline use…";
+    }
+    if (status === "unsupported") {
+      return "Offline access unavailable";
+    }
+    return "Offline setup incomplete";
+  };
+  const offlineDescription = () => {
+    if (status === "ready") {
+      return `All decoders are saved on this device. ${online ? "" : "You’re offline."}`;
+    }
+    if (status === "unsupported") {
+      return "Open Spectrum over HTTPS or localhost in Chrome or Edge.";
+    }
+    return "Keep this window open while the app and decoders are saved.";
+  };
+  const renderInstallation = () => {
+    if (installed) {
+      return (
+        <p className="app-access-detail">
+          Spectrum is installed. You can open it from your apps.
+        </p>
+      );
+    }
+    if (prompt) {
+      return (
+        <button
+          className="button primary"
+          type="button"
+          onClick={() => void install()}
+          disabled={status !== "ready"}
+        >
+          Install Spectrum
+        </button>
+      );
+    }
+    return (
+      <p className="app-access-detail">
+        In Chrome or Edge, choose <strong>Install Spectrum</strong> from the
+        address bar or browser menu. If it’s already installed, open it from
+        your apps.
+      </p>
+    );
+  };
   return (
     <>
       <button
@@ -235,7 +309,9 @@ function ProductionAppAccess({ canUpdate }: { canUpdate: boolean }) {
         className="app-access-dialog"
         aria-labelledby="app-access-title"
         onCancel={(event) => {
-          if (updating) event.preventDefault();
+          if (updating) {
+            event.preventDefault();
+          }
         }}
       >
         <div className="app-access-heading">
@@ -261,22 +337,8 @@ function ProductionAppAccess({ canUpdate }: { canUpdate: boolean }) {
         >
           {status === "ready" ? <Check size={18} /> : <Download size={18} />}
           <div>
-            <strong>
-              {status === "ready"
-                ? "Offline ready"
-                : status === "preparing"
-                  ? "Saving app for offline use…"
-                  : status === "unsupported"
-                    ? "Offline access unavailable"
-                    : "Offline setup incomplete"}
-            </strong>
-            <p>
-              {status === "ready"
-                ? `All decoders are saved on this device. ${online ? "" : "You’re offline."}`
-                : status === "unsupported"
-                  ? "Open Spectrum over HTTPS or localhost in Chrome or Edge."
-                  : "Keep this window open while the app and decoders are saved."}
-            </p>
+            <strong>{offlineTitle()}</strong>
+            <p>{offlineDescription()}</p>
           </div>
         </div>
         <p className="app-access-detail">
@@ -298,26 +360,7 @@ function ProductionAppAccess({ canUpdate }: { canUpdate: boolean }) {
             Retry offline setup
           </button>
         )}
-        {installed ? (
-          <p className="app-access-detail">
-            Spectrum is installed. You can open it from your apps.
-          </p>
-        ) : prompt ? (
-          <button
-            className="button primary"
-            type="button"
-            onClick={() => void install()}
-            disabled={status !== "ready"}
-          >
-            Install Spectrum
-          </button>
-        ) : (
-          <p className="app-access-detail">
-            In Chrome or Edge, choose <strong>Install Spectrum</strong> from the
-            address bar or browser menu. If it’s already installed, open it from
-            your apps.
-          </p>
-        )}
+        {renderInstallation()}
         {waiting && (
           <div className="app-access-update">
             <strong>A Spectrum update is ready</strong>

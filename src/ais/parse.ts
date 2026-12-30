@@ -1,4 +1,4 @@
-import type { AisFields, AisMessage, AisRawFrame } from "./model";
+import type {AisMessage, AisRawFrame} from "./model";
 export const descriptions: Record<number, string> = {
   1: "Class A position",
   2: "Class A assigned position",
@@ -26,7 +26,7 @@ export const descriptions: Record<number, string> = {
   24: "Class B static",
   25: "Single-slot binary",
   26: "Multi-slot binary",
-  27: "Long-range position",
+  27: "Long-range position"
 };
 class Reader {
   readonly bytes: Uint8Array;
@@ -36,10 +36,13 @@ class Reader {
     this.length = length;
   }
   u(start: number, n: number) {
-    if (start + n > this.length) throw Error("Truncated AIS field");
+    if (start + n > this.length) {
+      throw Error("Truncated AIS field");
+    }
     let value = 0;
-    for (let i = start; i < start + n; i++)
+    for (let i = start; i < start + n; i++) {
       value = value * 2 + ((this.bytes[i >> 3] >> (7 - (i & 7))) & 1);
+    }
     return value;
   }
   s(start: number, n: number) {
@@ -60,7 +63,7 @@ class Reader {
 export function parseAis(raw: AisRawFrame): AisMessage {
   const r = new Reader(
     Uint8Array.from(raw.hex.match(/../g) ?? [], (v) => parseInt(v, 16)),
-    raw.bits,
+    raw.bits
   );
   const m: AisMessage = {
     ...raw,
@@ -71,42 +74,48 @@ export function parseAis(raw: AisRawFrame): AisMessage {
     supported: false,
     valid: false,
     warnings: [],
-    data: {},
+    data: {}
   };
   const d = m.data;
   try {
     if (
-      !/^(?:[0-9a-f]{2})+$/i.test(raw.hex) ||
+      raw.hex.length % 2 !== 0 ||
+      !/^[0-9a-f]+$/i.test(raw.hex) ||
       raw.bits !== r.bytes.length * 8 ||
       raw.bits < 40 ||
       raw.bits > 1280
-    )
+    ) {
       throw Error("Invalid AIS payload length");
+    }
     m.type = r.u(0, 6);
     m.repeat = r.u(6, 2);
     const id = r.u(8, 30);
     m.mmsi = String(id).padStart(9, "0");
     m.description = descriptions[m.type] ?? `Unsupported AIS type ${m.type}`;
-    if (id === 0 || id > 999999999) throw Error("Invalid MMSI");
+    if (id === 0 || id > 999999999) {
+      throw Error("Invalid MMSI");
+    }
     const size = (min: number, max = min) => {
-      if (raw.bits < min || raw.bits > max)
+      if (raw.bits < min || raw.bits > max) {
         throw Error(
-          `Unexpected type ${m.type} payload length (${raw.bits} bits)`,
+          `Unexpected type ${m.type} payload length (${raw.bits} bits)`
         );
+      }
     };
     const position = (
       lon: number,
       lat: number,
       lw = 28,
       aw = 27,
-      scale = 600000,
+      scale = 600000
     ) => {
-      const x = r.s(lon, lw) / scale,
-        y = r.s(lat, aw) / scale;
+      const x = r.s(lon, lw) / scale;
+      const y = r.s(lat, aw) / scale;
       d.position =
-        Math.abs(x) <= 180 && Math.abs(y) <= 90 ? { lat: y, lon: x } : null;
-      if (!d.position && x !== 181 && y !== 91)
+        Math.abs(x) <= 180 && Math.abs(y) <= 90 ? {lat: y, lon: x} : null;
+      if (!d.position && x !== 181 && y !== 91) {
         m.warnings.push("Invalid geographic coordinates");
+      }
     };
     const sog = (at: number, scale = 10) => {
       const v = r.u(at, 10);
@@ -116,12 +125,16 @@ export function parseAis(raw: AisRawFrame): AisMessage {
     const cog = (at: number) => {
       const v = r.u(at, 12);
       d.cog = v < 3600 ? v / 10 : null;
-      if (v > 3600) m.warnings.push("Reserved course value");
+      if (v > 3600) {
+        m.warnings.push("Reserved course value");
+      }
     };
     const heading = (at: number) => {
       const v = r.u(at, 9);
       d.heading = v < 360 ? v : null;
-      if (v >= 360 && v !== 511) m.warnings.push("Reserved heading value");
+      if (v >= 360 && v !== 511) {
+        m.warnings.push("Reserved heading value");
+      }
     };
     const utc = (at: number) => {
       const v = r.u(at, 6);
@@ -131,7 +144,7 @@ export function parseAis(raw: AisRawFrame): AisMessage {
           "Unavailable",
           "Manual input",
           "Dead reckoning",
-          "Positioning system inoperative",
+          "Positioning system inoperative"
         ][v - 60] ?? "UTC second";
     };
     const dimensions = (at: number) => {
@@ -139,7 +152,7 @@ export function parseAis(raw: AisRawFrame): AisMessage {
         bow: r.u(at, 9),
         stern: r.u(at + 9, 9),
         port: r.u(at + 18, 6),
-        starboard: r.u(at + 24, 6),
+        starboard: r.u(at + 24, 6)
       };
       d.dimensions = Object.values(x).some(Boolean) ? x : null;
     };
@@ -151,12 +164,12 @@ export function parseAis(raw: AisRawFrame): AisMessage {
       d.positioningSystem = r.u(at, 4);
     };
     const date = () => {
-      const year = r.u(38, 14),
-        month = r.u(52, 4),
-        day = r.u(56, 5),
-        hour = r.u(61, 5),
-        minute = r.u(66, 6),
-        second = r.u(72, 6);
+      const year = r.u(38, 14);
+      const month = r.u(52, 4);
+      const day = r.u(56, 5);
+      const hour = r.u(61, 5);
+      const minute = r.u(66, 6);
+      const second = r.u(72, 6);
       d.utcDate = null;
       if (
         year >= 1970 &&
@@ -169,19 +182,21 @@ export function parseAis(raw: AisRawFrame): AisMessage {
         second < 60
       ) {
         const time = new Date(
-          Date.UTC(year, month - 1, day, hour, minute, second),
+          Date.UTC(year, month - 1, day, hour, minute, second)
         );
-        if (time.getUTCMonth() === month - 1 && time.getUTCDate() === day)
+        if (time.getUTCMonth() === month - 1 && time.getUTCDate() === day) {
           d.utcDate = time.toISOString();
+        }
       }
     };
     const acknowledgements = () => {
       d.acknowledgements = [];
-      for (let at = 40; at + 32 <= raw.bits; at += 32)
+      for (let at = 40; at + 32 <= raw.bits; at += 32) {
         (d.acknowledgements as unknown[]).push({
           mmsi: r.u(at, 30).toString().padStart(9, "0"),
-          sequence: r.u(at + 30, 2),
+          sequence: r.u(at + 30, 2)
         });
+      }
     };
     m.supported = true;
     switch (m.type) {
@@ -197,14 +212,17 @@ export function parseAis(raw: AisRawFrame): AisMessage {
           rot === -128 || Math.abs(rot) === 127
             ? null
             : Math.sign(rot) * (rot / 4.733) ** 2;
-        d.rotIndicator =
-          Math.abs(rot) === 127
-            ? rot > 0
-              ? "Right >5°/30s"
-              : "Left >5°/30s"
-            : rot === -128
-              ? "Unavailable"
-              : "Measured";
+        if (Math.abs(rot) === 127) {
+          if (rot > 0) {
+            d.rotIndicator = "Right >5°/30s";
+          } else {
+            d.rotIndicator = "Left >5°/30s";
+          }
+        } else if (rot === -128) {
+          d.rotIndicator = "Unavailable";
+        } else {
+          d.rotIndicator = "Measured";
+        }
         sog(50);
         d.accuracy = !!r.u(60, 1);
         position(61, 89);
@@ -219,7 +237,9 @@ export function parseAis(raw: AisRawFrame): AisMessage {
       case 4:
       case 11:
         size(168);
-        if (m.type === 4) m.kind = "base";
+        if (m.type === 4) {
+          m.kind = "base";
+        }
         date();
         d.accuracy = !!r.u(78, 1);
         position(79, 107);
@@ -238,17 +258,17 @@ export function parseAis(raw: AisRawFrame): AisMessage {
         d.shipType = r.u(232, 8) || null;
         dimensions(240);
         epfd(270);
-        const mo = r.u(274, 4),
-          dy = r.u(278, 5),
-          hr = r.u(283, 5),
-          mi = r.u(288, 6);
+        const mo = r.u(274, 4);
+        const dy = r.u(278, 5);
+        const hr = r.u(283, 5);
+        const mi = r.u(288, 6);
         d.eta =
           mo || dy || hr !== 24 || mi !== 60
             ? {
                 month: mo >= 1 && mo <= 12 ? mo : null,
                 day: dy >= 1 && dy <= 31 ? dy : null,
                 hour: hr < 24 ? hr : null,
-                minute: mi < 60 ? mi : null,
+                minute: mi < 60 ? mi : null
               }
             : null;
         d.draughtM = r.u(294, 8) ? r.u(294, 8) / 10 : null;
@@ -319,7 +339,7 @@ export function parseAis(raw: AisRawFrame): AisMessage {
         d.raim = !!r.u(268, 1);
         d.virtual = !!r.u(269, 1);
         d.assigned = !!r.u(270, 1);
-        if (raw.bits > 272)
+        if (raw.bits > 272) {
           d.name =
             (
               (r.text(43, 120, true) ?? "") +
@@ -327,6 +347,7 @@ export function parseAis(raw: AisRawFrame): AisMessage {
             )
               .replace(/[@ ]+$/g, "")
               .trim() || null;
+        }
         break;
       case 24: {
         m.kind = "ship";
@@ -342,10 +363,14 @@ export function parseAis(raw: AisRawFrame): AisMessage {
           d.model = r.u(66, 4);
           d.serial = r.u(70, 20);
           d.callsign = r.text(90, 42);
-          if (m.mmsi.startsWith("98"))
+          if (m.mmsi.startsWith("98")) {
             d.mothershipMmsi = String(r.u(132, 30)).padStart(9, "0");
-          else dimensions(132);
-        } else throw Error("Reserved type 24 part");
+          } else {
+            dimensions(132);
+          }
+        } else {
+          throw Error("Reserved type 24 part");
+        }
         break;
       }
       case 27: {
@@ -355,8 +380,8 @@ export function parseAis(raw: AisRawFrame): AisMessage {
         d.raim = !!r.u(39, 1);
         nav(40);
         position(44, 62, 18, 17, 600);
-        const s = r.u(79, 6),
-          c = r.u(85, 9);
+        const s = r.u(79, 6);
+        const c = r.u(85, 9);
         d.sog = s === 63 ? null : s;
         d.speedOverRange = s === 62;
         d.cog = c < 360 ? c : null;
@@ -382,7 +407,9 @@ export function parseAis(raw: AisRawFrame): AisMessage {
       case 7:
       case 13:
         size(72, 168);
-        if ((raw.bits - 40) % 32) throw Error("Invalid acknowledgement length");
+        if ((raw.bits - 40) % 32) {
+          throw Error("Invalid acknowledgement length");
+        }
         acknowledgements();
         break;
       case 10:
@@ -403,13 +430,14 @@ export function parseAis(raw: AisRawFrame): AisMessage {
       case 20:
         size(72, 160);
         d.reservations = [];
-        for (let at = 40; at + 30 <= raw.bits; at += 30)
+        for (let at = 40; at + 30 <= raw.bits; at += 30) {
           (d.reservations as unknown[]).push({
             offset: r.u(at, 12),
             slots: r.u(at + 12, 4),
             timeout: r.u(at + 16, 3),
-            increment: r.u(at + 19, 11),
+            increment: r.u(at + 19, 11)
           });
+        }
         break;
       case 25:
       case 26: {
@@ -428,8 +456,9 @@ export function parseAis(raw: AisRawFrame): AisMessage {
         }
         d.binaryStartBit = at;
         d.binaryBits = raw.bits - at - (m.type === 26 ? 20 : 0);
-        if ((d.binaryBits as number) < 0)
+        if ((d.binaryBits as number) < 0) {
           throw Error("Truncated binary message");
+        }
         if (m.type === 26) {
           d.radioSelector = r.u(raw.bits - 20, 1);
           d.radioState = r.u(raw.bits - 19, 19);
@@ -451,20 +480,21 @@ export function parseAis(raw: AisRawFrame): AisMessage {
 export function aisNmea(frame: AisRawFrame, sequence = 0): string[] {
   const r = new Reader(
     Uint8Array.from(frame.hex.match(/../g) ?? [], (x) => parseInt(x, 16)),
-    frame.bits,
+    frame.bits
   );
   let payload = "";
   for (let at = 0; at < frame.bits; at += 6) {
-    const count = Math.min(6, frame.bits - at),
-      v = r.u(at, count) * 2 ** (6 - count);
+    const count = Math.min(6, frame.bits - at);
+    const v = r.u(at, count) * 2 ** (6 - count);
     payload += String.fromCharCode(v + 48 + (v >= 40 ? 8 : 0));
   }
-  const parts = Math.ceil(payload.length / 60),
-    out: string[] = [];
+  const parts = Math.ceil(payload.length / 60);
+  const out: string[] = [];
   for (let i = 0; i < parts; i++) {
     const fill = i === parts - 1 ? (6 - (frame.bits % 6)) % 6 : 0;
     const body = `AIVDM,${parts},${i + 1},${parts > 1 ? sequence % 10 : ""},${frame.channel},${payload.slice(i * 60, (i + 1) * 60)},${fill}`;
-    const checksum = [...body]
+    const checksum = body
+      .split("")
       .reduce((v, c) => v ^ c.charCodeAt(0), 0)
       .toString(16)
       .toUpperCase()

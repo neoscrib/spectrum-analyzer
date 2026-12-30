@@ -1,17 +1,18 @@
-import { useState } from "react";
-import { DmrDiscovery } from "./DmrDiscovery";
+import {own} from "../own";
+import {useState} from "react";
+import {DmrDiscovery} from "./DmrDiscovery";
 import {
   captureCenter,
   mapped,
   repeaterOf,
   slotOf,
   validatePlan,
-  type CapacityPlan,
+  type CapacityPlan
 } from "../dmr/capacity";
-import type { DmrBatch, DmrOptions } from "../dmr/model";
+import type {DmrBatch, DmrOptions} from "../dmr/model";
 
 const mhz = (v: number) => (v / 1e6).toFixed(6).replace(/0{1,2}$/, "");
-const ids = Array.from({ length: 8 }, (_, i) => i + 1);
+const ids = Array.from({length: 8}, (_, i) => i + 1);
 interface Props {
   receiver: import("../sources/model").ReceiverInfo;
   onAcquire: import("../dmr/discovery").AcquireSurvey;
@@ -21,10 +22,10 @@ interface Props {
   active: boolean;
   fixed: boolean;
   disabled: boolean;
-  onApply(
+  onApply: (
     o: DmrOptions,
-    tune?: { center: number; channel: number },
-  ): Promise<boolean>;
+    tune?: {center: number; channel: number}
+  ) => Promise<boolean>;
 }
 
 export function DmrCapacity({
@@ -36,10 +37,10 @@ export function DmrCapacity({
   active,
   fixed,
   disabled,
-  onApply,
+  onApply
 }: Props) {
-  const plan = options.capacity,
-    c = batch?.capacity;
+  const plan = options.capacity;
+  const c = batch?.capacity;
   const [error, setError] = useState("");
   const following = mapped(plan, channel);
   const shown = following || !!c?.blocks || !!c?.rest;
@@ -48,35 +49,40 @@ export function DmrCapacity({
   const location = plan?.repeaters.find((r) => r.number === restRepeater);
   const unknown = rest && !location;
   const inside = (n: number) => c?.monitored.some((r) => r.number === n);
-  const state = !active
-    ? "Stopped"
-    : !c?.locked
-      ? c?.searching
-        ? "Searching"
-        : "Listening"
-      : !following
-        ? "Detected"
-        : unknown
-          ? "Missing frequency"
-          : inside(restRepeater!)
-            ? "Following"
-            : "Outside capture";
+  let state;
+  if (!active) {
+    state = "Stopped";
+  } else if (!c?.locked) {
+    if (c?.searching) {
+      state = "Searching";
+    } else {
+      state = "Listening";
+    }
+  } else if (!following) {
+    state = "Detected";
+  } else if (unknown) {
+    state = "Missing frequency";
+  } else if (inside(restRepeater!)) {
+    state = "Following";
+  } else {
+    state = "Outside capture";
+  }
   const labels = plan?.repeaters ?? [];
   const [draft, setDraft] = useState<Record<number, string>>(() =>
-    Object.fromEntries(labels.map((r) => [r.number, mhz(r.hz)])),
+    Object.fromEntries(labels.map((r) => [r.number, mhz(r.hz)]))
   );
   const [color, setColor] = useState(plan?.color?.toString() ?? "");
   const [enabled, setEnabled] = useState(!!plan?.enabled);
   const inputs = ids
-    .filter((n) => draft[n]?.trim())
+    .filter((n) => own(draft, n)?.trim())
     .map((number) => ({
       number,
-      hz: Math.round(Number(draft[number]) * 1e6),
+      hz: Math.round(Number(own(draft, number)) * 1e6)
     }));
   const retune =
     enabled && !fixed && !inputs.some((r) => r.hz === channel) && inputs[0];
   const missing = c?.activity.filter(
-    (a) => !labels.some((r) => r.number === repeaterOf(a.LSN)),
+    (a) => !labels.some((r) => r.number === repeaterOf(a.LSN))
   );
   return (
     <section aria-label="Capacity Plus trunking" className="dmr-capacity">
@@ -136,43 +142,53 @@ export function DmrCapacity({
           )}
           {following && (
             <div className="dmr-map-list">
-              {labels.map((r) => (
-                <div
-                  key={r.number}
-                  className={
-                    c?.locked && r.number === restRepeater ? "is-rest" : ""
+              {labels.map((r) => {
+                const channelState = () => {
+                  if (!active) {
+                    return "Stopped";
                   }
-                >
-                  <strong>
-                    R{r.number} · {mhz(r.hz)} MHz
-                  </strong>
-                  <span>
-                    {!active
-                      ? "Stopped"
-                      : inside(r.number)
-                        ? "In capture"
-                        : "Outside capture"}
-                  </span>
-                  {[r.number * 2 - 1, r.number * 2].map((lsn) => {
-                    const a = c?.activity.find((x) => x.LSN === lsn);
-                    const live =
-                      active &&
-                      batch?.calls?.find((v) => !v.End && v.Lane === lsn);
-                    return (
-                      <span key={lsn}>
-                        LSN {lsn} ·{" "}
-                        {c?.locked && rest === lsn
-                          ? "Rest"
-                          : live
-                            ? (live.Group ? "TG " : "Radio ") + live.Target
-                            : a
-                              ? (a.Group ? "TG " : "Radio / data ") + a.Target
-                              : "—"}
-                      </span>
-                    );
-                  })}
-                </div>
-              ))}
+                  if (inside(r.number)) {
+                    return "In capture";
+                  }
+                  return "Outside capture";
+                };
+                return (
+                  <div
+                    key={r.number}
+                    className={
+                      c?.locked && r.number === restRepeater ? "is-rest" : ""
+                    }
+                  >
+                    <strong>
+                      R{r.number} · {mhz(r.hz)} MHz
+                    </strong>
+                    <span>{channelState()}</span>
+                    {[r.number * 2 - 1, r.number * 2].map((lsn) => {
+                      const a = c?.activity.find((x) => x.LSN === lsn);
+                      const live =
+                        active &&
+                        batch?.calls?.find((v) => !v.End && v.Lane === lsn);
+                      const slotLabel = () => {
+                        if (c?.locked && rest === lsn) {
+                          return "Rest";
+                        }
+                        if (live) {
+                          return (live.Group ? "TG " : "Radio ") + live.Target;
+                        }
+                        if (a) {
+                          return (a.Group ? "TG " : "Radio / data ") + a.Target;
+                        }
+                        return "—";
+                      };
+                      return (
+                        <span key={lsn}>
+                          LSN {lsn} · {slotLabel()}
+                        </span>
+                      );
+                    })}
+                  </div>
+                );
+              })}
             </div>
           )}
           {following && fixed && (
@@ -196,7 +212,7 @@ export function DmrCapacity({
                     a.LSN +
                     " · " +
                     (a.Group ? "TG " : "Radio / data ") +
-                    a.Target,
+                    a.Target
                 )
                 .join(", ")}
             </p>
@@ -224,7 +240,7 @@ export function DmrCapacity({
           onUse={(items) => {
             setDraft({
               ...draft,
-              ...Object.fromEntries(items.map((r) => [r.number, mhz(r.hz)])),
+              ...Object.fromEntries(items.map((r) => [r.number, mhz(r.hz)]))
             });
             setColor(String(items[0].color));
             setEnabled(true);
@@ -237,7 +253,7 @@ export function DmrCapacity({
             const capacity: CapacityPlan = {
               enabled,
               color: color === "" ? null : Number(color),
-              repeaters: inputs,
+              repeaters: inputs
             };
             try {
               validatePlan(capacity);
@@ -246,25 +262,27 @@ export function DmrCapacity({
                   capacity,
                   retune.hz,
                   undefined,
-                  receiver,
+                  receiver
                 );
-                if (center === undefined)
+                if (center === undefined) {
                   throw Error(
-                    "The first mapped frequency is outside the tuning range.",
+                    "The first mapped frequency is outside the tuning range."
                   );
+                }
                 setError("");
                 await onApply(
-                  { ...options, capacity },
-                  { center, channel: retune.hz },
+                  {...options, capacity},
+                  {center, channel: retune.hz}
                 );
                 return;
               }
-              if (enabled && !mapped(capacity, channel))
+              if (enabled && !mapped(capacity, channel)) {
                 throw Error(
-                  "Include the tuned decoder frequency in the map or tune a mapped downlink first.",
+                  "Include the tuned decoder frequency in the map or tune a mapped downlink first."
                 );
+              }
               setError("");
-              await onApply({ ...options, capacity });
+              await onApply({...options, capacity});
             } catch (e) {
               setError(e instanceof Error ? e.message : String(e));
             }
@@ -308,8 +326,8 @@ export function DmrCapacity({
                   max="7250"
                   step="0.000001"
                   placeholder="MHz"
-                  value={draft[n] ?? ""}
-                  onChange={(e) => setDraft({ ...draft, [n]: e.target.value })}
+                  value={own(draft, n) ?? ""}
+                  onChange={(e) => setDraft({...draft, [n]: e.target.value})}
                 />
               </label>
             ))}
@@ -319,12 +337,12 @@ export function DmrCapacity({
               c?.locked &&
               c.heardOn === channel &&
               !labels.some((r) => r.hz === channel) &&
-              !draft[restRepeater] && (
+              !own(draft, restRepeater) && (
                 <button
                   type="button"
                   className="button"
                   onClick={() => {
-                    setDraft({ ...draft, [restRepeater]: mhz(channel) });
+                    setDraft({...draft, [restRepeater]: mhz(channel)});
                     setEnabled(true);
                     setColor(c.color?.toString() ?? "");
                   }}

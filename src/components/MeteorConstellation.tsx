@@ -1,10 +1,12 @@
-import { useEffect, useRef } from "react";
-export function MeteorConstellation({ data }: { data: Float32Array | null }) {
+import {useEffect, useRef} from "react";
+export function MeteorConstellation({data}: {data: Float32Array | null}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const draw = () => {
       const canvas = ref.current;
-      if (!canvas) return;
+      if (!canvas) {
+        return;
+      }
       const ctx = canvas.getContext("2d")!;
       ctx.fillStyle = "#0b171f";
       ctx.fillRect(0, 0, 160, 160);
@@ -17,18 +19,19 @@ export function MeteorConstellation({ data }: { data: Float32Array | null }) {
       ctx.stroke();
       ctx.fillStyle = "#83ddbd90";
       const points = data;
-      if (points)
+      if (points) {
         for (let i = 0; i < points.length; i += 2) {
           ctx.beginPath();
           ctx.arc(
-            80 + points[i] / 5,
+            80 + points.at(i)! / 5,
             80 - points[i + 1] / 5,
             1.2,
             0,
-            Math.PI * 2,
+            Math.PI * 2
           );
           ctx.fill();
         }
+      }
     };
     draw();
   }, [data]);

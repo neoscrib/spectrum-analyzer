@@ -1,7 +1,7 @@
-import { DmrVocoder } from "../wasm/dmr_voice";
-import type { DmrCall, DmrEvent, VoiceInfo } from "../dmr/model";
-import type { DecoderEvent } from "../types";
-import { voicePcm } from "./voice-pcm";
+import {DmrVocoder} from "../wasm/dmr_voice";
+import type {DmrCall, DmrEvent, VoiceInfo} from "../dmr/model";
+import type {DecoderEvent} from "../types";
+import {voicePcm} from "./voice-pcm";
 
 interface Stream {
   call: DmrCall;
@@ -16,7 +16,7 @@ export class VoiceTracker {
   constructor(
     private fast: boolean,
     private retention: number,
-    private limit: number,
+    private limit: number
   ) {}
   private end(lane: number) {
     const stream = this.streams.get(lane);
@@ -32,7 +32,7 @@ export class VoiceTracker {
     raw: string | undefined,
     now: number,
     firstSample: number,
-    frequency: number,
+    frequency: number
   ): DecoderEvent | undefined {
     let s = this.streams.get(v.Lane);
     if (!s || s.call.ID !== v.ID) {
@@ -45,23 +45,27 @@ export class VoiceTracker {
         slot: e.Slot,
         color: e.Color,
         bursts: 0,
-        concealed: 0,
+        concealed: 0
       };
-      s = { call };
+      s = {call};
       this.streams.set(v.Lane, s);
       this.calls.unshift(call);
     }
-    Object.assign(s.call, v, { last: e.At, color: e.Color ?? s.call.color });
+    Object.assign(s.call, v, {last: e.At, color: e.Color ?? s.call.color});
     if (v.End) {
       this.end(v.Lane);
       return;
     }
-    if (!raw || v.Suppression || raw.length !== 54) return;
+    if (!raw || v.Suppression || raw.length !== 54) {
+      return;
+    }
     s.call.bursts++;
-    if (this.fast) return;
-    const bytes = new Uint8Array(27);
-    for (let j = 0; j < bytes.length; j++)
-      bytes[j] = parseInt(raw.slice(2 * j, 2 * j + 2), 16);
+    if (this.fast) {
+      return;
+    }
+    const bytes = Uint8Array.from({length: 27}, (_, j) =>
+      parseInt(raw.slice(2 * j, 2 * j + 2), 16)
+    );
     const codec = (s.codec ??= new DmrVocoder());
     const pcm = codec.decode(bytes);
     const concealedFrames = codec.concealed - s.call.concealed;
@@ -71,9 +75,9 @@ export class VoiceTracker {
     const start = Math.round(e.At * 48000);
     const contiguous = s.next !== undefined && Math.abs(start - s.next) < 240;
     const startFrame = contiguous ? s.next! : start;
-    const { samples, previous } = voicePcm(
+    const {samples, previous} = voicePcm(
       pcm,
-      contiguous ? s.previous : undefined,
+      contiguous ? s.previous : undefined
     );
     s.previous = previous;
     s.next = startFrame + samples.length / 2;
@@ -91,20 +95,25 @@ export class VoiceTracker {
         frequency,
         startFrame,
         captureFrame: Math.round(now * 48000),
-        concealedFrames,
-      },
+        concealedFrames
+      }
     };
   }
   snapshot(now: number, end: boolean) {
-    for (const [lane, s] of this.streams)
-      if (end || now - s.call.last > 0.72) this.end(lane);
+    for (const [lane, s] of this.streams) {
+      if (end || now - s.call.last > 0.72) {
+        this.end(lane);
+      }
+    }
     this.calls = this.calls
       .filter((c) => now - c.last < this.retention)
       .sort((a, b) => b.start - a.start)
       .slice(0, Math.min(60, this.limit));
-    return this.calls.map((c) => ({ ...c }));
+    return this.calls.map((c) => ({...c}));
   }
   dispose() {
-    for (const slot of this.streams.keys()) this.end(slot);
+    for (const slot of this.streams.keys()) {
+      this.end(slot);
+    }
   }
 }

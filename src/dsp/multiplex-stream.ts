@@ -1,7 +1,7 @@
-import { Trial } from "../gpu/trial";
-import type { Acceleration } from "../gpu/runtime";
-import { MultiplexAnalyzer } from "./multiplex-spectrum";
-import { defaultPlots, type MultiplexOptions } from "../plot-settings";
+import {Trial} from "../gpu/trial";
+import type {Acceleration} from "../gpu/runtime";
+import {MultiplexAnalyzer} from "./multiplex-spectrum";
+import {defaultPlots, type MultiplexOptions} from "../plot-settings";
 
 /** Batch whole FFT windows at the requested rate in source time.
  * Never await a GPU readback on the audio path. A completed spectrum rides
@@ -21,7 +21,7 @@ export class MultiplexStream extends MultiplexAnalyzer {
   constructor(
     rate: number,
     private readonly mode: Acceleration,
-    options: MultiplexOptions = defaultPlots.multiplex,
+    options: MultiplexOptions = defaultPlots.multiplex
   ) {
     super(rate, undefined, options.decayMs / 1000);
     this.windows = Math.max(1, Math.round(rate / (options.fps * this.fftSize)));
@@ -32,8 +32,8 @@ export class MultiplexStream extends MultiplexAnalyzer {
         this.fftSize,
         this.windows,
         this.alpha,
-        this.power,
-      ),
+        this.power
+      )
     );
   }
 
@@ -53,10 +53,10 @@ export class MultiplexStream extends MultiplexAnalyzer {
   }
 
   process(samples: Float32Array) {
-    for (let offset = 0; offset < samples.length; ) {
+    for (let offset = 0; offset < samples.length;) {
       const count = Math.min(
         samples.length - offset,
-        this.batch.length - this.used,
+        this.batch.length - this.used
       );
       this.batch.set(samples.subarray(offset, offset + count), this.used);
       this.used += count;
@@ -66,7 +66,9 @@ export class MultiplexStream extends MultiplexAnalyzer {
         this.used = 0;
       }
     }
-    if (!this.changed) return;
+    if (!this.changed) {
+      return;
+    }
     this.changed = false;
     return this.snapshot();
   }
@@ -97,7 +99,9 @@ export class MultiplexStream extends MultiplexAnalyzer {
     }
     void gpu.run(this.pending).then(
       (power) => {
-        if (!this.pending) return;
+        if (!this.pending) {
+          return;
+        }
         this.spare = this.pending;
         this.pending = undefined;
         this.power.set(power);
@@ -110,20 +114,26 @@ export class MultiplexStream extends MultiplexAnalyzer {
           this.submit(queued);
         }
       },
-      (error) => this.recover(error),
+      (error) => this.recover(error)
     );
   }
 
   private recover(error: unknown) {
-    if (!this.pending) return;
+    if (!this.pending) {
+      return;
+    }
     this.trial.fail(error);
     this.flushPending();
     this.changed = true;
   }
 
   private flushPending() {
-    if (this.pending) this.push(this.pending);
-    if (this.queued) this.push(this.queued);
+    if (this.pending) {
+      this.push(this.pending);
+    }
+    if (this.queued) {
+      this.push(this.queued);
+    }
     this.pending = this.queued = undefined;
   }
 

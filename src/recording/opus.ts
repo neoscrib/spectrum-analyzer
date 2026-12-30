@@ -1,5 +1,5 @@
-import type { RecordingSink } from "./model";
-import { PCM_RATE, PCM_STRIDE } from "./wav";
+import type {RecordingSink} from "./model";
+import {PCM_RATE, PCM_STRIDE} from "./wav";
 
 const config: AudioEncoderConfig = {
   codec: "opus",
@@ -7,7 +7,7 @@ const config: AudioEncoderConfig = {
   numberOfChannels: 2,
   bitrate: 96000,
   bitrateMode: "constant",
-  opus: { frameDuration: 20000, format: "opus" },
+  opus: {frameDuration: 20000, format: "opus"}
 };
 export const opusAvailable = async () =>
   typeof AudioEncoder !== "undefined" &&
@@ -21,7 +21,7 @@ function page(
   sequence: number,
   flags: number,
   granule: number,
-  serial: number,
+  serial: number
 ) {
   const segments: number[] = [];
   let size = 0;
@@ -34,7 +34,9 @@ function page(
     }
     segments.push(remaining);
   }
-  if (segments.length > 255) throw Error("Too many Opus segments.");
+  if (segments.length > 255) {
+    throw Error("Too many Opus segments.");
+  }
   const data = new Uint8Array(27 + segments.length + size);
   const view = new DataView(data.buffer);
   data.set([79, 103, 103, 83, 0, flags]); // OggS
@@ -51,7 +53,9 @@ function page(
   let crc = 0;
   for (const b of data) {
     crc ^= b << 24;
-    for (let i = 0; i < 8; i++) crc = (crc << 1) ^ ((crc >>> 31) * 0x04c11db7);
+    for (let i = 0; i < 8; i++) {
+      crc = (crc << 1) ^ ((crc >>> 31) * 0x04c11db7);
+    }
   }
   view.setUint32(22, crc >>> 0, true);
   return data;
@@ -61,12 +65,12 @@ function page(
 // one to trim encoder padding at the exact sample count (RFC 7845, section 4).
 export function opusSink(sink: RecordingSink): RecordingSink {
   const serial = crypto.getRandomValues(new Uint32Array(1))[0];
-  let seq = 0,
-    frames = 0,
-    decoded = 0,
-    written = 0,
-    skip = 0,
-    ending = false;
+  let seq = 0;
+  let frames = 0;
+  let decoded = 0;
+  let written = 0;
+  let skip = 0;
+  let ending = false;
   let failure: unknown;
   let pending = Promise.resolve();
   let packets: Uint8Array[] = [];
@@ -75,7 +79,9 @@ export function opusSink(sink: RecordingSink): RecordingSink {
     written += data.length;
     pending = pending
       .then(() => {
-        if (!failure) return sink.write(data);
+        if (!failure) {
+          return sink.write(data);
+        }
       })
       .catch((e) => {
         failure = e;
@@ -86,21 +92,25 @@ export function opusSink(sink: RecordingSink): RecordingSink {
       failure = e;
     },
     output(chunk, metadata) {
-      if (failure) return;
+      if (failure) {
+        return;
+      }
       try {
         if (!seq) {
           const description = metadata?.decoderConfig?.description;
-          if (!description)
+          if (!description) {
             throw Error("Encoder did not provide the Opus header.");
+          }
           const head = ArrayBuffer.isView(description)
             ? new Uint8Array(
                 description.buffer,
                 description.byteOffset,
-                description.byteLength,
+                description.byteLength
               ).slice()
             : new Uint8Array(description);
-          if (new TextDecoder().decode(head.subarray(0, 8)) !== "OpusHead")
+          if (new TextDecoder().decode(head.subarray(0, 8)) !== "OpusHead") {
             throw Error("Invalid Opus header.");
+          }
           skip = new DataView(head.buffer).getUint16(10, true);
           send([head], 2, 0);
           const vendor = new TextEncoder().encode("Spectrum SDR");
@@ -110,7 +120,9 @@ export function opusSink(sink: RecordingSink): RecordingSink {
           tags.set(vendor, 12);
           send([tags], 0, 0);
         }
-        if (ending && decoded >= frames + skip) return;
+        if (ending && decoded >= frames + skip) {
+          return;
+        }
         if (packets.length === 25) {
           send(packets, 0, decoded);
           packets = [];
@@ -122,7 +134,7 @@ export function opusSink(sink: RecordingSink): RecordingSink {
       } catch (e) {
         failure = e;
       }
-    },
+    }
   });
   try {
     encoder.configure(config);
@@ -137,7 +149,7 @@ export function opusSink(sink: RecordingSink): RecordingSink {
       numberOfChannels: 2,
       numberOfFrames: bytes.length / PCM_STRIDE,
       timestamp: Math.round((frames * 1e6) / PCM_RATE),
-      data: bytes as Uint8Array<ArrayBuffer>,
+      data: bytes as Uint8Array<ArrayBuffer>
     });
     try {
       encoder.encode(data);
@@ -149,9 +161,12 @@ export function opusSink(sink: RecordingSink): RecordingSink {
     ...sink,
     async write(data) {
       await pending;
-      if (failure) throw failure;
-      if (encoder.encodeQueueSize > 256)
+      if (failure) {
+        throw failure;
+      }
+      if (encoder.encodeQueueSize > 256) {
         throw Error("Opus encoder could not keep up.");
+      }
       encode(data);
       frames += data.length / PCM_STRIDE;
     },
@@ -159,21 +174,28 @@ export function opusSink(sink: RecordingSink): RecordingSink {
       ending = true;
       encode(new Uint8Array(960 * PCM_STRIDE));
       await encoder.flush();
-      if (failure) throw failure;
-      if (decoded < frames + skip || !packets.length)
+      if (failure) {
+        throw failure;
+      }
+      if (decoded < frames + skip || !packets.length) {
         throw Error("Incomplete Opus stream.");
+      }
       send(packets, 4, frames + skip);
       await pending;
-      if (failure) throw failure;
+      if (failure) {
+        throw failure;
+      }
       encoder.close();
       return sink.close();
     },
     async abort() {
-      if (encoder.state !== "closed") encoder.close();
+      if (encoder.state !== "closed") {
+        encoder.close();
+      }
       await pending;
       await sink.abort();
     },
     saveMetadata: (text, info, bytes) =>
-      sink.saveMetadata(text, info, bytes, written),
+      sink.saveMetadata(text, info, bytes, written)
   };
 }

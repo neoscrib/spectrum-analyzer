@@ -8,7 +8,7 @@ export interface DecoderModule {
     symbolRate: number,
     oqpsk: number,
     nrzm: number,
-    interleaved: number,
+    interleaved: number
   ): void;
   _browser_close(): void;
   _browser_feed(ptr: number, count: number): void;

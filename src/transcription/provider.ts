@@ -4,17 +4,17 @@ import {
   fallback,
   probe,
   report,
-  type Acceleration,
+  type Acceleration
 } from "../gpu/runtime";
-import { ModelStore } from "./model-store";
-import { validateTranscription } from "./config";
-import { gpsSimdSupported } from "../dsp/gps-wasm";
+import {ModelStore} from "./model-store";
+import {validateTranscription} from "./config";
+import {gpsSimdSupported} from "../dsp/gps-wasm";
 import type {
   TranscriptionConfig,
   TranscriptionProvider,
   TranscriptionRequest,
   TranscriptionResult,
-  ProviderRuntime,
+  ProviderRuntime
 } from "./types";
 
 export class WhisperWasmProvider implements TranscriptionProvider {
@@ -23,31 +23,33 @@ export class WhisperWasmProvider implements TranscriptionProvider {
   private next = 0;
   private pending = new Map<
     number,
-    { resolve: (r: unknown) => void; reject: (e: Error) => void }
+    {resolve: (r: unknown) => void; reject: (e: Error) => void}
   >();
   private runtime?: ProviderRuntime;
   private config?: TranscriptionConfig;
   constructor(
     private models = new ModelStore(),
     private progress: (id: string, p: number) => void = () => {},
-    private mode: () => Acceleration = () => "cpu",
+    private mode: () => Acceleration = () => "cpu"
   ) {}
   private request<T>(
     type: string,
     fields: Record<string, unknown>,
     transfer: Transferable[] = [],
-    signal?: AbortSignal,
+    signal?: AbortSignal
   ): Promise<T> {
-    if (!this.worker)
+    if (!this.worker) {
       return Promise.reject(Error("Speech worker is unavailable."));
-    if (signal?.aborted)
+    }
+    if (signal?.aborted) {
       return Promise.reject(
-        new DOMException("Transcription cancelled", "AbortError"),
+        new DOMException("Transcription cancelled", "AbortError")
       );
+    }
     const id = ++this.next;
     return new Promise((resolve, reject) => {
       const abort = () => this.terminate("Transcription cancelled");
-      signal?.addEventListener("abort", abort, { once: true });
+      signal?.addEventListener("abort", abort, {once: true});
       const clear = () => signal?.removeEventListener("abort", abort);
       this.pending.set(id, {
         resolve: (r) => {
@@ -57,10 +59,10 @@ export class WhisperWasmProvider implements TranscriptionProvider {
         reject: (e) => {
           clear();
           reject(e);
-        },
+        }
       });
       try {
-        this.worker!.postMessage({ id, type, ...fields }, transfer);
+        this.worker!.postMessage({id, type, ...fields}, transfer);
       } catch (error) {
         this.pending.delete(id);
         clear();
@@ -70,24 +72,26 @@ export class WhisperWasmProvider implements TranscriptionProvider {
   }
   async initialize(
     config: TranscriptionConfig,
-    signal?: AbortSignal,
+    signal?: AbortSignal
   ): Promise<ProviderRuntime> {
     validateTranscription(config);
     signal?.throwIfAborted();
     this.vadThreshold = config.vadThreshold;
-    if (!gpsSimdSupported())
+    if (!gpsSimdSupported()) {
       throw Error("Local Whisper requires WebAssembly SIMD support.");
+    }
     await this.models.ensure(
       config.model,
       (p) => this.progress(config.model, p),
-      signal,
+      signal
     );
-    if (config.vad)
+    if (config.vad) {
       await this.models.ensure(
         "silero-v6.2.0",
         (p) => this.progress("silero-v6.2.0", p),
-        signal,
+        signal
       );
+    }
     await this.dispose();
     signal?.throwIfAborted();
     const mode = this.mode();
@@ -95,8 +99,9 @@ export class WhisperWasmProvider implements TranscriptionProvider {
     this.config = config;
     if (mode !== "cpu") {
       try {
-        if (!("promising" in WebAssembly))
+        if (!("promising" in WebAssembly)) {
           throw Error("WebAssembly promise integration unavailable");
+        }
         await probe();
         signal?.throwIfAborted();
         // Run calibration sequentially. Never keep two copies of a large
@@ -112,12 +117,14 @@ export class WhisperWasmProvider implements TranscriptionProvider {
           report({
             workload: label,
             backend: "WebGPU",
-            reason: "Selected by preference",
+            reason: "Selected by preference"
           });
           return (this.runtime = runtime);
         }
         const gpu = await this.benchmark(signal);
-        if (choose(mode, label, cpu, gpu)) return (this.runtime = runtime);
+        if (choose(mode, label, cpu, gpu)) {
+          return (this.runtime = runtime);
+        }
         await this.dispose();
       } catch (e) {
         signal?.throwIfAborted();
@@ -133,12 +140,12 @@ export class WhisperWasmProvider implements TranscriptionProvider {
       bounded(
         this.request(
           "transcribe",
-          { audio, prompt: "", vadThreshold: -1 },
+          {audio, prompt: "", vadThreshold: -1},
           [],
-          signal,
+          signal
         ),
         30000,
-        "Speech calibration timed out",
+        "Speech calibration timed out"
       );
     await run();
     const start = performance.now();
@@ -148,43 +155,51 @@ export class WhisperWasmProvider implements TranscriptionProvider {
   private async start(
     config: TranscriptionConfig,
     gpu: boolean,
-    signal?: AbortSignal,
+    signal?: AbortSignal
   ) {
     signal?.throwIfAborted();
-    const model = await this.models.load(config.model),
-      vad = config.vad ? await this.models.load("silero-v6.2.0") : undefined;
-    if (signal?.aborted)
+    const model = await this.models.load(config.model);
+    const vad = config.vad
+      ? await this.models.load("silero-v6.2.0")
+      : undefined;
+    if (signal?.aborted) {
       throw new DOMException("Model loading cancelled", "AbortError");
+    }
     this.worker = new Worker(
       new URL("./inference.worker.ts", import.meta.url),
-      { type: "module", name: "whisper-inference" },
+      {type: "module", name: "whisper-inference"}
     );
-    this.worker.onmessage = ({ data }) => {
+    this.worker.onmessage = ({data}) => {
       const p = this.pending.get(data.id);
-      if (!p) return;
+      if (!p) {
+        return;
+      }
       this.pending.delete(data.id);
-      if (data.error) p.reject(Error(data.error));
-      else p.resolve(data.result);
+      if (data.error) {
+        p.reject(Error(data.error));
+      } else {
+        p.resolve(data.result);
+      }
     };
     this.worker.onerror = (event) =>
       this.terminate(
-        event.message || "Whisper worker failed; try a smaller model.",
+        event.message || "Whisper worker failed; try a smaller model."
       );
     this.worker.onmessageerror = () =>
       this.terminate("Whisper returned an unreadable result.");
     const timer = setTimeout(
       () =>
         this.terminate(
-          "Speech model initialization timed out. Try a smaller model or reload the app.",
+          "Speech model initialization timed out. Try a smaller model or reload the app."
         ),
-      120000,
+      120000
     );
     try {
       return await this.request<ProviderRuntime>(
         "initialize",
-        { model, vad, gpu, threads: config.threads },
+        {model, vad, gpu, threads: config.threads},
         [model, ...(vad ? [vad] : [])],
-        signal,
+        signal
       );
     } finally {
       clearTimeout(timer);
@@ -192,7 +207,7 @@ export class WhisperWasmProvider implements TranscriptionProvider {
   }
   async transcribe(
     request: TranscriptionRequest,
-    signal?: AbortSignal,
+    signal?: AbortSignal
   ): Promise<TranscriptionResult> {
     const run = (gpu: boolean) =>
       this.request<TranscriptionResult>(
@@ -200,14 +215,16 @@ export class WhisperWasmProvider implements TranscriptionProvider {
         {
           audio: request.audio,
           prompt: request.prompt,
-          vadThreshold: this.vadThreshold,
+          vadThreshold: this.vadThreshold
         },
         gpu ? [] : [request.audio.buffer],
-        signal,
+        signal
       );
-    const runtime = this.runtime,
-      config = this.config;
-    if (runtime?.engine !== "webgpu" || !config) return run(false);
+    const runtime = this.runtime;
+    const config = this.config;
+    if (runtime?.engine !== "webgpu" || !config) {
+      return run(false);
+    }
     // Retain this one clip until the worker replies. A device loss, crash
     // or timeout can then retry it from the offline model store.
     try {
@@ -218,7 +235,7 @@ export class WhisperWasmProvider implements TranscriptionProvider {
       fallback("Whisper · " + config.model, e);
       const cpu = await this.start(config, false, signal);
       Object.assign(runtime, cpu, {
-        fallback: "WebGPU unavailable. Retried on CPU.",
+        fallback: "WebGPU unavailable. Retried on CPU."
       });
       return run(false);
     }
@@ -227,17 +244,22 @@ export class WhisperWasmProvider implements TranscriptionProvider {
   private terminate(reason: string) {
     this.worker?.terminate();
     this.worker = undefined;
-    for (const p of this.pending.values()) p.reject(Error(reason));
+    for (const p of this.pending.values()) {
+      p.reject(Error(reason));
+    }
     this.pending.clear();
   }
   async dispose() {
     const worker = this.worker;
-    if (!worker) return;
-    if (!this.pending.size)
+    if (!worker) {
+      return;
+    }
+    if (!this.pending.size) {
       await Promise.race([
         this.request("dispose", {}),
-        new Promise((resolve) => setTimeout(resolve, 500)),
+        new Promise((resolve) => setTimeout(resolve, 500))
       ]).catch(() => {});
+    }
     this.terminate("Speech worker disposed");
   }
 }

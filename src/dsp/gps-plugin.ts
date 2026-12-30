@@ -1,22 +1,23 @@
-import type { GpsProcessing } from "../gps/diagnostics";
-import { loadGpsWasm } from "./gps-wasm";
-import { LiveSearch } from "./gps-search";
-import { GpsSearchScheduler } from "../gps/scheduler";
-import type { Settings } from "../model";
-import type { DecoderInput } from "../meteor/model";
-import type { DecoderEvent } from "../types";
-import type { DecoderPlugin } from "./plugins";
-import { gpsFrequency, type GpsBatch } from "../gps/model";
+import {iqFormatCode} from "../meteor/input";
+import type {GpsProcessing} from "../gps/diagnostics";
+import {loadGpsWasm} from "./gps-wasm";
+import {LiveSearch} from "./gps-search";
+import {GpsSearchScheduler} from "../gps/scheduler";
+import type {Settings} from "../model";
+import type {DecoderInput} from "../meteor/model";
+import type {DecoderEvent} from "../types";
+import type {DecoderPlugin} from "./plugins";
+import {gpsFrequency, type GpsBatch} from "../gps/model";
 
 export async function gpsPlugin(
   s: Settings,
-  input?: DecoderInput,
+  input?: DecoderInput
 ): Promise<DecoderPlugin> {
   const {
-    module: { GpsReceiver },
+    module: {GpsReceiver},
     memory,
     compiled,
-    engine,
+    engine
   } = await loadGpsWasm();
   const fs = input?.sampleRate ?? s.sampleRate;
   const format = input?.format ?? "cu8";
@@ -28,19 +29,19 @@ export async function gpsPlugin(
   const approximateWeek = referenceTime
     ? Math.floor((Date.parse(referenceTime) - Date.UTC(1980, 0, 6)) / 604800000)
     : undefined;
-  const config = JSON.stringify({ ...s.gps, approximateWeek });
+  const config = JSON.stringify({...s.gps, approximateWeek});
   const native = new GpsReceiver(
     config,
     fs,
     gpsFrequency(s.gps) - s.center,
-    { cu8: 0, cs16: 1, cf32: 2 }[format],
+    iqFormatCode(format)
   );
   const restoredEphemerides =
     !input?.replay && input?.gpsCache !== undefined
       ? native.restore_ephemerides(
           input.gpsCache.current,
           Date.now(),
-          input.gpsCache.other,
+          input.gpsCache.other
         )
       : undefined;
   const session = crypto.randomUUID();
@@ -51,9 +52,9 @@ export async function gpsPlugin(
     typeof hardware === "string"
       ? hardware
       : (input?.replay ? "recording" : "source") + "-" + session;
-  let last = -Infinity,
-    processingMs = 0,
-    acquisitionMs = 0;
+  let last = -Infinity;
+  let processingMs = 0;
+  let acquisitionMs = 0;
   const scheduler = new GpsSearchScheduler();
   let worker = input?.replay
     ? undefined
@@ -63,12 +64,14 @@ export async function gpsPlugin(
         acceleration: s.acceleration,
         engine,
         config,
-        sampleRate: fs,
+        sampleRate: fs
       });
   let fallback: string | undefined;
   let expected: number | undefined;
   function publish(force = false): DecoderEvent[] {
-    if (!force && next - last < fs * 0.5) return [];
+    if (!force && next - last < fs * 0.5) {
+      return [];
+    }
     const batch: GpsBatch = JSON.parse(native.status());
     batch.source = input?.replay ? "replay" : "live";
     batch.referenceTime = referenceTime;
@@ -77,7 +80,7 @@ export async function gpsPlugin(
       sampleRate: fs,
       center: s.center,
       referenceTime,
-      metadata: input?.metadata,
+      metadata: input?.metadata
     };
     batch.observations = batch.channels.map((c) => {
       const used = batch.fix?.satellites.find((row) => row.prn === c.prn);
@@ -95,37 +98,44 @@ export async function gpsPlugin(
         codePhaseChips: c.codePhaseChips,
         dopplerHz: c.dopplerHz,
         pseudorangeM: used?.pseudorangeM ?? null,
-        satelliteClockS: used?.satelliteClockS ?? null,
+        satelliteClockS: used?.satelliteClockS ?? null
       };
     });
     batch.processingMs = processingMs;
     batch.acquisitionMs = acquisitionMs;
     const search = worker ?? scheduler;
+    const signalSource = () => {
+      if (input?.replay) {
+        return "replay";
+      }
+      if (worker) {
+        return "worker";
+      }
+      return "fallback";
+    };
     batch.runtime = {
       restoredEphemerides,
-      acquisitionMode: input?.replay
-        ? "replay"
-        : worker
-          ? "worker"
-          : "fallback",
+      acquisitionMode: signalSource(),
       acquisitionError: fallback,
       engine,
       acquisitionLimited: search.limited,
       acquisitionCells: search.cells,
-      acquisitionBudgetMs: search.budgetMs,
+      acquisitionBudgetMs: search.budgetMs
     };
     last = next;
-    return [{ type: "telemetry", protocol: "gps", batch }];
+    return [{type: "telemetry", protocol: "gps", batch}];
   }
-  let next = 0,
-    heap = memory.buffer.byteLength;
+  let next = 0;
+  let heap = memory.buffer.byteLength;
   let finished: number | undefined;
   let block: GpsProcessing | undefined;
   return {
     process(iq, firstSample) {
       const start = performance.now();
       const count = native.process(iq, firstSample);
-      if (expected !== undefined && expected !== firstSample) scheduler.reset();
+      if (expected !== undefined && expected !== firstSample) {
+        scheduler.reset();
+      }
       const searching = performance.now();
       let remoteMs = 0;
       let searchStartMs = performance.timeOrigin + searching;
@@ -135,7 +145,7 @@ export async function gpsPlugin(
             native,
             firstSample + count,
             (count / fs) * 1000,
-            s.gps.workBudget,
+            s.gps.workBudget
           );
           if (reply) {
             remoteMs = reply.elapsedMs;
@@ -148,14 +158,16 @@ export async function gpsPlugin(
           native.cancel_remote();
         }
       }
-      if (input?.replay) native.search(s.gps.workBudget);
-      else if (!worker)
+      if (input?.replay) {
+        native.search(s.gps.workBudget);
+      } else if (!worker) {
         scheduler.run(
           (count / fs) * 1000,
           searching - start,
           s.gps.workBudget,
-          () => native.search(1),
+          () => native.search(1)
         );
+      }
       const searched = performance.now();
       const searchMs = worker ? remoteMs : searched - searching;
       acquisitionMs += searchMs;
@@ -180,7 +192,7 @@ export async function gpsPlugin(
         totalMs: end - start,
         heapBytes,
         heapGrowthBytes: heapBytes - heap,
-        limited: worker?.limited ?? (!input?.replay && scheduler.limited),
+        limited: worker?.limited ?? (!input?.replay && scheduler.limited)
       };
       heap = heapBytes;
       finished = end;
@@ -191,6 +203,6 @@ export async function gpsPlugin(
     dispose() {
       worker?.dispose();
       native.free();
-    },
+    }
   };
 }

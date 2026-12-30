@@ -1,15 +1,15 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import { useEffect, useState } from "react";
+import {CollapsibleSection} from "./CollapsibleSection";
+import {useEffect, useState} from "react";
 import {
   ookText,
   validateOok,
   type OokOptions,
   type OokCapture,
-  type OokStatus,
+  type OokStatus
 } from "../ook/model";
-import { OokBurstViewer } from "./OokBurstViewer";
+import {OokBurstViewer} from "./OokBurstViewer";
 function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+  const url = URL.createObjectURL(new Blob([text], {type}));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
@@ -24,7 +24,7 @@ export function OokPanel({
   test,
   busy,
   onApply,
-  onClear,
+  onClear
 }: {
   status: OokStatus | null;
   captures: OokCapture[];
@@ -35,8 +35,8 @@ export function OokPanel({
   onApply: (o: OokOptions) => Promise<boolean>;
   onClear: () => void;
 }) {
-  const [draft, setDraft] = useState(options),
-    [error, setError] = useState("");
+  const [draft, setDraft] = useState(options);
+  const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   useEffect(() => {
     setDraft(options);
@@ -45,7 +45,28 @@ export function OokPanel({
   const selected = captures.find((c) => c.id === selectedId) ?? captures.at(-1);
   const [showBytes, setShowBytes] = useState(true);
   const set = <K extends keyof OokOptions>(key: K, value: OokOptions[K]) =>
-    setDraft((d) => ({ ...d, [key]: value }));
+    setDraft((d) => ({...d, [key]: value}));
+  const pulseStatus = () => {
+    if (!active) {
+      return "Stopped";
+    }
+    if (status?.high) {
+      return "High level";
+    }
+    return "Listening for bursts";
+  };
+  const tailDescription = () => {
+    if (!selected) {
+      return null;
+    }
+    if (selected.durations.length % 2) {
+      return "No following low gap was captured for the final high pulse.";
+    }
+    if (selected.gapLowerBound) {
+      return "The last gap is an observed lower bound.";
+    }
+    return "All listed pulse and gap durations were captured.";
+  };
   return (
     <CollapsibleSection
       className="ook-panel"
@@ -54,14 +75,8 @@ export function OokPanel({
       header={
         <div className="nfm-heading">
           <h2>OOK / ASK pulse analyzer</h2>
-          <span
-            className={`chip ${active && status?.high ? "p25-lock" : ""}`}
-          >
-            {!active
-              ? "Stopped"
-              : status?.high
-                ? "High level"
-                : "Listening for bursts"}
+          <span className={`chip ${active && status?.high ? "p25-lock" : ""}`}>
+            {pulseStatus()}
           </span>
         </div>
       }
@@ -119,7 +134,7 @@ export function OokPanel({
               points={status.trace
                 .map(
                   (v, i) =>
-                    `${12 + (i / 511) * 976},${10 + (Math.min(90, Math.max(0, -v)) / 90) * 80}`,
+                    `${12 + (i / 511) * 976},${10 + (Math.min(90, Math.max(0, -v)) / 90) * 80}`
                 )
                 .join(" ")}
               fill="none"
@@ -286,8 +301,8 @@ export function OokPanel({
             onClick={() =>
               download(
                 "ook-captures.json",
-                JSON.stringify({ version: 1, captures }, null, 2),
-                "application/json",
+                JSON.stringify({version: 1, captures}, null, 2),
+                "application/json"
               )
             }
           >
@@ -312,7 +327,7 @@ export function OokPanel({
           value={selectedId ?? "latest"}
           onChange={(e) =>
             setSelectedId(
-              e.target.value === "latest" ? null : Number(e.target.value),
+              e.target.value === "latest" ? null : Number(e.target.value)
             )
           }
         >
@@ -342,7 +357,7 @@ export function OokPanel({
             <span>
               {Math.ceil(selected.durations.length / 2)} pulses ·{" "}
               {((selected.endSeconds - selected.startSeconds) * 1000).toFixed(
-                2,
+                2
               )}{" "}
               ms · {selected.receivedAt}
             </span>
@@ -361,7 +376,7 @@ export function OokPanel({
                 download(
                   `burst-${selected.id}-${selected.test ? "test" : "rf"}.ook`,
                   ookText(selected),
-                  "text/plain",
+                  "text/plain"
                 )
               }
             >
@@ -400,13 +415,9 @@ export function OokPanel({
             </div>
           </details>
           <p className="caption">
-            {selected.durations.length % 2
-              ? "No following low gap was captured for the final high pulse."
-              : selected.gapLowerBound
-                ? "The last gap is an observed lower bound."
-                : "All listed pulse and gap durations were captured."}{" "}
-            The newest 100 bursts are kept in memory; export to save. Short
-            glitches and oversized or unterminated bursts are discarded.
+            {tailDescription()} The newest 100 bursts are kept in memory; export
+            to save. Short glitches and oversized or unterminated bursts are
+            discarded.
           </p>
         </>
       )}

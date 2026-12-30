@@ -1,18 +1,18 @@
-import { Trial } from "../gpu/trial";
+import {Trial} from "../gpu/trial";
 type Preview = Trial<
   Awaited<ReturnType<typeof import("../gpu/goes").imagePreview>>
 >;
-import { useEffect, useRef, useState } from "react";
-import { Download, Satellite } from "lucide-react";
-import type { Archive, Scan } from "../goes/archive";
-import type { GoesFile, GoesBatch } from "../goes/model";
-import { graphicType } from "../goes/products";
-import { download } from "../meteor/iq";
-import type { Settings } from "../model";
-import type { ReplayState } from "../radio";
-import type { IqReplayRequest } from "../recording/replay";
-import { CollapsibleSection } from "./CollapsibleSection";
-import { IqReplayControls } from "./IqReplayControls";
+import {useEffect, useRef, useState} from "react";
+import {Download, Satellite} from "lucide-react";
+import type {Archive, Scan} from "../goes/archive";
+import type {GoesFile, GoesBatch} from "../goes/model";
+import {graphicType} from "../goes/products";
+import {download} from "../meteor/iq";
+import type {Settings} from "../model";
+import type {ReplayState} from "../radio";
+import type {IqReplayRequest} from "../recording/replay";
+import {CollapsibleSection} from "./CollapsibleSection";
+import {IqReplayControls} from "./IqReplayControls";
 import "./goes.css";
 
 type Props = {
@@ -21,10 +21,10 @@ type Props = {
   active: boolean;
   busy: boolean;
   replay: ReplayState | null;
-  onReplay(request: IqReplayRequest): Promise<void>;
-  onStop(): Promise<void>;
+  onReplay: (request: IqReplayRequest) => Promise<void>;
+  onStop: () => Promise<void>;
 };
-function Constellation({ points }: { points?: Float32Array }) {
+function Constellation({points}: {points?: Float32Array}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current!.getContext("2d")!;
@@ -33,9 +33,11 @@ function Constellation({ points }: { points?: Float32Array }) {
     ctx.fillRect(120, 0, 1, 120);
     ctx.fillRect(0, 60, 240, 1);
     ctx.fillStyle = "rgba(125,233,191,0.6)";
-    if (points)
-      for (let i = 0; i < points.length; i += 2)
-        ctx.fillRect(120 + points[i] * 54, 60 - points[i + 1] * 54, 2, 2);
+    if (points) {
+      for (let i = 0; i < points.length; i += 2) {
+        ctx.fillRect(120 + points.at(i)! * 54, 60 - points[i + 1] * 54, 2, 2);
+      }
+    }
   }, [points]);
   return (
     <canvas
@@ -46,17 +48,17 @@ function Constellation({ points }: { points?: Float32Array }) {
     />
   );
 }
-function Stats({ s }: { s?: Omit<GoesBatch, "strips" | "products"> }) {
+function Stats({s}: {s?: Omit<GoesBatch, "strips" | "products">}) {
   const readings = [
     ["Valid / rejected frames", `${s?.valid ?? 0} / ${s?.rejected ?? 0}`],
     [
       "Carrier offset",
-      s?.locked ? Math.round(s.offset).toLocaleString() + " Hz" : "—",
+      s?.locked ? Math.round(s.offset).toLocaleString() + " Hz" : "—"
     ],
     ["Viterbi bit errors", s?.valid ? `${s.viterbi} / 16,320` : "—"],
     ["RS bytes corrected", s?.corrected ?? 0],
     ["Packets / CRC failures", `${s?.packets ?? 0} / ${s?.crcErrors ?? 0}`],
-    ["Files / image rows", `${s?.files ?? 0} / ${s?.lines ?? 0}`],
+    ["Files / image rows", `${s?.files ?? 0} / ${s?.lines ?? 0}`]
   ];
   return (
     <>
@@ -106,15 +108,17 @@ function paint(
   scan: Scan,
   crop: boolean,
   preview: boolean,
-  trial?: Preview,
+  trial?: Preview
 ) {
-  const y0 = crop ? scan.first : 0,
-    height = crop ? scan.end - y0 : scan.height;
+  const y0 = crop ? scan.first : 0;
+  const height = crop ? scan.end - y0 : scan.height;
   const scale = preview ? Math.min(1, 1200 / scan.width, 1200 / height) : 1;
-  const w = (canvas.width = Math.max(1, Math.round(scan.width * scale))),
-    h = (canvas.height = Math.max(1, Math.round(height * scale)));
+  const w = (canvas.width = Math.max(1, Math.round(scan.width * scale)));
+  const h = (canvas.height = Math.max(1, Math.round(height * scale)));
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw Error("Canvas unavailable");
+  if (!ctx) {
+    throw Error("Canvas unavailable");
+  }
   const started = performance.now();
   const gpu = trial?.ready;
   if (gpu && trial) {
@@ -132,9 +136,12 @@ function paint(
     tile.data.fill(0);
     for (let j = 0; j < tile.height && start + j < h; j++) {
       const row = scan.rows.get(y0 + Math.floor(((start + j) * height) / h));
-      if (!row) continue;
+      if (!row) {
+        continue;
+      }
       for (let x = 0, k = 4 * j * w; x < w; x++, k += 4) {
         const v = row[Math.floor((x * scan.width) / w)];
+        // oxlint-disable-next-line security/detect-object-injection -- RGBA byte offset within the current tile.
         tile.data[k] = v;
         tile.data[k + 1] = v;
         tile.data[k + 2] = v;
@@ -160,16 +167,18 @@ function title(scan: Scan) {
 }
 function Imagery({
   scans,
-  mode,
+  mode
 }: {
   scans: Scan[];
   mode: Settings["acceleration"];
 }) {
   const trial = useRef<Preview | undefined>(undefined);
   useEffect(() => {
-    if (mode === "cpu") return;
+    if (mode === "cpu") {
+      return;
+    }
     const workload = new Trial(mode, "GOES preview", async (hw) =>
-      (await import("../gpu/goes")).imagePreview(hw),
+      (await import("../gpu/goes")).imagePreview(hw)
     );
     trial.current = workload;
     return () => {
@@ -177,16 +186,16 @@ function Imagery({
       trial.current = undefined;
     };
   }, [mode]);
-  const [selected, select] = useState(""),
-    [crop, setCrop] = useState(false);
+  const [selected, select] = useState("");
+  const [crop, setCrop] = useState(false);
   const [detail, setDetail] = useState(false);
   const [animation, animate] = useState<Scan[]>([]);
   const [index, setIndex] = useState(0);
-  const [saving, save] = useState(false),
-    [error, setError] = useState("");
+  const [saving, save] = useState(false);
+  const [error, setError] = useState("");
   const ref = useRef<HTMLCanvasElement>(null);
   const current = scans.find((s) => s.key === selected) ?? scans[0];
-  const scan = animation[index] ?? current;
+  const scan = animation.at(index) ?? current;
   const sequence = scans
     .filter(
       (s) =>
@@ -195,14 +204,16 @@ function Imagery({
         s.width === current.width &&
         s.height === current.height &&
         s.rows.size === s.height &&
-        s.name.split("_s")[0] === current.name.split("_s")[0],
+        s.name.split("_s")[0] === current.name.split("_s")[0]
     )
     .reverse();
   useEffect(() => {
-    if (!animation.length) return;
+    if (!animation.length) {
+      return;
+    }
     const id = setInterval(
       () => setIndex((i) => (i + 1) % animation.length),
-      700,
+      700
     );
     return () => clearInterval(id);
   }, [animation]);
@@ -216,14 +227,16 @@ function Imagery({
     try {
       paint(canvas, scan, false, false);
       const blob = await new Promise<Blob | null>((done) =>
-        canvas.toBlob(done),
+        canvas.toBlob(done)
       );
-      if (!blob) throw Error();
+      if (!blob) {
+        throw Error();
+      }
       download(
         blob,
         scan.name.replace(/\.lrit$/i, "") +
           (scan.rows.size === scan.height ? "" : "-partial") +
-          ".png",
+          ".png"
       );
     } catch {
       setError("Image export failed. This browser may limit large canvases.");
@@ -311,17 +324,20 @@ function downloadName(file: GoesFile) {
       ? file.name
       : file.name + "." + ext;
   }
-  if (file.kind === "Data") return file.name + ".bin";
-  if (file.kind === "DCS" && !/\.dcs$/i.test(file.name))
+  if (file.kind === "Data") {
+    return file.name + ".bin";
+  }
+  if (file.kind === "DCS" && !/\.dcs$/i.test(file.name)) {
     return file.name + ".dcs";
+  }
   return file.name;
 }
 function fileBlob(f: GoesFile) {
   return new Blob([f.data.slice()], {
-    type: graphicType(f.data) ?? "application/octet-stream",
+    type: graphicType(f.data) ?? "application/octet-stream"
   });
 }
-function Graphic({ file }: { file: GoesFile }) {
+function Graphic({file}: {file: GoesFile}) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     const value = URL.createObjectURL(fileBlob(file));
@@ -330,19 +346,39 @@ function Graphic({ file }: { file: GoesFile }) {
   }, [file]);
   return url ? <img alt={file.name} src={url} /> : null;
 }
-function Files({ files }: { files: GoesFile[] }) {
+function Files({files}: {files: GoesFile[]}) {
   const [filter, setFilter] = useState("");
   const [choice, choose] = useState<GoesFile>();
   const filtered = files.filter((f) =>
-    (f.kind + " " + f.name).toLowerCase().includes(filter.trim().toLowerCase()),
+    (f.kind + " " + f.name).toLowerCase().includes(filter.trim().toLowerCase())
   );
   const file =
     choice && filtered.includes(choice)
       ? choice
       : (filtered.find(
-          (f) =>
-            f.kind === "EMWIN" || f.kind === "Text" || f.kind === "Graphic",
+          (f) => f.kind === "EMWIN" || f.kind === "Text" || f.kind === "Graphic"
         ) ?? filtered[0]);
+  const renderProduct = () => {
+    if (file.kind === "Graphic") {
+      return <Graphic file={file} />;
+    }
+    if (file.kind === "Text" || file.kind === "EMWIN") {
+      return (
+        <pre>
+          {new TextDecoder().decode(file.data.subarray(0, 65536))}
+          {file.data.length > 65536 ? "\n… Preview truncated" : ""}
+        </pre>
+      );
+    }
+    if (file.kind === "ZIP") {
+      return (
+        <p className="caption">
+          Archive could not be verified or unpacked. Original ZIP retained.
+        </p>
+      );
+    }
+    return null;
+  };
   return (
     <div className="goes-files">
       <div className="goes-toolbar">
@@ -388,18 +424,7 @@ function Files({ files }: { files: GoesFile[] }) {
             </button>
           </div>
           <p className="caption">{file.name}</p>
-          {file.kind === "Graphic" ? (
-            <Graphic file={file} />
-          ) : file.kind === "Text" || file.kind === "EMWIN" ? (
-            <pre>
-              {new TextDecoder().decode(file.data.subarray(0, 65536))}
-              {file.data.length > 65536 ? "\n… Preview truncated" : ""}
-            </pre>
-          ) : file.kind === "ZIP" ? (
-            <p className="caption">
-              Archive could not be verified or unpacked. Original ZIP retained.
-            </p>
-          ) : null}
+          {renderProduct()}
         </>
       )}
     </div>
@@ -407,6 +432,40 @@ function Files({ files }: { files: GoesFile[] }) {
 }
 export default function GoesPanel(p: Props) {
   const s = p.archive?.status;
+  const signalStatus = () => {
+    if (!p.active) {
+      if (s?.source === "replay") {
+        return "Replay ended";
+      }
+      return "Stopped";
+    }
+    if (s?.locked) {
+      return "Frame lock";
+    }
+    return "Acquiring";
+  };
+  const renderSourceNote = () => {
+    if (s?.source === "test") {
+      return (
+        <p className="p25-test-note">
+          GENERATED IQ · Simulated imagery and messages
+        </p>
+      );
+    }
+    if (s?.source === "replay") {
+      return (
+        <p className="p25-test-note">
+          IQ REPLAY · Images and weather bulletins are from a recording.
+        </p>
+      );
+    }
+    return (
+      <p className="caption">
+        Aim a fixed L-band dish at GOES East or West. Use a 1.7 GHz feed and
+        filtered LNA. Bias power is controlled by your hardware.
+      </p>
+    );
+  };
   return (
     <CollapsibleSection
       className="ais-panel goes-panel"
@@ -421,31 +480,12 @@ export default function GoesPanel(p: Props) {
             className={`chip ${s?.locked && p.active ? "goes-locked" : ""}`}
             role="status"
           >
-            {!p.active
-              ? s?.source === "replay"
-                ? "Replay ended"
-                : "Stopped"
-              : s?.locked
-                ? "Frame lock"
-                : "Acquiring"}
+            {signalStatus()}
           </span>
         </div>
       }
     >
-      {s?.source === "test" ? (
-        <p className="p25-test-note">
-          GENERATED IQ · Simulated imagery and messages
-        </p>
-      ) : s?.source === "replay" ? (
-        <p className="p25-test-note">
-          IQ REPLAY · Images and weather bulletins are from a recording.
-        </p>
-      ) : (
-        <p className="caption">
-          Aim a fixed L-band dish at GOES East or West. Use a 1.7 GHz feed and
-          filtered LNA. Bias power is controlled by your hardware.
-        </p>
-      )}
+      {renderSourceNote()}
       <Stats s={s} />
       <div className="goes-products">
         {p.archive?.scans.length ? (

@@ -12,5 +12,5 @@ export function voicePcm(pcm: Float32Array, previous?: number) {
     }
     previous = value;
   }
-  return { samples, previous };
+  return {samples, previous};
 }

@@ -1,10 +1,10 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import type { NfmTelemetry } from "../presets/model";
-import { toneLabel } from "../presets/model";
+import {CollapsibleSection} from "./CollapsibleSection";
+import type {NfmTelemetry} from "../presets/model";
+import {toneLabel} from "../presets/model";
 export function NfmPanel({
   status,
   test,
-  active,
+  active
 }: {
   status: NfmTelemetry | null;
   test: boolean;
@@ -13,6 +13,18 @@ export function NfmPanel({
   const selected =
     status?.channels.find((c) => c.id === status.selectedId) ??
     status?.channels[0];
+  const receiverState = () => {
+    if (!active) {
+      return "Stopped";
+    }
+    if (selected?.open) {
+      return "Squelch open";
+    }
+    if (selected?.carrier) {
+      return "Carrier · waiting for code";
+    }
+    return "Squelch closed";
+  };
   return (
     <CollapsibleSection
       className="nfm-panel"
@@ -25,13 +37,7 @@ export function NfmPanel({
             className={`chip ${active && selected?.open ? "p25-lock" : ""}`}
             data-testid="nfm-squelch"
           >
-            {!active
-              ? "Stopped"
-              : selected?.open
-                ? "Squelch open"
-                : selected?.carrier
-                  ? "Carrier · waiting for code"
-                  : "Squelch closed"}
+            {receiverState()}
           </span>
         </div>
       }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { loadWasm } from "./wasm-receivers.mjs";
+import {readFile} from "node:fs/promises";
+import {loadWasm} from "./wasm-receivers.mjs";
 const expected = {
   dsp_core: ["Channelizer", "IqChannelizer"],
   am: ["AmDecoder"],
@@ -13,7 +13,7 @@ const expected = {
   same: ["SameDecoder"],
   goes: ["GoesReceiver", "inflate_emwin", "rice_line"],
   gps: ["GpsReceiver", "GpsSearch", "GpsTestSource"],
-  gps_simd: ["GpsReceiver", "GpsSearch", "GpsTestSource"],
+  gps_simd: ["GpsReceiver", "GpsSearch", "GpsTestSource"]
 };
 const sizes = {};
 for (const [name, exports] of Object.entries(expected)) {
@@ -22,11 +22,11 @@ for (const [name, exports] of Object.entries(expected)) {
     Object.keys(native)
       .filter((key) => key !== "default" && key !== "initSync")
       .sort(),
-    exports,
+    exports
   );
   const bytes = await readFile(
-    new URL(`../src/wasm/${name}_bg.wasm`, import.meta.url),
+    new URL(`../src/wasm/${name}_bg.wasm`, import.meta.url)
   );
-  sizes[name] = bytes.length;
+  Object.assign(sizes, {[name]: bytes.length});
 }
 console.log("Independent WASM exports / bytes:", sizes);

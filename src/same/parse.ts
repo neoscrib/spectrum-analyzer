@@ -1,6 +1,7 @@
+import {own} from "../own";
 import counties from "./counties.json";
 import events from "./events.json";
-import type { SameHeader, SameLocation, SameCategory } from "./model";
+import type {SameHeader, SameLocation, SameCategory} from "./model";
 const countyNames: Record<string, string> = counties;
 const eventNames: Record<string, string> = events;
 const states: Record<string, string> = Object.fromEntries(
@@ -60,8 +61,8 @@ const states: Record<string, string> = Object.fromEntries(
     "66 Guam",
     "69 Northern Mariana Islands",
     "72 Puerto Rico",
-    "78 U.S. Virgin Islands",
-  ].map((x) => [x.slice(0, 2), x.slice(3)]),
+    "78 U.S. Virgin Islands"
+  ].map((x) => [x.slice(0, 2), x.slice(3)])
 );
 const subdivisions = [
   "All or unspecified portion",
@@ -73,23 +74,27 @@ const subdivisions = [
   "East",
   "Southwest",
   "South",
-  "Southeast",
+  "Southeast"
 ];
 export function parseLocation(code: string): SameLocation {
-  if (!/^\d{6}$/.test(code))
+  if (!/^\d{6}$/.test(code)) {
     throw Error("A SAME location must contain six digits.");
-  const stateCode = code.slice(1, 3),
-    countyCode = code.slice(3),
-    subdivision = subdivisions[Number(code[0])];
+  }
+  const stateCode = code.slice(1, 3);
+  const countyCode = code.slice(3);
+  const subdivision = subdivisions[Number(code[0])];
   const nationwide = code === "000000";
   const state = nationwide
     ? "United States"
-    : (states[stateCode] ?? `State/region ${stateCode}`);
-  const county = nationwide
-    ? "Nationwide"
-    : countyCode === "000"
-      ? `Entire ${state}`
-      : (countyNames[code.slice(1)] ?? `County/zone ${countyCode}`);
+    : (own(states, stateCode) ?? `State/region ${stateCode}`);
+  let county;
+  if (nationwide) {
+    county = "Nationwide";
+  } else if (countyCode === "000") {
+    county = `Entire ${state}`;
+  } else {
+    county = countyNames[code.slice(1)] ?? `County/zone ${countyCode}`;
+  }
   return {
     code,
     subdivision,
@@ -103,50 +108,75 @@ export function parseLocation(code: string): SameLocation {
     known:
       nationwide ||
       (stateCode in states &&
-        (countyCode === "000" || code.slice(1) in countyNames)),
+        (countyCode === "000" || code.slice(1) in countyNames))
   };
 }
 export function eventCategory(code: string): SameCategory {
-  const name = eventNames[code];
-  if (!name) return "unknown"; // Never infer severity from an unknown suffix.
-  if (["RWT", "RMT", "NPT", "DMO"].includes(code)) return "test";
-  if (/Warning/.test(name)) return "warning";
-  if (/Watch/.test(name)) return "watch";
-  if (/Emergency|Evacuation Immediate/.test(name)) return "emergency";
-  if (/Statement/.test(name)) return "statement";
+  const name = own(eventNames, code);
+  if (!name) {
+    return "unknown";
+  } // Never infer severity from an unknown suffix.
+  if (["RWT", "RMT", "NPT", "DMO"].includes(code)) {
+    return "test";
+  }
+  if (/Warning/.test(name)) {
+    return "warning";
+  }
+  if (/Watch/.test(name)) {
+    return "watch";
+  }
+  if (/Emergency|Evacuation Immediate/.test(name)) {
+    return "emergency";
+  }
+  if (/Statement/.test(name)) {
+    return "statement";
+  }
   return "information";
 }
 /** Year is absent on air. Resolve the nearest valid year to the capture reference,
  * explicitly retaining that inference. Purge is measured from issuance, not receipt. */
 const headerPattern =
-  /^ZCZC-([A-Z]{3})-([A-Z]{3})-((?:\d{6}-){0,30}\d{6})\+(\d{4})-(\d{3})(\d{2})(\d{2})-([\x20-\x7e]{8})-/;
+  /^ZCZC-([A-Z]{3})-([A-Z]{3})-([\d-]{6,216})\+(\d{4})-(\d{3})(\d{2})(\d{2})-([\x20-\x7e]{8})-/;
+function matchHeader(raw: string) {
+  const match = headerPattern.exec(raw);
+  // SAME allows at most 31 six-digit areas, with 30 separators.
+  return match && match[3].split("-").every((code) => /^\d{6}$/.test(code))
+    ? match
+    : null;
+}
 // A burst framer may append a few noise bytes while detecting carrier loss.
 // Retain those raw bytes as evidence; only parse an actually complete prefix.
 export const headerPrefix = (raw: string): string | undefined =>
-  headerPattern.exec(raw)?.[0];
+  matchHeader(raw)?.[0];
 export function parseSame(raw: string, reference: Date): SameHeader {
-  if (!Number.isFinite(reference.getTime()))
+  if (!Number.isFinite(reference.getTime())) {
     throw Error("Invalid capture reference date.");
-  const match = headerPattern.exec(raw);
-  if (!match || match[0] !== raw)
+  }
+  const match = matchHeader(raw);
+  if (!match || match[0] !== raw) {
     throw Error("Incomplete or malformed SAME header.");
+  }
   const [, originator, event, areas, purge, d, h, m, sender] = match;
-  if (/[-+]/.test(sender)) throw Error("Invalid sender identifier.");
-  const hours = Number(purge.slice(0, 2)),
-    minutes = Number(purge.slice(2));
+  if (/[-+]/.test(sender)) {
+    throw Error("Invalid sender identifier.");
+  }
+  const hours = Number(purge.slice(0, 2));
+  const minutes = Number(purge.slice(2));
   const durationMinutes = hours * 60 + minutes;
   if (
     minutes >= 60 ||
     durationMinutes === 0 ||
     (originator === "WXR" && durationMinutes > 360) ||
     (durationMinutes <= 60 ? durationMinutes % 15 : durationMinutes % 30)
-  )
+  ) {
     throw Error("Invalid purge interval.");
-  const day = Number(d),
-    hour = Number(h),
-    minute = Number(m);
-  if (day < 1 || day > 366 || hour > 23 || minute > 59)
+  }
+  const day = Number(d);
+  const hour = Number(h);
+  const minute = Number(m);
+  if (day < 1 || day > 366 || hour > 23 || minute > 59) {
     throw Error("Invalid UTC issue timestamp.");
+  }
   const year = reference.getUTCFullYear();
   const candidates = [year - 1, year, year + 1]
     .map((y) => new Date(Date.UTC(y, 0, day, hour, minute)))
@@ -154,25 +184,27 @@ export function parseSame(raw: string, reference: Date): SameHeader {
   candidates.sort(
     (a, b) =>
       Math.abs(a.getTime() - reference.getTime()) -
-      Math.abs(b.getTime() - reference.getTime()),
+      Math.abs(b.getTime() - reference.getTime())
   );
   const issued = candidates[0];
-  if (!issued)
+  if (!issued) {
     throw Error("The issue day does not exist near the reference year.");
+  }
   return {
     raw,
     originator,
     originatorName:
-      (
+      own(
         {
           WXR: "National Weather Service",
           CIV: "Civil authorities",
           EAS: "EAS participant",
-          PEP: "United States Government",
-        } as Record<string, string>
-      )[originator] ?? `Unknown originator ${originator}`,
+          PEP: "United States Government"
+        } as Record<string, string>,
+        originator
+      ) ?? `Unknown originator ${originator}`,
     event,
-    eventName: eventNames[event] ?? `Unknown event ${event}`,
+    eventName: own(eventNames, event) ?? `Unknown event ${event}`,
     category: eventCategory(event),
     locations: areas.split("-").map(parseLocation),
     durationMinutes,
@@ -182,13 +214,13 @@ export function parseSame(raw: string, reference: Date): SameHeader {
     issued: issued.toISOString(),
     expires: new Date(issued.getTime() + durationMinutes * 60000).toISOString(),
     inferredYear: issued.getUTCFullYear(),
-    sender,
+    sender
   };
 }
 /** 0 county/state/national codes are wildcards, including subdivision matching. */
 export function matchesLocation(alert: string, wanted: string): boolean {
-  const a = parseLocation(alert),
-    b = parseLocation(wanted);
+  const a = parseLocation(alert);
+  const b = parseLocation(wanted);
   return (
     alert === "000000" ||
     wanted === "000000" ||

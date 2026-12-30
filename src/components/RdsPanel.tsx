@@ -1,18 +1,18 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import { InlineSelect } from "./InlineSelect";
-import { useState } from "react";
+import {CollapsibleSection} from "./CollapsibleSection";
+import {InlineSelect} from "./InlineSelect";
+import {useState} from "react";
 import {
   broadcastClock,
   ptyLabel,
   type RdsRegion,
-  type RdsStatus,
+  type RdsStatus
 } from "../rds/model";
 
 export function RdsPanel({
   status,
   enabled,
   active,
-  test,
+  test
 }: {
   status: RdsStatus | null;
   enabled: boolean;
@@ -29,16 +29,46 @@ export function RdsPanel({
     }
   });
   const receiving = enabled && active && !!status?.synchronized;
-  const state = !enabled
-    ? "Disabled"
-    : !active
-      ? "Stopped"
-      : receiving
-        ? "Receiving"
-        : status?.pi !== null && status?.pi !== undefined
-          ? "Signal lost"
-          : "Searching";
+  let state;
+  if (!enabled) {
+    state = "Disabled";
+  } else if (!active) {
+    state = "Stopped";
+  } else if (receiving) {
+    state = "Receiving";
+  } else if (status?.pi !== null && status?.pi !== undefined) {
+    state = "Signal lost";
+  } else {
+    state = "Searching";
+  }
   const clock = broadcastClock(status?.clock ?? null);
+  const programLabel = () => {
+    if (status?.tp === null || status?.tp === undefined) {
+      return "—";
+    }
+    if (status.tp) {
+      return "Yes";
+    }
+    return "No";
+  };
+  const announcementLabel = () => {
+    if (status?.ta === null || status?.ta === undefined) {
+      return "—";
+    }
+    if (status.ta) {
+      return "Active";
+    }
+    return "Inactive";
+  };
+  const musicLabel = () => {
+    if (status?.music === null || status?.music === undefined) {
+      return "—";
+    }
+    if (status.music) {
+      return "Music";
+    }
+    return "Speech";
+  };
   return (
     <CollapsibleSection
       className="decoder-details rds-panel"
@@ -134,33 +164,15 @@ export function RdsPanel({
               <tbody>
                 <tr>
                   <th>Traffic program · TP</th>
-                  <td>
-                    {status?.tp === null || status?.tp === undefined
-                      ? "—"
-                      : status.tp
-                        ? "Yes"
-                        : "No"}
-                  </td>
+                  <td>{programLabel()}</td>
                 </tr>
                 <tr>
                   <th>Traffic announcement · TA</th>
-                  <td>
-                    {status?.ta === null || status?.ta === undefined
-                      ? "—"
-                      : status.ta
-                        ? "Active"
-                        : "Inactive"}
-                  </td>
+                  <td>{announcementLabel()}</td>
                 </tr>
                 <tr>
                   <th>Music / speech flag</th>
-                  <td>
-                    {status?.music === null || status?.music === undefined
-                      ? "—"
-                      : status.music
-                        ? "Music"
-                        : "Speech"}
-                  </td>
+                  <td>{musicLabel()}</td>
                 </tr>
                 {clock && (
                   <tr>
@@ -175,7 +187,7 @@ export function RdsPanel({
                       .map((count, kind) =>
                         count
                           ? `${Math.floor(kind / 2)}${kind % 2 ? "B" : "A"}: ${count}`
-                          : null,
+                          : null
                       )
                       .filter(Boolean)
                       .join(" · ") || "—"}
@@ -186,7 +198,7 @@ export function RdsPanel({
                   <td className="mono-text">
                     {status?.lastGroup
                       ?.map((word) =>
-                        word.toString(16).toUpperCase().padStart(4, "0"),
+                        word.toString(16).toUpperCase().padStart(4, "0")
                       )
                       .join(" ") || "—"}
                   </td>

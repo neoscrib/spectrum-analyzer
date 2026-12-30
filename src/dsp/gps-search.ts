@@ -1,5 +1,5 @@
-import { report, type Acceleration, type Decision } from "../gpu/runtime";
-import type { GpsReceiver } from "../wasm/gps";
+import {report, type Acceleration, type Decision} from "../gpu/runtime";
+import type {GpsReceiver} from "../wasm/gps";
 
 export interface SearchInit {
   type: "init";
@@ -13,7 +13,7 @@ export interface SearchRequest {
   type: "search";
   limit: number;
   budgetMs: number;
-  dwell?: { prn: number; end: number; checkHz?: number; iq: Float32Array };
+  dwell?: {prn: number; end: number; checkHz?: number; iq: Float32Array};
 }
 export interface SearchReply {
   type: "progress";
@@ -24,10 +24,7 @@ export interface SearchReply {
   limited: boolean;
   result?: string;
 }
-type Response =
-  | SearchReply
-  | { type: "ready" }
-  | { type: "error"; reason: string };
+type Response = SearchReply | {type: "ready"} | {type: "error"; reason: string};
 
 /** One outstanding work request at most. No polling loop and no queued IQ.
  * Worker callbacks never touch native state. Commit results on RF boundaries. */
@@ -47,8 +44,8 @@ export class LiveSearch {
         new URL("./gps-search.worker.ts", import.meta.url),
         {
           type: "module",
-          name: "gps-acquisition",
-        },
+          name: "gps-acquisition"
+        }
       );
       this.worker = worker;
       worker.onerror = (event) => {
@@ -58,12 +55,13 @@ export class LiveSearch {
       worker.onmessageerror = () => {
         this.failed = "Invalid acquisition message";
       };
-      worker.onmessage = ({ data }: MessageEvent<Response>) => {
+      worker.onmessage = ({data}: MessageEvent<Response>) => {
         if (data.type === "ready") {
           this.ready = true;
           this.sent = undefined;
-        } else if (data.type === "error") this.failed = data.reason;
-        else {
+        } else if (data.type === "error") {
+          this.failed = data.reason;
+        } else {
           data.acceleration?.forEach(report);
           this.reply = data;
         }
@@ -75,15 +73,20 @@ export class LiveSearch {
     }
   }
   tick(native: GpsReceiver, end: number, rfMs: number, limit: number) {
-    if (this.failed) throw Error(this.failed);
+    if (this.failed) {
+      throw Error(this.failed);
+    }
     this.cells = 0;
     if (this.sent !== undefined && !this.reply) {
-      if (performance.now() - this.sent > 5000)
+      if (performance.now() - this.sent > 5000) {
         throw Error("GPS acquisition worker timed out");
+      }
       this.limited = true;
       return;
     }
-    if (!this.ready || !this.worker) return;
+    if (!this.ready || !this.worker) {
+      return;
+    }
     const reply = this.reply;
     if (reply) {
       this.reply = undefined;
@@ -96,7 +99,7 @@ export class LiveSearch {
     const request: SearchRequest = {
       type: "search",
       limit,
-      budgetMs: this.budgetMs,
+      budgetMs: this.budgetMs
     };
     if (!this.continuing) {
       const iq = native.search_window();
@@ -108,13 +111,13 @@ export class LiveSearch {
         prn: native.search_prn(),
         end,
         checkHz: native.verify_hz(),
-        iq,
+        iq
       };
     }
     this.sent = performance.now();
     this.worker.postMessage(
       request,
-      request.dwell ? [request.dwell.iq.buffer as ArrayBuffer] : [],
+      request.dwell ? [request.dwell.iq.buffer as ArrayBuffer] : []
     );
     return reply;
   }

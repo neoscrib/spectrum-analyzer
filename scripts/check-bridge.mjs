@@ -1,8 +1,8 @@
-import { spawn } from "node:child_process";
+import {spawn} from "node:child_process";
 const child = spawn(
   process.env.PYTHON || "python3",
   ["-m", "unittest", "discover", "-s", "bridge", "-v"],
-  { stdio: "inherit" },
+  {stdio: "inherit"}
 );
 child.once("error", (error) => {
   console.error(error.message);

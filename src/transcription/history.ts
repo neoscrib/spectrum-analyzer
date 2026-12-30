@@ -1,4 +1,4 @@
-import type { TransmissionTranscript, TranscriptionConfig } from "./types";
+import type {TransmissionTranscript, TranscriptionConfig} from "./types";
 export interface StoredTranscript {
   id: string;
   savedAt: number;
@@ -8,7 +8,7 @@ export interface StoredTranscript {
 export function retainedTranscripts(
   rows: StoredTranscript[],
   config: Pick<TranscriptionConfig, "retentionHours" | "storageMb">,
-  now = Date.now(),
+  now = Date.now()
 ) {
   let used = 0;
   return rows
@@ -24,18 +24,18 @@ export class TranscriptHistory {
   private chain: Promise<unknown> = Promise.resolve();
   private async access<T>(
     run: (store: IDBObjectStore) => IDBRequest<T>,
-    mode: IDBTransactionMode,
+    mode: IDBTransactionMode
   ): Promise<T> {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const r = indexedDB.open("spectrum-speech-history", 1);
       r.onupgradeneeded = () =>
-        r.result.createObjectStore("transcripts", { keyPath: "id" });
+        r.result.createObjectStore("transcripts", {keyPath: "id"});
       r.onsuccess = () => resolve(r.result);
       r.onerror = () => reject(Error("Transcript storage is unavailable."));
     });
     return new Promise((resolve, reject) => {
-      const tx = db.transaction("transcripts", mode),
-        r = run(tx.objectStore("transcripts"));
+      const tx = db.transaction("transcripts", mode);
+      const r = run(tx.objectStore("transcripts"));
       tx.oncomplete = () => {
         db.close();
         resolve(r.result);
@@ -44,8 +44,8 @@ export class TranscriptHistory {
         db.close();
         reject(
           Error(
-            "Could not save transcript history. Free browser storage or disable persistence.",
-          ),
+            "Could not save transcript history. Free browser storage or disable persistence."
+          )
         );
       };
     });
@@ -59,38 +59,42 @@ export class TranscriptHistory {
     return this.serialize(async () => {
       const all = (await this.access(
         (s) => s.getAll(),
-        "readonly",
+        "readonly"
       )) as StoredTranscript[];
-      const kept = retainedTranscripts(all, config),
-        ids = new Set(kept.map((r) => r.id));
-      for (const r of all)
-        if (!ids.has(r.id))
+      const kept = retainedTranscripts(all, config);
+      const ids = new Set(kept.map((r) => r.id));
+      for (const r of all) {
+        if (!ids.has(r.id)) {
           await this.access((s) => s.delete(r.id), "readwrite");
+        }
+      }
       return kept.map((r) => r.transcript);
     });
   }
   save(row: TransmissionTranscript, config: TranscriptionConfig) {
     return this.serialize(async () => {
-      const transcript = structuredClone(row),
-        bytes = new TextEncoder().encode(JSON.stringify(transcript)).length;
+      const transcript = structuredClone(row);
+      const bytes = new TextEncoder().encode(JSON.stringify(transcript)).length;
       await this.access(
         (s) =>
           s.put({
             id: row.id,
             savedAt: Date.now(),
             bytes,
-            transcript,
+            transcript
           } satisfies StoredTranscript),
-        "readwrite",
+        "readwrite"
       );
       const all = (await this.access(
-          (s) => s.getAll(),
-          "readonly",
-        )) as StoredTranscript[],
-        keep = new Set(retainedTranscripts(all, config).map((r) => r.id));
-      for (const r of all)
-        if (!keep.has(r.id))
+        (s) => s.getAll(),
+        "readonly"
+      )) as StoredTranscript[];
+      const keep = new Set(retainedTranscripts(all, config).map((r) => r.id));
+      for (const r of all) {
+        if (!keep.has(r.id)) {
           await this.access((s) => s.delete(r.id), "readwrite");
+        }
+      }
     });
   }
   clear() {

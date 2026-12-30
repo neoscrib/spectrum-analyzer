@@ -1,5 +1,6 @@
-import type { Asset, Note } from "./db";
-export const assetId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+import type {Asset, Note} from "./db";
+export const assetId =
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 export function linkId(url?: string) {
   const id = url?.startsWith("attachment:") ? url.slice(11) : "";
   return assetId.test(id) ? id : "";
@@ -8,7 +9,9 @@ export function referencedIds(note: Note) {
   const ids = new Set(note.attachments);
   for (const match of note.body.matchAll(/(attachment:[a-f0-9-]+)\b/g)) {
     const id = linkId(match[1]);
-    if (id) ids.add(id);
+    if (id) {
+      ids.add(id);
+    }
   }
   return ids;
 }
@@ -21,8 +24,14 @@ export function assetMarkdown(item: Asset, image = isPicture(item)) {
   return (image ? "!" : "") + "[" + name + "](attachment:" + item.id + ")";
 }
 export function fileSize(n: number) {
-  if (n < 1024) return n + " B";
-  if (n < 1e6) return (n / 1000).toFixed(1) + " kB";
-  if (n < 1e9) return (n / 1e6).toFixed(1) + " MB";
+  if (n < 1024) {
+    return n + " B";
+  }
+  if (n < 1e6) {
+    return (n / 1000).toFixed(1) + " kB";
+  }
+  if (n < 1e9) {
+    return (n / 1e6).toFixed(1) + " MB";
+  }
   return (n / 1e9).toFixed(2) + " GB";
 }

@@ -1,10 +1,11 @@
-import type { P25Mix } from "../p25/audio";
+import {own} from "../own";
+import type {P25Mix} from "../p25/audio";
 
 export function CallAudioControls({
   id,
   label,
   mix,
-  onMix,
+  onMix
 }: {
   id: number;
   label: string;
@@ -21,7 +22,7 @@ export function CallAudioControls({
             ...mix,
             muted: mix.muted.includes(id)
               ? mix.muted.filter((t) => t !== id)
-              : [...mix.muted, id],
+              : [...mix.muted, id]
           })
         }
       >
@@ -34,7 +35,7 @@ export function CallAudioControls({
           onMix({
             ...mix,
             solo: mix.solo === id ? null : id,
-            muted: mix.muted.filter((t) => t !== id),
+            muted: mix.muted.filter((t) => t !== id)
           })
         }
       >
@@ -44,29 +45,29 @@ export function CallAudioControls({
         type="range"
         min="0"
         max="100"
-        value={Math.round((mix.gains[id] ?? 1) * 100)}
+        value={Math.round((own(mix.gains, id) ?? 1) * 100)}
         aria-label={`Volume for ${label}`}
-        title={`Volume ${Math.round((mix.gains[id] ?? 1) * 100)}%`}
+        title={`Volume ${Math.round((own(mix.gains, id) ?? 1) * 100)}%`}
         onChange={(e) =>
           onMix({
             ...mix,
             gains: {
               ...mix.gains,
-              [id]: Number(e.target.value) / 100,
-            },
+              [id]: Number(e.target.value) / 100
+            }
           })
         }
       />
       <select
         aria-label={`Pan for ${label}`}
-        value={mix.pans[id] ?? 0}
+        value={own(mix.pans, id) ?? 0}
         onChange={(e) =>
           onMix({
             ...mix,
             pans: {
               ...mix.pans,
-              [id]: Number(e.target.value),
-            },
+              [id]: Number(e.target.value)
+            }
           })
         }
       >

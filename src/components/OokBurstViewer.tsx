@@ -5,14 +5,14 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
+  type KeyboardEvent
 } from "react";
 import {
   formatOokDump,
   interpretBurstWithTiming,
   type OokCapture,
   type OokInterpretation,
-  type OokOptions,
+  type OokOptions
 } from "../ook/model";
 
 interface Inspection {
@@ -21,7 +21,7 @@ interface Inspection {
   interval?: number;
 }
 const durationFormat = new Intl.NumberFormat(undefined, {
-  maximumFractionDigits: 1,
+  maximumFractionDigits: 1
 });
 const micros = (value: number) => durationFormat.format(value);
 const overlaps = (hover: Inspection | null, first: number, end: number) =>
@@ -29,16 +29,18 @@ const overlaps = (hover: Inspection | null, first: number, end: number) =>
 
 function selectionAt(data: OokInterpretation, time: number): Inspection | null {
   const interval = data.intervals.find(
-    (run) => !run.delimiter && time >= run.startUs && time < run.endUs,
+    (run) => !run.delimiter && time >= run.startUs && time < run.endUs
   );
-  if (!interval) return null;
+  if (!interval) {
+    return null;
+  }
   const bit = data.spans.find(
-    (span) => time >= span.startUs && time < span.endUs,
+    (span) => time >= span.startUs && time < span.endUs
   );
   return {
     interval: interval.index,
     firstBit: bit?.index ?? -1,
-    endBit: bit ? bit.index + 1 : -1,
+    endBit: bit ? bit.index + 1 : -1
   };
 }
 
@@ -46,7 +48,7 @@ function PulsePlot({
   data,
   hover,
   onInspect,
-  showBytes,
+  showBytes
 }: {
   data: OokInterpretation;
   hover: Inspection | null;
@@ -62,17 +64,21 @@ function PulsePlot({
       return [`${xFor(run.startUs)},${y}`, `${xFor(run.endUs)},${y}`];
     })
     .join(" ");
-  if (runs.at(-1)?.high) points += ` ${xFor(total)},80`;
+  if (runs.at(-1)?.high) {
+    points += ` ${xFor(total)},80`;
+  }
   const measured =
     hover?.interval !== undefined ? data.intervals[hover.interval] : undefined;
   let label =
     "Hover anywhere over the plot to measure a high pulse or low gap.";
   if (hover) {
-    const first = data.spans[hover.firstBit],
-      last = data.spans[hover.endBit - 1];
+    const first = data.spans[hover.firstBit];
+    const last = data.spans[hover.endBit - 1];
     if (measured) {
       label = `${measured.high ? "High pulse" : "Low gap"} · ${micros(measured.durationUs)} µs`;
-      if (first) label += ` · Bit ${first.index + 1} = ${first.value}`;
+      if (first) {
+        label += ` · Bit ${first.index + 1} = ${first.value}`;
+      }
     } else if (first && last) {
       label =
         first === last
@@ -101,17 +107,21 @@ function PulsePlot({
         onFocus={() => onInspect(selectionAt(data, 0))}
         onBlur={() => onInspect(null)}
         onKeyDown={(event) => {
-          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+            return;
+          }
           event.preventDefault();
           const at = Math.max(
             0,
             Math.min(
               runs.length - 1,
-              (hover?.interval ?? 0) + (event.key === "ArrowRight" ? 1 : -1),
-            ),
+              (hover?.interval ?? 0) + (event.key === "ArrowRight" ? 1 : -1)
+            )
           );
-          const run = runs[at];
-          if (run) onInspect(selectionAt(data, (run.startUs + run.endUs) / 2));
+          const run = runs.at(at);
+          if (run) {
+            onInspect(selectionAt(data, (run.startUs + run.endUs) / 2));
+          }
         }}
       >
         {data.spans.map((span) => (
@@ -198,32 +208,36 @@ function PulsePlot({
 }
 
 function navigate(event: KeyboardEvent<HTMLSpanElement>, selector: string) {
-  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+    return;
+  }
   event.preventDefault();
   const nodes = Array.from(
-    event.currentTarget.closest("pre")!.querySelectorAll<HTMLElement>(selector),
+    event.currentTarget.closest("pre")!.querySelectorAll<HTMLElement>(selector)
   );
   const current = nodes.indexOf(event.currentTarget);
-  const next =
-    event.key === "Home"
-      ? 0
-      : event.key === "End"
-        ? nodes.length - 1
-        : Math.max(
-            0,
-            Math.min(
-              nodes.length - 1,
-              current + (event.key === "ArrowRight" ? 1 : -1),
-            ),
-          );
-  nodes[next]?.focus();
+  let next;
+  if (event.key === "Home") {
+    next = 0;
+  } else if (event.key === "End") {
+    next = nodes.length - 1;
+  } else {
+    next = Math.max(
+      0,
+      Math.min(
+        nodes.length - 1,
+        current + (event.key === "ArrowRight" ? 1 : -1)
+      )
+    );
+  }
+  nodes.at(next)?.focus();
 }
 
 function BitDump({
   dump,
   data,
   hover,
-  onInspect,
+  onInspect
 }: {
   dump: ReturnType<typeof formatOokDump>;
   data: OokInterpretation;
@@ -232,37 +246,43 @@ function BitDump({
 }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [copyError, setCopyError] = useState("");
-  const binary = useRef<HTMLPreElement>(null),
-    hex = useRef<HTMLPreElement>(null);
+  const binary = useRef<HTMLPreElement>(null);
+  const hex = useRef<HTMLPreElement>(null);
   useEffect(() => {
-    if (!hover || hover.firstBit < 0) return;
+    if (!hover || hover.firstBit < 0) {
+      return;
+    }
     // Scroll only each dump's viewport, never the page under the pointer.
     for (const [ref, selector] of [
       [binary, `.ook-bit[data-bit-index="${hover.firstBit}"]`],
       [
         hex,
-        `.ook-hex-group[data-byte-index="${Math.floor(hover.firstBit / 8)}"]`,
-      ],
+        `.ook-hex-group[data-byte-index="${Math.floor(hover.firstBit / 8)}"]`
+      ]
     ] as const) {
-      const pre = ref.current,
-        item = pre?.querySelector<HTMLElement>(selector);
-      if (!pre || !item) continue;
-      if (item.offsetTop < pre.scrollTop + 8)
+      const pre = ref.current;
+      const item = pre?.querySelector<HTMLElement>(selector);
+      if (!pre || !item) {
+        continue;
+      }
+      if (item.offsetTop < pre.scrollTop + 8) {
         pre.scrollTop = item.offsetTop - 8;
-      else if (
+      } else if (
         item.offsetTop + item.offsetHeight >
         pre.scrollTop + pre.clientHeight - 8
-      )
+      ) {
         pre.scrollTop =
           item.offsetTop + item.offsetHeight - pre.clientHeight + 8;
-      if (item.offsetLeft < pre.scrollLeft + 8)
+      }
+      if (item.offsetLeft < pre.scrollLeft + 8) {
         pre.scrollLeft = item.offsetLeft - 8;
-      else if (
+      } else if (
         item.offsetLeft + item.offsetWidth >
         pre.scrollLeft + pre.clientWidth - 8
-      )
+      ) {
         pre.scrollLeft =
           item.offsetLeft + item.offsetWidth - pre.clientWidth + 8;
+      }
     }
   }, [hover?.firstBit, hover?.endBit]);
   useEffect(() => {
@@ -270,7 +290,9 @@ function BitDump({
     setCopyError("");
   }, [dump?.binary, dump?.hex]);
   useEffect(() => {
-    if (!copied) return;
+    if (!copied) {
+      return;
+    }
     const timer = setTimeout(() => setCopied(null), 2000);
     return () => clearTimeout(timer);
   }, [copied]);
@@ -281,17 +303,18 @@ function BitDump({
       setCopyError("");
     } catch {
       setCopyError(
-        "Copy is unavailable here. Select the dump text to copy it.",
+        "Copy is unavailable here. Select the dump text to copy it."
       );
     }
   }
-  if (!dump)
+  if (!dump) {
     return (
       <p className="caption" data-testid="ook-bits">
         Select PWM, PPM, or NRZ to interpret timings and show binary and hex
         dumps.
       </p>
     );
+  }
   return (
     <>
       <div
@@ -302,103 +325,131 @@ function BitDump({
         {(
           [
             ["binary", "Binary", dump.binary],
-            ["hex", "Hex · MSB first", dump.hex],
+            ["hex", "Hex · MSB first", dump.hex]
           ] as const
-        ).map(([kind, label, value]) => (
-          <div className="ook-dump" key={kind}>
-            <div className="ook-dump-heading">
-              <span>{label}</span>
-              <button
-                className="small"
-                type="button"
-                disabled={!value}
-                aria-label={`Copy ${kind} dump`}
-                onClick={() => void copy(kind, value)}
+        ).map(([kind, label, value]) => {
+          const dumpSuffix = () => {
+            if (!dump.groups.length) {
+              return "—";
+            }
+            if (dump.truncated) {
+              return "\n…";
+            }
+            return null;
+          };
+          return (
+            <div className="ook-dump" key={kind}>
+              <div className="ook-dump-heading">
+                <span>{label}</span>
+                <button
+                  className="small"
+                  type="button"
+                  disabled={!value}
+                  aria-label={`Copy ${kind} dump`}
+                  onClick={() => void copy(kind, value)}
+                >
+                  {copied === kind ? "Copied" : "Copy"}
+                </button>
+              </div>
+              <pre
+                ref={kind === "binary" ? binary : hex}
+                data-testid={kind === "binary" ? "ook-bits" : "ook-hex"}
               >
-                {copied === kind ? "Copied" : "Copy"}
-              </button>
-            </div>
-            <pre
-              ref={kind === "binary" ? binary : hex}
-              data-testid={kind === "binary" ? "ook-bits" : "ook-hex"}
-            >
-              {dump.groups.map((group, groupIndex) => (
-                <Fragment key={group.startBit}>
-                  {groupIndex ? (groupIndex % 4 === 0 ? "\n" : " ") : null}
-                  {kind === "binary" ? (
-                    group.binary.split("").map((bit, i) => {
-                      const index = group.startBit + i,
-                        span = data.spans[index];
-                      const inspect = () =>
-                        onInspect({ firstBit: index, endBit: index + 1 });
-                      return (
+                {dump.groups.map((group, groupIndex) => {
+                  const byteSeparator = () => {
+                    if (groupIndex) {
+                      if (groupIndex % 4 === 0) {
+                        return "\n";
+                      }
+                      return " ";
+                    }
+                    return null;
+                  };
+                  return (
+                    <Fragment key={group.startBit}>
+                      {byteSeparator()}
+                      {kind === "binary" ? (
+                        group.binary.split("").map((bit, i) => {
+                          const index = group.startBit + i;
+                          const span = data.spans.at(index);
+                          const inspect = () =>
+                            onInspect({firstBit: index, endBit: index + 1});
+                          return (
+                            <span
+                              key={index}
+                              className={`ook-bit ${overlaps(hover, index, index + 1) ? "is-highlighted" : ""}`}
+                              role="button"
+                              tabIndex={index === 0 ? 0 : -1}
+                              data-bit-index={index}
+                              data-highlighted={overlaps(
+                                hover,
+                                index,
+                                index + 1
+                              )}
+                              aria-label={`Bit ${index + 1} = ${bit}`}
+                              title={
+                                span
+                                  ? `Bit ${index + 1} = ${bit} · ${micros(span.startUs)}–${micros(span.endUs)} µs`
+                                  : undefined
+                              }
+                              onPointerEnter={inspect}
+                              onPointerLeave={() => onInspect(null)}
+                              onFocus={inspect}
+                              onBlur={() => onInspect(null)}
+                              onClick={inspect}
+                              onKeyDown={(event) => navigate(event, ".ook-bit")}
+                            >
+                              {bit}
+                            </span>
+                          );
+                        })
+                      ) : (
                         <span
-                          key={index}
-                          className={`ook-bit ${overlaps(hover, index, index + 1) ? "is-highlighted" : ""}`}
+                          className={`ook-hex-group ${overlaps(hover, group.startBit, group.endBit) ? "is-highlighted" : ""}`}
                           role="button"
-                          tabIndex={index === 0 ? 0 : -1}
-                          data-bit-index={index}
-                          data-highlighted={overlaps(hover, index, index + 1)}
-                          aria-label={`Bit ${index + 1} = ${bit}`}
-                          title={
-                            span
-                              ? `Bit ${index + 1} = ${bit} · ${micros(span.startUs)}–${micros(span.endUs)} µs`
-                              : undefined
+                          tabIndex={groupIndex === 0 ? 0 : -1}
+                          data-byte-index={groupIndex}
+                          data-highlighted={overlaps(
+                            hover,
+                            group.startBit,
+                            group.endBit
+                          )}
+                          aria-label={`Hex ${group.hex}, bits ${group.startBit + 1}–${group.endBit}`}
+                          onPointerEnter={() =>
+                            onInspect({
+                              firstBit: group.startBit,
+                              endBit: group.endBit
+                            })
                           }
-                          onPointerEnter={inspect}
                           onPointerLeave={() => onInspect(null)}
-                          onFocus={inspect}
+                          onFocus={() =>
+                            onInspect({
+                              firstBit: group.startBit,
+                              endBit: group.endBit
+                            })
+                          }
                           onBlur={() => onInspect(null)}
-                          onClick={inspect}
-                          onKeyDown={(event) => navigate(event, ".ook-bit")}
+                          onClick={() =>
+                            onInspect({
+                              firstBit: group.startBit,
+                              endBit: group.endBit
+                            })
+                          }
+                          onKeyDown={(event) =>
+                            navigate(event, ".ook-hex-group")
+                          }
                         >
-                          {bit}
+                          {group.hex}
                         </span>
-                      );
-                    })
-                  ) : (
-                    <span
-                      className={`ook-hex-group ${overlaps(hover, group.startBit, group.endBit) ? "is-highlighted" : ""}`}
-                      role="button"
-                      tabIndex={groupIndex === 0 ? 0 : -1}
-                      data-byte-index={groupIndex}
-                      data-highlighted={overlaps(
-                        hover,
-                        group.startBit,
-                        group.endBit,
                       )}
-                      aria-label={`Hex ${group.hex}, bits ${group.startBit + 1}–${group.endBit}`}
-                      onPointerEnter={() =>
-                        onInspect({
-                          firstBit: group.startBit,
-                          endBit: group.endBit,
-                        })
-                      }
-                      onPointerLeave={() => onInspect(null)}
-                      onFocus={() =>
-                        onInspect({
-                          firstBit: group.startBit,
-                          endBit: group.endBit,
-                        })
-                      }
-                      onBlur={() => onInspect(null)}
-                      onClick={() =>
-                        onInspect({
-                          firstBit: group.startBit,
-                          endBit: group.endBit,
-                        })
-                      }
-                      onKeyDown={(event) => navigate(event, ".ook-hex-group")}
-                    >
-                      {group.hex}
-                    </span>
-                  )}
-                </Fragment>
-              ))}
-              {!dump.groups.length ? "—" : dump.truncated ? "\n…" : null}
-            </pre>
-          </div>
-        ))}
+                    </Fragment>
+                  );
+                })}
+                {dumpSuffix()}
+              </pre>
+            </div>
+          );
+        })}
       </div>
       <p className="caption" data-testid="ook-dump-note">
         {dump.truncated ? "At least " : ""}
@@ -433,7 +484,7 @@ export function OokBurstViewer({
   capture,
   options,
   showBytes,
-  onShowBytes,
+  onShowBytes
 }: {
   capture: OokCapture;
   options: OokOptions;
@@ -442,7 +493,7 @@ export function OokBurstViewer({
 }) {
   const data = useMemo(
     () => interpretBurstWithTiming(capture, options),
-    [capture, options],
+    [capture, options]
   );
   const dump = useMemo(() => formatOokDump(data.bits), [data]);
   const [hover, setHover] = useState<Inspection | null>(null);
@@ -453,9 +504,9 @@ export function OokBurstViewer({
         previous?.endBit === next?.endBit &&
         previous?.interval === next?.interval
           ? previous
-          : next,
+          : next
       ),
-    [],
+    []
   );
   return (
     <>

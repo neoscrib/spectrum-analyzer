@@ -2,9 +2,9 @@ export interface SameOptions {
   enabled: boolean;
   attention: boolean;
 }
-export const sameDefaults: SameOptions = { enabled: false, attention: true };
+export const sameDefaults: SameOptions = {enabled: false, attention: true};
 export type SameNativeEvent =
-  | { kind: "burst"; raw: string; bytes: number[]; seconds: number }
+  | {kind: "burst"; raw: string; bytes: number[]; seconds: number}
   | {
       kind: "message";
       raw: string;
@@ -12,7 +12,7 @@ export type SameNativeEvent =
       errors: number;
       seconds: number;
     }
-  | { kind: "rejected"; reason: string; seconds: number }
+  | {kind: "rejected"; reason: string; seconds: number}
   | {
       kind: "tone";
       tone: "noaa1050" | "easDual";

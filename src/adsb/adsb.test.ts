@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { readFile } from "node:fs/promises";
-import createAdsb, { type AdsbModule } from "../wasm-adsb/adsb";
-import { adsbDefaults, field, type ModeSFrame, type Cpr } from "./model";
-import { AircraftTracker, type CprResolver } from "./tracker";
+import {beforeAll, describe, expect, it} from "vitest";
+import {readFile} from "node:fs/promises";
+import createAdsb, {type AdsbModule} from "../wasm-adsb/adsb";
+import {adsbDefaults, field, type ModeSFrame} from "./model";
+import {AircraftTracker, type CprResolver} from "./tracker";
 import {
   KNOWN_FRAMES,
   bits,
@@ -11,11 +11,13 @@ import {
   identification,
   positionFrame,
   velocityFrame,
-  withParity,
+  withParity
 } from "./fixtures";
-import { inspectCu8Replay } from "../recording/replay";
-import { defaults, validateSettings } from "../model";
-let native: AdsbModule, p: number, resolve: CprResolver;
+import {inspectCu8Replay} from "../recording/replay";
+import {defaults, validateSettings} from "../model";
+let native: AdsbModule;
+let p: number;
+let resolve: CprResolver;
 function parse(hex: string, at = 1) {
   native.HEAPU8.set(Buffer.from(hex, "hex"), p);
   native._adsb_frame(p, hex.length / 2, at);
@@ -26,8 +28,8 @@ function parse(hex: string, at = 1) {
 beforeAll(async () => {
   native = await createAdsb({
     wasmBinary: await readFile(
-      new URL("../wasm-adsb/adsb.wasm", import.meta.url),
-    ),
+      new URL("../wasm-adsb/adsb.wasm", import.meta.url)
+    )
   });
   native._adsb_init(1);
   p = native._malloc(131072);
@@ -43,9 +45,9 @@ beforeAll(async () => {
           odd.lat,
           odd.lon,
           useOdd ? 1 : 0,
-          even.surface ? 1 : 0,
-        ),
-      ),
+          even.surface ? 1 : 0
+        )
+      )
     );
 });
 describe("Mode S parser and parity", () => {
@@ -56,14 +58,16 @@ describe("Mode S parser and parity", () => {
     expect(v.groundSpeed).toBeCloseTo(159.2, 1);
     expect(v.heading).toBeCloseTo(182.88, 1);
     expect(v.gnssRate).toBe(-832);
-    for (const h of KNOWN_FRAMES) expect(crc(Buffer.from(h, "hex"))).toBe(0);
+    for (const h of KNOWN_FRAMES) {
+      expect(crc(Buffer.from(h, "hex"))).toBe(0);
+    }
   });
   it("checks 56-bit DF11 PI with nonzero interrogator and AP against verified ICAO cache", () => {
     const id = 0x40621d;
     parse(KNOWN_FRAMES[1]);
     const df11 = withParity(
       Uint8Array.from([0x5d, 0x40, 0x62, 0x1d, 0, 0, 0]),
-      37,
+      37
     );
     expect(parse(df11).df).toBe(11);
     expect(parse(df11).syndrome).toBe(37);
@@ -72,7 +76,7 @@ describe("Mode S parser and parity", () => {
     expect(crc(Buffer.from(ap, "hex"))).toBe(id);
     const unknown = withParity(
       Uint8Array.from([0x20, 0, 0, 0, 0, 0, 0]),
-      0xabcdef,
+      0xabcdef
     );
     expect(parse(unknown)).toBeUndefined();
   });
@@ -94,7 +98,7 @@ describe("Mode S parser and parity", () => {
   it("decodes applicable DF18 and preserves non-ICAO identities distinctly", () => {
     const me = Buffer.from(
       identification(0x123456, "NONTRANS"),
-      "hex",
+      "hex"
     ).subarray(4, 11);
     const nt = parse(frame(0x123456, me, 18, 0));
     expect(nt.df).toBe(18);
@@ -126,7 +130,7 @@ describe("Mode S parser and parity", () => {
     expect(m.squawk).toMatch(/^\d{4}$/);
     const gnss = Buffer.from(
       positionFrame(0x123456, 45.5462, -93, false),
-      "hex",
+      "hex"
     );
     bits(gnss, 33, 37, 20);
     gnss.fill(0, 11);
@@ -163,10 +167,10 @@ describe("CPR tracking and freshness", () => {
     expect(t.snapshot(13)[0].position).toBeUndefined();
   });
   it("supports opt-in receiver-local and recent-aircraft local CPR", () => {
-    const receiver = { lat: 52.25, lon: 3.9 };
+    const receiver = {lat: 52.25, lon: 3.9};
     const t = new AircraftTracker(
-      { ...adsbDefaults, receiver, localCpr: true },
-      resolve,
+      {...adsbDefaults, receiver, localCpr: true},
+      resolve
     );
     t.ingest(parse(KNOWN_FRAMES[1], 1));
     expect(t.snapshot(1)[0].position?.method).toBe("local-receiver");
@@ -178,13 +182,13 @@ describe("CPR tracking and freshness", () => {
   });
   it("resolves surface pairs near a reference, leaving unreferenced surface data unavailable", () => {
     const t = new AircraftTracker(
-        { ...adsbDefaults, receiver: { lat: 45.9, lon: -93.3 } },
-        resolve,
-      ),
-      noRef = new AircraftTracker(adsbDefaults, resolve);
+      {...adsbDefaults, receiver: {lat: 45.9, lon: -93.3}},
+      resolve
+    );
+    const noRef = new AircraftTracker(adsbDefaults, resolve);
     for (const [at, odd] of [
       [1, false],
-      [2, true],
+      [2, true]
     ] as const) {
       const m = parse(positionFrame(0x123456, 45.91, -93.31, odd, true), at);
       t.ingest(m);
@@ -202,15 +206,16 @@ describe("CPR tracking and freshness", () => {
     expect(t.snapshot(3)[0].position?.lat).toBeCloseTo(10.4707, 3);
     const mixed = new AircraftTracker(adsbDefaults, resolve);
     mixed.ingest(parse(KNOWN_FRAMES[1], 1));
-    mixed.ingest({ ...parse(KNOWN_FRAMES[2], 2), source: 5 });
+    mixed.ingest({...parse(KNOWN_FRAMES[2], 2), source: 5});
     expect(mixed.snapshot(2)[0].position).toBeUndefined();
   });
   it("bounds trails and raw frames and reacquires expired identities", () => {
     const t = new AircraftTracker(adsbDefaults, resolve);
-    for (let seconds = 1; seconds < 700; seconds++)
+    for (let seconds = 1; seconds < 700; seconds++) {
       t.ingest(
-        parse(positionFrame(0x889977, 45.9, -93.3, seconds % 2 === 1), seconds),
+        parse(positionFrame(0x889977, 45.9, -93.3, seconds % 2 === 1), seconds)
       );
+    }
     const a = t.snapshot(700)[0];
     expect(a.trail.length).toBeLessThanOrEqual(120);
     expect(a.recent).toHaveLength(12);
@@ -229,8 +234,8 @@ describe("CPR tracking and freshness", () => {
     expect(t.snapshot(4)[0].position?.lat).toBeCloseTo(45.9, 3);
     expect(t.rejected).toBeGreaterThan(0);
     const far = new AircraftTracker(
-      { ...adsbDefaults, receiver: { lat: 0, lon: 0 } },
-      resolve,
+      {...adsbDefaults, receiver: {lat: 0, lon: 0}},
+      resolve
     );
     far.ingest(parse(KNOWN_FRAMES[1], 1));
     far.ingest(parse(KNOWN_FRAMES[2], 2));
@@ -244,8 +249,9 @@ describe("CPR tracking and freshness", () => {
     const a = t.snapshot(3)[0];
     expect(field(a, "callsign", 50)).toBe("FRESH   ");
     expect(field(a, "groundSpeed", 50)).toBeUndefined();
-    for (let n = 0; n < 700; n++)
-      t.ingest({ ...id, address: n.toString(16).padStart(6, "0"), seconds: 3 });
+    for (let n = 0; n < 700; n++) {
+      t.ingest({...id, address: n.toString(16).padStart(6, "0"), seconds: 3});
+    }
     expect(t.snapshot(3).length).toBeLessThanOrEqual(512);
     expect(t.evicted).toBeGreaterThan(0);
     expect(t.snapshot(64)).toHaveLength(0);
@@ -253,29 +259,29 @@ describe("CPR tracking and freshness", () => {
     expect(t.snapshot(310)).toHaveLength(0);
   });
   it("rejects mismatched latitude zones in the native resolver", () => {
-    const a = parse(positionFrame(0x123456, 45.5462, -93, false)).cpr!,
-      b = parse(positionFrame(0x123456, 45.5463, -93, true)).cpr!;
-    expect(resolve(0, { lat: 0, lon: 0 }, a, b, true)).toBeNull();
+    const a = parse(positionFrame(0x123456, 45.5462, -93, false)).cpr!;
+    const b = parse(positionFrame(0x123456, 45.5463, -93, true)).cpr!;
+    expect(resolve(0, {lat: 0, lon: 0}, a, b, true)).toBeNull();
   });
 });
 describe("shared IQ replay and settings", () => {
   it("imports fixed-rate SigMF without guessing capture year or changing frequency", async () => {
-    const iq = new File([new Uint8Array(4096)], "capture.sigmf-data"),
-      meta = new File(
-        [
-          JSON.stringify({
-            global: { "core:datatype": "cu8", "core:sample_rate": 2400000 },
-            captures: [
-              {
-                "core:sample_start": 0,
-                "core:frequency": 1090000000,
-                "core:datetime": "2020-01-02T03:04:05Z",
-              },
-            ],
-          }),
-        ],
-        "capture.sigmf-meta",
-      );
+    const iq = new File([new Uint8Array(4096)], "capture.sigmf-data");
+    const meta = new File(
+      [
+        JSON.stringify({
+          global: {"core:datatype": "cu8", "core:sample_rate": 2400000},
+          captures: [
+            {
+              "core:sample_start": 0,
+              "core:frequency": 1090000000,
+              "core:datetime": "2020-01-02T03:04:05Z"
+            }
+          ]
+        })
+      ],
+      "capture.sigmf-meta"
+    );
     const r = await inspectCu8Replay(iq, meta, defaults);
     expect(r.source.referenceTime).toBe("2020-01-02T03:04:05Z");
     expect(r.source.center).toBe(1090000000);
@@ -283,23 +289,20 @@ describe("shared IQ replay and settings", () => {
   it("rejects mismatched rate, multiple captures and malformed IQ", async () => {
     const iq = new File([new Uint8Array(4096)], "iq");
     for (const global of [
-      { "core:datatype": "cu8", "core:sample_rate": 2000000 },
-      { "core:datatype": "cs16", "core:sample_rate": 2400000 },
-    ])
+      {"core:datatype": "cu8", "core:sample_rate": 2000000},
+      {"core:datatype": "cs16", "core:sample_rate": 2400000}
+    ]) {
       await expect(
         inspectCu8Replay(
           iq,
-          new File([JSON.stringify({ global })], "meta"),
-          defaults,
-        ),
-      ).rejects.toThrow();
+          new File([JSON.stringify({global})], "meta"),
+          defaults
+        )
+      ).rejects.toThrow(/CU8 recordings/i);
+    }
     await expect(
-      inspectCu8Replay(
-        new File([new Uint8Array(3)], "iq"),
-        undefined,
-        defaults,
-      ),
-    ).rejects.toThrow();
+      inspectCu8Replay(new File([new Uint8Array(3)], "iq"), undefined, defaults)
+    ).rejects.toThrow(/complete interleaved/i);
   });
   it("validates options and full-rate capture compatibility", () => {
     expect(() =>
@@ -308,14 +311,14 @@ describe("shared IQ replay and settings", () => {
         decoder: "adsb",
         center: 1090000000,
         channel: 1090000000,
-        bandwidth: 2000000,
-      }),
+        bandwidth: 2000000
+      })
     ).not.toThrow();
     expect(() =>
       validateSettings({
         ...defaults,
-        adsb: { ...adsbDefaults, receiver: { lat: NaN, lon: 0 } },
-      }),
-    ).toThrow();
+        adsb: {...adsbDefaults, receiver: {lat: NaN, lon: 0}}
+      })
+    ).toThrow(/coordinates/i);
   });
 });

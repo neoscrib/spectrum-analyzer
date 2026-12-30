@@ -1,5 +1,6 @@
-import type { DmrBatch, DmrControls, DmrEvent } from "./model";
-import { audibleTalkgroup } from "../p25/audio";
+import {own} from "../own";
+import type {DmrBatch, DmrControls, DmrEvent} from "./model";
+import {audibleTalkgroup} from "../p25/audio";
 
 export interface Repeater {
   number: number;
@@ -32,7 +33,7 @@ export interface CapacityStatus {
   heardOn?: number;
   blocks: number;
   activity: Assignment[];
-  moves: { at: number; rest: number }[];
+  moves: {at: number; rest: number}[];
   locked: boolean;
   dwell: number;
   searching: boolean;
@@ -46,12 +47,14 @@ export function validatePlan(plan: CapacityPlan) {
     plan.repeaters.length > 8 ||
     (plan.color !== null &&
       (!Number.isInteger(plan.color) || plan.color < 0 || plan.color > 15))
-  )
+  ) {
     throw Error("Choose a color code from 0 to 15 or Auto.");
-  if (plan.enabled && !plan.repeaters.length)
+  }
+  if (plan.enabled && !plan.repeaters.length) {
     throw Error("Enter at least one repeater downlink.");
-  const ids = new Set<number>(),
-    frequencies = new Set<number>();
+  }
+  const ids = new Set<number>();
+  const frequencies = new Set<number>();
   for (const r of plan.repeaters) {
     if (
       !r ||
@@ -61,10 +64,12 @@ export function validatePlan(plan: CapacityPlan) {
       !Number.isSafeInteger(r.hz) ||
       r.hz < 100000 ||
       r.hz > 7250000000
-    )
+    ) {
       throw Error("Check the repeater number (1–8) and downlink in MHz.");
-    if (ids.has(r.number) || frequencies.has(r.hz))
+    }
+    if (ids.has(r.number) || frequencies.has(r.hz)) {
       throw Error("Use each repeater number and frequency only once.");
+    }
     ids.add(r.number);
     frequencies.add(r.hz);
   }
@@ -80,9 +85,11 @@ export function channelSet(
   plan: CapacityPlan | undefined,
   frequency: number,
   center: number,
-  width: number,
+  width: number
 ) {
-  if (!mapped(plan, frequency)) return [{ number: 0, hz: frequency }];
+  if (!mapped(plan, frequency)) {
+    return [{number: 0, hz: frequency}];
+  }
   return plan!.repeaters
     .filter((r) => Math.abs(r.hz - center) + 6250 <= width / 2)
     .sort((a, b) => a.number - b.number);
@@ -102,12 +109,14 @@ export class CapacityTracker {
   private activity: Assignment[] = [];
   private activityAt = -Infinity;
   private moves: CapacityStatus["moves"] = [];
-  private pending?: { rest: number; color: number; at: number; site?: number };
+  private pending?: {rest: number; color: number; at: number; site?: number};
   constructor(
     private following: boolean,
-    color: number | null,
+    color: number | null
   ) {
-    if (following && color !== null) this.color = color;
+    if (following && color !== null) {
+      this.color = color;
+    }
   }
   accepts(color?: number) {
     return !this.following || this.color === undefined || color === this.color;
@@ -118,8 +127,8 @@ export class CapacityTracker {
     this.activity = [];
   }
   receive(e: DmrEvent, frequency: number) {
-    const c = e.Control,
-      color = e.Color;
+    const c = e.Control;
+    const color = e.Color;
     if (
       !c ||
       color === undefined ||
@@ -127,10 +136,15 @@ export class CapacityTracker {
       c.Rest > 16 ||
       !this.accepts(color) ||
       e.State === "rejected"
-    )
+    ) {
       return;
-    if (c.Kind === "Site status") this.blocks++;
-    if (this.last !== undefined && e.At < this.last) return;
+    }
+    if (c.Kind === "Site status") {
+      this.blocks++;
+    }
+    if (this.last !== undefined && e.At < this.last) {
+      return;
+    }
     // Require corroboration before acting on a changed slot, including a
     // short LC whose integrity check is only eight bits.
     if (
@@ -143,23 +157,28 @@ export class CapacityTracker {
         this.pending.color === color &&
         e.At - this.pending.at <= lostAfter;
       if (!paired && c.Kind !== "Voice grant") {
-        this.pending = { rest: c.Rest, color, at: e.At, site: c.Site };
+        this.pending = {rest: c.Rest, color, at: e.At, site: c.Site};
         return;
       }
       if (this.rest !== c.Rest || this.color !== color) {
-        if (this.color !== color) this.site = undefined;
-        this.moves = [{ at: e.At, rest: c.Rest }, ...this.moves.slice(0, 7)];
+        if (this.color !== color) {
+          this.site = undefined;
+        }
+        this.moves = [{at: e.At, rest: c.Rest}, ...this.moves.slice(0, 7)];
         this.activity = [];
       }
       this.rest = c.Rest;
       this.color = color;
-      if (paired && this.pending?.site !== undefined)
+      if (paired && this.pending?.site !== undefined) {
         this.site = this.pending.site;
+      }
     }
     this.pending = undefined;
     this.heardOn = frequency;
     this.last = e.At;
-    if (c.Site !== undefined) this.site = c.Site;
+    if (c.Site !== undefined) {
+      this.site = c.Site;
+    }
     if (c.Activity !== undefined) {
       this.activityAt = e.At;
       this.activity = c.Activity;
@@ -181,18 +200,18 @@ export class CapacityTracker {
       activity: locked && now - this.activityAt < 2.3 ? this.activity : [],
       moves: this.moves,
       dwell: now - this.since,
-      searching: now - Math.max(this.since, this.last ?? 0) >= lostAfter,
+      searching: now - Math.max(this.since, this.last ?? 0) >= lostAfter
     };
   }
 }
 
-export type TuneRequest = { hz: number; reason: "call" | "rest" | "search" };
+export type TuneRequest = {hz: number; reason: "call" | "rest" | "search"};
 // A 2.4 MSPS receiver can already hear both slots of every mapped in-band
 // carrier. Move hardware only for a target beyond that window.
 export function nextTune(
   plan: CapacityPlan,
   b: DmrBatch,
-  controls?: DmrControls,
+  controls?: DmrControls
 ): TuneRequest | undefined {
   const c = b.capacity;
   if (
@@ -200,13 +219,14 @@ export function nextTune(
     !mapped(plan, b.frequency) ||
     b.source === "replay" ||
     c.dwell < 1.2
-  )
+  ) {
     return;
+  }
   const heard = (hz: number) => c.monitored.some((r) => r.hz === hz);
   const wanted = (group: boolean, target: number) =>
     !controls ||
     (group
-      ? (controls.listen[target] ?? controls.defaultListen)
+      ? (own(controls.listen, target) ?? controls.defaultListen)
       : controls.privateCalls);
   if (
     b.calls?.some(
@@ -214,10 +234,11 @@ export function nextTune(
         !v.Suppression &&
         (!v.End || b.seconds - v.last < 0.45) &&
         wanted(v.Group, v.Target) &&
-        (!controls || audibleTalkgroup(v.Lane, controls.mix)),
+        (!controls || audibleTalkgroup(v.Lane, controls.mix))
     )
-  )
+  ) {
     return;
+  }
   if (c.locked) {
     for (const a of c.activity) {
       const hz = downlink(plan, a.LSN);
@@ -226,11 +247,14 @@ export function nextTune(
         !heard(hz) &&
         wanted(a.Group, a.Target) &&
         (!controls || audibleTalkgroup(a.LSN, controls.mix))
-      )
-        return { hz, reason: "call" };
+      ) {
+        return {hz, reason: "call"};
+      }
     }
     const hz = c.rest && downlink(plan, c.rest);
-    if (hz && !heard(hz)) return { hz, reason: "rest" };
+    if (hz && !heard(hz)) {
+      return {hz, reason: "rest"};
+    }
   }
   if (c.searching) {
     // After a long call outside the rest window its last report can be
@@ -241,15 +265,18 @@ export function nextTune(
       !heard(rest) &&
       b.calls?.some(
         (v) =>
-          heard(v.frequency) && v.bursts > 0 && v.last >= b.seconds - c.dwell,
+          heard(v.frequency) && v.bursts > 0 && v.last >= b.seconds - c.dwell
       )
-    )
-      return { hz: rest, reason: "rest" };
+    ) {
+      return {hz: rest, reason: "rest"};
+    }
     const order = plan.repeaters.slice().sort((a, b) => a.number - b.number);
     const current = order.findIndex((r) => r.hz === b.frequency);
     for (let i = 1; i < order.length; i++) {
       const r = order[(current + i) % order.length];
-      if (!heard(r.hz)) return { hz: r.hz, reason: "search" };
+      if (!heard(r.hz)) {
+        return {hz: r.hz, reason: "search"};
+      }
     }
   }
 }
@@ -260,19 +287,23 @@ export function captureCenter(
   plan: CapacityPlan,
   target: number,
   rest: number | undefined,
-  info: import("../sources/model").ReceiverInfo,
+  info: import("../sources/model").ReceiverInfo
 ) {
   const width = Math.min(
     info.sampleRate,
     info.nativeRate,
-    info.usableBandwidthHz ?? Infinity,
+    info.usableBandwidthHz ?? Infinity
   );
   const half = Math.floor(width / 2) - 6250;
   const ranges = info.frequencyRanges ?? [[info.minHz, info.maxHz]];
   const usable = ranges.find(([lo, hi]) => lo <= target && target <= hi);
-  if (!usable || half < 0 || info.canControl === false) return;
+  if (!usable || half < 0 || info.canControl === false) {
+    return;
+  }
   const hz = plan.repeaters.map((r) => r.hz);
-  if (!hz.includes(target)) return;
+  if (!hz.includes(target)) {
+    return;
+  }
   const candidates = new Set<number>();
   for (const f of hz) {
     for (const center of [
@@ -281,15 +312,17 @@ export function captureCenter(
       f - 100000,
       f + half,
       f - half,
-      Math.round((f + target) / 2),
+      Math.round((f + target) / 2)
     ]) {
       candidates.add(Math.max(usable[0], Math.min(center, usable[1])));
     }
   }
-  let best: number | undefined,
-    score = -Infinity;
+  let best: number | undefined;
+  let score = -Infinity;
   for (const center of candidates) {
-    if (Math.abs(center - target) > half) continue;
+    if (Math.abs(center - target) > half) {
+      continue;
+    }
     const inside = hz.filter((h) => Math.abs(center - h) <= half);
     const margin = Math.min(...inside.map((h) => half - Math.abs(h - center)));
     const scoreHere =

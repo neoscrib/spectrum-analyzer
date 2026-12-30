@@ -1,30 +1,30 @@
-import { readFile } from "node:fs/promises";
-import { beforeAll, expect, it } from "vitest";
+import {readFile} from "node:fs/promises";
+import {beforeAll, expect, it} from "vitest";
 import initWfm from "../wasm/wfm";
 import initCore from "../wasm/dsp_core";
-import { wfmPlugin } from "./wfm-plugin";
-import { defaults, SAMPLE_RATE } from "../model";
-import type { DecoderEvent, MultiplexSpectrum } from "../types";
+import {wfmPlugin} from "./wfm-plugin";
+import {defaults, SAMPLE_RATE} from "../model";
+import type {DecoderEvent, MultiplexSpectrum} from "../types";
 
 beforeAll(async () => {
   await initWfm({
     module_or_path: await readFile(
-      new URL("../wasm/wfm_bg.wasm", import.meta.url),
-    ),
+      new URL("../wasm/wfm_bg.wasm", import.meta.url)
+    )
   });
   await initCore({
     module_or_path: await readFile(
-      new URL("../wasm/dsp_core_bg.wasm", import.meta.url),
-    ),
+      new URL("../wasm/dsp_core_bg.wasm", import.meta.url)
+    )
   });
 });
 
 it("real WFM WASM preserves PCM and raw multiplex across view and mono changes", async () => {
-  const reference = await wfmPlugin(defaults),
-    observed = await wfmPlugin(defaults);
-  let phase = 0,
-    at = 0,
-    latest: MultiplexSpectrum | undefined;
+  const reference = await wfmPlugin(defaults);
+  const observed = await wfmPlugin(defaults);
+  let phase = 0;
+  let at = 0;
+  let latest: MultiplexSpectrum | undefined;
   const frames: MultiplexSpectrum[] = [];
   function input(count: number) {
     const iq = new Uint8Array(count * 2);
@@ -53,27 +53,27 @@ it("real WFM WASM preserves PCM and raw multiplex across view and mono changes",
   function process(blocks: number, open: boolean, mono = false) {
     for (let block = 0; block < blocks; block++) {
       const iq = input(65536);
-      const actual = observed.process(iq, at),
-        expected = reference.process(iq, at);
+      const actual = observed.process(iq, at);
+      const expected = reference.process(iq, at);
       const audio = actual.find(
-        (e): e is Extract<DecoderEvent, { type: "audio" }> =>
-          e.type === "audio",
+        (e): e is Extract<DecoderEvent, {type: "audio"}> => e.type === "audio"
       )!;
       const baseline = expected.find((e) => e.type === "audio")!;
       expect(audio.samples).toEqual(baseline.samples);
       expect(audio.firstSample).toBe(at);
       expect(audio.samples.length).toBeGreaterThan(0);
       // The existing stereo blend fades smoothly rather than cutting L-R.
-      if (mono && block === blocks - 1)
-        expect(
+      const checkMono = mono && block === blocks - 1;
+      expect(
+        !checkMono ||
           audio.samples.every(
             (value, i, samples) =>
-              i % 2 === 0 || Math.abs(value - samples[i - 1]) < 0.002,
-          ),
-        ).toBe(true);
+              i % 2 === 0 || Math.abs(value - samples[i - 1]) < 0.002
+          )
+      ).toBe(true);
       const spectra = actual.filter((e) => e.type === "spectrum");
-      if (!open) expect(spectra).toHaveLength(0);
       for (const event of spectra) {
+        expect(open).toBe(true);
         latest = event.multiplex;
         frames.push(latest);
       }
@@ -90,12 +90,15 @@ it("real WFM WASM preserves PCM and raw multiplex across view and mono changes",
         let bin = Math.floor(expected) - 5;
         bin <= Math.ceil(expected) + 5;
         bin++
-      )
-        if (frame.bins[bin] > frame.bins[best]) best = bin;
+      ) {
+        if (frame.bins.at(bin)! > frame.bins.at(best)!) {
+          best = bin;
+        }
+      }
       expect(
-        Math.abs((best * frame.sampleRate) / frame.fftSize - hz),
+        Math.abs((best * frame.sampleRate) / frame.fftSize - hz)
       ).toBeLessThan(frame.sampleRate / frame.fftSize);
-      expect(frame.bins[best]).toBeGreaterThan(hz === 19000 ? -25 : -42);
+      expect(frame.bins.at(best)!).toBeGreaterThan(hz === 19000 ? -25 : -42);
     }
   }
   try {

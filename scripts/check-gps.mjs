@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { createReadStream } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
-import { loadWasm } from "./wasm-receivers.mjs";
+import {createReadStream} from "node:fs";
+import {mkdir, writeFile} from "node:fs/promises";
+import {loadWasm} from "./wasm-receivers.mjs";
 
-await mkdir("artifacts/gps", { recursive: true });
-const { GpsReceiver, GpsTestSource } = await loadWasm(
-  process.env.GPS_WASM_MODULE || "gps",
+await mkdir("artifacts/gps", {recursive: true});
+const {GpsReceiver, GpsTestSource} = await loadWasm(
+  process.env.GPS_WASM_MODULE || "gps"
 );
 const options = {
   prns: [1],
@@ -16,22 +16,22 @@ const options = {
   noncoherent: 16,
   maxChannels: 8,
   workBudget: 4,
-  pfa: 0.001,
+  pfa: 0.001
 };
-const source = new GpsTestSource(),
-  receiver = new GpsReceiver(JSON.stringify(options), 2400000, 0, 0);
-let sample = 0,
-  decoderMs = 0,
-  acquired = false,
-  tracking = false,
-  loss = false;
+const source = new GpsTestSource();
+const receiver = new GpsReceiver(JSON.stringify(options), 2400000, 0, 0);
+let sample = 0;
+let decoderMs = 0;
+let acquired = false;
+let tracking = false;
+let loss = false;
 for (let block = 0; sample < 2400000 * 12; block++) {
   const count = Math.min(
     block % 7 === 0 ? 12346 : 65536,
-    2400000 * 12 - sample,
+    2400000 * 12 - sample
   );
-  const iq = source.process(1575420000, count),
-    before = iq.slice();
+  const iq = source.process(1575420000, count);
+  const before = iq.slice();
   const start = performance.now();
   assert.equal(receiver.process(iq, sample), count);
   receiver.search(4);
@@ -46,7 +46,7 @@ for (let block = 0; sample < 2400000 * 12; block++) {
     assert.equal(
       status.fix,
       null,
-      "PRBS test data must never invent a navigation fix",
+      "PRBS test data must never invent a navigation fix"
     );
     assert.equal(status.subframes.length, 0);
   }
@@ -55,7 +55,7 @@ const generated = JSON.parse(receiver.status());
 assert(acquired && tracking && loss);
 assert(
   generated.channels.some((c) => c.prn === 1 && c.state === "tracking"),
-  "Reacquire after the test outage",
+  "Reacquire after the test outage"
 );
 assert(generated.channels[0].cn0 > 30);
 assert(Math.abs(generated.channels[0].dopplerHz - 1250) < 50);
@@ -68,12 +68,12 @@ source.free();
 const quiet = new GpsReceiver(
   JSON.stringify({
     ...options,
-    prns: Array.from({ length: 32 }, (_, i) => i + 1),
-    noncoherent: 4,
+    prns: Array.from({length: 32}, (_, i) => i + 1),
+    noncoherent: 4
   }),
   2400000,
   0,
-  0,
+  0
 );
 const noise = new GpsTestSource();
 for (let at = 0; at < 2400000 * 2; at += 65536) {
@@ -97,9 +97,12 @@ for (const format of [1, 2]) {
     const iq = signal.process(1575420000, count);
     const converted = new Uint8Array(count * (format === 1 ? 4 : 8));
     const view = new DataView(converted.buffer);
-    for (let i = 0; i < iq.length; i++) {
-      if (format === 1) view.setInt16(i * 2, (iq[i] - 127.5) * 256, true);
-      else view.setFloat32(i * 4, (iq[i] - 127.5) / 128, true);
+    for (const [i, sample] of iq.entries()) {
+      if (format === 1) {
+        view.setInt16(i * 2, (sample - 127.5) * 256, true);
+      } else {
+        view.setFloat32(i * 4, (sample - 127.5) / 128, true);
+      }
     }
     r.process(converted, at);
     r.search(4);
@@ -121,10 +124,11 @@ new DataView(invalid.buffer).setFloat32(0, NaN, true);
 assert.throws(() => badFloat.process(invalid, 0));
 badFloat.free();
 for (const [config, rate] of [
-  [{ ...options, prns: [33] }, 2400000],
-  [options, 1000000],
-])
+  [{...options, prns: [33]}, 2400000],
+  [options, 1000000]
+]) {
   assert.throws(() => new GpsReceiver(JSON.stringify(config), rate, 0, 0));
+}
 const results = {
   generated: {
     acquired,
@@ -137,9 +141,9 @@ const results = {
     fractionalKilohertzRate: true,
     decoderMs,
     rfSeconds: 12,
-    channels: generated.channels,
+    channels: generated.channels
   },
-  recordings: [],
+  recordings: []
 };
 
 async function warmStart(path, rate, config, cache, coldSeconds) {
@@ -147,11 +151,12 @@ async function warmStart(path, rate, config, cache, coldSeconds) {
   const json = JSON.stringify(cache);
   const receiver = () => new GpsReceiver(JSON.stringify(config), rate, 0, 1);
   const stale = receiver();
-  for (const ms of [-3600000, 3 * 3600000, 7 * 86400000])
+  for (const ms of [-3600000, 3 * 3600000, 7 * 86400000]) {
     assert.equal(stale.restore_ephemerides(json, now + ms), 0);
+  }
   const [prn, bits] = Object.entries(cache)[0];
   assert(
-    bits.length === 3 && bits.every((page) => /^[0-9A-F]{75}$/.test(page)),
+    bits.length === 3 && bits.every((page) => /^[0-9A-F]{75}$/.test(page))
   );
   const damaged = [...bits];
   damaged[1] =
@@ -159,8 +164,8 @@ async function warmStart(path, rate, config, cache, coldSeconds) {
     (bits[1][50] === "1" ? "0" : "1") +
     bits[1].slice(51);
   assert.equal(
-    stale.restore_ephemerides(JSON.stringify({ [prn]: damaged }), now),
-    0,
+    stale.restore_ephemerides(JSON.stringify({[prn]: damaged}), now),
+    0
   );
   stale.free();
 
@@ -174,13 +179,17 @@ async function warmStart(path, rate, config, cache, coldSeconds) {
   assert(empty.ephemerides.every((e) => e.cached));
   // Restart the identical recording to compare elapsed RF time to first fix.
   let at = 0;
-  for await (const iq of createReadStream(path, { highWaterMark: 65536 * 4 })) {
+  for await (const iq of createReadStream(path, {highWaterMark: 65536 * 4})) {
     warm.process(iq, at);
     warm.search(16);
     at += iq.length / 4;
-    if (at % (rate / 2) >= 65536) continue;
+    if (at % (rate / 2) >= 65536) {
+      continue;
+    }
     const batch = JSON.parse(warm.status());
-    if (!batch.fix) continue;
+    if (!batch.fix) {
+      continue;
+    }
     assert(at / rate < coldSeconds);
     assert(Math.abs(batch.fix.latitude - 45) < 0.001);
     assert(Math.abs(batch.fix.longitude + 93) < 0.001);
@@ -188,13 +197,13 @@ async function warmStart(path, rate, config, cache, coldSeconds) {
       batch.fix.satellites.every(
         (s) =>
           batch.subframes.some((f) => f.prn === s.prn && f.parityValid) &&
-          batch.ephemerides.some((e) => e.prn === s.prn && e.cached),
-      ),
+          batch.ephemerides.some((e) => e.prn === s.prn && e.cached)
+      )
     );
     console.log("GPS first fix (seconds of RF)", {
       coldSeconds,
       warmSeconds: at / rate,
-      count,
+      count
     });
     warm.free();
     return;
@@ -205,18 +214,20 @@ async function warmStart(path, rate, config, cache, coldSeconds) {
 async function recorded(path, rate, week, expectedPosition) {
   const config = {
     ...options,
-    prns: Array.from({ length: 32 }, (_, i) => i + 1),
+    prns: Array.from({length: 32}, (_, i) => i + 1),
     dopplerMaxHz: 10000,
     maxChannels: 12,
-    approximateWeek: week,
+    approximateWeek: week
   };
   const native = new GpsReceiver(JSON.stringify(config), rate, 0, 1);
   const cache = {};
   let coldSeconds;
-  if (expectedPosition) native.restore_ephemerides("{}", Date.UTC(2022, 0, 1));
-  let at = 0,
-    elapsed = 0;
-  for await (const iq of createReadStream(path, { highWaterMark: 65536 * 4 })) {
+  if (expectedPosition) {
+    native.restore_ephemerides("{}", Date.UTC(2022, 0, 1));
+  }
+  let at = 0;
+  let elapsed = 0;
+  for await (const iq of createReadStream(path, {highWaterMark: 65536 * 4})) {
     const start = performance.now();
     native.process(iq, at);
     native.search(16);
@@ -224,10 +235,19 @@ async function recorded(path, rate, week, expectedPosition) {
     at += iq.length / 4;
     if (at % (rate / 2) < 65536) {
       const report = JSON.parse(native.status());
-      if (report.fix) coldSeconds ??= at / rate;
+      if (report.fix) {
+        coldSeconds ??= at / rate;
+      }
       for (const [prn, bits] of Object.entries(report.cacheUpdates ?? {})) {
-        if (bits) cache[prn] = bits;
-        else delete cache[prn];
+        if (bits) {
+          Object.defineProperty(cache, prn, {
+            value: bits,
+            configurable: true,
+            enumerable: true
+          });
+        } else {
+          Reflect.deleteProperty(cache, prn);
+        }
       }
     }
   }
@@ -241,16 +261,17 @@ async function recorded(path, rate, week, expectedPosition) {
     const timeError = batch.fix.gpsTow - (518400 + at / rate);
     assert(Math.abs(timeError) < 0.0001, `GPS time error ${timeError} seconds`);
   } else {
-    for (const prn of [2, 11, 12, 22, 25, 31, 32])
+    for (const prn of [2, 11, 12, 22, 25, 31, 32]) {
       assert(
         batch.channels.some((c) => c.prn === prn),
-        `Missing independent published PRN ${prn}`,
+        `Missing independent published PRN ${prn}`
       );
+    }
     assert(batch.subframes.length >= 7);
     assert.equal(
       batch.fix,
       null,
-      "The 15-second capture lacks complete cold-start ephemeris",
+      "The 15-second capture lacks complete cold-start ephemeris"
     );
   }
   results.recordings.push({
@@ -264,29 +285,31 @@ async function recorded(path, rate, week, expectedPosition) {
     tracked: batch.channels.map((c) => c.prn),
     parityValidSubframes: batch.subframes.length,
     fix: batch.fix,
-    reason: batch.reason,
+    reason: batch.reason
   });
   await writeFile(
     `artifacts/gps/${expectedPosition ? "simulated" : "zenodo"}-wasm-snapshot.json`,
-    JSON.stringify(batch, null, 2),
+    JSON.stringify(batch, null, 2)
   );
   native.free();
 }
-if (process.env.GPS_CAPTURE)
+if (process.env.GPS_CAPTURE) {
   await recorded(process.env.GPS_CAPTURE, 4000000, 2203, false);
-if (process.env.GPS_SIM_CAPTURE)
+}
+if (process.env.GPS_SIM_CAPTURE) {
   await recorded(process.env.GPS_SIM_CAPTURE, 2400000, 2190, true);
+}
 await writeFile(
   "artifacts/gps/wasm-results.json",
-  JSON.stringify(results, null, 2),
+  JSON.stringify(results, null, 2)
 );
 console.log(
   JSON.stringify(
     {
-      generated: { acquired, tracking, loss, decoderMs },
-      recordings: results.recordings,
+      generated: {acquired, tracking, loss, decoderMs},
+      recordings: results.recordings
     },
     null,
-    2,
-  ),
+    2
+  )
 );

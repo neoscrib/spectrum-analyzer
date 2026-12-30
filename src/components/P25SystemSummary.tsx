@@ -1,4 +1,4 @@
-import type { ControlChannel, SystemInformation } from "../p25/model";
+import type {ControlChannel, SystemInformation} from "../p25/model";
 
 export const hexDecimal = (value: number | undefined | null, width: number) =>
   value == null
@@ -12,13 +12,13 @@ const flags = (value: number) =>
     value & 8 && "Conventional",
     value & 4 && "Failure condition",
     value & 2 && "Valid information",
-    value & 1 && "Active RFSS connection",
+    value & 1 && "Active RFSS connection"
   ]
     .filter(Boolean)
     .join(" · ") || "No status flags";
 function Channels({
   primary,
-  secondary,
+  secondary
 }: Pick<SystemInformation, "primary" | "secondary">) {
   const row = (name: string, c: ControlChannel) => (
     <tr key={`${name}:${c.id}`}>
@@ -52,13 +52,31 @@ function Channels({
   );
 }
 export function P25SystemSummary({
-  information: i,
+  information: i
 }: {
   information?: SystemInformation;
 }) {
-  const n = i?.network,
-    s = i?.site,
-    station = i?.station;
+  const n = i?.network;
+  const s = i?.site;
+  const station = i?.station;
+  const networkState = () => {
+    if (s) {
+      if (s.flags & 1) {
+        return "Active RFSS network connection";
+      }
+      return "No active RFSS network connection advertised";
+    }
+    return "Waiting for site status";
+  };
+  const stationLabel = () => {
+    if (!station) {
+      return "Waiting for station ID";
+    }
+    if (!station.valid) {
+      return "Invalid callsign encoding";
+    }
+    return station.callsign || "No callsign in latest ID";
+  };
   return (
     <div className="p25-system-summary" data-testid="p25-system-summary">
       <h4>Network</h4>
@@ -103,13 +121,7 @@ export function P25SystemSummary({
           <dd>{hexDecimal(s?.lra, 2)}</dd>
         </div>
       </dl>
-      <p className="p25-site-status">
-        {s
-          ? s.flags & 1
-            ? "Active RFSS network connection"
-            : "No active RFSS network connection advertised"
-          : "Waiting for site status"}
-      </p>
+      <p className="p25-site-status">{networkState()}</p>
       {i?.primary ? (
         <Channels primary={i.primary} secondary={i.secondary} />
       ) : (
@@ -119,13 +131,7 @@ export function P25SystemSummary({
       )}
       <div className="p25-station-license">
         <span>Station ID / license</span>
-        <strong data-testid="p25-callsign">
-          {!station
-            ? "Waiting for station ID"
-            : !station.valid
-              ? "Invalid callsign encoding"
-              : station.callsign || "No callsign in latest ID"}
-        </strong>
+        <strong data-testid="p25-callsign">{stationLabel()}</strong>
         {station && (
           <small data-testid="p25-identification-channel">
             {station.control.downlink === null

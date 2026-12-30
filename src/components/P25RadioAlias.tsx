@@ -6,15 +6,15 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
+  type ReactNode
 } from "react";
-import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import {createPortal} from "react-dom";
+import {X} from "lucide-react";
 import {
   mergeRadioAliases,
   radioAliasResolver,
   validRadioId,
-  type RadioAlias,
+  type RadioAlias
 } from "../p25/radio-aliases";
 
 const RadioAliases = createContext<{
@@ -26,7 +26,7 @@ export function P25RadioAliasProvider({
   aliases,
   onChange,
   fleet = false,
-  children,
+  children
 }: {
   aliases: RadioAlias[];
   onChange: (aliases: RadioAlias[]) => void;
@@ -36,7 +36,7 @@ export function P25RadioAliasProvider({
   const resolve = useMemo(() => radioAliasResolver(aliases), [aliases]);
   const [editing, setEditing] = useState<number | null>(null);
   return (
-    <RadioAliases.Provider value={{ resolve, edit: setEditing }}>
+    <RadioAliases.Provider value={{resolve, edit: setEditing}}>
       {children}
       {editing !== null &&
         createPortal(
@@ -48,18 +48,22 @@ export function P25RadioAliasProvider({
             onChange={onChange}
             onClose={() => setEditing(null)}
           />,
-          document.body,
+          document.body
         )}
     </RadioAliases.Provider>
   );
 }
 
 /** Keep the numeric ID visible: names can change, the received address cannot. */
-export function P25RadioId({ id }: { id: number }) {
+export function P25RadioId({id}: {id: number}) {
   const context = useContext(RadioAliases);
-  if (!validRadioId(id)) return <>—</>;
+  if (!validRadioId(id)) {
+    return <>—</>;
+  }
   const name = context?.resolve(id)?.name;
-  if (!context) return <>{id}</>;
+  if (!context) {
+    return <>{id}</>;
+  }
   return (
     <button
       type="button"
@@ -79,7 +83,7 @@ function RadioAliasDialog({
   aliases,
   onChange,
   fleet,
-  onClose,
+  onClose
 }: {
   id: number;
   aliases: RadioAlias[];
@@ -89,12 +93,12 @@ function RadioAliasDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
-  const titleId = useId(),
-    nameId = useId(),
-    groupId = useId();
+  const titleId = useId();
+  const nameId = useId();
+  const groupId = useId();
   const original = radioAliasResolver(aliases)(id);
   const exact = aliases.some(
-    (a) => a.id === id && (a.max === undefined || a.max === id),
+    (a) => a.id === id && (a.max === undefined || a.max === id)
   );
   const [name, setName] = useState(original?.name ?? "");
   const [group, setGroup] = useState(original?.group ?? "");
@@ -111,8 +115,8 @@ function RadioAliasDialog({
     try {
       onChange(
         mergeRadioAliases(aliases, [
-          { id, name: name.trim(), group: group.trim() },
-        ]),
+          {id, name: name.trim(), group: group.trim()}
+        ])
       );
       dialog.current?.close();
     } catch (error) {
@@ -126,15 +130,18 @@ function RadioAliasDialog({
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(event) => {
-        if (event.target !== event.currentTarget) return;
+        if (event.target !== event.currentTarget) {
+          return;
+        }
         const rect = event.currentTarget.getBoundingClientRect();
         if (
           event.clientX < rect.left ||
           event.clientX > rect.right ||
           event.clientY < rect.top ||
           event.clientY > rect.bottom
-        )
+        ) {
           dialog.current?.close();
+        }
       }}
     >
       <form
@@ -203,8 +210,8 @@ function RadioAliasDialog({
                 onChange(
                   aliases.filter(
                     (a) =>
-                      !(a.id === id && (a.max === undefined || a.max === id)),
-                  ),
+                      !(a.id === id && (a.max === undefined || a.max === id))
+                  )
                 );
                 dialog.current?.close();
               }}

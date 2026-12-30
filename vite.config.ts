@@ -1,12 +1,12 @@
-import { defineConfig } from "vite";
+import {defineConfig} from "vite";
 import react from "@vitejs/plugin-react";
-import { VitePWA } from "vite-plugin-pwa";
+import {VitePWA} from "vite-plugin-pwa";
 
 export default defineConfig({
   // Native builds unpack third-party example sites below artifacts/.
   // Only discover dependencies from the Spectrum application.
-  optimizeDeps: { entries: ["index.html"] },
-  worker: { format: "es" },
+  optimizeDeps: {entries: ["index.html"]},
+  worker: {format: "es"},
   plugins: [
     react(),
     VitePWA({
@@ -34,49 +34,49 @@ export default defineConfig({
             src: "/icons/icon-192.png",
             sizes: "192x192",
             type: "image/png",
-            purpose: "any",
+            purpose: "any"
           },
           {
             src: "/icons/icon-512.png",
             sizes: "512x512",
             type: "image/png",
-            purpose: "any",
+            purpose: "any"
           },
           {
             src: "/icons/maskable-512.png",
             sizes: "512x512",
             type: "image/png",
-            purpose: "maskable",
-          },
-        ],
+            purpose: "maskable"
+          }
+        ]
       },
       injectManifest: {
         globPatterns: [
-          "**/*.{js,css,html,wasm,woff,woff2,png,svg,json,webmanifest,txt,md,c,sh,gz}",
+          "**/*.{js,css,html,wasm,woff,woff2,png,svg,json,webmanifest,txt,md,c,sh,gz}"
         ],
         maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
-        rollupFormat: "iife",
+        rollupFormat: "iife"
       },
-      devOptions: { enabled: false },
-    }),
+      devOptions: {enabled: false}
+    })
   ],
   server: {
-    watch: { ignored: ["**/artifacts/**", "**/wasm/target/**"] },
+    watch: {ignored: ["**/artifacts/**", "**/wasm/target/**"]},
     host: "127.0.0.1",
     port: 5176,
     proxy: {
       "/api": {
         target: "http://127.0.0.1:8081",
         changeOrigin: false,
-        ws: true,
-      },
+        ws: true
+      }
     },
     strictPort: true,
     headers: {
       "Permissions-Policy": "usb=(self)",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Cross-Origin-Embedder-Policy": "credentialless",
-    },
+      "Cross-Origin-Embedder-Policy": "credentialless"
+    }
   },
   preview: {
     host: "127.0.0.1",
@@ -85,14 +85,14 @@ export default defineConfig({
       "/api": {
         target: "http://127.0.0.1:8081",
         changeOrigin: false,
-        ws: true,
-      },
+        ws: true
+      }
     },
     strictPort: true,
     headers: {
       "Permissions-Policy": "usb=(self)",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Cross-Origin-Embedder-Policy": "credentialless",
-    },
-  },
+      "Cross-Origin-Embedder-Policy": "credentialless"
+    }
+  }
 });

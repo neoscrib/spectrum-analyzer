@@ -1,6 +1,6 @@
-import type { Settings } from "../model";
-import { validateSourceDecoder, type ReceiverInfo } from "../sources/model";
-import type { SystemInformation } from "./model";
+import type {Settings} from "../model";
+import {validateSourceDecoder, type ReceiverInfo} from "../sources/model";
+import type {SystemInformation} from "./model";
 
 export interface ControlProposal {
   center: number;
@@ -11,18 +11,22 @@ export interface ControlProposal {
 export function controlProposal(
   settings: Settings,
   channel: number,
-  receiver: ReceiverInfo,
+  receiver: ReceiverInfo
 ): ControlProposal | null {
-  if (!Number.isInteger(channel) || channel <= 0) return null;
+  if (!Number.isInteger(channel) || channel <= 0) {
+    return null;
+  }
   const half =
     Math.min(
       receiver.nativeRate,
       receiver.sampleRate,
-      receiver.usableBandwidthHz ?? Infinity,
+      receiver.usableBandwidthHz ?? Infinity
     ) /
       2 -
     32000;
-  if (half <= 0) return null;
+  if (half <= 0) {
+    return null;
+  }
   const ranges =
     receiver.canControl === false
       ? [[settings.center, settings.center]]
@@ -33,15 +37,19 @@ export function controlProposal(
       : 675000;
   const centers = [settings.center];
   for (const [min, max] of ranges) {
-    const lo = Math.max(min, channel - half),
-      hi = Math.min(max, channel + half);
-    if (lo <= hi) centers.push(Math.max(lo, Math.min(hi, channel - offset)));
+    const lo = Math.max(min, channel - half);
+    const hi = Math.min(max, channel + half);
+    if (lo <= hi) {
+      centers.push(Math.max(lo, Math.min(hi, channel - offset)));
+    }
   }
   for (const center of centers) {
-    if (Math.abs(channel - center) > half) continue;
+    if (Math.abs(channel - center) > half) {
+      continue;
+    }
     try {
-      validateSourceDecoder({ ...settings, center, channel }, receiver);
-      return { center, channel };
+      validateSourceDecoder({...settings, center, channel}, receiver);
+      return {center, channel};
     } catch {
       /* Skip controls the currently connected receiver cannot capture. */
     }
@@ -73,7 +81,7 @@ export class P25ControlSearch {
     receiver,
     information,
     saved,
-    allowed,
+    allowed
   }: {
     now: number;
     enabled: boolean;
@@ -108,9 +116,9 @@ export class P25ControlSearch {
           [
             ...this.learned,
             information.primary?.downlink,
-            ...information.secondary.map((c) => c.downlink),
-          ].filter((f): f is number => typeof f === "number" && f > 0),
-        ),
+            ...information.secondary.map((c) => c.downlink)
+          ].filter((f): f is number => typeof f === "number" && f > 0)
+        )
       ].slice(-32);
     }
     // A stalled worker/transport is not evidence of an idle control channel.
@@ -123,15 +131,19 @@ export class P25ControlSearch {
       }
       return null;
     }
-    if (now - this.since < 5000) return null;
+    if (now - this.since < 5000) {
+      return null;
+    }
     const candidates = [
-      ...new Set([...this.learned, ...saved, settings.channel]),
+      ...new Set([...this.learned, ...saved, settings.channel])
     ]
       .filter((f) => f !== settings.channel && (!allowed || allowed(f)))
       .slice(0, 64)
       .map((f) => controlProposal(settings, f, receiver))
       .filter((p): p is ControlProposal => p !== null);
-    if (!candidates.length) return null;
+    if (!candidates.length) {
+      return null;
+    }
     let candidate = candidates.find((c) => !this.tried.has(c.channel));
     if (!candidate) {
       this.tried.clear();

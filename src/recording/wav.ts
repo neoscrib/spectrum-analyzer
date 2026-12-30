@@ -1,11 +1,13 @@
-import type { Frame } from "../types";
+import type {Frame} from "../types";
 
 export const PCM_RATE = 48000;
 export const PCM_STRIDE = 4; // interleaved stereo, signed 16-bit little endian
 export const PCM_BYTES = PCM_RATE * PCM_STRIDE;
 export const WAV_LIMIT = 0xffffffff - 36;
 export function wavHeader(bytes: number) {
-  if (bytes > WAV_LIMIT) throw Error("WAV exceeds the RIFF size limit.");
+  if (bytes > WAV_LIMIT) {
+    throw Error("WAV exceeds the RIFF size limit.");
+  }
   const header = new Uint8Array(44);
   const view = new DataView(header.buffer);
   const tag = (at: number, text: string) =>
@@ -27,12 +29,13 @@ export function wavHeader(bytes: number) {
 
 export function pcm16(samples: Float32Array) {
   const view = new DataView(new ArrayBuffer(samples.length * 2));
-  for (let i = 0; i < samples.length; i++)
+  for (const [i, sample] of samples.entries()) {
     view.setInt16(
       i * 2,
-      Math.max(-32768, Math.min(32767, Math.round(samples[i] * 32768))),
-      true,
+      Math.max(-32768, Math.min(32767, Math.round(sample * 32768))),
+      true
     );
+  }
   return view.buffer;
 }
 
@@ -46,11 +49,13 @@ export class AudioTimeline {
   private ring?: Float32Array;
   constructor(
     private rate: number,
-    private digital: boolean,
+    digital: boolean,
     private seconds: number,
-    private emit: (bytes: ArrayBuffer) => void,
+    private emit: (bytes: ArrayBuffer) => void
   ) {
-    if (digital) this.ring = new Float32Array(PCM_RATE * 4);
+    if (digital) {
+      this.ring = new Float32Array(PCM_RATE * 4);
+    }
   }
   push(frame: Pick<Frame, "samples" | "events">) {
     this.inputSamples += frame.samples;
@@ -58,28 +63,35 @@ export class AudioTimeline {
     if (!this.ring) {
       // These decoders produce consecutive stereo blocks, including squelch.
       let received = false;
-      for (const event of frame.events)
+      for (const event of frame.events) {
         if (event.type === "audio") {
           this.emit(pcm16(event.samples));
           received = true;
         }
-      if (!received && next > this.end)
+      }
+      if (!received && next > this.end) {
         this.emit(new ArrayBuffer((next - this.end) * PCM_STRIDE));
+      }
     } else {
       const ring = this.ring;
-      for (const event of frame.events)
+      for (const event of frame.events) {
         if (event.type === "audio") {
           const stream = event.p25 ?? event.dmr;
-          if (!stream) continue;
+          if (!stream) {
+            continue;
+          }
           const offset = (next + stream.startFrame - stream.captureFrame) * 2;
           for (
             let i = Math.max(0, this.written * 2 - offset);
             i < event.samples.length &&
             offset + i < this.written * 2 + ring.length;
             i++
-          )
+          ) {
+            // oxlint-disable-next-line security/detect-object-injection -- The mix loop is bounded by the input sample count.
             ring[(offset + i) % ring.length] += event.samples[i];
+          }
         }
+      }
       const final = this.seconds && next >= this.seconds * PCM_RATE;
       this.drain(final ? next : next - PCM_RATE);
     }
@@ -89,13 +101,17 @@ export class AudioTimeline {
     this.drain(this.end);
   }
   private drain(to: number) {
-    if (!this.ring || to <= this.written) return;
+    if (!this.ring || to <= this.written) {
+      return;
+    }
     const block = new Float32Array((to - this.written) * 2);
+    /* oxlint-disable security/detect-object-injection -- Drain PCM using numeric sample offsets modulo the ring length. */
     for (let i = 0; i < block.length; i++) {
       const at = (this.written * 2 + i) % this.ring.length;
       block[i] = this.ring[at];
       this.ring[at] = 0;
     }
+    /* oxlint-enable security/detect-object-injection */
     this.written = to;
     this.emit(pcm16(block));
   }

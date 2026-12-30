@@ -1,13 +1,13 @@
-import { afterEach, it, expect, vi } from "vitest";
+import {afterEach, it, expect, vi} from "vitest";
 import {
   choose,
   drainReports,
   hardware,
   probe,
   Hardware,
-  bounded,
+  bounded
 } from "./runtime";
-import { readSettings } from "../model";
+import {readSettings} from "../model";
 
 afterEach(() => {
   drainReports();
@@ -18,14 +18,14 @@ it("upgrades saved tuning independently of GPU preferences", () => {
     [null, "auto"],
     ["gpu", "gpu"],
     ["cpu", "cpu"],
-    ["invalid", "auto"],
+    ["invalid", "auto"]
   ]) {
     vi.stubGlobal("localStorage", {
-      getItem: () => JSON.stringify({ center: 100200000, acceleration: value }),
+      getItem: () => JSON.stringify({center: 100200000, acceleration: value})
     });
     expect(readSettings()).toMatchObject({
       center: 100200000,
-      acceleration: mode,
+      acceleration: mode
     });
   }
 });
@@ -38,24 +38,26 @@ it("requires headroom for automatic offload", () => {
   expect(drainReports()).toBeUndefined();
 });
 it("does not request any device in CPU mode and avoids software adapters", async () => {
-  const requestAdapter = vi.fn(async () => ({
-    info: { isFallbackAdapter: true },
+  const requestAdapter = vi.fn<
+    () => Promise<{info: {isFallbackAdapter: boolean}}>
+  >(async () => ({
+    info: {isFallbackAdapter: true}
   }));
-  vi.stubGlobal("navigator", { gpu: { requestAdapter } });
+  vi.stubGlobal("navigator", {gpu: {requestAdapter}});
   expect(await hardware("cpu", "test")).toBeUndefined();
   expect(requestAdapter).not.toHaveBeenCalled();
   await expect(probe()).rejects.toThrow(/software/);
-  vi.stubGlobal("navigator", { gpu: { requestAdapter: async () => null } });
+  vi.stubGlobal("navigator", {gpu: {requestAdapter: async () => null}});
   expect(await hardware("gpu", "test")).toBeUndefined();
   expect(drainReports()?.[0].backend).toBe("CPU");
 });
 it("invalidates all affected kernels on device loss", async () => {
   const d = new Hardware(
     Object.assign(new EventTarget(), {
-      lost: Promise.resolve({ reason: "unknown" }),
-    }) as unknown as GPUDevice,
+      lost: Promise.resolve({reason: "unknown"})
+    }) as unknown as GPUDevice
   );
-  const fn = vi.fn();
+  const fn = vi.fn<(error: Error) => void>();
   d.onFailure(fn);
   await Promise.resolve();
   expect(fn).toHaveBeenCalledOnce();

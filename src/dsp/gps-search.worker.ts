@@ -1,24 +1,23 @@
-import { drainReports } from "../gpu/runtime";
-import { Trial } from "../gpu/trial";
-import type { GpsOptions } from "../gps/model";
-import type { SearchInit, SearchRequest, SearchReply } from "./gps-search";
-import type { GpsSearch } from "../wasm/gps";
+import {drainReports} from "../gpu/runtime";
+import {Trial} from "../gpu/trial";
+import type {GpsOptions} from "../gps/model";
+import type {SearchInit, SearchRequest, SearchReply} from "./gps-search";
+import type {GpsSearch} from "../wasm/gps";
 
 let trial:
-  | Trial<Awaited<ReturnType<typeof import("../gpu/gps").gpsKernel>>>
-  | undefined;
-let bin = 0,
-  bins = 0,
-  upload = true;
+  Trial<Awaited<ReturnType<typeof import("../gpu/gps").gpsKernel>>> | undefined;
+let bin = 0;
+let bins = 0;
+let upload = true;
 let search: GpsSearch;
-self.onmessage = async ({ data }: MessageEvent<SearchInit | SearchRequest>) => {
+self.onmessage = async ({data}: MessageEvent<SearchInit | SearchRequest>) => {
   try {
     if (data.type === "init") {
       const module =
         data.engine === "simd"
           ? await import("../wasm/gps_simd")
           : await import("../wasm/gps");
-      module.initSync({ module: data.compiled });
+      module.initSync({module: data.compiled});
       search = new module.GpsSearch(data.config, data.sampleRate);
       const cfg = JSON.parse(data.config) as GpsOptions;
       bins = 1 + Math.floor((2 * cfg.dopplerMaxHz) / cfg.dopplerStepHz);
@@ -27,21 +26,21 @@ self.onmessage = async ({ data }: MessageEvent<SearchInit | SearchRequest>) => {
           data.acceleration,
           "GPS " + cfg.signal.toUpperCase() + " acquisition per cell",
           async (hw) =>
-            (await import("../gpu/gps")).gpsKernel(hw, data.sampleRate, cfg),
+            (await import("../gpu/gps")).gpsKernel(hw, data.sampleRate, cfg)
         );
       }
-      postMessage({ type: "ready" });
+      postMessage({type: "ready"});
       return;
     }
     const start = performance.now();
     if (data.dwell) {
-      const { prn, end, checkHz, iq } = data.dwell;
+      const {prn, end, checkHz, iq} = data.dwell;
       search.begin(prn, end, checkHz, iq);
       bin = checkHz === undefined ? 0 : bins;
       upload = true;
     }
-    let result: string | undefined,
-      cells = 0;
+    let result: string | undefined;
+    let cells = 0;
     // Only the broad search is batched. Verify each candidate in WASM
     // on an independent dwell, just as in replay and single-worker mode.
     const kernel = trial?.ready;
@@ -51,7 +50,7 @@ self.onmessage = async ({ data }: MessageEvent<SearchInit | SearchRequest>) => {
         const values = await kernel.run(
           bin,
           count,
-          upload ? search.spectra() : undefined,
+          upload ? search.spectra() : undefined
         );
         result = search.correlations(values);
         upload = false;
@@ -74,8 +73,9 @@ self.onmessage = async ({ data }: MessageEvent<SearchInit | SearchRequest>) => {
         performance.now() - start < data.budgetMs
       );
 
-      if (bin < bins)
+      if (bin < bins) {
         trial?.record("cpu", start, (performance.now() - start) / cells);
+      }
     }
     bin += cells;
     postMessage({
@@ -85,9 +85,9 @@ self.onmessage = async ({ data }: MessageEvent<SearchInit | SearchRequest>) => {
       result,
       startedMs: performance.timeOrigin + start,
       elapsedMs: performance.now() - start,
-      limited: !result && cells < data.limit,
+      limited: !result && cells < data.limit
     } satisfies SearchReply);
   } catch (error) {
-    postMessage({ type: "error", reason: String(error) });
+    postMessage({type: "error", reason: String(error)});
   }
 };

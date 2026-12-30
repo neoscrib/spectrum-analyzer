@@ -1,21 +1,21 @@
-import { CollapsibleSection } from "./CollapsibleSection";
+import {CollapsibleSection} from "./CollapsibleSection";
 import {
   useEffect,
   useMemo,
   useRef,
   useState,
   type Dispatch,
-  type SetStateAction,
+  type SetStateAction
 } from "react";
-import { Download, Upload, Radio } from "lucide-react";
-import { P25Information } from "./P25Information";
-import { P25NowPlaying } from "./P25NowPlaying";
-import { P25RadioAliasProvider, P25RadioId } from "./P25RadioAlias";
-import { importSite, loadSeen, seenKey } from "../p25/profiles";
-import { encryptionLabel } from "../p25/encryption";
-import { mhz, updateCallHistory, type RecentCall } from "../p25/recent-calls";
-import { audibleTalkgroup, type P25Mix } from "../p25/audio";
-import { useP25Reception } from "../p25/reception";
+import {Download, Upload, Radio} from "lucide-react";
+import {P25Information} from "./P25Information";
+import {P25NowPlaying} from "./P25NowPlaying";
+import {P25RadioAliasProvider, P25RadioId} from "./P25RadioAlias";
+import {importSite, loadSeen, seenKey} from "../p25/profiles";
+import {encryptionLabel} from "../p25/encryption";
+import {mhz, updateCallHistory, type RecentCall} from "../p25/recent-calls";
+import {audibleTalkgroup, type P25Mix} from "../p25/audio";
+import {useP25Reception} from "../p25/reception";
 import {
   mergeAliases,
   resolver,
@@ -25,19 +25,15 @@ import {
   type P25Config,
   type P25Feed,
   type SeenTalkgroup,
-  type TalkgroupRule,
+  type TalkgroupRule
 } from "../p25/model";
-import {
-  exportSdrtrunk,
-  parseSdrtrunk,
-  type ImportedPlaylist,
-} from "../p25/xml";
+import {exportSdrtrunk, parseSdrtrunk, type ImportedPlaylist} from "../p25/xml";
 
 const timingLabels: Record<P25AudioIssue["kind"], string> = {
   late: "Late delivery",
   gap: "Decoded gap",
   backlog: "Backlog reset",
-  concealment: "Phase I concealment",
+  concealment: "Phase I concealment"
 };
 
 interface Props {
@@ -59,9 +55,7 @@ export function P25Panel(props: Props) {
   return (
     <P25RadioAliasProvider
       aliases={props.config.radioAliases ?? []}
-      onChange={(radioAliases) =>
-        props.onChange((c) => ({ ...c, radioAliases }))
-      }
+      onChange={(radioAliases) => props.onChange((c) => ({...c, radioAliases}))}
     >
       <P25PanelContents {...props} />
     </P25RadioAliasProvider>
@@ -80,13 +74,13 @@ function P25PanelContents({
   control,
   onTune,
   sites,
-  legacy,
+  legacy
 }: Props) {
   const configRef = useRef(config);
   configRef.current = config;
   const primary = config.controls[0];
   const [seen, setSeen] = useState<SeenTalkgroup[]>(() =>
-    test ? [] : loadSeen(primary, legacy),
+    test ? [] : loadSeen(primary, legacy)
   );
   const seenRef = useRef(seen);
   seenRef.current = seen;
@@ -96,37 +90,39 @@ function P25PanelContents({
     wacn: 0,
     nac: 0,
     rfss: 0,
-    site: 0,
+    site: 0
   });
-  const [query, setQuery] = useState(""),
-    [page, setPage] = useState(0);
-  const [newId, setNewId] = useState(""),
-    [newName, setNewName] = useState("");
-  const [notice, setNotice] = useState(""),
-    [error, setError] = useState("");
-  const [imported, setImported] = useState<ImportedPlaylist | null>(null),
-    [siteIndex, setSiteIndex] = useState(0);
-  const [apiConfigured, setApiConfigured] = useState(false),
-    [lookupBusy, setLookupBusy] = useState(false);
-  const [username, setUsername] = useState(""),
-    [password, setPassword] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [newId, setNewId] = useState("");
+  const [newName, setNewName] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [imported, setImported] = useState<ImportedPlaylist | null>(null);
+  const [siteIndex, setSiteIndex] = useState(0);
+  const [apiConfigured, setApiConfigured] = useState(false);
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   useEffect(() => {
     setSeen(test ? [] : loadSeen(primary, legacy));
   }, [primary, legacy, test]);
   useEffect(() => {
     setRecentCalls([]);
-    setNetwork({ system: 0, wacn: 0, nac: 0, rfss: 0, site: 0 });
+    setNetwork({system: 0, wacn: 0, nac: 0, rfss: 0, site: 0});
   }, [generation, test]);
   useEffect(() => {
     // Events are batched. Anchor their sample times to the most recent
     // receiver timestamp, and only assign UTC when a transmission starts.
     const sessionStartMs = Date.now() - (feed.status?.seconds ?? 0) * 1000;
     setRecentCalls((old) =>
-      updateCallHistory(old, feed.events, sessionStartMs, feed.status?.calls),
+      updateCallHistory(old, feed.events, sessionStartMs, feed.status?.calls)
     );
-    if (!feed.events.length) return;
+    if (!feed.events.length) {
+      return;
+    }
     const relevant = feed.events.filter((e) => e.talkgroup > 0);
-    if (relevant.length)
+    if (relevant.length) {
       setSeen((previous) => {
         const map = new Map(previous.map((r) => [r.id, r]));
         for (const e of relevant) {
@@ -138,26 +134,36 @@ function P25PanelContents({
             frequency: e.frequency || old?.frequency || 0,
             source: e.source || old?.source || 0,
             encrypted: e.encrypted,
-            message: e.message,
+            message: e.message
           });
         }
         return [...map.values()]
           .sort((a, b) => a.lastSeen - b.lastSeen)
           .slice(-2000);
       });
+    }
     setNetwork((old) => {
-      const n = { ...old };
-      for (const e of feed.events)
-        for (const key of ["system", "wacn", "nac", "rfss", "site"] as const)
-          if (e[key]) n[key] = e[key];
+      const n = {...old};
+      for (const e of feed.events) {
+        for (const key of ["system", "wacn", "nac", "rfss", "site"] as const) {
+          const {[key]: value} = e;
+          if (value) {
+            Object.assign(n, {[key]: value});
+          }
+        }
+      }
       return n;
     });
   }, [feed]);
   useEffect(() => {
-    if (test) return;
+    if (test) {
+      return;
+    }
     let previous: SeenTalkgroup[] | undefined;
     const flush = () => {
-      if (!seenRef.current.length || previous === seenRef.current) return;
+      if (!seenRef.current.length || previous === seenRef.current) {
+        return;
+      }
       try {
         localStorage.setItem(seenKey(primary), JSON.stringify(seenRef.current));
         previous = seenRef.current;
@@ -183,7 +189,7 @@ function P25PanelContents({
   const seenById = useMemo(() => new Map(seen.map((r) => [r.id, r])), [seen]);
   const rows = useMemo(() => {
     const map = new Map(config.rules.map((r) => [ruleKey(r), r]));
-    for (const s of seen)
+    for (const s of seen) {
       if (!map.has(`${s.id}:${s.id}`)) {
         const r = resolve(s.id);
         map.set(`${s.id}:${s.id}`, {
@@ -191,32 +197,33 @@ function P25PanelContents({
           name: r?.name ?? "",
           group: r?.group ?? "",
           listen: r?.listen,
-          origin: r?.origin ?? "manual",
+          origin: r?.origin ?? "manual"
         });
       }
+    }
     return [...map.values()]
       .filter((r) =>
         `${r.id} ${r.max ?? ""} ${r.name} ${r.group}`
           .toLowerCase()
-          .includes(query.toLowerCase()),
+          .includes(query.toLowerCase())
       )
       .sort((a, b) => a.id - b.id || (a.max ?? a.id) - (b.max ?? b.id));
   }, [config.rules, seen, resolve, query]);
   useEffect(
     () =>
       setPage((p) => Math.min(p, Math.max(0, Math.ceil(rows.length / 30) - 1))),
-    [rows.length],
+    [rows.length]
   );
   const update = (r: TalkgroupRule, patch: Partial<TalkgroupRule>) =>
     onChange((c) => {
       const index = c.rules.findIndex((item) => ruleKey(item) === ruleKey(r));
-      const rule = { ...r, ...patch };
+      const rule = {...r, ...patch};
       return {
         ...c,
         rules:
           index < 0
             ? [...c.rules, rule]
-            : c.rules.map((item, i) => (i === index ? rule : item)),
+            : c.rules.map((item, i) => (i === index ? rule : item))
       };
     });
   const add = () => {
@@ -227,9 +234,9 @@ function P25PanelContents({
     }
     try {
       const rules = mergeAliases(config.rules, [
-        { id, name: newName.trim(), group: "", origin: "manual" },
+        {id, name: newName.trim(), group: "", origin: "manual"}
       ]);
-      onChange((c) => ({ ...c, rules }));
+      onChange((c) => ({...c, rules}));
       setQuery(String(id));
       setPage(0);
       setNewId("");
@@ -246,19 +253,19 @@ function P25PanelContents({
           exportSdrtrunk(
             config,
             control,
-            seen.map((s) => s.id),
-          ),
+            seen.map((s) => s.id)
+          )
         ],
-        { type: "application/xml" },
+        {type: "application/xml"}
       );
-      const url = URL.createObjectURL(blob),
-        link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
       link.href = url;
       link.download = "spectrum-p25.xml";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setNotice(
-        "Exported SDRTrunk playlist with talkgroup and radio aliases, listen settings, and control frequencies.",
+        "Exported SDRTrunk playlist with talkgroup and radio aliases, listen settings, and control frequencies."
       );
       setError("");
     } catch (e) {
@@ -266,14 +273,17 @@ function P25PanelContents({
     }
   };
   async function usePlaylist() {
-    if (!imported) return;
+    if (!imported) {
+      return;
+    }
     try {
       const site = importSite(sites, imported, siteIndex);
-      if (!(await onTune(imported.sites[siteIndex].frequencies[0], site)))
+      if (!(await onTune(imported.sites.at(siteIndex)!.frequencies[0], site))) {
         return;
+      }
       setImported(null);
       setNotice(
-        `Imported ${site.siteName}. Unlisted talkgroups keep your default listen setting.`,
+        `Imported ${site.siteName}. Unlisted talkgroups keep your default listen setting.`
       );
       setError("");
     } catch (e) {
@@ -284,27 +294,31 @@ function P25PanelContents({
     setLookupBusy(true);
     setError("");
     try {
-      if (!navigator.onLine)
+      if (!navigator.onLine) {
         throw Error(
-          "RadioReference lookup needs an internet connection. Your saved aliases are still available.",
+          "RadioReference lookup needs an internet connection. Your saved aliases are still available."
         );
+      }
       const response = await fetch("/api/p25/aliases", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
           username,
           password,
-          system: config.directoryId,
-        }),
+          system: config.directoryId
+        })
       });
       const data = await response.json();
-      if (!response.ok) throw Error(data.error ?? "Alias lookup failed.");
-      if (data.system !== configRef.current.directoryId)
+      if (!response.ok) {
+        throw Error(data.error ?? "Alias lookup failed.");
+      }
+      if (data.system !== configRef.current.directoryId) {
         throw Error("The directory response belongs to a different system.");
+      }
       const rules = mergeAliases(configRef.current.rules, data.rules);
-      onChange((c) => ({ ...c, rules }));
+      onChange((c) => ({...c, rules}));
       setNotice(
-        `Loaded ${data.rules.length} RadioReference aliases. Your custom names and listen choices were kept.`,
+        `Loaded ${data.rules.length} RadioReference aliases. Your custom names and listen choices were kept.`
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -322,8 +336,20 @@ function P25PanelContents({
       ? status?.audioStreams
           ?.filter((s) => audibleTalkgroup(s.talkgroup, mix))
           .map((s) => s.talkgroup)
-      : [],
+      : []
   );
+  const signalStatus = () => {
+    if (!active) {
+      return "Stopped";
+    }
+    if (!fresh) {
+      return "Waiting for receiver data";
+    }
+    if (status?.controlLocked) {
+      return "Control locked";
+    }
+    return "Searching for control";
+  };
   return (
     <CollapsibleSection
       className="p25-panel"
@@ -341,13 +367,7 @@ function P25PanelContents({
             className={`chip ${fresh && status?.controlLocked ? "p25-lock" : ""}`}
             role="status"
           >
-            {!active
-              ? "Stopped"
-              : !fresh
-                ? "Waiting for receiver data"
-                : status?.controlLocked
-                  ? "Control locked"
-                  : "Searching for control"}
+            {signalStatus()}
           </span>
         </div>
       }
@@ -392,7 +412,7 @@ function P25PanelContents({
       <P25NowPlaying
         mix={mix}
         onMix={onMix}
-        onVoiceLimit={(maxVoices) => onChange((c) => ({ ...c, maxVoices }))}
+        onVoiceLimit={(maxVoices) => onChange((c) => ({...c, maxVoices}))}
         fresh={fresh}
         status={status}
         config={config}
@@ -523,7 +543,7 @@ function P25PanelContents({
             maxLength={160}
             value={config.siteName}
             onChange={(e) =>
-              onChange((c) => ({ ...c, siteName: e.target.value }))
+              onChange((c) => ({...c, siteName: e.target.value}))
             }
           />
         </label>
@@ -539,15 +559,19 @@ function P25PanelContents({
             onChange={async (e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (!file) return;
+              if (!file) {
+                return;
+              }
               try {
-                if (file.size > 10 * 1024 * 1024)
+                if (file.size > 10 * 1024 * 1024) {
                   throw Error("Use a playlist smaller than 10 MB.");
+                }
                 const parsed = parseSdrtrunk(await file.text());
-                if (!parsed.sites.some((s) => s.supported))
+                if (!parsed.sites.some((s) => s.supported)) {
                   throw Error(
-                    "No supported P25 Phase I C4FM tuner channels found.",
+                    "No supported P25 Phase I C4FM tuner channels found."
                   );
+                }
                 setImported(parsed);
                 setSiteIndex(parsed.sites.findIndex((s) => s.supported));
                 setError("");
@@ -585,7 +609,7 @@ function P25PanelContents({
             type="checkbox"
             checked={config.defaultListen}
             onChange={(e) =>
-              onChange((c) => ({ ...c, defaultListen: e.target.checked }))
+              onChange((c) => ({...c, defaultListen: e.target.checked}))
             }
           />{" "}
           Listen to unlisted talkgroups
@@ -595,7 +619,7 @@ function P25PanelContents({
             onChange((c) => ({
               ...c,
               defaultListen: true,
-              rules: c.rules.map(({ listen, ...r }) => r),
+              rules: c.rules.map(({listen: _listen, ...r}) => r)
             }))
           }
         >
@@ -606,7 +630,7 @@ function P25PanelContents({
             onChange((c) => ({
               ...c,
               defaultListen: false,
-              rules: c.rules.map(({ listen, ...r }) => r),
+              rules: c.rules.map(({listen: _listen, ...r}) => r)
             }))
           }
         >
@@ -643,6 +667,18 @@ function P25PanelContents({
               const s = r.max === undefined ? seenById.get(r.id) : undefined;
               const id =
                 r.max === undefined ? String(r.id) : `${r.id}–${r.max}`;
+              const aliasSource = () => {
+                if (r.origin === "local") {
+                  return "Local reference alias";
+                }
+                if (r.origin === "radioreference") {
+                  return "RadioReference";
+                }
+                if (r.origin === "import") {
+                  return "Imported playlist";
+                }
+                return "Custom / observed";
+              };
               return (
                 <tr
                   key={ruleKey(r)}
@@ -653,7 +689,7 @@ function P25PanelContents({
                       aria-label={`Listen to ${id}`}
                       type="checkbox"
                       checked={r.listen ?? config.defaultListen}
-                      onChange={(e) => update(r, { listen: e.target.checked })}
+                      onChange={(e) => update(r, {listen: e.target.checked})}
                     />
                   </td>
                   <td className="p25-id">
@@ -667,7 +703,7 @@ function P25PanelContents({
                       maxLength={240}
                       value={r.name}
                       onChange={(e) =>
-                        update(r, { name: e.target.value, origin: "manual" })
+                        update(r, {name: e.target.value, origin: "manual"})
                       }
                     />
                     <input
@@ -677,18 +713,10 @@ function P25PanelContents({
                       maxLength={240}
                       value={r.group}
                       onChange={(e) =>
-                        update(r, { group: e.target.value, origin: "manual" })
+                        update(r, {group: e.target.value, origin: "manual"})
                       }
                     />
-                    <small>
-                      {r.origin === "local"
-                        ? "Local reference alias"
-                        : r.origin === "radioreference"
-                          ? "RadioReference"
-                          : r.origin === "import"
-                            ? "Imported playlist"
-                            : "Custom / observed"}
-                    </small>
+                    <small>{aliasSource()}</small>
                   </td>
                   <td>
                     {s ? (
@@ -790,7 +818,7 @@ function P25PanelContents({
                 const id = e.target.valueAsNumber;
                 onChange((c) => ({
                   ...c,
-                  directoryId: Number.isInteger(id) ? id : undefined,
+                  directoryId: Number.isInteger(id) ? id : undefined
                 }));
               }}
             />

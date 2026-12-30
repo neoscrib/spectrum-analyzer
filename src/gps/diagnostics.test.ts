@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
-import { GpsDiagnostics, type Loss } from "./diagnostics";
-import { gpsDefaults, type GpsBatch } from "./model";
+import {expect, it} from "vitest";
+import {GpsDiagnostics, type Loss} from "./diagnostics";
+import {gpsDefaults, type GpsBatch} from "./model";
 
 const fs = 8_000_000;
 const size = 65536;
@@ -15,19 +15,19 @@ function recorder() {
     gain: null,
     ppm: 0,
     options: gpsDefaults,
-    reason: "started",
+    reason: "started"
   });
 }
 function lost(prn: number, sample: number, confirmed = true): Loss {
-  const observation = { sample, prn, state: "lost", confirmed, dopplerHz: 25 };
+  const observation = {sample, prn, state: "lost", confirmed, dopplerHz: 25};
   return {
     firstAbnormal: {
       ...observation,
       sample: sample - 0.7 * fs,
-      state: "tracking",
+      state: "tracking"
     },
     declaration: observation,
-    reason: "bad score exceeded 700",
+    reason: "bad score exceeded 700"
   };
 }
 function add(
@@ -35,7 +35,7 @@ function add(
   n: number,
   losses: Loss[] = [],
   resetExpectedSample: number | null = null,
-  batch?: GpsBatch,
+  batch?: GpsBatch
 ) {
   log.record(
     {
@@ -58,8 +58,8 @@ function add(
         observations: [],
         omitted: 0,
         promptPower: [],
-        searches: [],
-      }),
+        searches: []
+      })
     },
     size,
     -15,
@@ -68,19 +68,25 @@ function add(
     2,
     1,
     undefined,
-    batch,
+    batch
   );
 }
 it("freezes a sample-timed trigger through ring wrap with different integration boundaries and 5 s post-roll", () => {
   const log = recorder();
-  for (let n = 0; n < 3500; n++) add(log, n);
+  for (let n = 0; n < 3500; n++) {
+    add(log, n);
+  }
   const at = 3500 * size + 10;
   add(log, 3500, [lost(2, at)]);
-  for (let n = 3501; n < 3530; n++) add(log, n);
+  for (let n = 3501; n < 3530; n++) {
+    add(log, n);
+  }
   add(log, 3530, [lost(7, at + 30 * size + 2), lost(6, at + 30 * size)]);
   expect(log.status.prns).toEqual([2, 6, 7]);
   expect(log.status.phase).toBe("collecting");
-  for (let n = 3531; n < 8500; n++) add(log, n);
+  for (let n = 3531; n < 8500; n++) {
+    add(log, n);
+  }
   expect(log.status.phase).toBe("ready");
   const report = log.report();
   expect(report.event?.preSeconds).toBeGreaterThanOrEqual(10);
@@ -117,16 +123,18 @@ it("corroborates time slips after the frozen window using multiple PRNs, allowin
         state: "tracking",
         bitSync: true,
         sample,
-        tow: tow + (prn === 3 && tow < 100 ? 5 : 0),
-      })),
+        tow: tow + (prn === 3 && tow < 100 ? 5 : 0)
+      }))
     }) as GpsBatch;
   add(log, 0, [], null, nav(size, 604799));
   add(
     log,
     100,
-    [1, 2, 3].map((p) => lost(p, 100 * size + p)),
+    [1, 2, 3].map((p) => lost(p, 100 * size + p))
   );
-  for (let n = 101; n < 900; n++) add(log, n);
+  for (let n = 101; n < 900; n++) {
+    add(log, n);
+  }
   expect(log.status.phase).toBe("ready");
   add(log, 900, [], null, nav(901 * size, (900 * size) / fs - 1 + 0.061));
   expect(log.status.clockExcessMs).toBeCloseTo(61, 3);

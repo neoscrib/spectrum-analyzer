@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { receiverModule } from "./wasm-receivers.mjs";
-const { OokDecoder } = await receiverModule("ook");
-import { OokTestSignal } from "../src/dsp/ook-synthetic.ts";
-import { interpretBurst, ookDefaults, burstHex } from "../src/ook/model.ts";
+import {receiverModule} from "./wasm-receivers.mjs";
+const {OokDecoder} = await receiverModule("ook");
+import {OokTestSignal} from "../src/dsp/ook-synthetic.ts";
+import {interpretBurst, ookDefaults, burstHex} from "../src/ook/model.ts";
 for (const offset of [-175000, 170000]) {
-  const source = new OokTestSignal(),
-    d = new OokDecoder(offset, 50000, -120, 50, 5000);
+  const source = new OokTestSignal();
+  const d = new OokDecoder(offset, 50000, -120, 50, 5000);
   const bursts = [];
   let dspMs = 0;
   for (let n = 0; n < 2400000 * 2.4; n += 65536) {
@@ -18,14 +18,14 @@ for (const offset of [-175000, 170000]) {
   assert.equal(
     bursts.length,
     3,
-    "Should acquire OOK, nonzero-low ASK, then OOK",
+    "Should acquire OOK, nonzero-low ASK, then OOK"
   );
   for (const burst of bursts) {
     assert.equal(burst.durations.length, 16);
     assert(burst.durations.every((v) => Number.isFinite(v) && v > 0));
     assert.equal(
-      burstHex(interpretBurst(burst, { ...ookDefaults, encoding: "pwm" })),
-      "A6",
+      burstHex(interpretBurst(burst, {...ookDefaults, encoding: "pwm"})),
+      "A6"
     );
     assert(burst.gapLowerBound);
   }
@@ -39,6 +39,6 @@ for (const offset of [-175000, 170000]) {
     offset,
     bursts: bursts.length,
     hex: "A6",
-    dspMsPerRfSecond: Math.round(dspMs / 2.4),
+    dspMsPerRfSecond: Math.round(dspMs / 2.4)
   });
 }

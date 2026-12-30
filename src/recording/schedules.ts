@@ -1,10 +1,10 @@
-import { openDB, type DBSchema } from "idb";
-import { useEffect, useRef, useState } from "react";
-import { type Settings, decoders } from "../model";
-import type { NfmMonitorConfig } from "../presets/model";
-import { occurrence, seek, type Interval } from "./interval";
-import type { RecordingKind } from "./model";
-import { storageError } from "../library/storage";
+import {openDB, type DBSchema} from "idb";
+import {useEffect, useRef, useState} from "react";
+import {type Settings, decoders} from "../model";
+import type {NfmMonitorConfig} from "../presets/model";
+import {occurrence, seek, type Interval} from "./interval";
+import type {RecordingKind} from "./model";
+import {storageError} from "../library/storage";
 
 export interface Target {
   settings: Settings;
@@ -24,22 +24,24 @@ export interface Schedule extends Target {
   interval: Interval;
   cursor: number;
   paused: boolean;
-  last?: { at: number; status: string; running?: boolean };
+  last?: {at: number; status: string; running?: boolean};
 }
 interface ScheduleDB extends DBSchema {
-  recordings: { key: string; value: Schedule };
+  recordings: {key: string; value: Schedule};
 }
 const database = () =>
   openDB<ScheduleDB>("spectrum-schedules", 1, {
     upgrade(db) {
-      db.createObjectStore("recordings", { keyPath: "id" });
-    },
+      db.createObjectStore("recordings", {keyPath: "id"});
+    }
   });
 export const nextTime = (s: Schedule) =>
   s.paused ? Infinity : occurrence(s.interval, s.cursor);
 export function due(s: Schedule, now: number, ready: boolean) {
   const time = nextTime(s);
-  if (time > now) return;
+  if (time > now) {
+    return;
+  }
   // Only tolerate ordinary timer jitter. A suspended tab must not replay
   // yesterday's recording or consume the next slot in a tight series.
   const grace = Math.min(5000, s.interval.seconds * 1000);
@@ -51,17 +53,17 @@ export function due(s: Schedule, now: number, ready: boolean) {
       cursor,
       last: {
         at: occurrence(s.interval, cursor - 1),
-        status:
-          "Missed " + count + " · no matching receiver or app unavailable",
-      },
+        status: "Missed " + count + " · no matching receiver or app unavailable"
+      }
     };
   }
-  if (ready)
+  if (ready) {
     return {
       ...s,
       cursor: s.cursor + 1,
-      last: { at: time, status: "Recording…", running: true },
+      last: {at: time, status: "Recording…", running: true}
     };
+  }
 }
 
 // Versioned read/write in one transaction. Only the winning tab may tune.
@@ -71,10 +73,15 @@ export async function changeSchedule(value: Schedule, remove = false) {
   try {
     const tx = db.transaction("recordings", "readwrite");
     const old = await tx.store.get(value.id);
-    if ((old?.version ?? 0) !== value.version) return;
-    const next = { ...value, version: value.version + 1 };
-    if (remove) await tx.store.delete(next.id);
-    else await tx.store.put(next);
+    if ((old?.version ?? 0) !== value.version) {
+      return;
+    }
+    const next = {...value, version: value.version + 1};
+    if (remove) {
+      await tx.store.delete(next.id);
+    } else {
+      await tx.store.put(next);
+    }
     await tx.done;
     return next;
   } finally {
@@ -84,12 +91,12 @@ export async function changeSchedule(value: Schedule, remove = false) {
 
 export function useSchedules(
   source: "live" | "test" | null,
-  run: (s: Schedule) => Promise<string>,
+  run: (s: Schedule) => Promise<string>
 ) {
   const [list, setList] = useState<Schedule[]>([]);
   const [error, setError] = useState("");
-  const context = useRef({ source, run });
-  context.current = { source, run };
+  const context = useRef({source, run});
+  context.current = {source, run};
   const channel = useRef<BroadcastChannel | null>(null);
   const generation = useRef(0);
   async function reload() {
@@ -97,32 +104,39 @@ export function useSchedules(
     const db = await database();
     try {
       const items = await db.getAll("recordings");
-      if (ticket === generation.current)
+      if (ticket === generation.current) {
         setList(
           items.sort(
-            (a, b) => nextTime(a) - nextTime(b) || a.name.localeCompare(b.name),
-          ),
+            (a, b) => nextTime(a) - nextTime(b) || a.name.localeCompare(b.name)
+          )
         );
+      }
     } finally {
       db.close();
     }
   }
   async function update(plan: Schedule, remove = false) {
     const saved = await changeSchedule(plan, remove);
-    if (saved) channel.current?.postMessage("changed");
+    if (saved) {
+      channel.current?.postMessage("changed");
+    }
     await reload();
     return saved;
   }
   const fail = (e: unknown) => setError(storageError(e));
   useEffect(() => {
-    if (typeof indexedDB === "undefined") return;
+    if (typeof indexedDB === "undefined") {
+      return;
+    }
     const notify = () => void reload().catch(fail);
     const bus =
       typeof BroadcastChannel !== "undefined"
         ? new BroadcastChannel("spectrum-schedules")
         : null;
     channel.current = bus;
-    if (bus) bus.onmessage = notify;
+    if (bus) {
+      bus.onmessage = notify;
+    }
     window.addEventListener("focus", notify);
     notify();
     return () => {
@@ -136,38 +150,50 @@ export function useSchedules(
     let timer: number | undefined;
     let disposed = false;
     async function check(plan: Schedule, now: number) {
-      if (pending.current.has(plan.id)) return;
+      if (pending.current.has(plan.id)) {
+        return;
+      }
       const expected = plan.generated ? "test" : "live";
       const next = due(plan, now, context.current.source === expected);
-      if (!next) return;
+      if (!next) {
+        return;
+      }
       pending.current.add(plan.id);
       try {
         const saved = await update(next);
-        if (!saved?.last?.running) return;
+        if (!saved?.last?.running) {
+          return;
+        }
         let status: string;
         try {
-          if (context.current.source !== expected)
+          if (context.current.source !== expected) {
             throw Error("Receiver changed.");
+          }
           status = await context.current.run(saved);
         } catch (e) {
           status = "Skipped · " + storageError(e);
         }
-        await update({ ...saved, last: { at: saved.last.at, status } });
+        await update({...saved, last: {at: saved.last.at, status}});
       } finally {
         pending.current.delete(plan.id);
       }
     }
     function tick() {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       const now = Date.now();
       let wait = Infinity;
       for (const plan of list) {
         const remaining = nextTime(plan) - now;
-        if (remaining <= 0) void check(plan, now).catch(fail);
+        if (remaining <= 0) {
+          void check(plan, now).catch(fail);
+        }
         wait = Math.min(wait, remaining <= 0 ? 1000 : remaining);
       }
-      if (isFinite(wait))
+      if (isFinite(wait)) {
         timer = window.setTimeout(tick, Math.min(wait, 60000));
+      }
     }
     tick();
     return () => {
@@ -178,12 +204,13 @@ export function useSchedules(
   return {
     list,
     error,
-    async save(plan: Schedule, remove = false) {
+    save: async (plan: Schedule, remove = false) => {
       setError("");
-      if (!(await update(plan, remove)))
+      if (!(await update(plan, remove))) {
         throw Error(
-          "Schedule changed in another tab. Reopen it and try again.",
+          "Schedule changed in another tab. Reopen it and try again."
         );
-    },
+      }
+    }
   };
 }

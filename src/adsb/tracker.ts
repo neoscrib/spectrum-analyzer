@@ -5,19 +5,19 @@ import {
   type Aircraft,
   type Cpr,
   type ModeSFrame,
-  type Position,
+  type Position
 } from "./model";
 export type CprResolver = (
   type: number,
-  reference: { lat: number; lon: number },
+  reference: {lat: number; lon: number},
   even: Cpr,
   odd: Cpr,
-  useOdd: boolean,
+  useOdd: boolean
 ) => [number, number] | null;
 interface Entry {
   aircraft: Aircraft;
-  even?: { cpr: Cpr; at: number; source: number };
-  odd?: { cpr: Cpr; at: number; source: number };
+  even?: {cpr: Cpr; at: number; source: number};
+  odd?: {cpr: Cpr; at: number; source: number};
 }
 /** Worker-owned registry. No UI object aliases; snapshots are posted at 2 Hz.
  * Source sample time, never processing wall time, drives CPR and field freshness. */
@@ -27,7 +27,7 @@ export class AircraftTracker {
   rejected = 0;
   constructor(
     private options: AdsbOptions,
-    private resolve: CprResolver,
+    private resolve: CprResolver
   ) {}
   resetPositions() {
     for (const e of this.entries.values()) {
@@ -47,12 +47,14 @@ export class AircraftTracker {
       this.expire(m.seconds);
       if (this.entries.size >= 512) {
         let oldest = this.entries.keys().next().value!;
-        for (const [id, entry] of this.entries)
+        for (const [id, entry] of this.entries) {
           if (
             entry.aircraft.lastSeen <
             this.entries.get(oldest)!.aircraft.lastSeen
-          )
+          ) {
             oldest = id;
+          }
+        }
         this.entries.delete(oldest);
         this.evicted++;
       }
@@ -71,20 +73,24 @@ export class AircraftTracker {
           fields: {},
           trail: [],
           recent: [],
-          positionRejected: 0,
-        },
+          positionRejected: 0
+        }
       };
       this.entries.set(id, e);
     }
     const a = e.aircraft;
-    if (m.seconds < a.lastSeen) return;
+    if (m.seconds < a.lastSeen) {
+      return;
+    }
     a.lastSeen = m.seconds;
     a.messages++;
     a.corrected += m.corrected > 0 ? 1 : 0;
     a.signal = m.signal;
     const assign = <K extends keyof ModeSFrame>(k: K) => {
-      if (m[k] !== undefined)
-        Object.assign(a.fields, { [k]: { value: m[k], at: m.seconds } });
+      const {[k]: value} = m;
+      if (value !== undefined) {
+        Object.assign(a.fields, {[k]: {value, at: m.seconds}});
+      }
     };
     for (const key of [
       "callsign",
@@ -105,25 +111,34 @@ export class AircraftTracker {
       "nacp",
       "selectedAltitude",
       "qnh",
-      "airground",
-    ] as const)
+      "airground"
+    ] as const) {
       assign(key);
+    }
     if (
       m.cpr?.surface &&
       m.surfaceSpeedV2 !== undefined &&
       (field(a, "version", m.seconds) ?? 0) >= 2
-    )
-      a.fields.groundSpeed = { value: m.surfaceSpeedV2, at: m.seconds };
+    ) {
+      a.fields.groundSpeed = {value: m.surfaceSpeedV2, at: m.seconds};
+    }
     a.recent.push(m);
-    if (a.recent.length > 12) a.recent.shift();
-    if (m.cpr && m.cpr.type !== 2) this.position(e, m);
+    if (a.recent.length > 12) {
+      a.recent.shift();
+    }
+    if (m.cpr && m.cpr.type !== 2) {
+      this.position(e, m);
+    }
   }
   private position(e: Entry, m: ModeSFrame) {
     const c = m.cpr!;
     const a = e.aircraft;
     const at = m.seconds;
-    if (c.odd) e.odd = { cpr: c, at, source: m.source };
-    else e.even = { cpr: c, at, source: m.source };
+    if (c.odd) {
+      e.odd = {cpr: c, at, source: m.source};
+    } else {
+      e.even = {cpr: c, at, source: m.source};
+    }
     const previous = a.position;
     const prior =
       previous && at - previous.at <= 30 && previous.surface === c.surface
@@ -131,8 +146,8 @@ export class AircraftTracker {
         : null;
     const receiver = this.options.receiver;
     const ref = prior ?? receiver;
-    let xy: [number, number] | null = null,
-      method: Position["method"] = "global";
+    let xy: [number, number] | null = null;
+    let method: Position["method"] = "global";
     if (
       e.even &&
       e.odd &&
@@ -141,9 +156,9 @@ export class AircraftTracker {
       e.even.source === e.odd.source &&
       Math.abs(e.even.at - e.odd.at) <= (c.surface ? 25 : 10)
     ) {
-      if (!c.surface)
-        xy = this.resolve(0, { lat: 0, lon: 0 }, e.even.cpr, e.odd.cpr, c.odd);
-      else if (ref) {
+      if (!c.surface) {
+        xy = this.resolve(0, {lat: 0, lon: 0}, e.even.cpr, e.odd.cpr, c.odd);
+      } else if (ref) {
         xy = this.resolve(1, ref, e.even.cpr, e.odd.cpr, c.odd);
         method = "surface-pair";
       }
@@ -156,18 +171,21 @@ export class AircraftTracker {
       method = prior ? "local-aircraft" : "local-receiver";
       if (
         xy &&
-        distanceBearing(localRef, { lat: xy[0], lon: xy[1] }).distance >
+        distanceBearing(localRef, {lat: xy[0], lon: xy[1]}).distance >
           (c.surface ? 25 : Math.min(180, this.options.rangeNm))
-      )
+      ) {
         xy = null;
+      }
     }
-    if (!xy) return;
+    if (!xy) {
+      return;
+    }
     const p: Position = {
       lat: xy[0],
       lon: xy[1],
       at,
       method,
-      surface: c.surface,
+      surface: c.surface
     };
     let invalid =
       !Number.isFinite(p.lat) ||
@@ -177,18 +195,21 @@ export class AircraftTracker {
     if (
       receiver &&
       distanceBearing(receiver, p).distance > this.options.rangeNm
-    )
+    ) {
       invalid = true;
-    if (c.surface && ref && distanceBearing(ref, p).distance > 45)
+    }
+    if (c.surface && ref && distanceBearing(ref, p).distance > 45) {
       invalid = true;
+    }
     if (previous && at - previous.at < 60) {
-      const elapsed = Math.max(0, at - previous.at),
-        distance = distanceBearing(previous, p).distance;
+      const elapsed = Math.max(0, at - previous.at);
+      const distance = distanceBearing(previous, p).distance;
       if (
         distance >
         (c.surface ? 0.15 : 0.5) + ((c.surface ? 150 : 1200) * elapsed) / 3600
-      )
+      ) {
         invalid = true;
+      }
     }
     if (invalid) {
       a.positionRejected++;
@@ -196,13 +217,17 @@ export class AircraftTracker {
       return;
     }
     a.position = p;
-    if (!a.trail.length || at - a.trail[a.trail.length - 1].at >= 5)
+    if (!a.trail.length || at - a.trail[a.trail.length - 1].at >= 5) {
       a.trail.push(p);
+    }
     a.trail = a.trail.filter((p) => at - p.at <= 600).slice(-120);
   }
   expire(now: number) {
-    for (const [id, e] of this.entries)
-      if (now - e.aircraft.lastSeen > 300) this.entries.delete(id);
+    for (const [id, e] of this.entries) {
+      if (now - e.aircraft.lastSeen > 300) {
+        this.entries.delete(id);
+      }
+    }
   }
   snapshot(now: number) {
     this.expire(now);

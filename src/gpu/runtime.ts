@@ -21,7 +21,9 @@ export function report(d: Decision) {
   listener?.(d);
 }
 export function drainReports() {
-  if (!pending.size) return;
+  if (!pending.size) {
+    return;
+  }
   const changed = Array.from(pending.values());
   pending.clear();
   return changed;
@@ -30,17 +32,19 @@ export function observe(listenerFn: (d: Decision) => void) {
   listener = listenerFn;
   pending.forEach(listenerFn);
   return () => {
-    if (listener === listenerFn) listener = undefined;
+    if (listener === listenerFn) {
+      listener = undefined;
+    }
   };
 }
 export function fallback(workload: string, error: unknown) {
   const reason = error instanceof Error ? error.message : String(error);
-  report({ workload, backend: "CPU", reason: reason.slice(0, 140) });
+  report({workload, backend: "CPU", reason: reason.slice(0, 140)});
 }
 export async function bounded<T>(
   job: Promise<T>,
   ms: number,
-  message = "GPU timed out",
+  message = "GPU timed out"
 ): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -48,7 +52,7 @@ export async function bounded<T>(
       job,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(Error(message)), ms);
-      }),
+      })
     ]);
   } finally {
     clearTimeout(timer);
@@ -56,9 +60,13 @@ export async function bounded<T>(
 }
 
 async function adapter() {
-  if (!globalThis.navigator?.gpu) throw Error("WebGPU unavailable");
+  if (!globalThis.navigator?.gpu) {
+    throw Error("WebGPU unavailable");
+  }
   const a = await bounded(navigator.gpu.requestAdapter(), 3000);
-  if (!a) throw Error("No WebGPU adapter available");
+  if (!a) {
+    throw Error("No WebGPU adapter available");
+  }
   if (
     a.info?.isFallbackAdapter ||
     /swiftshader|llvmpipe/i.test(a.info?.description ?? "")
@@ -80,11 +88,13 @@ export class Hardware {
   constructor(readonly device: GPUDevice) {
     void device.lost.then(() => this.fail("WebGPU device lost"));
     device.addEventListener("uncapturederror", () =>
-      this.fail("WebGPU operation failed"),
+      this.fail("WebGPU operation failed")
     );
   }
   check() {
-    if (this.failed) throw this.failed;
+    if (this.failed) {
+      throw this.failed;
+    }
   }
   onFailure(fn: (e: Error) => void) {
     this.check();
@@ -92,9 +102,13 @@ export class Hardware {
     return () => this.callbacks.delete(fn);
   }
   private fail(message: string) {
-    if (this.failed) return;
+    if (this.failed) {
+      return;
+    }
     this.failed = Error(message);
-    for (const fn of this.callbacks) fn(this.failed);
+    for (const fn of this.callbacks) {
+      fn(this.failed);
+    }
     this.callbacks.clear();
   }
 }
@@ -102,12 +116,14 @@ export class Hardware {
 let opening: Promise<Hardware> | undefined;
 export async function hardware(
   mode: Acceleration,
-  workload: string,
+  workload: string
 ): Promise<Hardware | undefined> {
-  if (mode === "cpu") return;
+  if (mode === "cpu") {
+    return;
+  }
   try {
     opening ??= adapter().then(
-      async (a) => new Hardware(await bounded(a.requestDevice(), 3000)),
+      async (a) => new Hardware(await bounded(a.requestDevice(), 3000))
     );
     const hw = await opening;
     hw.check();
@@ -134,7 +150,7 @@ export function choose(
   mode: Acceleration,
   workload: string,
   cpuMs: number,
-  gpuMs: number,
+  gpuMs: number
 ) {
   const valid =
     Number.isFinite(cpuMs) &&
@@ -143,18 +159,24 @@ export function choose(
     gpuMs >= 0;
   const gpu =
     valid && (mode === "gpu" || (mode === "auto" && gpuMs < cpuMs * 0.9));
+  const decisionReason = () => {
+    if (!valid) {
+      return "Benchmark failed";
+    }
+    if (mode === "auto") {
+      if (gpu) {
+        return "Faster in benchmark";
+      }
+      return "Kept CPU after benchmark";
+    }
+    return "Selected by preference";
+  };
   report({
     workload,
     backend: gpu ? "WebGPU" : "CPU",
     cpuMs,
     gpuMs,
-    reason: !valid
-      ? "Benchmark failed"
-      : mode === "auto"
-        ? gpu
-          ? "Faster in benchmark"
-          : "Kept CPU after benchmark"
-        : "Selected by preference",
+    reason: decisionReason()
   });
   return gpu;
 }

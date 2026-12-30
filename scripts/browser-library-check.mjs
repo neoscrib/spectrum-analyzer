@@ -1,25 +1,25 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile } from "node:fs/promises";
-import { chromium, expect } from "@playwright/test";
+import {mkdir, readFile} from "node:fs/promises";
+import {chromium, expect} from "@playwright/test";
 const dir = "artifacts/library";
-await mkdir(dir, { recursive: true });
+await mkdir(dir, {recursive: true});
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
+  executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome"
 });
 const page = await browser.newPage({
-  viewport: { width: 1320, height: 900 },
-  serviceWorkers: "block",
+  viewport: {width: 1320, height: 900},
+  serviceWorkers: "block"
 });
 page.setDefaultTimeout(8000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const btn = (name, root = page) =>
-  root.getByRole("button", { name, exact: true });
-const dialog = (name) => page.getByRole("dialog", { name, exact: true });
-const library = dialog("Recording library"),
-  notes = dialog("Operator's Notes");
+  root.getByRole("button", {name, exact: true});
+const dialog = (name) => page.getByRole("dialog", {name, exact: true});
+const library = dialog("Recording library");
+const notes = dialog("Operator's Notes");
 const snap = async (name) =>
-  page.screenshot({ path: dir + "/" + name + ".png", animations: "disabled" });
+  page.screenshot({path: dir + "/" + name + ".png", animations: "disabled"});
 const status = page.getByTestId("iq-recording-status");
 async function exportFile(button) {
   const next = button.page().waitForEvent("download");
@@ -27,7 +27,7 @@ async function exportFile(button) {
   const file = await next;
   return {
     name: file.suggestedFilename(),
-    buffer: await readFile(await file.path()),
+    buffer: await readFile(await file.path())
   };
 }
 async function checkWidth(element) {
@@ -35,8 +35,8 @@ async function checkWidth(element) {
     await element.evaluate(
       (p) =>
         p.scrollWidth <= p.clientWidth &&
-        document.documentElement.scrollWidth <= innerWidth,
-    ),
+        document.documentElement.scrollWidth <= innerWidth
+    )
   ).toBeTruthy();
 }
 try {
@@ -48,7 +48,7 @@ try {
   await page.getByLabel("Recording duration").selectOption("2");
   await page.getByLabel("Create notebook entry").uncheck();
   await btn("Record IQ").click();
-  await expect(status).toHaveText("Saved to library", { timeout: 12000 });
+  await expect(status).toHaveText("Saved to library", {timeout: 12000});
   await btn("Open library").click();
   await expect(btn("Replay NFM", library)).toBeDisabled();
   await btn("Close library").click();
@@ -70,7 +70,7 @@ try {
   await btn("Replay NFM").click();
   await expect(library).toHaveCount(0);
   await expect(page.getByText(/Replay complete/).first()).toBeAttached({
-    timeout: 9000,
+    timeout: 9000
   });
   await btn("Recording library").click();
   await btn("New note", library).click();
@@ -106,19 +106,19 @@ try {
     {
       name: "capture [1].png",
       mimeType: "image/png",
-      buffer: Buffer.from(png, "base64"),
+      buffer: Buffer.from(png, "base64")
     },
     {
       name: "samples.bin",
       mimeType: "application/octet-stream",
-      buffer: Buffer.from([0, 2, 5, 255]),
-    },
+      buffer: Buffer.from([0, 2, 5, 255])
+    }
   ];
-  await notes.getByLabel("Attach files", { exact: true }).setInputFiles(files);
+  await notes.getByLabel("Attach files", {exact: true}).setInputFiles(files);
   await btn("Embed capture [1].png").click();
   await btn("Insert link to samples.bin").click();
   await expect(text).toHaveValue(
-    /!\[.*attachment:.*\[samples.bin\]\(attachment:/,
+    /!\[.*attachment:.*\[samples.bin\]\(attachment:/
   );
   await btn("Preview", notes).click();
   await expect
@@ -141,7 +141,7 @@ try {
   await notes.getByLabel("Folder path").fill("Meteor-M/December");
   await btn("Move", notes).click();
   await expect(notes.locator(".note-path-name")).toHaveText(
-    "Meteor-M/December",
+    "Meteor-M/December"
   );
   await btn("New note", notes).click();
   await notes.getByLabel("Note title").fill("Shared file");
@@ -158,23 +158,25 @@ try {
   await expect(library).toContainText("Shared file");
   assert.deepEqual(
     (await exportFile(btn("Download", library))).buffer,
-    files[1].buffer,
+    files[1].buffer
   );
   await btn("Close library").click();
   await btn("Close notes").click();
-  await page.setViewportSize({ width: 320, height: 790 });
+  await page.setViewportSize({width: 320, height: 790});
   await btn("Recording library").click();
   await expect(library.locator(".library-item")).toHaveCount(3);
   await checkWidth(library);
   await snap("mobile-library");
   await btn("Close library").click();
   await btn("Operator's Notes").click();
-  if (await btn("All notes").isVisible()) await btn("All notes").click();
+  if (await btn("All notes").isVisible()) {
+    await btn("All notes").click();
+  }
   await checkWidth(notes);
   await snap("mobile-folders");
   await notes
     .locator(".note-row")
-    .filter({ hasText: "Morning over Minnesota" })
+    .filter({hasText: "Morning over Minnesota"})
     .click();
   await expect
     .poll(() => notes.locator("img").evaluate((i) => i.naturalWidth))
@@ -190,7 +192,7 @@ try {
   const bundle = await exportFile(btn("Export all notes"));
   assert.match(bundle.name, /\.sdrnotes$/);
   assert(bundle.buffer.length > iq.buffer.length);
-  const fresh = await browser.newPage({ serviceWorkers: "block" });
+  const fresh = await browser.newPage({serviceWorkers: "block"});
   await fresh.goto(page.url());
   // Seed the previous flat notebook before first use. Verify the schema upgrade
   // preserves the old note and that emptying it doesn't remove the new stores.
@@ -199,23 +201,21 @@ try {
       new Promise((resolve, reject) => {
         const req = indexedDB.open("spectrum-operator-notes", 1);
         req.onupgradeneeded = () =>
-          req.result
-            .createObjectStore("notes", { keyPath: "id" })
-            .put({
-              id: "old",
-              title: "Existing notebook",
-              body: "Preserved",
-              updated: 1000,
-            });
+          req.result.createObjectStore("notes", {keyPath: "id"}).put({
+            id: "old",
+            title: "Existing notebook",
+            body: "Preserved",
+            updated: 1000
+          });
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           req.result.close();
           resolve();
         };
-      }),
+      })
   );
   await btn("Operator's Notes", fresh).click();
-  const freshNotes = fresh.getByRole("dialog", { name: "Operator's Notes" });
+  const freshNotes = fresh.getByRole("dialog", {name: "Operator's Notes"});
   await expect(freshNotes.locator(".note-markdown")).toHaveText("Preserved");
   await btn("Delete note", freshNotes).click();
   await btn("Delete", freshNotes).click();
@@ -224,30 +224,30 @@ try {
   await upload.setInputFiles({
     ...bundle,
     mimeType: "application/octet-stream",
-    buffer: bundle.buffer.subarray(0, bundle.buffer.length - 1),
+    buffer: bundle.buffer.subarray(0, bundle.buffer.length - 1)
   });
   await expect(freshNotes.getByRole("alert")).toContainText("does not match");
   await expect(freshNotes.locator(".note-row")).toHaveCount(0);
   await upload.setInputFiles({
     ...bundle,
-    mimeType: "application/octet-stream",
+    mimeType: "application/octet-stream"
   });
   await expect(freshNotes.getByRole("status")).toContainText(
-    "3 files restored",
+    "3 files restored"
   );
   await upload.setInputFiles({
     ...bundle,
-    mimeType: "application/octet-stream",
+    mimeType: "application/octet-stream"
   });
   await expect(freshNotes.getByRole("status")).toHaveText(
-    "0 added · 3 skipped",
+    "0 added · 3 skipped"
   );
   await btn("Meteor-M", freshNotes).click();
   await btn("December", freshNotes).click();
   await expect(freshNotes.locator(".note-row")).toHaveCount(2);
   await freshNotes
     .locator(".note-row")
-    .filter({ hasText: "Morning over Minnesota" })
+    .filter({hasText: "Morning over Minnesota"})
     .click();
   await expect
     .poll(() => freshNotes.locator("img").evaluate((i) => i.naturalWidth))
@@ -256,16 +256,14 @@ try {
   await btn("Recording library", fresh).click();
   assert.deepEqual(
     (await exportFile(btn("Export IQ", fresh))).buffer,
-    iq.buffer,
+    iq.buffer
   );
   await expect(btn("Delete " + iq.name, fresh)).toBeDisabled();
-  await fresh
-    .getByLabel("Library upload")
-    .setInputFiles({
-      name: "unused.html",
-      mimeType: "text/html",
-      buffer: Buffer.from("<script>throw 1</script>"),
-    });
+  await fresh.getByLabel("Library upload").setInputFiles({
+    name: "unused.html",
+    mimeType: "text/html",
+    buffer: Buffer.from("<script>throw 1</script>")
+  });
   const unused = btn("Delete unused.html", fresh);
   await expect(unused).toBeEnabled();
   fresh.once("dialog", (d) => d.accept());
@@ -276,24 +274,24 @@ try {
       const root = await navigator.storage.getDirectory();
       const dir = await root.getDirectoryHandle("spectrum-blobs");
       let count = 0;
-      for await (const key of dir.keys()) count++;
+      for await (const _key of dir.keys()) {
+        count++;
+      }
       return count;
     }),
-    3,
+    3
   );
   await fresh.close();
   await page.bringToFront();
   await btn("Close notes").click();
   assert.deepEqual(errors, []);
   console.log(
-    "OPFS recording, export, replay, nested folders, inline images, shared files and mobile layouts passed.",
+    "OPFS recording, export, replay, nested folders, inline images, shared files and mobile layouts passed."
   );
 } catch (e) {
   console.error(
     errors,
-    (await page.locator("dialog[open]").allInnerTexts())
-      .join(" ")
-      .slice(0, 900),
+    (await page.locator("dialog[open]").allInnerTexts()).join(" ").slice(0, 900)
   );
   await snap("failure");
   throw e;

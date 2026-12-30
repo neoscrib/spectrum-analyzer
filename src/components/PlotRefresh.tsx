@@ -1,10 +1,10 @@
-import { InlineSelect } from "./InlineSelect";
-import { multiplexRates, spectrumRates } from "../plot-settings";
+import {InlineSelect} from "./InlineSelect";
+import {multiplexRates, spectrumRates} from "../plot-settings";
 
 export function PlotRefresh({
   multiplex = false,
   fps,
-  onChange,
+  onChange
 }: {
   multiplex?: boolean;
   fps: number;

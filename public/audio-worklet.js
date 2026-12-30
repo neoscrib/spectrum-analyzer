@@ -15,13 +15,13 @@ class CallMixer {
     this.clock = 0;
     this.capacity = 48000;
     this.streams = new Map();
-    this.mix = { muted: [], solo: null, gains: {}, pans: {} };
+    this.mix = {muted: [], solo: null, gains: {}, pans: {}};
     this.enabled = null;
     this.dmr = {
       mix: this.mix,
       defaultListen: true,
       listen: {},
-      privateCalls: true,
+      privateCalls: true
     };
     this.reset();
   }
@@ -39,19 +39,21 @@ class CallMixer {
       : 0;
   }
   issue(kind, data, frames) {
-    if (data.dmrSlot !== undefined) return;
+    if (data.dmrSlot !== undefined) {
+      return;
+    }
     this.report({
       type: "p25-timing",
       kind,
       talkgroup: data.talkgroup,
       time: data.captureFrame / 48000,
-      milliseconds: Math.round(frames / FRAMES_PER_MS),
+      milliseconds: Math.round(frames / FRAMES_PER_MS)
     });
   }
   push(data) {
-    const { id, talkgroup, startFrame: start, captureFrame, samples } = data;
-    const frames = samples.length / 2,
-      end = start + frames;
+    const {id, talkgroup, startFrame: start, captureFrame, samples} = data;
+    const frames = samples.length / 2;
+    const end = start + frames;
     if (
       !Number.isInteger(start) ||
       start < 0 ||
@@ -60,8 +62,9 @@ class CallMixer {
       !Number.isInteger(frames) ||
       frames < 1 ||
       frames > this.capacity
-    )
+    ) {
       return;
+    }
     const read = this.position();
     const lag = captureFrame - read;
     // The SDR and sound card have independent clocks. After silence, do
@@ -72,30 +75,36 @@ class CallMixer {
         captureFrame - this.latestCapture > 500 * FRAMES_PER_MS &&
         !this.streams.has(id));
     if (idle || lag > MAX_CAPTURE_LAG) {
-      if (!idle) this.issue("backlog", data, lag - PLAYOUT_DELAY);
+      if (!idle) {
+        this.issue("backlog", data, lag - PLAYOUT_DELAY);
+      }
       this.reset();
-      this.epoch = { source: captureFrame - PLAYOUT_DELAY, output: this.clock };
+      this.epoch = {source: captureFrame - PLAYOUT_DELAY, output: this.clock};
     } else if (start < read && end > (this.streams.get(id)?.end ?? 0)) {
       this.issue("late", data, read - start);
       // A sustained delay can put every subsequent LDU in the past.
       // Refill once, keeping all talkers aligned. Retire consumed frames
       // first so overlapping calls never replay part of the last packet.
       if (lag < PLAYOUT_DELAY) {
-        for (const s of this.streams.values())
+        for (const s of this.streams.values()) {
           s.start = Math.max(s.start, Math.min(s.end, Math.ceil(read)));
+        }
         this.epoch = {
           source: Math.max(captureFrame - PLAYOUT_DELAY, start - REFILL),
-          output: this.clock,
+          output: this.clock
         };
       }
     }
     this.latestCapture = captureFrame;
-    if (end <= this.position()) return; // Late data must not replay in the future.
+    if (end <= this.position()) {
+      return;
+    } // Late data must not replay in the future.
     this.latestEnd = Math.max(this.latestEnd, end);
     let stream = this.streams.get(id);
     if (!stream) {
-      if (this.streams.size >= 16)
+      if (this.streams.size >= 16) {
         this.streams.delete(this.streams.keys().next().value);
+      }
       stream = {
         talkgroup,
         dmrSlot: data.dmrSlot,
@@ -104,19 +113,22 @@ class CallMixer {
         end: start,
         buffer: new Float32Array(this.capacity * 2),
         left: 0,
-        right: 0,
+        right: 0
       };
       this.streams.set(id, stream);
     }
-    if (start - stream.end > FRAMES_PER_MS)
+    if (start - stream.end > FRAMES_PER_MS) {
       this.issue("gap", data, start - stream.end);
-    if (data.concealedFrames > 0)
+    }
+    if (data.concealedFrames > 0) {
       this.issue(
         "concealment",
         data,
-        data.concealedFrames * 20 * FRAMES_PER_MS,
+        data.concealedFrames * 20 * FRAMES_PER_MS
       );
+    }
     // Clear missing RF intervals, including a lost LDU, rather than closing the gap.
+    /* oxlint-disable security/detect-object-injection -- Stereo frame offsets wrap modulo the ring capacity. */
     for (let n = Math.max(stream.end, start - this.capacity); n < start; n++) {
       const at = (n % this.capacity) * 2;
       stream.buffer[at] = stream.buffer[at + 1] = 0;
@@ -128,6 +140,7 @@ class CallMixer {
         ? samples[n * 2 + 1]
         : 0;
     }
+    /* oxlint-enable security/detect-object-injection */
     stream.end = Math.max(stream.end, end);
     stream.start = Math.max(stream.start, stream.end - this.capacity);
   }
@@ -136,42 +149,54 @@ class CallMixer {
       this.clock += left.length;
       return;
     }
-    const step = 48000 / this.rate,
-      read = this.position();
+    const step = 48000 / this.rate;
+    const read = this.position();
     const smooth = 1 - Math.exp(-1 / (this.rate * 0.008));
     const release = 1 - Math.exp(-1 / (this.rate * 0.15));
     for (const [id, s] of this.streams) {
-      if (read > s.end + 48000) this.streams.delete(id);
+      if (read > s.end + 48000) {
+        this.streams.delete(id);
+      }
       const dmr = s.dmrSlot !== undefined;
       const mix = dmr ? this.dmr.mix : this.mix;
       const key = dmr ? s.dmrSlot : s.talkgroup;
       // A DMR address is 24 bits. Never index the P25 policy bitmap with it.
-      const enabled = dmr
-        ? s.group
-          ? (this.dmr.listen[s.talkgroup] ?? this.dmr.defaultListen)
-          : this.dmr.privateCalls
-        : !this.enabled || this.enabled[s.talkgroup];
+      let enabled;
+      if (dmr) {
+        if (s.group) {
+          enabled = this.dmr.listen[s.talkgroup] ?? this.dmr.defaultListen;
+        } else {
+          enabled = this.dmr.privateCalls;
+        }
+      } else {
+        enabled = !this.enabled || this.enabled[s.talkgroup];
+      }
       const audible =
         enabled &&
         !mix.muted.includes(key) &&
         (mix.solo === null || mix.solo === key);
-      const gain = audible ? Math.max(0, Math.min(1, mix.gains[key] ?? 1)) : 0;
-      const pan = Math.max(-1, Math.min(1, mix.pans[key] ?? 0));
+      const {[key]: volume = 1} = mix.gains;
+      const {[key]: balance = 0} = mix.pans;
+      const gain = audible ? Math.max(0, Math.min(1, volume)) : 0;
+      const pan = Math.max(-1, Math.min(1, balance));
       s.targetLeft = gain * Math.min(1, 1 - pan);
       s.targetRight = gain * Math.min(1, 1 + pan);
     }
+    /* oxlint-disable security/detect-object-injection -- The audio callback indexes PCM by frame and interpolates adjacent ring samples. */
     for (let n = 0; n < left.length; n++) {
-      const time = read + n * step,
-        frame = Math.floor(time),
-        fraction = time - frame;
-      let l = 0,
-        r = 0;
+      const time = read + n * step;
+      const frame = Math.floor(time);
+      const fraction = time - frame;
+      let l = 0;
+      let r = 0;
       for (const s of this.streams.values()) {
         s.left += (s.targetLeft - s.left) * smooth;
         s.right += (s.targetRight - s.right) * smooth;
-        if (!this.epoch || time < s.start || frame >= s.end) continue;
-        const a = (frame % this.capacity) * 2,
-          b = ((frame + 1) % this.capacity) * 2;
+        if (!this.epoch || time < s.start || frame >= s.end) {
+          continue;
+        }
+        const a = (frame % this.capacity) * 2;
+        const b = ((frame + 1) % this.capacity) * 2;
         const nextLeft = frame + 1 < s.end ? s.buffer[b] : 0;
         const nextRight = frame + 1 < s.end ? s.buffer[b + 1] : 0;
         l += (s.buffer[a] + (nextLeft - s.buffer[a]) * fraction) * s.left;
@@ -181,7 +206,7 @@ class CallMixer {
       }
       const target = Math.min(
         1,
-        0.95 / Math.max(Math.abs(l), Math.abs(r), 1e-12),
+        0.95 / Math.max(Math.abs(l), Math.abs(r), 1e-12)
       );
       this.limiter =
         target < this.limiter
@@ -190,6 +215,7 @@ class CallMixer {
       left[n] += l * this.limiter;
       right[n] += r * this.limiter;
     }
+    /* oxlint-enable security/detect-object-injection */
     this.clock += left.length;
   }
 }
@@ -200,7 +226,7 @@ class SpectrumAudio extends AudioWorkletProcessor {
   constructor() {
     super();
     this.mixer = new CallMixer(sampleRate, (issue) =>
-      this.port.postMessage(issue),
+      this.port.postMessage(issue)
     );
     this.capacity = 48000;
     this.buffer = new Float32Array(this.capacity * 2);
@@ -209,7 +235,7 @@ class SpectrumAudio extends AudioWorkletProcessor {
     this.count = 0;
     this.phase = 0;
     this.playing = false;
-    this.port.onmessage = ({ data }) => {
+    this.port.onmessage = ({data}) => {
       if (data === "clear") {
         this.mixer.reset();
         this.read = this.write = this.count = this.phase = 0;
@@ -238,26 +264,32 @@ class SpectrumAudio extends AudioWorkletProcessor {
         this.playing = false;
       }
       for (let i = 0; i + 1 < data.length; i += 2) {
+        // oxlint-disable-next-line security/detect-object-injection -- Even offsets in the interleaved PCM block.
         this.buffer[this.write * 2] = data[i];
         this.buffer[this.write * 2 + 1] = data[i + 1];
         this.write = (this.write + 1) % this.capacity;
         this.count++;
       }
-      if (this.count >= 2880) this.playing = true;
+      if (this.count >= 2880) {
+        this.playing = true;
+      }
     };
   }
   process(_inputs, outputs) {
-    const left = outputs[0][0],
-      right = outputs[0][1];
+    const left = outputs[0][0];
+    const right = outputs[0][1];
     const step = 48000 / sampleRate;
+    /* oxlint-disable security/detect-object-injection -- Output frames and modulo ring offsets in the audio callback. */
     for (let i = 0; i < left.length; i++) {
       if (!this.playing || this.count < Math.ceil(step) + 1) {
         left[i] = right[i] = 0;
-        if (this.count < 2) this.playing = false;
+        if (this.count < 2) {
+          this.playing = false;
+        }
         continue;
       }
-      const a = this.read * 2,
-        b = ((this.read + 1) % this.capacity) * 2;
+      const a = this.read * 2;
+      const b = ((this.read + 1) % this.capacity) * 2;
       left[i] = this.buffer[a] + (this.buffer[b] - this.buffer[a]) * this.phase;
       right[i] =
         this.buffer[a + 1] +
@@ -269,6 +301,7 @@ class SpectrumAudio extends AudioWorkletProcessor {
         this.count--;
       }
     }
+    /* oxlint-enable security/detect-object-injection */
     this.mixer.render(left, right);
     return true;
   }

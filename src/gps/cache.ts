@@ -1,20 +1,23 @@
-import { generatedReceiver } from "../sources/provenance";
-import type { DecoderInput } from "../meteor/model";
-import type { GpsBatch, GpsSignal } from "./model";
+import {generatedReceiver} from "../sources/provenance";
+import type {DecoderInput} from "../meteor/model";
+import type {GpsBatch, GpsSignal} from "./model";
 
 const legacyKey = "spectrum-gps-ephemeris-v1";
 const keys = {
   l1: "spectrum-gps-ephemeris-l1-v2",
-  l2c: "spectrum-gps-ephemeris-l2c-v2",
+  l2c: "spectrum-gps-ephemeris-l2c-v2"
 };
-type Entries = Record<string, string[]>;
+const keyFor = (signal: GpsSignal) => (signal === "l1" ? keys.l1 : keys.l2c);
+type Entries = Map<string, string[]>;
+const serialize = (entries: Entries) =>
+  JSON.stringify(Object.fromEntries(entries));
 
 // Each navigation page is exactly 300 bits, including leading zeros and
 // parity/CRC. The optional fourth L2 page carries a more recent clock.
 function valid(
   signal: GpsSignal,
   prn: string,
-  pages: unknown,
+  pages: unknown
 ): pages is string[] {
   return (
     /^[1-9]\d?$/.test(prn) &&
@@ -26,15 +29,18 @@ function valid(
 }
 
 function read(signal: GpsSignal, allowMigration = true): Entries {
-  const entries: Entries = {};
-  const current = localStorage.getItem(keys[signal]);
+  const entries: Entries = new Map();
+  const current = localStorage.getItem(keyFor(signal));
   const migrate = current == null && signal === "l1";
   const raw = migrate ? localStorage.getItem(legacyKey) : current;
-  if (!raw || raw.length > 65536) return entries;
+  if (!raw || raw.length > 65536) {
+    return entries;
+  }
   try {
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return entries;
+    }
     for (const [prn, pages] of Object.entries(parsed)) {
       if (
         migrate &&
@@ -45,14 +51,18 @@ function read(signal: GpsSignal, allowMigration = true): Entries {
         // Convert one nibble at a time to avoid Number precision loss.
         const hex = pages.map((p: string) =>
           p.replace(/[01]{4}/g, (n) =>
-            parseInt(n, 2).toString(16).toUpperCase(),
-          ),
+            parseInt(n, 2).toString(16).toUpperCase()
+          )
         );
-        if (valid(signal, prn, hex)) entries[prn] = hex;
-      } else if (!migrate && valid(signal, prn, pages)) entries[prn] = pages;
+        if (valid(signal, prn, hex)) {
+          entries.set(prn, hex);
+        }
+      } else if (!migrate && valid(signal, prn, pages)) {
+        entries.set(prn, pages);
+      }
     }
-    if (migrate && allowMigration && Object.keys(entries).length) {
-      localStorage.setItem(keys.l1, JSON.stringify(entries));
+    if (migrate && allowMigration && entries.size) {
+      localStorage.setItem(keys.l1, serialize(entries));
       localStorage.removeItem(legacyKey);
     }
   } catch {
@@ -65,12 +75,14 @@ function read(signal: GpsSignal, allowMigration = true): Entries {
 export function liveGpsCache(
   input: DecoderInput,
   connected: boolean,
-  signal: GpsSignal,
+  signal: GpsSignal
 ) {
-  if (!connected || input.replay || generatedReceiver(input.metadata)) return;
+  if (!connected || input.replay || generatedReceiver(input.metadata)) {
+    return;
+  }
   let current: string;
   try {
-    current = JSON.stringify(read(signal));
+    current = serialize(read(signal));
   } catch {
     // Storage can be disabled by browser policy.
     return;
@@ -79,27 +91,34 @@ export function liveGpsCache(
   // migrate or delete its entries, or interfere with a same-band restart.
   try {
     const other = read(signal === "l1" ? "l2c" : "l1", false);
-    return { current, other: JSON.stringify(other) };
+    return {current, other: serialize(other)};
   } catch {
-    return { current };
+    return {current};
   }
 }
 
 export function persistGpsCache({
   source,
   signal,
-  cacheUpdates,
+  cacheUpdates
 }: Pick<GpsBatch, "source" | "signal" | "cacheUpdates">) {
-  if (source !== "live" || !signal || !cacheUpdates) return;
+  if (source !== "live" || !signal || !cacheUpdates) {
+    return;
+  }
   try {
     const entries = read(signal);
     for (const [prn, pages] of Object.entries(cacheUpdates)) {
-      if (pages === null) delete entries[prn];
-      else if (valid(signal, prn, pages)) entries[prn] = pages;
+      if (pages === null) {
+        entries.delete(prn);
+      } else if (valid(signal, prn, pages)) {
+        entries.set(prn, pages);
+      }
     }
-    if (Object.keys(entries).length)
-      localStorage.setItem(keys[signal], JSON.stringify(entries));
-    else localStorage.removeItem(keys[signal]);
+    if (entries.size) {
+      localStorage.setItem(keyFor(signal), serialize(entries));
+    } else {
+      localStorage.removeItem(keyFor(signal));
+    }
   } catch {
     // A quota error must never stop reception.
   }

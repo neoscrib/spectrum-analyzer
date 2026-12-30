@@ -1,5 +1,5 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {CollapsibleSection} from "./CollapsibleSection";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {
   Download,
   Upload,
@@ -7,23 +7,21 @@ import {
   Plus,
   ScanLine,
   Pause,
-  Play,
+  Play
 } from "lucide-react";
-import { decoders, SAMPLE_RATE, type Settings } from "../model";
+import {decoders, type Settings} from "../model";
 import {
   captureWindows,
   loadLibrary,
-  presetSettings,
   starterLibrary,
   toneLabel,
   validateLibrary,
-  type PresetLibrary,
   type FrequencyPreset,
   type NfmFeed,
   type NfmMonitorConfig,
-  type ActivityRecord,
+  type ActivityRecord
 } from "../presets/model";
-import { SquelchSelect, ToneSelect } from "./ToneSelect";
+import {SquelchSelect, ToneSelect} from "./ToneSelect";
 interface Props {
   settings: Settings;
   source: "idle" | "live" | "test";
@@ -41,7 +39,7 @@ const uid = () => crypto.randomUUID();
 function loadHistory(): ActivityRecord[] {
   try {
     const data = JSON.parse(
-      localStorage.getItem("spectrum-activity-v1") ?? "[]",
+      localStorage.getItem("spectrum-activity-v1") ?? "[]"
     );
     return Array.isArray(data)
       ? data
@@ -55,17 +53,17 @@ function loadHistory(): ActivityRecord[] {
               Number.isFinite(r.frequency) &&
               Number.isFinite(r.started) &&
               Number.isFinite(r.duration) &&
-              r.test === false,
+              r.test === false
           )
           .slice(0, 300)
-          .map((r) => ({ ...r, end: r.end === "active" ? "stopped" : r.end }))
+          .map((r) => ({...r, end: r.end === "active" ? "stopped" : r.end}))
       : [];
   } catch {
     return [];
   }
 }
 const download = (filename: string, text: string, type: string) => {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+  const url = URL.createObjectURL(new Blob([text], {type}));
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
@@ -83,29 +81,31 @@ export function PresetPanel({
   onTune,
   onMonitor,
   onStopMonitor,
-  onHold,
+  onHold
 }: Props) {
-  const [library, setLibrary] = useState(loadLibrary),
-    [bankId, setBankId] = useState("frs-gmrs");
-  const [scan, setScan] = useState(false),
-    [pending, setPending] = useState(false),
-    [windowIndex, setWindowIndex] = useState(0);
-  const [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
-  const [query, setQuery] = useState(""),
-    [newBank, setNewBank] = useState("");
-  const [editor, setEditor] = useState<FrequencyPreset | null>(null),
-    [editFrequency, setEditFrequency] = useState("");
+  const [library, setLibrary] = useState(loadLibrary);
+  const [bankId, setBankId] = useState("frs-gmrs");
+  const [scan, setScan] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [windowIndex, setWindowIndex] = useState(0);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [query, setQuery] = useState("");
+  const [newBank, setNewBank] = useState("");
+  const [editor, setEditor] = useState<FrequencyPreset | null>(null);
+  const [editFrequency, setEditFrequency] = useState("");
   const [history, setHistory] = useState<ActivityRecord[]>(loadHistory);
   const historyRef = useRef(history);
   historyRef.current = history;
-  const activeRecords = useRef(
-    new Map<string, { id: string; start: number }>(),
-  );
+  const activeRecords = useRef(new Map<string, {id: string; start: number}>());
   const bank = library.banks.find((b) => b.id === bankId) ?? library.banks[0];
   const windows = useMemo(() => captureWindows(bank), [bank]);
   const configKey = JSON.stringify(
-    windows.map((w) => [w.key, w.center, w.presets.map(({ name, ...p }) => p)]),
+    windows.map((w) => [
+      w.key,
+      w.center,
+      w.presets.map(({name: _name, ...p}) => p)
+    ])
   );
   const status = feed.status;
   const bankRef = useRef(bank);
@@ -115,7 +115,7 @@ export function PresetPanel({
       localStorage.setItem("spectrum-presets-v1", JSON.stringify(library));
     } catch {
       setError(
-        "Preset storage is unavailable. Export JSON to save your banks.",
+        "Preset storage is unavailable. Export JSON to save your banks."
       );
     }
   }, [library]);
@@ -124,7 +124,7 @@ export function PresetPanel({
       try {
         localStorage.setItem(
           "spectrum-activity-v1",
-          JSON.stringify(historyRef.current.filter((r) => !r.test)),
+          JSON.stringify(historyRef.current.filter((r) => !r.test))
         );
       } catch {
         /* History is optional. */
@@ -133,13 +133,13 @@ export function PresetPanel({
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
-    const entries = historyRef.current.map((r) => ({ ...r }));
+    const entries = historyRef.current.map((r) => ({...r}));
     for (const e of feed.events) {
       if (e.open && !activeRecords.current.has(e.id)) {
         const preset = bankRef.current.presets.find(
           (p) =>
             p.id === e.id ||
-            (p.decoder === "nfm" && p.frequency === e.frequency),
+            (p.decoder === "nfm" && p.frequency === e.frequency)
         );
         const record: ActivityRecord = {
           id: uid(),
@@ -151,10 +151,10 @@ export function PresetPanel({
           level: e.level,
           code: e.ctcss || e.dcs.length ? toneLabel(e.ctcss, e.dcs) : "",
           test: source === "test",
-          end: "active",
+          end: "active"
         };
         entries.unshift(record);
-        activeRecords.current.set(e.id, { id: record.id, start: e.seconds });
+        activeRecords.current.set(e.id, {id: record.id, start: e.seconds});
       }
       if (!e.open) {
         const a = activeRecords.current.get(e.id);
@@ -167,36 +167,40 @@ export function PresetPanel({
       }
     }
     for (const ch of feed.status?.channels ?? []) {
-      const a = activeRecords.current.get(ch.id),
-        record = entries.find((r) => r.id === a?.id);
+      const a = activeRecords.current.get(ch.id);
+      const record = entries.find((r) => r.id === a?.id);
       if (a && record) {
         record.duration = Math.max(0, ch.seconds - a.start);
         record.level = Math.max(record.level, ch.level);
-        if (ch.ctcss || ch.dcs.length)
+        if (ch.ctcss || ch.dcs.length) {
           record.code = toneLabel(ch.ctcss, ch.dcs);
+        }
       }
     }
     historyRef.current = entries.slice(0, 300);
     setHistory(historyRef.current);
   }, [feed]);
   useEffect(() => {
-    if (!activeRecords.current.size) return;
+    if (!activeRecords.current.size) {
+      return;
+    }
     const entries = historyRef.current.map((r) =>
       r.end === "active"
         ? {
             ...r,
-            end:
-              source === "idle" ? ("stopped" as const) : ("retuned" as const),
+            end: source === "idle" ? ("stopped" as const) : ("retuned" as const)
           }
-        : r,
+        : r
     );
     activeRecords.current.clear();
     historyRef.current = entries;
     setHistory(entries);
   }, [generation, source]);
   const switchWindow = async (index: number) => {
-    const window = windows[index];
-    if (!window || pending || busy) return;
+    const window = windows.at(index)!;
+    if (!window || pending || busy) {
+      return;
+    }
     setPending(true);
     setError("");
     try {
@@ -205,14 +209,16 @@ export function PresetPanel({
           bankId: bank.id,
           windowKey: window.key,
           presets: window.presets,
-          holdId: null,
+          holdId: null
         },
-        window.center,
+        window.center
       );
       if (ok) {
         setWindowIndex(index);
         setScan(true);
-      } else setScan(false);
+      } else {
+        setScan(false);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setScan(false);
@@ -221,7 +227,9 @@ export function PresetPanel({
     }
   };
   useEffect(() => {
-    if (!scan || pending || busy) return;
+    if (!scan || pending || busy) {
+      return;
+    }
     if (
       source === "idle" ||
       settings.decoder !== "nfm" ||
@@ -235,10 +243,12 @@ export function PresetPanel({
       status.windowKey !== applied.windowKey ||
       applied.holdId ||
       windows.length < 2
-    )
+    ) {
       return;
-    if (status.seconds >= 0.75 && !status.channels.some((ch) => ch.carrier))
+    }
+    if (status.seconds >= 0.75 && !status.channels.some((ch) => ch.carrier)) {
       void switchWindow((windowIndex + 1) % windows.length);
+    }
   }, [
     scan,
     pending,
@@ -248,17 +258,21 @@ export function PresetPanel({
     applied,
     status,
     windowIndex,
-    windows,
+    windows
   ]);
   const previousConfig = useRef(configKey);
   useEffect(() => {
-    if (previousConfig.current === configKey) return;
-    if (scan && (pending || busy)) return;
+    if (previousConfig.current === configKey) {
+      return;
+    }
+    if (scan && (pending || busy)) {
+      return;
+    }
     previousConfig.current = configKey;
     if (scan && !pending && !busy) {
-      if (windows.length)
+      if (windows.length) {
         void switchWindow(Math.min(windowIndex, windows.length - 1));
-      else {
+      } else {
         setScan(false);
         void onStopMonitor();
       }
@@ -267,15 +281,13 @@ export function PresetPanel({
   const updateBank = (presets: FrequencyPreset[]) => {
     const next = {
       ...library,
-      banks: library.banks.map((b) =>
-        b.id === bank.id ? { ...b, presets } : b,
-      ),
+      banks: library.banks.map((b) => (b.id === bank.id ? {...b, presets} : b))
     };
     validateLibrary(next);
     setLibrary(next);
   };
   const edit = (preset: FrequencyPreset) => {
-    setEditor({ ...preset });
+    setEditor({...preset});
     setEditFrequency((preset.frequency / 1e6).toFixed(4));
   };
   const add = () =>
@@ -292,14 +304,16 @@ export function PresetPanel({
       deviation: settings.nfmDeviation,
       squelch: settings.squelch,
       tone: settings.tone,
-      enabled: true,
+      enabled: true
     });
   const save = () => {
-    if (!editor) return;
+    if (!editor) {
+      return;
+    }
     try {
       const p = {
         ...editor,
-        frequency: Math.round(Number(editFrequency) * 1e6),
+        frequency: Math.round(Number(editFrequency) * 1e6)
       };
       updateBank([...bank.presets.filter((p) => p.id !== editor.id), p]);
       setEditor(null);
@@ -316,7 +330,29 @@ export function PresetPanel({
   };
   const selected = bank.presets.find((p) => p.id === status?.selectedId);
   // Keep bank selection and activity history mounted across decoder changes.
-  if (settings.decoder !== "nfm") return null;
+  if (settings.decoder !== "nfm") {
+    return null;
+  }
+  const scanAction = () => {
+    if (scanPaused) {
+      return "Recording holds RF window";
+    }
+    if (applied?.holdId) {
+      return "Holding channel";
+    }
+    return status?.channels.some((c) => c.carrier)
+      ? "Activity · holding RF window"
+      : "Scanning";
+  };
+  const scanStatus = () => {
+    if (pending) {
+      return "Applying capture window…";
+    }
+    if (scan) {
+      return `${scanAction()} · window ${windowIndex + 1} / ${windows.length} · ${applied?.presets.length ?? 0} parallel receivers${selected ? ` · selected ${selected.name}` : ""}`;
+    }
+    return `${bank.presets.length} presets · ${windows.length} capture window${windows.length === 1 ? "" : "s"} for enabled NFM channels`;
+  };
   return (
     <CollapsibleSection
       className="preset-panel panel"
@@ -337,7 +373,7 @@ export function PresetPanel({
                 download(
                   "spectrum-presets.json",
                   JSON.stringify(library, null, 2),
-                  "application/json",
+                  "application/json"
                 )
               }
             >
@@ -352,13 +388,18 @@ export function PresetPanel({
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
-                  if (!file) return;
+                  if (!file) {
+                    return;
+                  }
                   try {
-                    if (file.size > 1024 * 1024)
+                    if (file.size > 1024 * 1024) {
                       throw Error("Use a preset library smaller than 1 MB.");
+                    }
                     const value = JSON.parse(await file.text());
                     validateLibrary(value);
-                    if (scan) await stop();
+                    if (scan) {
+                      await stop();
+                    }
                     setLibrary(value);
                     setBankId(value.banks[0].id);
                     setNotice("Imported preset library.");
@@ -445,11 +486,7 @@ export function PresetPanel({
         role="status"
         data-testid="preset-monitor-status"
       >
-        {pending
-          ? "Applying capture window…"
-          : scan
-            ? `${scanPaused ? "Recording holds RF window" : applied?.holdId ? "Holding channel" : status?.channels.some((c) => c.carrier) ? "Activity · holding RF window" : "Scanning"} · window ${windowIndex + 1} / ${windows.length} · ${applied?.presets.length ?? 0} parallel receivers${selected ? ` · selected ${selected.name}` : ""}`
-            : `${bank.presets.length} presets · ${windows.length} capture window${windows.length === 1 ? "" : "s"} for enabled NFM channels`}
+        {scanStatus()}
       </div>
       <p className="caption">
         One active channel plays at a time. All enabled NFM channels in the
@@ -485,7 +522,7 @@ export function PresetPanel({
                 value={editor.name}
                 maxLength={120}
                 required
-                onChange={(e) => setEditor({ ...editor, name: e.target.value })}
+                onChange={(e) => setEditor({...editor, name: e.target.value})}
               />
             </label>
             <label className="preset-field">
@@ -512,7 +549,7 @@ export function PresetPanel({
                     ...editor,
                     decoder,
                     bandwidth: decoders.find((d) => d.id === decoder)!
-                      .requirements.bandwidthHz,
+                      .requirements.bandwidthHz
                   });
                 }}
               >
@@ -529,7 +566,7 @@ export function PresetPanel({
                 aria-label="Preset filter width"
                 value={editor.bandwidth}
                 onChange={(e) =>
-                  setEditor({ ...editor, bandwidth: Number(e.target.value) })
+                  setEditor({...editor, bandwidth: Number(e.target.value)})
                 }
               >
                 {decoders
@@ -545,7 +582,7 @@ export function PresetPanel({
               <>
                 <SquelchSelect
                   value={editor.squelch}
-                  onChange={(squelch) => setEditor({ ...editor, squelch })}
+                  onChange={(squelch) => setEditor({...editor, squelch})}
                   label="Preset squelch"
                 />
                 <label className="preset-field">
@@ -556,7 +593,7 @@ export function PresetPanel({
                     onChange={(e) =>
                       setEditor({
                         ...editor,
-                        deviation: Number(e.target.value),
+                        deviation: Number(e.target.value)
                       })
                     }
                   >
@@ -569,7 +606,7 @@ export function PresetPanel({
                 </label>
                 <ToneSelect
                   value={editor.tone}
-                  onChange={(tone) => setEditor({ ...editor, tone })}
+                  onChange={(tone) => setEditor({...editor, tone})}
                   label="Preset code filter"
                 />
               </>
@@ -602,15 +639,38 @@ export function PresetPanel({
               .filter((p) =>
                 `${p.name} ${p.frequency / 1e6}`
                   .toLowerCase()
-                  .includes(query.toLowerCase()),
+                  .includes(query.toLowerCase())
               )
               .map((p) => {
-                const measured =
-                  scan && status?.windowKey === applied?.windowKey
-                    ? status?.channels.find((c) => c.id === p.id)
-                    : !scan && p.frequency === settings.channel
-                      ? status?.channels[0]
-                      : undefined;
+                let measured;
+                if (scan && status?.windowKey === applied?.windowKey) {
+                  measured = status?.channels.find((c) => c.id === p.id);
+                } else if (!scan && p.frequency === settings.channel) {
+                  measured = status?.channels[0];
+                } else {
+                  measured = undefined;
+                }
+                const squelchLabel = () => {
+                  if (p.decoder === "nfm") {
+                    if (p.squelch === null) {
+                      return "Squelch off";
+                    }
+                    return `${p.squelch} dBFS`;
+                  }
+                  return "Tune individually";
+                };
+                const signalLabel = () => {
+                  if (!measured) {
+                    return null;
+                  }
+                  if (measured.open) {
+                    return "Open";
+                  }
+                  if (measured.carrier) {
+                    return "Code mismatch";
+                  }
+                  return "Quiet";
+                };
                 return (
                   <tr
                     key={p.id}
@@ -631,9 +691,9 @@ export function PresetPanel({
                             updateBank(
                               bank.presets.map((old) =>
                                 old.id === p.id
-                                  ? { ...old, enabled: e.target.checked }
-                                  : old,
-                              ),
+                                  ? {...old, enabled: e.target.checked}
+                                  : old
+                              )
                             );
                           } catch (e) {
                             setError(String(e));
@@ -667,24 +727,13 @@ export function PresetPanel({
                     </td>
                     <td>
                       {p.decoder.toUpperCase()} · {p.bandwidth / 1000} kHz
-                      <small>
-                        {p.decoder === "nfm"
-                          ? p.squelch === null
-                            ? "Squelch off"
-                            : `${p.squelch} dBFS`
-                          : "Tune individually"}
-                      </small>
+                      <small>{squelchLabel()}</small>
                     </td>
                     <td>
                       {measured ? (
                         <>
                           <span>
-                            {measured.open
-                              ? "Open"
-                              : measured.carrier
-                                ? "Code mismatch"
-                                : "Quiet"}{" "}
-                            · {measured.level.toFixed(0)} dBFS
+                            {signalLabel()} · {measured.level.toFixed(0)} dBFS
                           </span>
                           <small>
                             {toneLabel(measured.ctcss, measured.dcs)}
@@ -716,7 +765,7 @@ export function PresetPanel({
                           aria-label={`Delete ${p.name}`}
                           onClick={() =>
                             updateBank(
-                              bank.presets.filter((old) => old.id !== p.id),
+                              bank.presets.filter((old) => old.id !== p.id)
                             )
                           }
                         >
@@ -739,10 +788,12 @@ export function PresetPanel({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!newBank.trim()) return;
+            if (!newBank.trim()) {
+              return;
+            }
             try {
-              const bank = { id: uid(), name: newBank.trim(), presets: [] };
-              const next = { ...library, banks: [...library.banks, bank] };
+              const bank = {id: uid(), name: newBank.trim(), presets: []};
+              const next = {...library, banks: [...library.banks, bank]};
               validateLibrary(next);
               setLibrary(next);
               setBankId(bank.id);
@@ -776,24 +827,24 @@ export function PresetPanel({
           disabled={scan || pending}
           onClick={() => {
             const original = starterLibrary().banks.find(
-              (b) => b.id === bank.id,
+              (b) => b.id === bank.id
             );
-            if (original)
+            if (original) {
               setLibrary({
                 ...library,
                 banks: library.banks.map((b) =>
-                  b.id === bank.id ? original : b,
-                ),
+                  b.id === bank.id ? original : b
+                )
               });
-            else if (library.banks.length > 1) {
+            } else if (library.banks.length > 1) {
               setLibrary({
                 ...library,
-                banks: library.banks.filter((b) => b.id !== bank.id),
+                banks: library.banks.filter((b) => b.id !== bank.id)
               });
               setBankId(
                 library.banks[0].id === bank.id
                   ? library.banks[1].id
-                  : library.banks[0].id,
+                  : library.banks[0].id
               );
             }
           }}
@@ -826,11 +877,11 @@ export function PresetPanel({
                       r.level.toFixed(1),
                       cell(r.code),
                       r.test ? "generated test" : "RF",
-                      r.end,
-                    ].join(","),
-                  ),
+                      r.end
+                    ].join(",")
+                  )
                 ].join("\n"),
-                "text/csv",
+                "text/csv"
               );
             }}
           >
@@ -850,33 +901,40 @@ export function PresetPanel({
           </button>
         </div>
         <ol>
-          {history.slice(0, 60).map((r) => (
-            <li key={r.id}>
-              <div>
-                <strong>{r.name}</strong>
-                <span>
-                  {new Date(r.started).toLocaleTimeString()} ·{" "}
-                  {(r.frequency / 1e6).toFixed(4)} MHz
-                </span>
-              </div>
-              <div>
-                <strong>
-                  {r.duration.toFixed(1)} s ·{" "}
-                  {r.end === "active"
-                    ? "active"
-                    : r.end === "squelch"
-                      ? "closed"
-                      : r.end === "retuned"
-                        ? "observation interrupted"
-                        : "stopped"}
-                </strong>
-                <span>
-                  {r.code || "No code detected"}
-                  {r.test ? " · GENERATED TEST" : " · RF"}
-                </span>
-              </div>
-            </li>
-          ))}
+          {history.slice(0, 60).map((r) => {
+            const endLabel = () => {
+              if (r.end === "active") {
+                return "active";
+              }
+              if (r.end === "squelch") {
+                return "closed";
+              }
+              if (r.end === "retuned") {
+                return "observation interrupted";
+              }
+              return "stopped";
+            };
+            return (
+              <li key={r.id}>
+                <div>
+                  <strong>{r.name}</strong>
+                  <span>
+                    {new Date(r.started).toLocaleTimeString()} ·{" "}
+                    {(r.frequency / 1e6).toFixed(4)} MHz
+                  </span>
+                </div>
+                <div>
+                  <strong>
+                    {r.duration.toFixed(1)} s · {endLabel()}
+                  </strong>
+                  <span>
+                    {r.code || "No code detected"}
+                    {r.test ? " · GENERATED TEST" : " · RF"}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
         </ol>
         {!history.length && (
           <p className="caption">

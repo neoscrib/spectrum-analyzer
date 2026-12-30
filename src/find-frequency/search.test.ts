@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
-import { defaults } from "../model";
-import { sourceDefaults } from "../sources/model";
-import { SearchSampler } from "./sampler";
+import {describe, it, expect, vi} from "vitest";
+import {defaults} from "../model";
+import {sourceDefaults} from "../sources/model";
+import {SearchSampler} from "./sampler";
 import {
   DC,
   EDGE,
@@ -14,12 +14,12 @@ import {
   assessCandidate,
   confirmationCenters,
   searchBinHz,
-  type SearchDwell,
+  type SearchDwell
 } from "./model";
-import { FrequencySearch, type SearchPort } from "./workflow";
-const rate = 2400000,
-  resolution = rate / SEARCH_FFT;
-const ranges = [{ low: 433e6, high: 435e6 }];
+import {FrequencySearch, type SearchPort} from "./workflow";
+const rate = 2400000;
+const resolution = rate / SEARCH_FFT;
+const ranges = [{low: 433e6, high: 435e6}];
 function dwell(center = 434e6): SearchDwell {
   return {
     center,
@@ -30,17 +30,17 @@ function dwell(center = 434e6): SearchDwell {
     mean: new Float32Array(SEARCH_FFT).fill(1e-7),
     peak: new Float32Array(SEARCH_FFT).fill(4e-7),
     hits: new Uint32Array(SEARCH_FFT),
-    clipping: 0,
+    clipping: 0
   };
 }
 function signal(d: SearchDwell, hz: number, frames = 6, peak = 1e-3) {
   const at = Math.round(((hz - d.center) / rate) * SEARCH_FFT + SEARCH_FFT / 2);
-  for (let i = at - 1; i <= at + 1; i++)
-    if (i >= 0 && i < SEARCH_FFT) {
-      d.mean[i] += (peak * frames) / d.frames;
-      d.peak[i] = peak;
-      d.hits[i] = frames;
-    }
+  const from = Math.max(0, at - 1);
+  const to = Math.max(0, at + 2);
+  const mean = d.mean.subarray(from, to);
+  mean.set(mean.map((v) => v + (peak * frames) / d.frames));
+  d.peak.fill(peak, from, to);
+  d.hits.fill(frames, from, to);
   return d;
 }
 function seed(
@@ -48,13 +48,17 @@ function seed(
   centers: number[],
   hz = 433920000,
   stage: "baseline" | "discovery" = "baseline",
-  extra?: number,
+  extra?: number
 ) {
   for (const c of centers) {
     const d = dwell(c);
     signal(d, 434400000, 400);
-    if (stage === "discovery") signal(d, hz);
-    if (extra) signal(d, extra);
+    if (stage === "discovery") {
+      signal(d, hz);
+    }
+    if (extra) {
+      signal(d, extra);
+    }
     e.add(stage, d);
   }
 }
@@ -64,50 +68,51 @@ describe("search measurement and ranking", () => {
       [24e6, 24.2e6],
       [1765.8e6, 1766e6],
       [433919e3, 433921e3],
-      [433e6, 450e6],
+      [433e6, 450e6]
     ]) {
-      const r = { low: range[0], high: range[1] },
-        centers = planWindows([r], rate, [[24e6, 1766e6]]);
+      const r = {low: range[0], high: range[1]};
+      const centers = planWindows([r], rate, [[24e6, 1766e6]]);
       for (let i = 0; i <= 200; i++) {
         const hz = r.low + ((r.high - r.low) * i) / 200;
         expect(
           centers.some((center) =>
-            validFrequency(hz, { center, usableRate: rate }),
+            validFrequency(hz, {center, usableRate: rate})
           ),
-          `${hz}`,
+          `${hz}`
         ).toBe(true);
       }
     }
     expect(() =>
-      normalizeRanges([{ low: 0, high: 100 }], [[24e6, 1766e6]]),
+      normalizeRanges([{low: 0, high: 100}], [[24e6, 1766e6]])
     ).toThrow(/supported/);
     expect(
       normalizeRanges(
         [
-          { low: 30e6, high: 31e6 },
-          { low: 30.5e6, high: 32e6 },
+          {low: 30e6, high: 31e6},
+          {low: 30.5e6, high: 32e6}
         ],
-        [[24e6, 1766e6]],
-      ),
-    ).toEqual([{ low: 30e6, high: 32e6 }]);
+        [[24e6, 1766e6]]
+      )
+    ).toEqual([{low: 30e6, high: 32e6}]);
     expect(
-      planWindows([{ low: 24e6, high: 1766e6 }], rate, [[24e6, 1766e6]]).length,
+      planWindows([{low: 24e6, high: 1766e6}], rate, [[24e6, 1766e6]]).length
     ).toBeGreaterThan(2000);
     expect(new Set(orderWindows([1, 2, 3, 4], 0, () => 0.2))).toHaveLength(4);
     expect(orderWindows([1, 2, 3, 4], 0, () => 0.2)).not.toEqual(
-      orderWindows([1, 2, 3, 4], 1, () => 0.2),
+      orderWindows([1, 2, 3, 4], 1, () => 0.2)
     );
   });
   it("finds an intermittent signal, ignores persistent background, and merges overlapping windows", () => {
-    const e = new SearchEvidence(ranges, resolution),
-      centers = planWindows(ranges, rate, [[24e6, 1766e6]]);
+    const e = new SearchEvidence(ranges, resolution);
+    const centers = planWindows(ranges, rate, [[24e6, 1766e6]]);
     seed(e, centers);
-    for (let pass = 0; pass < 3; pass++)
+    for (let pass = 0; pass < 3; pass++) {
       seed(e, centers, 433920000, "discovery");
+    }
     const candidates = e.candidates();
     expect(candidates).toHaveLength(1);
     expect(Math.abs(candidates[0].frequency - 433920000)).toBeLessThan(
-      2 * resolution,
+      2 * resolution
     );
     expect(candidates[0].activeVisits).toBeGreaterThan(1);
     expect(candidates[0].riseDb).toBeGreaterThan(30);
@@ -122,16 +127,15 @@ describe("search measurement and ranking", () => {
     const candidates = e.candidates();
     expect(candidates).toHaveLength(2);
     expect(
-      candidates.some(
-        (c) => Math.abs(c.frequency - 433920000) < 2 * resolution,
-      ),
+      candidates.some((c) => Math.abs(c.frequency - 433920000) < 2 * resolution)
     ).toBe(true);
   });
   it("returns no candidates without activity changes and masks center/edges", () => {
-    const e = new SearchEvidence(ranges, resolution),
-      d = dwell();
-    for (const off of [0, rate * 0.49, -rate * 0.49])
+    const e = new SearchEvidence(ranges, resolution);
+    const d = dwell();
+    for (const off of [0, rate * 0.49, -rate * 0.49]) {
       signal(d, d.center + off, 400, 1);
+    }
     e.add("baseline", dwell());
     e.add("discovery", d);
     expect(e.candidates()).toEqual([]);
@@ -147,7 +151,7 @@ describe("search measurement and ranking", () => {
       triggerTrials: 5,
       triggerHits: 4,
       idleTrials: 5,
-      idleHits: 0,
+      idleHits: 0
     });
     assessCandidate(c, [[433920000], [433920000 + resolution]], resolution);
     expect(c.confirmed).toBe(true);
@@ -167,11 +171,11 @@ describe("search measurement and ranking", () => {
       revision: 2,
       usableRate: rate,
       seconds: 0.02,
-      reactionSeconds: 0.01,
+      reactionSeconds: 0.01
     };
     const s = new SearchSampler(cmd, 434e6, rate);
-    const skip = Math.ceil(rate * 0.13),
-      count = skip + s.targetFrames * SEARCH_FFT;
+    const skip = Math.ceil(rate * 0.13);
+    const count = skip + s.targetFrames * SEARCH_FFT;
     const iq = new Uint8Array(count * 2).fill(128);
     // Strong signal confined to discarded settling/reaction time.
     for (let n = 0; n < skip; n++) {
@@ -184,21 +188,24 @@ describe("search measurement and ranking", () => {
       iq[2 * n + 1] = 128 + Math.round(50 * Math.sin(2 * Math.PI * 0.1 * n));
     }
     let result: SearchDwell | undefined;
-    for (let at = 0; at < iq.length; at += 8192)
+    for (let at = 0; at < iq.length; at += 8192) {
       result = s.push(iq.subarray(at, at + 8192))?.result ?? result;
+    }
     expect(result).toBeDefined();
-    const burst = SEARCH_FFT / 2 + Math.round(0.1 * SEARCH_FFT),
-      discard = SEARCH_FFT / 2 + Math.round(0.2 * SEARCH_FFT);
-    expect(result!.peak[burst]).toBeGreaterThan(result!.mean[burst] * 10);
-    expect(result!.hits[burst]).toBe(1);
-    expect(result!.peak[discard]).toBeLessThan(1e-7);
+    const burst = SEARCH_FFT / 2 + Math.round(0.1 * SEARCH_FFT);
+    const discard = SEARCH_FFT / 2 + Math.round(0.2 * SEARCH_FFT);
+    expect(result!.peak.at(burst)!).toBeGreaterThan(
+      result!.mean.at(burst)! * 10
+    );
+    expect(result!.hits.at(burst)!).toBe(1);
+    expect(result!.peak.at(discard)!).toBeLessThan(1e-7);
     expect(result!.seconds).toBeCloseTo((s.targetFrames * SEARCH_FFT) / rate);
   });
 });
 function fixture(mode: "one" | "two" | "unrelated" = "one") {
   let search: FrequencySearch;
-  const restore = vi.fn(async () => {}),
-    positions: number[] = [];
+  const restore = vi.fn<() => Promise<void>>(async () => {});
+  const positions: number[] = [];
   const port: SearchPort = {
     restore,
     measure: async (s, _, __, signalAbort, settled) => {
@@ -215,10 +222,12 @@ function fixture(mode: "one" | "two" | "unrelated" = "one") {
         (mode === "unrelated" && stage === "confirmation")
       ) {
         signal(d, 433920000);
-        if (mode === "two") signal(d, 434150000);
+        if (mode === "two") {
+          signal(d, 434150000);
+        }
       }
       return d;
-    },
+    }
   };
   search = new FrequencySearch(
     {
@@ -226,21 +235,21 @@ function fixture(mode: "one" | "two" | "unrelated" = "one") {
       center: 434e6,
       channel: 433920000,
       decoder: "none",
-      gain: 22.9,
+      gain: 22.9
     },
     sourceDefaults("rtl"),
     ranges,
     port,
     () => {},
-    () => 0.5,
+    () => 0.5
   );
-  return { search, port, restore, positions };
+  return {search, port, restore, positions};
 }
 describe("guided workflow", () => {
   it.each(["one", "two"] as const)(
     "confirms %s repeatable signal(s) with irregular observed trials and offset retunes",
     async (mode) => {
-      const { search, positions } = fixture(mode);
+      const {search, positions} = fixture(mode);
       await search.baseline();
       expect(search.state.stage).toBe("ready");
       await search.discover();
@@ -254,10 +263,10 @@ describe("guided workflow", () => {
         expect(c.stableFrequency).toBe(true);
       }
       expect(new Set(positions).size).toBeGreaterThan(search.windows.length);
-    },
+    }
   );
   it("reports an inconclusive search when activity does not follow prompts", async () => {
-    const { search } = fixture("unrelated");
+    const {search} = fixture("unrelated");
     await search.baseline();
     await search.discover();
     await search.confirm();
@@ -271,8 +280,8 @@ describe("guided workflow", () => {
     f.port.measure = (_, __, ___, signal) =>
       new Promise((_, reject) =>
         signal.addEventListener("abort", () => reject(Error("aborted")), {
-          once: true,
-        }),
+          once: true
+        })
       );
     const running = f.search.baseline();
     await f.search.cancel();
@@ -303,15 +312,15 @@ it("can verify distinct tuner offsets at both receiver tuning limits", () => {
     const centers = confirmationCenters(hz, rate, resolution, limits);
     expect(centers).toHaveLength(2);
     expect(Math.abs(centers[0] - centers[1])).toBeGreaterThanOrEqual(
-      4 * resolution,
+      4 * resolution
     );
     expect(
       centers.every(
         (center) =>
           center >= 24e6 &&
           center <= 1766e6 &&
-          validFrequency(hz, { center, usableRate: rate }),
-      ),
+          validFrequency(hz, {center, usableRate: rate})
+      )
     ).toBe(true);
   }
 });
@@ -333,12 +342,14 @@ it.each(["discovery", "confirmation"] as const)(
   async (stage) => {
     const f = fixture();
     await f.search.baseline();
-    if (stage === "confirmation") await f.search.discover();
+    if (stage === "confirmation") {
+      await f.search.discover();
+    }
     f.port.measure = (_, __, ___, signal) =>
       new Promise((_, reject) =>
         signal.addEventListener("abort", () => reject(Error("aborted")), {
-          once: true,
-        }),
+          once: true
+        })
       );
     const op = stage === "discovery" ? f.search.discover() : f.search.confirm();
     await f.search.cancel();
@@ -348,25 +359,27 @@ it.each(["discovery", "confirmation"] as const)(
     expect(f.search.state.completed).toBe(0);
     expect(
       f.search.state.candidates.every(
-        (c) => c.triggerTrials === 0 && c.idleTrials === 0,
-      ),
+        (c) => c.triggerTrials === 0 && c.idleTrials === 0
+      )
     ).toBe(true);
-  },
+  }
 );
 it("includes quick trigger responses, gives idle reaction grace, and never confirms a skipped candidate", async () => {
   const f = fixture();
   await f.search.baseline();
   await f.search.discover();
-  const measure = f.port.measure,
-    reactions: { prompt: string; seconds: number; reaction: number }[] = [];
+  const measure = f.port.measure;
+  const reactions: {prompt: string; seconds: number; reaction: number}[] = [];
   f.port.measure = async (...args) => {
     const d = await measure(...args);
     reactions.push({
       prompt: f.search.state.prompt,
       seconds: args[2],
-      reaction: args[5],
+      reaction: args[5]
     });
-    if (reactions.length === 2) f.search.skipCandidate();
+    if (reactions.length === 2) {
+      f.search.skipCandidate();
+    }
     return d;
   };
   await f.search.confirm();
@@ -379,18 +392,18 @@ it("includes quick trigger responses, gives idle reaction grace, and never confi
 });
 
 it("uses the actual higher capture rate for short FFT measurements", () => {
-  const sampleRate = 20000000,
-    center = 600000000;
+  const sampleRate = 20000000;
+  const center = 600000000;
   const s = new SearchSampler(
     {
       id: 2,
       revision: 3,
       usableRate: sampleRate,
       seconds: 0.0002,
-      reactionSeconds: 0,
+      reactionSeconds: 0
     },
     center,
-    sampleRate,
+    sampleRate
   );
   s.push(new Uint8Array(Math.ceil(0.12 * sampleRate) * 2).fill(128));
   const iq = new Uint8Array(s.targetFrames * SEARCH_FFT * 2);
@@ -403,21 +416,22 @@ it("uses the actual higher capture rate for short FFT measurements", () => {
   expect(d.seconds).toBe((s.targetFrames * SEARCH_FFT) / sampleRate);
   const peak = d.peak.indexOf(Math.max(...d.peak));
   expect(
-    Math.abs(((peak - SEARCH_FFT / 2) * sampleRate) / SEARCH_FFT - 6000000),
+    Math.abs(((peak - SEARCH_FFT / 2) * sampleRate) / SEARCH_FFT - 6000000)
   ).toBeLessThan(sampleRate / SEARCH_FFT);
 });
 
 it("can discover a power change within a broad signal that was already persistent at baseline", () => {
-  const e = new SearchEvidence(ranges, resolution),
-    base = dwell(),
-    changed = dwell();
-  for (let i = SEARCH_FFT / 2 + 70; i < SEARCH_FFT / 2 + 120; i++) {
-    base.mean[i] = 1e-4;
-    base.peak[i] = 1e-4;
-    base.hits[i] = 400;
-    changed.mean[i] = 6e-4;
-    changed.peak[i] = 6e-4;
-    changed.hits[i] = 400;
+  const e = new SearchEvidence(ranges, resolution);
+  const base = dwell();
+  const changed = dwell();
+  const range = [SEARCH_FFT / 2 + 70, SEARCH_FFT / 2 + 120] as const;
+  for (const [capture, power] of [
+    [base, 1e-4],
+    [changed, 6e-4]
+  ] as const) {
+    capture.mean.fill(power, ...range);
+    capture.peak.fill(power, ...range);
+    capture.hits.fill(400, ...range);
   }
   e.add("baseline", base);
   e.add("discovery", changed);
@@ -426,8 +440,8 @@ it("can discover a power change within a broad signal that was already persisten
 });
 
 it("bounds wide-search statistics without losing short peaks, duplicating visits, or changing the FFT frequency axis", () => {
-  const broad = [{ low: 24e6, high: 1766e6 }],
-    binHz = searchBinHz(broad, rate);
+  const broad = [{low: 24e6, high: 1766e6}];
+  const binHz = searchBinHz(broad, rate);
   expect((broad[0].high - broad[0].low) / binHz).toBeLessThanOrEqual(200000);
   expect(binHz).toBeGreaterThan(resolution);
   const e = new SearchEvidence(broad, binHz);

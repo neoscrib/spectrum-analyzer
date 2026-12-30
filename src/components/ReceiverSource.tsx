@@ -1,6 +1,6 @@
-import { useState } from "react";
-import type { ReceiverInfo, SourceOptions } from "../sources/model";
-import { discoverBridge, type BridgeReceiver } from "../sources/soapy";
+import {useState} from "react";
+import type {ReceiverInfo, SourceOptions} from "../sources/model";
+import {discoverBridge, type BridgeReceiver} from "../sources/soapy";
 export function ReceiverSource({
   options,
   info,
@@ -8,7 +8,7 @@ export function ReceiverSource({
   onChange,
   known,
   rate,
-  onRateChange,
+  onRateChange
 }: {
   rate: number;
   onRateChange: (rate: number) => void;
@@ -18,9 +18,26 @@ export function ReceiverSource({
   disabled: boolean;
   onChange: (next: SourceOptions) => void;
 }) {
-  const [finding, setFinding] = useState(false),
-    [error, setError] = useState("");
+  const [finding, setFinding] = useState(false);
+  const [error, setError] = useState("");
   const [devices, setDevices] = useState<BridgeReceiver[]>([]);
+  const receiverInfo = () => {
+    if (options.kind === "spyserver") {
+      return " SpyServer IQ is converted to CU8 and resampled when needed; conversion does not add RF bandwidth.";
+    }
+    if (options.kind === "soapy") {
+      const precision = {
+        cu8: " and 8-bit quantization",
+        cs16: " and signed 16-bit quantization",
+        cf32: "; float32 precision is retained without integer quantization"
+      };
+      return ` Bridge conversion includes streaming resampling when needed${precision[info.format]}.`;
+    }
+    if (options.kind === "hackrf") {
+      return " Signed IQ is converted losslessly to unsigned IQ. The RX filter follows capture rate; RF amplifier off.";
+    }
+    return " Native IQ passes through unchanged.";
+  };
   return (
     <div className="receiver-source">
       <label>
@@ -32,18 +49,25 @@ export function ReceiverSource({
           onChange={(e) => {
             setError("");
             setDevices([]);
+            const sourceUrl = () => {
+              if (e.target.value === "spyserver") {
+                if (options.url.startsWith("sdr://")) {
+                  return options.url;
+                }
+                return "sdr://";
+              }
+              if (
+                e.target.value === "soapy" &&
+                options.url.startsWith("sdr://")
+              ) {
+                return "ws://127.0.0.1:8092";
+              }
+              return options.url;
+            };
             onChange({
               ...options,
               kind: e.target.value as SourceOptions["kind"],
-              url:
-                e.target.value === "spyserver"
-                  ? options.url.startsWith("sdr://")
-                    ? options.url
-                    : "sdr://"
-                  : e.target.value === "soapy" &&
-                      options.url.startsWith("sdr://")
-                    ? "ws://127.0.0.1:8092"
-                    : options.url,
+              url: sourceUrl()
             });
           }}
         >
@@ -92,7 +116,7 @@ export function ReceiverSource({
               onChange={(event) =>
                 onChange({
                   ...options,
-                  iqFormat: event.target.value as SourceOptions["iqFormat"],
+                  iqFormat: event.target.value as SourceOptions["iqFormat"]
                 })
               }
             >
@@ -114,7 +138,7 @@ export function ReceiverSource({
               aria-label="SDR bridge URL"
               value={options.url}
               disabled={disabled || finding}
-              onChange={(e) => onChange({ ...options, url: e.target.value })}
+              onChange={(e) => onChange({...options, url: e.target.value})}
             />
           </label>
           <label>
@@ -124,7 +148,7 @@ export function ReceiverSource({
               placeholder="driver=airspy,serial=… (blank: first receiver)"
               value={options.args}
               disabled={disabled || finding}
-              onChange={(e) => onChange({ ...options, args: e.target.value })}
+              onChange={(e) => onChange({...options, args: e.target.value})}
             />
           </label>
           <details>
@@ -137,9 +161,7 @@ export function ReceiverSource({
                 autoComplete="off"
                 value={options.token ?? ""}
                 disabled={disabled || finding}
-                onChange={(e) =>
-                  onChange({ ...options, token: e.target.value })
-                }
+                onChange={(e) => onChange({...options, token: e.target.value})}
               />
             </label>
           </details>
@@ -152,10 +174,11 @@ export function ReceiverSource({
               try {
                 const found = await discoverBridge(options);
                 setDevices(found);
-                if (!found.length)
+                if (!found.length) {
                   setError(
-                    "No receivers found. Install the SoapySDR module for your radio and check the bridge host's USB permissions.",
+                    "No receivers found. Install the SoapySDR module for your radio and check the bridge host's USB permissions."
                   );
+                }
               } catch (e) {
                 setError(e instanceof Error ? e.message : String(e));
               } finally {
@@ -176,7 +199,7 @@ export function ReceiverSource({
                     : ""
                 }
                 disabled={disabled}
-                onChange={(e) => onChange({ ...options, args: e.target.value })}
+                onChange={(e) => onChange({...options, args: e.target.value})}
               >
                 <option value="" disabled>
                   Select a receiver
@@ -217,13 +240,13 @@ export function ReceiverSource({
               value={options.spyBandwidth ?? 0}
               disabled={disabled || finding || rate > 2400000}
               onChange={(e) =>
-                onChange({ ...options, spyBandwidth: Number(e.target.value) })
+                onChange({...options, spyBandwidth: Number(e.target.value)})
               }
             >
               <option value={0}>Automatic · selected decoder</option>
               {[
                 125000, 250000, 500000, 1000000, 2000000, 4000000, 8000000,
-                20000000,
+                20000000
               ].map((rate) => (
                 <option key={rate} value={rate}>
                   {rate >= 1e6 ? `${rate / 1e6} MHz` : `${rate / 1000} kHz`}
@@ -238,7 +261,7 @@ export function ReceiverSource({
               placeholder="sdr://hostname:5555"
               value={options.url}
               disabled={disabled || finding}
-              onChange={(e) => onChange({ ...options, url: e.target.value })}
+              onChange={(e) => onChange({...options, url: e.target.value})}
             />
           </label>
           <p className="caption">
@@ -271,13 +294,7 @@ export function ReceiverSource({
         {known
           ? `${info.nativeFormat.toUpperCase()} · ${(info.nativeRate / 1e6).toFixed(3)} MSPS device → ${info.format.toUpperCase()} · ${rate / 1e6} MSPS capture.`
           : `Device capabilities are read when you connect. Selected capture: ${info.format.toUpperCase()} at ${rate / 1e6} MSPS.`}
-        {options.kind === "spyserver"
-          ? " SpyServer IQ is converted to CU8 and resampled when needed; conversion does not add RF bandwidth."
-          : options.kind === "soapy"
-            ? ` Bridge conversion includes streaming resampling when needed${info.format === "cu8" ? " and 8-bit quantization" : info.format === "cs16" ? " and signed 16-bit quantization" : "; float32 precision is retained without integer quantization"}.`
-            : options.kind === "hackrf"
-              ? " Signed IQ is converted losslessly to unsigned IQ. The RX filter follows capture rate; RF amplifier off."
-              : " Native IQ passes through unchanged."}
+        {receiverInfo()}
       </p>
     </div>
   );

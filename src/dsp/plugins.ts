@@ -1,10 +1,10 @@
-import type { MeteorBiasCommand } from "../meteor/bias";
-import type { DecoderInput } from "../meteor/model";
-import type { Settings } from "../model";
-import type { DecoderEvent } from "../types";
-import type { P25Policy } from "../p25/model";
-import type { NfmMonitorConfig } from "../presets/model";
-import type { SameOptions } from "../same/model";
+import type {MeteorBiasCommand} from "../meteor/bias";
+import type {DecoderInput} from "../meteor/model";
+import type {Settings} from "../model";
+import type {DecoderEvent} from "../types";
+import type {P25Policy} from "../p25/model";
+import type {NfmMonitorConfig} from "../presets/model";
+import type {SameOptions} from "../same/model";
 
 /** A worker-owned instance, recreated on configuration/revision changes.
  * CU8 inputs remain worker-owned. Output buffers transfer ownership to consumers.
@@ -22,7 +22,7 @@ export interface DecoderPlugin {
   recenter?(settings: Settings): void;
   setMultiplexEnabled?(
     enabled: boolean,
-    options?: import("../plot-settings").MultiplexOptions,
+    options?: import("../plot-settings").MultiplexOptions
   ): void;
   setStereoEnabled?(enabled: boolean): void;
   setRdsEnabled?(enabled: boolean): void;
@@ -35,7 +35,7 @@ export async function createDecoder(
   s: Settings,
   policy: P25Policy,
   monitor: NfmMonitorConfig | null,
-  input?: DecoderInput,
+  input?: DecoderInput
 ): Promise<DecoderPlugin | undefined> {
   switch (s.decoder) {
     case "goes":

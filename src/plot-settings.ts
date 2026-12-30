@@ -15,7 +15,7 @@ export interface PlotSettings {
 
 export const defaultPlots: PlotSettings = {
   spectrumFps: 0, // Original timing: wait at least 30 ms between RF transforms.
-  multiplex: { fps: 10, decayMs: 600 },
+  multiplex: {fps: 10, decayMs: 600}
 };
 
 export function loadPlots() {
@@ -27,20 +27,20 @@ export function loadPlots() {
       spectrumFps: valid(
         spectrumRates,
         saved?.spectrumFps,
-        defaultPlots.spectrumFps,
+        defaultPlots.spectrumFps
       ),
       multiplex: {
         fps: valid(
           multiplexRates,
           saved?.multiplex?.fps,
-          defaultPlots.multiplex.fps,
+          defaultPlots.multiplex.fps
         ),
         decayMs: valid(
           decayTimesMs,
           saved?.multiplex?.decayMs,
-          defaultPlots.multiplex.decayMs,
-        ),
-      },
+          defaultPlots.multiplex.decayMs
+        )
+      }
     };
   } catch {
     return defaultPlots;
@@ -57,9 +57,12 @@ export class SpectrumClock {
     this.next = -Infinity;
   }
   due(now: number) {
-    if (now < this.next) return false;
-    if (this.fps === 0) this.next = now + 30;
-    else {
+    if (now < this.next) {
+      return false;
+    }
+    if (this.fps === 0) {
+      this.next = now + 30;
+    } else {
       const period = 1000 / this.fps;
       this.next = (now - this.next >= period ? now : this.next) + period;
     }

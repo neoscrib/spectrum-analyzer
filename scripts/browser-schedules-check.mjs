@@ -1,20 +1,20 @@
-import { chromium, expect } from "@playwright/test";
-import { mkdir, readFile } from "node:fs/promises";
+import {chromium, expect} from "@playwright/test";
+import {mkdir, readFile} from "node:fs/promises";
 const dir = "artifacts/schedules";
-await mkdir(dir, { recursive: true });
+await mkdir(dir, {recursive: true});
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
+  executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome"
 });
 const page = await browser.newPage({
-  viewport: { width: 1280, height: 980 },
-  serviceWorkers: "block",
+  viewport: {width: 1280, height: 980},
+  serviceWorkers: "block"
 });
 page.setDefaultTimeout(7000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
-const label = (name, root = page) => root.getByLabel(name, { exact: true });
+const label = (name, root = page) => root.getByLabel(name, {exact: true});
 const button = (name, root = page) =>
-  root.getByRole("button", { name, exact: true });
+  root.getByRole("button", {name, exact: true});
 const status = page.getByTestId("iq-recording-status");
 const modal = page.locator("dialog.schedule-dialog");
 const jobs = page.locator(".schedule-section article");
@@ -28,7 +28,7 @@ async function exportAudio(item, kind) {
   const download = page.waitForEvent("download");
   await button("Download", item).click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(new RegExp("[.]" + kind + "$"));
+  expect(file.suggestedFilename().endsWith("." + kind)).toBe(true);
   const path = dir + "/manual." + kind;
   await file.saveAs(path);
   const bytes = await readFile(path);
@@ -41,19 +41,19 @@ async function exportAudio(item, kind) {
     expect(bytes.toString("ascii", 0, 4)).toBe("OggS");
     expect(bytes.length).toBeLessThan(27000);
   }
-  await item.getByText("Preview", { exact: true }).click();
+  await item.getByText("Preview", {exact: true}).click();
   const preview = item.locator("audio");
   await expect(preview).toHaveAttribute("src", /^blob:/);
   const decoded = await preview.evaluate(async (audio) => {
     const context = new OfflineAudioContext(2, 96000, 48000);
     const sound = await context.decodeAudioData(
-      await (await fetch(audio.src)).arrayBuffer(),
+      await (await fetch(audio.src)).arrayBuffer()
     );
     const pcm = sound.getChannelData(0);
     return {
       duration: sound.duration,
       channels: sound.numberOfChannels,
-      rms: Math.sqrt(pcm.reduce((n, v) => n + v * v, 0) / pcm.length),
+      rms: Math.sqrt(pcm.reduce((n, v) => n + v * v, 0) / pcm.length)
     };
   });
   console.log(kind, bytes.length, decoded);
@@ -90,20 +90,20 @@ try {
   await label("Ends", modal).selectOption("after");
   await expect(modal.locator("time")).toHaveCount(3);
   for (const width of [1280, 390, 320]) {
-    await page.setViewportSize({ width, height: 980 });
+    await page.setViewportSize({width, height: 980});
     expect(
       await modal.evaluate(
         (d) =>
           d.scrollWidth <= d.clientWidth &&
-          document.documentElement.scrollWidth <= innerWidth,
-      ),
+          document.documentElement.scrollWidth <= innerWidth
+      )
     ).toBeTruthy();
-    await modal.screenshot({ path: dir + "/calendar-" + width + ".png" });
+    await modal.screenshot({path: dir + "/calendar-" + width + ".png"});
   }
-  await page.setViewportSize({ width: 1280, height: 980 });
+  await page.setViewportSize({width: 1280, height: 980});
   await button("ISO 8601", modal).click();
   await expect(label("ISO 8601 interval", modal)).toHaveValue(
-    /^R4\/.+\/PT2S\/F1WL\{.+\}KN$/,
+    /^R4\/.+\/PT2S\/F1WL\{.+\}KN$/
   );
   await button("Save schedule").click();
   await button("Pause Weekly").click();
@@ -126,7 +126,7 @@ try {
   await label("Notebook folder", modal).fill("Weather/Tests");
   await button("ISO 8601", modal).click();
   await label("ISO 8601 interval", modal).fill(
-    "R2/" + local(Date.now() + 4500) + "/PT2S/F5S",
+    "R2/" + local(Date.now() + 4500) + "/PT2S/F5S"
   );
   await button("Save schedule").click();
   await expect(jobs).toContainText("Receiver ready");
@@ -155,7 +155,7 @@ try {
   await expect(status).toHaveText("Recording");
   await expect(status).toHaveText("Saved to library");
   await expect(page.getByTestId("iq-recording-size")).toContainText(
-    "1.000 s · 4.8 MB",
+    "1.000 s · 4.8 MB"
   );
   // One receiver cannot start a second capture over a manual one.
   await button("Clear recording status").click();
@@ -165,7 +165,7 @@ try {
   await label("Start time", modal).fill(local(Date.now() + 3500));
   await button("Save schedule").click();
   await button("Record audio").click();
-  await expect(jobs.filter({ hasText: "Overlap" })).toContainText("Skipped");
+  await expect(jobs.filter({hasText: "Overlap"})).toContainText("Skipped");
   await expect(status).toHaveText("Recording");
   await button("Stop audio recording").click();
   await expect(status).toHaveText("Saved to library");
@@ -176,25 +176,24 @@ try {
   await label("Duration unit", modal).selectOption("1");
   await label("Duration amount", modal).fill("1");
   await button("Save schedule").click();
-  await expect(jobs.filter({ hasText: "Disconnected" })).toContainText(
-    "Missed",
-    { timeout: 7000 },
-  );
+  await expect(jobs.filter({hasText: "Disconnected"})).toContainText("Missed", {
+    timeout: 7000
+  });
   await button("Open library").click();
   await expect(page.locator(".library-item")).toHaveCount(6);
   await expect(
-    page.locator(".library-item").filter({ hasText: "Retune" }),
+    page.locator(".library-item").filter({hasText: "Retune"})
   ).toHaveCount(2);
   await button("Close library").click();
   await button("Operator's Notes").click();
   await expect(page.getByRole("dialog")).toContainText("Weather");
   expect(errors).toEqual([]);
   console.log(
-    "Manual audio, timed tuning and restore, weekly calendar, recurring Opus, one-time IQ and notes passed",
+    "Manual audio, timed tuning and restore, weekly calendar, recurring Opus, one-time IQ and notes passed"
   );
 } catch (e) {
   console.error(errors, await page.locator(".iq-panel").innerText());
-  await page.screenshot({ path: dir + "/error.png" });
+  await page.screenshot({path: dir + "/error.png"});
   throw e;
 } finally {
   await browser.close();

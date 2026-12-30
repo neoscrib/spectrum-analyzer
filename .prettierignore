@@ -1,0 +1,11 @@
+dist/
+coverage/
+artifacts/
+wasm/target/
+.stryker-tmp/
+
+# Generated WASM bindings and runtimes
+src/wasm/
+src/wasm-*/*.js
+src/dmr/wasm_exec.js
+public/whisper/*.js

@@ -1,12 +1,12 @@
-import { useState } from "react";
-import type { Settings } from "../model";
-import type { ReplayState } from "../radio";
-import type { IqFormat } from "../meteor/model";
-import { useReplayFiles } from "../recording/ReplayFiles";
+import {useState} from "react";
+import type {Settings} from "../model";
+import type {ReplayState} from "../radio";
+import type {IqFormat} from "../meteor/model";
+import {useReplayFiles} from "../recording/ReplayFiles";
 import {
   inspectIqReplay,
   replayLimits,
-  type IqReplayRequest,
+  type IqReplayRequest
 } from "../recording/replay";
 
 export function IqReplayControls({
@@ -19,30 +19,39 @@ export function IqReplayControls({
   onStop,
   className,
   startLabel,
-  referenceTime,
+  referenceTime
 }: {
   label: string;
   settings: Settings;
   active: boolean;
   busy: boolean;
   replay: ReplayState | null;
-  onReplay(request: IqReplayRequest): Promise<void>;
-  onStop(): Promise<void>;
+  onReplay: (request: IqReplayRequest) => Promise<void>;
+  onStop: () => Promise<void>;
   className: string;
   startLabel?: string;
   referenceTime?: () => string | undefined;
 }) {
-  const { files, update } = useReplayFiles();
+  const {files, update} = useReplayFiles();
   const [error, setError] = useState("");
   const [preparing, setPreparing] = useState(false);
   const disabled = active || busy || preparing;
   const limits = replayLimits(settings.decoder);
   const allowFast = ["none", "gps", "dmr", "ais", "goes", "adsb"].includes(
-    settings.decoder,
+    settings.decoder
   );
   const wav =
     settings.decoder === "goes" && /\.wav$/i.test(files.file?.name ?? "");
   const rate = files.rate ?? String(settings.sampleRate);
+  const replayStatus = () => {
+    if (replay?.phase === "playing") {
+      return "Replaying";
+    }
+    if (replay?.phase === "complete") {
+      return "Replay complete";
+    }
+    return "Replay stopped";
+  };
   return (
     <>
       <p className="caption">
@@ -64,7 +73,7 @@ export function IqReplayControls({
             }
             disabled={disabled}
             onChange={(event) => {
-              update({ file: event.target.files?.[0] });
+              update({file: event.target.files?.[0]});
               setError("");
             }}
           />
@@ -77,7 +86,7 @@ export function IqReplayControls({
             accept=".sigmf-meta,.json"
             disabled={disabled}
             onChange={(event) => {
-              update({ metadata: event.target.files?.[0] });
+              update({metadata: event.target.files?.[0]});
               setError("");
             }}
           />
@@ -92,7 +101,7 @@ export function IqReplayControls({
             step="any"
             value={rate}
             disabled={disabled || !!files.metadata || wav}
-            onChange={(event) => update({ rate: event.target.value })}
+            onChange={(event) => update({rate: event.target.value})}
           />
         </label>
         <label>
@@ -102,7 +111,7 @@ export function IqReplayControls({
             value={files.format}
             disabled={disabled || !!files.metadata || wav}
             onChange={(event) =>
-              update({ format: event.target.value as IqFormat })
+              update({format: event.target.value as IqFormat})
             }
           >
             {!limits.formats.includes(files.format) && (
@@ -110,15 +119,22 @@ export function IqReplayControls({
                 Unsupported selected format
               </option>
             )}
-            {limits.formats.map((format) => (
-              <option key={format} value={format}>
-                {format === "cu8"
-                  ? "CU8"
-                  : format === "cs16"
-                    ? "CS16 little-endian"
-                    : "CF32 little-endian"}
-              </option>
-            ))}
+            {limits.formats.map((format) => {
+              const formatLabel = () => {
+                if (format === "cu8") {
+                  return "CU8";
+                }
+                if (format === "cs16") {
+                  return "CS16 little-endian";
+                }
+                return "CF32 little-endian";
+              };
+              return (
+                <option key={format} value={format}>
+                  {formatLabel()}
+                </option>
+              );
+            })}
           </select>
         </label>
         {allowFast && (
@@ -127,7 +143,7 @@ export function IqReplayControls({
               type="checkbox"
               checked={files.fast}
               disabled={disabled}
-              onChange={(event) => update({ fast: event.target.checked })}
+              onChange={(event) => update({fast: event.target.checked})}
             />
             Process as fast as possible
           </label>
@@ -149,18 +165,20 @@ export function IqReplayControls({
           className="button"
           disabled={!files.file || disabled}
           onClick={async () => {
-            if (!files.file || disabled) return;
+            if (!files.file || disabled) {
+              return;
+            }
             setPreparing(true);
             setError("");
             try {
               const request = await inspectIqReplay(
                 files.file,
                 files.metadata,
-                { ...settings, sampleRate: Number(rate) },
+                {...settings, sampleRate: Number(rate)},
                 referenceTime?.(),
-                files.format,
+                files.format
               );
-              await onReplay({ ...request, fast: allowFast && files.fast });
+              await onReplay({...request, fast: allowFast && files.fast});
             } catch (error) {
               setError(error instanceof Error ? error.message : String(error));
             } finally {
@@ -177,7 +195,7 @@ export function IqReplayControls({
           className="button secondary"
           disabled={disabled || (!files.file && !files.metadata)}
           onClick={() => {
-            update({ file: undefined, metadata: undefined });
+            update({file: undefined, metadata: undefined});
             setError("");
           }}
         >
@@ -186,11 +204,7 @@ export function IqReplayControls({
       </div>
       {replay && (
         <p className="caption" role="status">
-          {replay.phase === "playing"
-            ? "Replaying"
-            : replay.phase === "complete"
-              ? "Replay complete"
-              : "Replay stopped"}
+          {replayStatus()}
           {" · "}
           {replay.seconds.toFixed(3)} s · {replay.sampleRate / 1e6} MSPS
         </p>

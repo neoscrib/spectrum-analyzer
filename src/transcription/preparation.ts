@@ -1,6 +1,6 @@
-import { SpeechResampler } from "./resampler";
-import { TransmissionSegmenter, type SegmentEvent } from "./segmenter";
-import type { SpeechAudio, SpeechReceiver, TranscriptionConfig } from "./types";
+import {SpeechResampler} from "./resampler";
+import {TransmissionSegmenter, type SegmentEvent} from "./segmenter";
+import type {SpeechAudio, SpeechReceiver, TranscriptionConfig} from "./types";
 
 interface Stream {
   epoch: string;
@@ -17,10 +17,12 @@ export class SpeechPreparation {
   private streams = new Map<string, Stream>();
   constructor(
     private config: TranscriptionConfig,
-    private emit: (event: SegmentEvent) => void,
+    private emit: (event: SegmentEvent) => void
   ) {}
   push(packet: SpeechAudio, now = performance.now()) {
-    if (this.config.receivers[packet.receiver.id]?.enabled === false) return;
+    if (this.config.receivers[packet.receiver.id]?.enabled === false) {
+      return;
+    }
     const key = `${packet.receiver.id}:${packet.streamId}`;
     let stream = this.streams.get(key);
     if (
@@ -53,8 +55,8 @@ export class SpeechPreparation {
           this.config,
           packet.receiver,
           packet.referenceMs,
-          this.emit,
-        ),
+          this.emit
+        )
       };
       this.streams.set(key, stream);
     }
@@ -63,7 +65,7 @@ export class SpeechPreparation {
     stream.segmenter.push(
       samples,
       packet.startSeconds - 47 / packet.sampleRate,
-      packet.gate,
+      packet.gate
     );
     stream.expected =
       packet.startSeconds +
@@ -73,14 +75,17 @@ export class SpeechPreparation {
   expire(now = performance.now()) {
     // Digital voice supplies PCM only while a clear stream exists. End at its
     // last observed sample, rather than manufacturing an unobserved RF tail.
-    for (const [key, s] of this.streams)
+    for (const [key, s] of this.streams) {
       if (now - s.touched > this.config.postRollMs + this.config.hangMs + 250) {
         s.segmenter.finish("audio stream ended");
         this.streams.delete(key);
       }
+    }
   }
   end(reason: string) {
-    for (const stream of this.streams.values()) stream.segmenter.finish(reason);
+    for (const stream of this.streams.values()) {
+      stream.segmenter.finish(reason);
+    }
     this.streams.clear();
   }
 }

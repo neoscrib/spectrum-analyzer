@@ -1,44 +1,44 @@
-import { AccelerationControl } from "./components/AccelerationControl";
-import { report as reportAcceleration } from "./gpu/runtime";
-import { defaultLiveDoppler } from "./meteor/live-doppler";
-import { TranscriptionController } from "./transcription/controller";
+import {AccelerationControl} from "./components/AccelerationControl";
+import {report as reportAcceleration} from "./gpu/runtime";
+import {defaultLiveDoppler} from "./meteor/live-doppler";
+import {TranscriptionController} from "./transcription/controller";
 const TranscriptionPanel = lazy(
-  () => import("./components/TranscriptionPanel"),
+  () => import("./components/TranscriptionPanel")
 );
-import type { AdsbBatch } from "./adsb/model";
-import { applyGpsOptions } from "./model";
-import { gpsFrequency, type GpsBatch } from "./gps/model";
-import { captureCenter, downlink, nextTune } from "./dmr/capacity";
-import type { DmrBatch, DmrControls } from "./dmr/model";
-import type { AcquireSurvey, ScanReport } from "./dmr/discovery";
-import { AIS_CENTER, AIS_CHANNELS, type AisBatch } from "./ais/model";
-import { GOES_HZ } from "./goes/model";
-import { addBatch, type Archive } from "./goes/archive";
+import type {AdsbBatch} from "./adsb/model";
+import {applyGpsOptions} from "./model";
+import {gpsFrequency, type GpsBatch} from "./gps/model";
+import {captureCenter, downlink, nextTune} from "./dmr/capacity";
+import type {DmrBatch, DmrControls} from "./dmr/model";
+import type {AcquireSurvey, ScanReport} from "./dmr/discovery";
+import {AIS_CENTER, AIS_CHANNELS, type AisBatch} from "./ais/model";
+import {GOES_HZ} from "./goes/model";
+import {addBatch, type Archive} from "./goes/archive";
 const GoesPanel = lazy(() => import("./components/GoesPanel"));
 const DmrPanel = lazy(() => import("./components/DmrPanel"));
 const OperatorNotes = lazy(() => import("./notes/OperatorNotes"));
 const Library = lazy(() => import("./library/Library"));
-import type { Asset, NoteTarget } from "./library/db";
-import { useReplayFiles } from "./recording/ReplayFiles";
-import { destination } from "./recording/destination";
-import type { Schedule } from "./recording/schedules";
+import type {Asset, NoteTarget} from "./library/db";
+import {useReplayFiles} from "./recording/ReplayFiles";
+import {destination} from "./recording/destination";
+import type {Schedule} from "./recording/schedules";
 const AisPanel = lazy(() => import("./components/AisPanel"));
 const GpsPanel = lazy(() => import("./components/GpsPanel"));
 const AdsbPanel = lazy(() =>
-  import("./components/AdsbPanel").then((m) => ({ default: m.AdsbPanel })),
+  import("./components/AdsbPanel").then((m) => ({default: m.AdsbPanel}))
 );
-import type { MeteorBiasCommand } from "./meteor/bias";
-import { MeteorImageStore } from "./meteor/image-store";
-import type { MeteorStatus, ChannelImage } from "./meteor/model";
-import type { MeteorReplayRequest } from "./components/MeteorPanel";
-import type { ReplayState } from "./radio";
-import type { SameBatch } from "./same/model";
-import type { IqReplayRequest } from "./recording/replay";
+import type {MeteorBiasCommand} from "./meteor/bias";
+import {MeteorImageStore} from "./meteor/image-store";
+import type {MeteorStatus, ChannelImage} from "./meteor/model";
+import type {MeteorReplayRequest} from "./components/MeteorPanel";
+import type {ReplayState} from "./radio";
+import type {SameBatch} from "./same/model";
+import type {IqReplayRequest} from "./recording/replay";
 const SamePanel = lazy(() =>
-  import("./components/SamePanel").then((m) => ({ default: m.SamePanel })),
+  import("./components/SamePanel").then((m) => ({default: m.SamePanel}))
 );
 const MeteorPanel = lazy(() =>
-  import("./components/MeteorPanel").then((m) => ({ default: m.MeteorPanel })),
+  import("./components/MeteorPanel").then((m) => ({default: m.MeteorPanel}))
 );
 import {
   useEffect,
@@ -48,7 +48,7 @@ import {
   useState,
   lazy,
   Suspense,
-  type SetStateAction,
+  type SetStateAction
 } from "react";
 import {
   Activity,
@@ -68,57 +68,53 @@ import {
   Square,
   Usb,
   Volume2,
-  X,
+  X
 } from "lucide-react";
-import { BrowserAudio } from "./audio";
-import { Spectrum } from "./components/Spectrum";
-import { PlotRefresh } from "./components/PlotRefresh";
-import { loadPlots, plotSettingsKey } from "./plot-settings";
+import {BrowserAudio} from "./audio";
+import {Spectrum} from "./components/Spectrum";
+import {PlotRefresh} from "./components/PlotRefresh";
+import {loadPlots, plotSettingsKey} from "./plot-settings";
 import {
   CollapsibleSection,
-  usePhoneLayout,
+  usePhoneLayout
 } from "./components/CollapsibleSection";
-import { FindFrequency } from "./components/FindFrequency";
-import type { Candidate } from "./find-frequency/model";
-import type { SearchPort } from "./find-frequency/workflow";
-import { MultiplexSpectrumView } from "./components/MultiplexSpectrum";
-import { RdsPanel } from "./components/RdsPanel";
-import type { RdsStatus } from "./rds/model";
-import { WwvPanel } from "./components/WwvPanel";
-import { P25Panel } from "./components/P25Panel";
-import { PresetPanel } from "./components/PresetPanel";
-import { RecordingPanel } from "./components/RecordingPanel";
+import {FindFrequency} from "./components/FindFrequency";
+import type {Candidate} from "./find-frequency/model";
+import type {SearchPort} from "./find-frequency/workflow";
+import {MultiplexSpectrumView} from "./components/MultiplexSpectrum";
+import {RdsPanel} from "./components/RdsPanel";
+import type {RdsStatus} from "./rds/model";
+import {WwvPanel} from "./components/WwvPanel";
+import {P25Panel} from "./components/P25Panel";
+import {PresetPanel} from "./components/PresetPanel";
+import {RecordingPanel} from "./components/RecordingPanel";
 import {
   type RecordingRequest,
   idleRecording,
   type RecordingState,
-  type RecordingSink,
+  type RecordingSink
 } from "./recording/model";
-import { Rtl433Panel } from "./components/Rtl433Panel";
-import type {
-  Rtl433Message,
-  Rtl433Status,
-  Rtl433Protocol,
-} from "./rtl433/model";
-import { OokPanel } from "./components/OokPanel";
-import type { OokCapture, OokStatus } from "./ook/model";
-import { NfmPanel } from "./components/NfmPanel";
-import { SquelchSelect, ToneSelect } from "./components/ToneSelect";
+import {Rtl433Panel} from "./components/Rtl433Panel";
+import type {Rtl433Message, Rtl433Status, Rtl433Protocol} from "./rtl433/model";
+import {OokPanel} from "./components/OokPanel";
+import type {OokCapture, OokStatus} from "./ook/model";
+import {NfmPanel} from "./components/NfmPanel";
+import {SquelchSelect, ToneSelect} from "./components/ToneSelect";
 import {
   presetSettings,
   type NfmFeed,
   type NfmTelemetry,
   type NfmActivity,
-  type NfmMonitorConfig,
+  type NfmMonitorConfig
 } from "./presets/model";
 import {
   type P25Config,
   type P25AudioIssue,
   type P25Feed,
   type P25Event,
-  type P25Status,
+  type P25Status
 } from "./p25/model";
-import { P25SiteControls } from "./components/P25SiteControls";
+import {P25SiteControls} from "./components/P25SiteControls";
 import {
   controlMHz,
   PROFILE_KEY,
@@ -127,14 +123,14 @@ import {
   saveSite,
   siteFor,
   validControl,
-  MAX_CONTROLS,
+  MAX_CONTROLS
 } from "./p25/profiles";
-import { AutoCenterTiming, chooseP25Center } from "./p25/auto-center";
-import { P25ControlSearch, controlProposal } from "./p25/control-search";
-import { listens } from "./p25/model";
-import { audibleTalkgroup, DEFAULT_P25_MIX } from "./p25/audio";
-import { compatibility, wwvFrequencies } from "./decoders";
-import type { WwvStatus, MultiplexSpectrum } from "./types";
+import {AutoCenterTiming, chooseP25Center} from "./p25/auto-center";
+import {P25ControlSearch, controlProposal} from "./p25/control-search";
+import {listens} from "./p25/model";
+import {audibleTalkgroup, DEFAULT_P25_MIX} from "./p25/audio";
+import {compatibility, wwvFrequencies} from "./decoders";
+import type {WwvStatus, MultiplexSpectrum} from "./types";
 import {
   AUDIO_RATE,
   decoders,
@@ -144,20 +140,20 @@ import {
   readSettings,
   SAMPLE_RATE,
   validateSettings,
-  type Settings,
+  type Settings
 } from "./model";
-import { RadioSession } from "./radio";
-import { ReceiverSource } from "./components/ReceiverSource";
-import { SpectrumReplay } from "./components/SpectrumReplay";
+import {RadioSession} from "./radio";
+import {ReceiverSource} from "./components/ReceiverSource";
+import {SpectrumReplay} from "./components/SpectrumReplay";
 import {
   readSourceOptions,
   sourceDefaults,
   validateSourceDecoder,
   type ReceiverInfo,
-  type SourceOptions,
+  type SourceOptions
 } from "./sources/model";
-import { selectDecoder } from "./decoder-settings";
-import { AppAccess } from "./components/AppAccess";
+import {selectDecoder} from "./decoder-settings";
+import {AppAccess} from "./components/AppAccess";
 
 const mhz = (hz: number) => (hz / 1e6).toFixed(4);
 const spanLabel = (hz: number) =>
@@ -176,7 +172,7 @@ const emptyMetrics: Metrics = {
   cpu: 0,
   backlog: 0,
   samples: 0,
-  stereo: false,
+  stereo: false
 };
 
 export default function App() {
@@ -193,7 +189,7 @@ export default function App() {
   const receiver =
     receiverInfo ?? sourceDefaults(sourceOptions.kind, sourceOptions.iqFormat);
   useEffect(() => {
-    const { token: _token, ...saved } = sourceOptions;
+    const {token: _token, ...saved} = sourceOptions;
     localStorage.setItem("spectrum-source", JSON.stringify(saved));
   }, [sourceOptions]);
   const adsbQueue = useRef<AdsbBatch[]>([]);
@@ -222,12 +218,14 @@ export default function App() {
   const [rtlStatus, setRtlStatus] = useState<Rtl433Status | null>(null);
   const [rtlProtocols, setRtlProtocols] = useState<Rtl433Protocol[]>([]);
   const [rtlMessages, setRtlMessages] = useState<Rtl433Message[]>([]);
-  const rtlLatest = useRef<Rtl433Status | null>(null),
-    rtlPending = useRef<Rtl433Message[]>([]),
-    rtlId = useRef(0);
+  const rtlLatest = useRef<Rtl433Status | null>(null);
+  const rtlPending = useRef<Rtl433Message[]>([]);
+  const rtlId = useRef(0);
   const [rtlTest, setRtlTest] = useState(false);
   function flushRtl() {
-    if (rtlLatest.current) setRtlStatus(rtlLatest.current);
+    if (rtlLatest.current) {
+      setRtlStatus(rtlLatest.current);
+    }
     if (rtlPending.current.length) {
       const messages = rtlPending.current.splice(0);
       setRtlMessages((old) => [...old, ...messages].slice(-300));
@@ -235,9 +233,9 @@ export default function App() {
   }
   const [ookStatus, setOokStatus] = useState<OokStatus | null>(null);
   const [ookCaptures, setOokCaptures] = useState<OokCapture[]>([]);
-  const ookLatest = useRef<OokStatus | null>(null),
-    ookPending = useRef<OokCapture[]>([]),
-    ookId = useRef(0);
+  const ookLatest = useRef<OokStatus | null>(null);
+  const ookPending = useRef<OokCapture[]>([]);
+  const ookId = useRef(0);
   const [ookTest, setOokTest] = useState(false);
   const [profiles, setProfiles] = useState(() => loadProfiles(settings));
   const [profileSaveFailed, setProfileSaveFailed] = useState(false);
@@ -247,7 +245,7 @@ export default function App() {
       : (profiles.lastControl ?? settings.channel);
   const p25Config = useMemo(
     () => siteFor(profiles.sites, profileHz) ?? newSite(profileHz),
-    [profiles.sites, profileHz],
+    [profiles.sites, profileHz]
   );
   const primary = p25Config.controls[0];
   function setP25Config(change: SetStateAction<P25Config>) {
@@ -259,14 +257,14 @@ export default function App() {
   }
   const [p25Feed, setP25Feed] = useState<P25Feed>({
     status: null,
-    events: [],
+    events: []
   });
   const [p25Generation, setP25Generation] = useState(0);
-  const [nfmFeed, setNfmFeed] = useState<NfmFeed>({ status: null, events: [] });
-  const nfmStatus = useRef<NfmTelemetry | null>(null),
-    nfmPending = useRef<NfmActivity[]>([]);
+  const [nfmFeed, setNfmFeed] = useState<NfmFeed>({status: null, events: []});
+  const nfmStatus = useRef<NfmTelemetry | null>(null);
+  const nfmPending = useRef<NfmActivity[]>([]);
   const [appliedMonitor, setAppliedMonitor] = useState<NfmMonitorConfig | null>(
-    null,
+    null
   );
   const [nfmTest, setNfmTest] = useState(false);
   const [p25Test, setP25Test] = useState(false);
@@ -284,13 +282,15 @@ export default function App() {
   const [rfDraft, setRfDraft] = useState({
     gain: settings.gain ?? 25.4,
     auto: settings.gain === null,
-    ppm: String(settings.ppm),
+    ppm: String(settings.ppm)
   });
   const [source, setSource] = useState<"idle" | "live" | "test" | "replay">(
-    "idle",
+    "idle"
   );
   const [receiverBusy, setBusy] = useState(false);
-  const [searchMode, setSearchMode] = useState<"frequency" | "dmr" | null>(null);
+  const [searchMode, setSearchMode] = useState<"frequency" | "dmr" | null>(
+    null
+  );
   const surveySink = useRef<((report: ScanReport) => void) | null>(null);
   const [findCandidates, setFindCandidates] = useState<Candidate[]>([]);
   const findLock = useRef(false);
@@ -348,36 +348,40 @@ export default function App() {
   const fft = useRef<Float32Array | null>(null);
   const radio = useRef<RadioSession | null>(null);
   const audio = useRef<BrowserAudio | null>(null);
-  if (!radio.current) radio.current = new RadioSession();
+  if (!radio.current) {
+    radio.current = new RadioSession();
+  }
   radio.current.onReceiver = setReceiverInfo;
-  if (!audio.current) audio.current = new BrowserAudio();
+  if (!audio.current) {
+    audio.current = new BrowserAudio();
+  }
   const dmrControls = useRef<DmrControls | undefined>(undefined);
-  const setDmrControls = useCallback(
-    (controls: DmrControls) => {
-      dmrControls.current = controls;
-      audio.current?.setDmrControls(controls);
-    },
-    [],
-  );
+  const setDmrControls = useCallback((controls: DmrControls) => {
+    dmrControls.current = controls;
+    audio.current?.setDmrControls(controls);
+  }, []);
   const [speechEnabled, setSpeechEnabled] = useState(false);
   const transcription = useRef<TranscriptionController | null>(null);
-  if (!transcription.current)
+  if (!transcription.current) {
     transcription.current = new TranscriptionController({
-      acceleration: () => settingsRef.current.acceleration,
+      acceleration: () => settingsRef.current.acceleration
     });
+  }
   const speechAliases = useRef(p25Config);
   speechAliases.current = p25Config;
   useEffect(() => {
-    const controller = transcription.current!,
-      session = radio.current!;
+    const controller = transcription.current!;
+    const session = radio.current!;
     session.onSpeech = (packet) => {
       const tg = packet.receiver.talkgroup;
       const alias = tg
         ? speechAliases.current.rules.find(
-            (r) => tg >= r.id && tg <= (r.max ?? r.id),
+            (r) => tg >= r.id && tg <= (r.max ?? r.id)
           )?.name
         : undefined;
-      if (alias) packet.receiver.label = alias;
+      if (alias) {
+        packet.receiver.label = alias;
+      }
       controller.pushAudio(packet);
     };
     session.onSpeechEnd = controller.endInput;
@@ -401,10 +405,11 @@ export default function App() {
       findLock.current ||
       recordLocked ||
       recordIntent.current
-    )
+    ) {
       throw Error(
-        "Finish the current receiver operation or recording before searching.",
+        "Finish the current receiver operation or recording before searching."
       );
+    }
     const previous = structuredClone(settingsRef.current);
     findLock.current = true;
     setSearchMode(mode);
@@ -424,28 +429,29 @@ export default function App() {
     setDmr(null);
     surveySink.current = report;
     return {
-      tune: async ({ center, frequencies }) => {
-        const tuned = { ...previous, center, channel: frequencies[0] };
-        await radio.current!.update({ ...tuned, dmrScan: frequencies });
+      tune: async ({center, frequencies}) => {
+        const tuned = {...previous, center, channel: frequencies[0]};
+        await radio.current!.update({...tuned, dmrScan: frequencies});
         fft.current = null;
         setSettings(tuned);
       },
       restore: async () => {
         surveySink.current = null;
         try {
-          if (sourceRef.current === "live")
+          if (sourceRef.current === "live") {
             await radio.current!.update(previous);
+          }
         } finally {
           audio.current!.clear();
           unlockSearch(previous);
         }
-      },
+      }
     };
   };
   function acquireFrequencySearch(gain: number): SearchPort {
     const previous = lockForSearch("frequency");
     const monitor = appliedMonitor;
-    const draft = { ...rfDraft };
+    const draft = {...rfDraft};
     setFrozen(false);
     setSpectrumVisible(true);
     setSpectrumOpen(true);
@@ -455,22 +461,23 @@ export default function App() {
     return {
       measure: async (s, rate, seconds, signal, settled, reaction) =>
         radio.current!.measureFrequency(
-          { ...s, gain },
+          {...s, gain},
           rate,
           seconds,
           signal,
           () => {
-            setSettings({ ...s, gain });
-            setRfDraft({ gain, auto: false, ppm: String(s.ppm) });
+            setSettings({...s, gain});
+            setRfDraft({gain, auto: false, ppm: String(s.ppm)});
             fft.current = null;
             settled();
           },
-          reaction,
+          reaction
         ),
       restore: async () => {
         try {
-          if (sourceRef.current !== "live")
+          if (sourceRef.current !== "live") {
             throw Error("Receiver disconnected.");
+          }
           await radio.current!.update(previous, monitor);
           setAppliedMonitor(monitor);
         } finally {
@@ -478,19 +485,22 @@ export default function App() {
           unlockSearch(previous);
           setRfDraft(draft);
         }
-      },
+      }
     };
   }
   function chooseSource(next: SourceOptions) {
-    if (active || busy) return;
+    if (active || busy) {
+      return;
+    }
     if (
       next.kind !== sourceOptions.kind ||
       next.url !== sourceOptions.url ||
       next.args !== sourceOptions.args ||
       next.iqFormat !== sourceOptions.iqFormat ||
       next.spyBandwidth !== sourceOptions.spyBandwidth
-    )
+    ) {
       setReceiverInfo(null);
+    }
     if (next.kind !== sourceOptions.kind) {
       setReceiverInfo(null);
       const caps = sourceDefaults(next.kind);
@@ -499,7 +509,7 @@ export default function App() {
           ? null
           : Math.max(
               caps.gain.min,
-              Math.min(caps.gain.max, settings.gain ?? 24),
+              Math.min(caps.gain.max, settings.gain ?? 24)
             );
       const ppm = caps.ppm ? settings.ppm : 0;
       setSettings((s) => ({
@@ -507,9 +517,9 @@ export default function App() {
         gain,
         ppm,
         sampleRate: SAMPLE_RATE,
-        span: Math.min(s.span, SAMPLE_RATE),
+        span: Math.min(s.span, SAMPLE_RATE)
       }));
-      setRfDraft({ gain: gain ?? 24, auto: gain === null, ppm: String(ppm) });
+      setRfDraft({gain: gain ?? 24, auto: gain === null, ppm: String(ppm)});
     }
     setSourceOptions(next);
     if (next.kind === "soapy") {
@@ -517,13 +527,15 @@ export default function App() {
         const format = next.iqFormat ?? "cu8";
         const manifest = decoders.find((d) => d.id === previous.decoder)!;
         return !(manifest.requirements.inputFormats ?? ["cu8"]).includes(format)
-          ? { ...previous, decoder: "none", channel: previous.center }
+          ? {...previous, decoder: "none", channel: previous.center}
           : previous;
       });
     }
   }
   function chooseCaptureRate(sampleRate: number) {
-    if (active || busy) return;
+    if (active || busy) {
+      return;
+    }
     setReplayView(null);
     setReplay(null);
     fft.current = null;
@@ -535,8 +547,8 @@ export default function App() {
         sampleRate,
         availableSampleRate: Math.min(
           sampleRate,
-          receiver.maxNativeRate ?? receiver.nativeRate,
-        ),
+          receiver.maxNativeRate ?? receiver.nativeRate
+        )
       });
       return {
         ...s,
@@ -544,9 +556,7 @@ export default function App() {
         span: sampleRate,
         decoder: incompatible ? "none" : s.decoder,
         channel:
-          Math.abs(s.channel - s.center) > sampleRate / 2
-            ? s.center
-            : s.channel,
+          Math.abs(s.channel - s.center) > sampleRate / 2 ? s.center : s.channel
       };
     });
   }
@@ -558,18 +568,19 @@ export default function App() {
     settings.gain !== (rfDraft.auto ? null : rfDraft.gain) ||
     settings.ppm !== Number(rfDraft.ppm);
   useEffect(() => {
-    let last = 0,
-      samples = 0;
-    const session = radio.current!,
-      player = audio.current!;
+    let last = 0;
+    let samples = 0;
+    const session = radio.current!;
+    const player = audio.current!;
     session.onRecording = (state) => {
       setRecording(state);
       if (
         state.phase === "complete" &&
         state.mode === "library" &&
         state.info?.settings.decoder === "meteor"
-      )
+      ) {
         setMeteorCapture(state.info.filename);
+      }
     };
     player.onP25Timing = (issue) => {
       p25Timing.current = [issue, ...p25Timing.current.slice(0, 19)];
@@ -584,17 +595,23 @@ export default function App() {
     };
     session.onFrame = (frame, backlog) => {
       frame.acceleration?.forEach(reportAcceleration);
-      if (frame.spectrum && spectrumVisibleRef.current)
+      if (frame.spectrum && spectrumVisibleRef.current) {
         fft.current = frame.spectrum;
+      }
       let stereo = false;
       for (const event of frame.events) {
         if (event.type === "telemetry" && event.protocol === "adsb") {
           adsbQueue.current.push(event.batch);
-          if (adsbQueue.current.length > 8) adsbQueue.current.shift();
+          if (adsbQueue.current.length > 8) {
+            adsbQueue.current.shift();
+          }
         }
-        if (event.type === "same") sameQueue.current.push(event.batch);
-        if (event.type === "reset" && event.protocol === "meteor")
+        if (event.type === "same") {
+          sameQueue.current.push(event.batch);
+        }
+        if (event.type === "reset" && event.protocol === "meteor") {
           resetMeteor();
+        }
         if (event.type === "telemetry" && event.protocol === "meteor") {
           setMeteorStatus(event.status);
           setMeteorConstellation(event.constellation);
@@ -603,10 +620,12 @@ export default function App() {
           meteorStore.current.merge(event.image);
           setMeteorImages(meteorStore.current.images());
         }
-        if (event.type === "spectrum" && multiplexVisible.current)
+        if (event.type === "spectrum" && multiplexVisible.current) {
           multiplex.current = event.multiplex;
-        if (event.type === "selection" && event.protocol === "nfm")
+        }
+        if (event.type === "selection" && event.protocol === "nfm") {
           player.clear();
+        }
         if (
           event.type === "audio" &&
           !(
@@ -614,26 +633,37 @@ export default function App() {
             settingsRef.current.decoder === "wwv" &&
             speedRef.current > 1
           )
-        )
+        ) {
           player.push(event.samples, event.dmr ?? event.p25);
+        }
         if (event.type === "telemetry" && event.protocol === "wfm") {
           stereo = event.stereo;
-          if (event.rds) pendingRds.current = event.rds;
+          if (event.rds) {
+            pendingRds.current = event.rds;
+          }
         }
         if (event.type === "telemetry" && event.protocol === "rtl433") {
           rtlLatest.current = event.status;
-          if (event.status.protocols) setRtlProtocols(event.status.protocols);
+          if (event.status.protocols) {
+            setRtlProtocols(event.status.protocols);
+          }
         }
-        if (event.type === "telemetry" && event.protocol === "goes")
+        if (event.type === "telemetry" && event.protocol === "goes") {
           setGoes((old) => addBatch(old, event.batch));
-        if (event.type === "telemetry" && event.protocol === "dmr") {
-          if (event.batch.discovery) surveySink.current?.(event.batch.discovery);
-          else if (!surveySink.current) setDmr(event.batch);
         }
-        if (event.type === "telemetry" && event.protocol === "ais")
+        if (event.type === "telemetry" && event.protocol === "dmr") {
+          if (event.batch.discovery) {
+            surveySink.current?.(event.batch.discovery);
+          } else if (!surveySink.current) {
+            setDmr(event.batch);
+          }
+        }
+        if (event.type === "telemetry" && event.protocol === "ais") {
           setAis(event.batch);
-        if (event.type === "telemetry" && event.protocol === "gps")
+        }
+        if (event.type === "telemetry" && event.protocol === "gps") {
           setGps(event.batch);
+        }
         if (event.type === "message" && event.protocol === "rtl433") {
           rtlPending.current.push({
             id: ++rtlId.current,
@@ -642,35 +672,45 @@ export default function App() {
             frequency: settingsRef.current.channel,
             bandwidth: settingsRef.current.bandwidth,
             data: event.data,
-            raw: event.raw,
+            raw: event.raw
           });
-          if (rtlPending.current.length > 300) rtlPending.current.shift();
+          if (rtlPending.current.length > 300) {
+            rtlPending.current.shift();
+          }
         }
-        if (event.type === "telemetry" && event.protocol === "ook")
+        if (event.type === "telemetry" && event.protocol === "ook") {
           ookLatest.current = event.status;
+        }
         if (event.type === "message" && event.protocol === "ook") {
           ookPending.current.push({
             ...event.burst,
             id: ++ookId.current,
             frequency: settingsRef.current.channel,
             bandwidth: settingsRef.current.bandwidth,
-            options: { ...settingsRef.current.ook },
+            options: {...settingsRef.current.ook},
             test: sourceRef.current === "test",
-            receivedAt: new Date().toISOString(),
+            receivedAt: new Date().toISOString()
           });
-          if (ookPending.current.length > 100) ookPending.current.shift();
+          if (ookPending.current.length > 100) {
+            ookPending.current.shift();
+          }
         }
-        if (event.type === "timecode") lastWwv.current = event.status;
-        if (event.type === "message" && event.protocol === "p25")
+        if (event.type === "timecode") {
+          lastWwv.current = event.status;
+        }
+        if (event.type === "message" && event.protocol === "p25") {
           p25Pending.current.push(event.event);
+        }
         if (event.type === "telemetry" && event.protocol === "p25") {
           p25Status.current = event.status;
           p25ReceivedAt.current = performance.now();
         }
-        if (event.type === "telemetry" && event.protocol === "nfm")
+        if (event.type === "telemetry" && event.protocol === "nfm") {
           nfmStatus.current = event.status;
-        if (event.type === "activity" && event.protocol === "nfm")
+        }
+        if (event.type === "activity" && event.protocol === "nfm") {
           nfmPending.current.push(event.event);
+        }
       }
       samples += frame.samples;
       if (performance.now() - last > 180) {
@@ -684,7 +724,7 @@ export default function App() {
             : 0,
           backlog,
           samples,
-          stereo,
+          stereo
         });
         flushRtl();
         // Batch RDS with monitor telemetry instead of repainting the whole
@@ -693,23 +733,29 @@ export default function App() {
           setRds(pendingRds.current);
           pendingRds.current = null;
         }
-        if (lastWwv.current) setWwv(lastWwv.current);
-        if (ookLatest.current) setOokStatus(ookLatest.current);
+        if (lastWwv.current) {
+          setWwv(lastWwv.current);
+        }
+        if (ookLatest.current) {
+          setOokStatus(ookLatest.current);
+        }
         if (ookPending.current.length) {
           const captures = ookPending.current.splice(0);
           setOokCaptures((old) => [...old, ...captures].slice(-100));
         }
-        if (p25Status.current)
+        if (p25Status.current) {
           setP25Feed({
             status: p25Status.current,
             events: p25Pending.current.splice(0),
-            timing: p25Timing.current,
+            timing: p25Timing.current
           });
-        if (nfmStatus.current)
+        }
+        if (nfmStatus.current) {
           setNfmFeed({
             status: nfmStatus.current,
-            events: nfmPending.current.splice(0),
+            events: nfmPending.current.splice(0)
           });
+        }
         last = performance.now();
       }
     };
@@ -750,7 +796,9 @@ export default function App() {
     }
   }, [spectrumVisible, spectrumDisplayed]);
   useEffect(() => {
-    if (findLock.current || temporaryTuning.current) return;
+    if (findLock.current || temporaryTuning.current) {
+      return;
+    }
     try {
       localStorage.setItem("spectrum-settings", JSON.stringify(settings));
     } catch {
@@ -769,7 +817,7 @@ export default function App() {
   const p25ListenKey = JSON.stringify([
     p25Config.defaultListen,
     p25Config.maxVoices,
-    p25Config.rules.map((r) => [r.id, r.max, r.listen]),
+    p25Config.rules.map((r) => [r.id, r.max, r.listen])
   ]);
   useEffect(() => {
     radio.current!.setP25Policy(p25Config);
@@ -782,32 +830,59 @@ export default function App() {
   const lastDmrHop = useRef<DmrBatch | null>(null);
   useEffect(() => {
     if (
-      !dmr || dmr === lastDmrHop.current || !dmrPlan?.enabled ||
-      settings.decoder !== "dmr" || source !== "live" || busy ||
-      recordLocked || recordIntent.current || findLock.current ||
-      dmr.frequency !== settings.channel || dmr.capacity?.center !== settings.center
-    ) return;
+      !dmr ||
+      dmr === lastDmrHop.current ||
+      !dmrPlan?.enabled ||
+      settings.decoder !== "dmr" ||
+      source !== "live" ||
+      busy ||
+      recordLocked ||
+      recordIntent.current ||
+      findLock.current ||
+      dmr.frequency !== settings.channel ||
+      dmr.capacity?.center !== settings.center
+    ) {
+      return;
+    }
     const hop = nextTune(dmrPlan, dmr, dmrControls.current);
-    if (!hop) return;
+    if (!hop) {
+      return;
+    }
     const rest = dmr.capacity.rest;
     const center = captureCenter(
-      dmrPlan, hop.hz, rest && downlink(dmrPlan, rest), receiver,
+      dmrPlan,
+      hop.hz,
+      rest && downlink(dmrPlan, rest),
+      receiver
     );
-    if (center === undefined) return;
+    if (center === undefined) {
+      return;
+    }
     lastDmrHop.current = dmr;
     setBusy(true);
-    void radio.current!.recenterDmr(center, hop.hz)
+    void radio
+      .current!.recenterDmr(center, hop.hz)
       .then(() => {
         audio.current!.clear();
         fft.current = null;
-        setSettings((previous) => ({ ...previous, center, channel: hop.hz }));
+        setSettings((previous) => ({...previous, center, channel: hop.hz}));
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
-  }, [dmr, dmrPlan, settings.decoder, settings.center, settings.channel, source, busy, recordLocked, receiver]);
+  }, [
+    dmr,
+    dmrPlan,
+    settings.decoder,
+    settings.center,
+    settings.channel,
+    source,
+    busy,
+    recordLocked,
+    receiver
+  ]);
   useEffect(() => {
-    const now = performance.now(),
-      status = p25Feed.status;
+    const now = performance.now();
+    const status = p25Feed.status;
     if (
       !active ||
       busy ||
@@ -828,7 +903,7 @@ export default function App() {
             c.encrypted === false &&
             status.audioStreams?.some((s) => s.id === c.streamId) &&
             listens(c.talkgroup, p25Config) &&
-            audibleTalkgroup(c.talkgroup, p25Mix),
+            audibleTalkgroup(c.talkgroup, p25Mix)
         )
       : [];
     // A center change resets every RF demodulator. Wait for audible calls to
@@ -842,17 +917,19 @@ export default function App() {
       settings.channel,
       status.calls ?? [],
       p25Config,
-      protectedCalls.map((c) => c.frequency),
+      protectedCalls.map((c) => c.frequency)
     );
     const center = autoCenterTiming.current.observe(proposal, now);
-    if (center === null) return;
+    if (center === null) {
+      return;
+    }
     setBusy(true);
     void radio
       .current!.recenterP25(center)
       .then(() => {
         audio.current!.clear();
         fft.current = null;
-        setSettings((previous) => ({ ...previous, center }));
+        setSettings((previous) => ({...previous, center}));
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
@@ -867,14 +944,14 @@ export default function App() {
     settings.channel,
     p25ListenKey,
     playing,
-    p25Mix,
+    p25Mix
   ]);
   useEffect(() => {
     setCenterInput(mhz(settings.center));
     setChannelInput(
       settings.decoder === "p25"
         ? controlMHz(settings.channel)
-        : mhz(settings.channel),
+        : mhz(settings.channel)
     );
   }, [settings.center, settings.channel, settings.decoder]);
 
@@ -901,25 +978,28 @@ export default function App() {
         return owner
           ? owner.controls[0] === primary
           : p25Config.controls.length < MAX_CONTROLS;
-      },
+      }
     });
     if (!enabled || !active || settings.decoder !== "p25") {
       setControlSearchMessage("");
       return;
     }
-    if (status?.controlLocked && now - p25ReceivedAt.current < 1200)
+    if (status?.controlLocked && now - p25ReceivedAt.current < 1200) {
       setControlSearchMessage(
-        `Control locked on ${controlMHz(settings.channel)} MHz`,
+        `Control locked on ${controlMHz(settings.channel)} MHz`
       );
-    else if (!proposal && !busy && !recordLocked)
+    } else if (!proposal && !busy && !recordLocked) {
       setControlSearchMessage(
-        "Waiting for valid control data · checking learned and saved controls after the 5-second grace period",
+        "Waiting for valid control data · checking learned and saved controls after the 5-second grace period"
       );
-    if (!proposal) return;
+    }
+    if (!proposal) {
+      return;
+    }
     setControlSearchMessage(
-      `Control lock lost · trying ${controlMHz(proposal.channel)} MHz`,
+      `Control lock lost · trying ${controlMHz(proposal.channel)} MHz`
     );
-    void apply({ ...settings, ...proposal }, null, true);
+    void apply({...settings, ...proposal}, null, true);
   }, [
     p25Feed.status,
     p25Config.autoControl,
@@ -929,34 +1009,38 @@ export default function App() {
     busy,
     recordLocked,
     settings,
-    receiver,
+    receiver
   ]);
 
   function tuneP25(channel: number, site?: P25Config) {
-    return apply({ ...settings, channel }, null, false, site);
+    return apply({...settings, channel}, null, false, site);
   }
   async function apply(
     next: Settings,
     monitor: NfmMonitorConfig | null = null,
     automaticControl = false,
     importedSite?: P25Config,
-    temporary = false,
+    temporary = false
   ): Promise<boolean> {
-    if (receiverBusy || findLock.current) return false;
+    if (receiverBusy || findLock.current) {
+      return false;
+    }
     if (!automaticControl) {
       controlSearch.current.reset();
       setControlSearchMessage("");
     }
     try {
-      if (source === "replay")
+      if (source === "replay") {
         throw Error(
-          "Stop replay before changing receiver or decoder settings.",
+          "Stop replay before changing receiver or decoder settings."
         );
+      }
       if (next.decoder === "p25") {
         const channel = Math.round(next.channel);
-        if (!validControl(channel))
+        if (!validControl(channel)) {
           throw Error("Enter a P25 control frequency from 24 to 1766 MHz.");
-        next = { ...next, channel };
+        }
+        next = {...next, channel};
         if (
           !temporary &&
           !automaticControl &&
@@ -966,29 +1050,37 @@ export default function App() {
             {
               ...next,
               channel:
-                settings.decoder === "p25" ? settings.channel : next.center,
+                settings.decoder === "p25" ? settings.channel : next.center
             },
             channel,
-            receiver,
+            receiver
           );
-          if (proposal) next = { ...next, ...proposal };
-          else if (source !== "live")
+          if (proposal) {
+            next = {...next, ...proposal};
+          } else if (source !== "live") {
             next.center = Math.max(24e6, channel - 675000);
+          }
         }
       }
-      if (!temporary && next.decoder === "meteor")
-        next = { ...next, meteor: defaultLiveDoppler(next.meteor) };
+      if (!temporary && next.decoder === "meteor") {
+        next = {...next, meteor: defaultLiveDoppler(next.meteor)};
+      }
       validateSettings(next);
-      if (source === "live") validateSourceDecoder(next, receiver);
+      if (source === "live") {
+        validateSourceDecoder(next, receiver);
+      }
       setReplayView(null);
       resetMeteor();
-      if (active && settingsRef.current.decoder === "p25")
+      if (active && settingsRef.current.decoder === "p25") {
         autoCenterTiming.current.defer(performance.now());
+      }
       setError("");
       setBusy(true);
-      if (active) await radio.current!.update(next, monitor);
+      if (active) {
+        await radio.current!.update(next, monitor);
+      }
       audio.current!.clear();
-      setMetrics((m) => ({ ...m, stereo: false }));
+      setMetrics((m) => ({...m, stereo: false}));
       multiplex.current = null;
       pendingRds.current = null;
       setRds(null);
@@ -1001,12 +1093,12 @@ export default function App() {
       p25Pending.current = [];
       p25Timing.current = [];
       p25Status.current = null;
-      setP25Feed({ status: null, events: [] });
+      setP25Feed({status: null, events: []});
       setP25Generation((n) => n + 1);
       setP25Test(source === "test");
       nfmPending.current = [];
       nfmStatus.current = null;
-      setNfmFeed({ status: null, events: [] });
+      setNfmFeed({status: null, events: []});
       setAppliedMonitor(monitor);
       setNfmTest(source === "test");
       rtlLatest.current = null;
@@ -1028,24 +1120,26 @@ export default function App() {
         audio.current!.pause();
         setPlaying(false);
       }
-      if (next.center !== settingsRef.current.center) fft.current = null;
+      if (next.center !== settingsRef.current.center) {
+        fft.current = null;
+      }
       if (!temporary && next.decoder === "p25") {
-        const { channel } = next;
+        const {channel} = next;
         // Failover uses the current site's broadcast alternates. A manual
         // retune to an unfamiliar control starts with an empty profile.
         const target =
           importedSite ??
           siteFor(profiles.sites, channel) ??
           (automaticControl
-            ? { ...p25Config, controls: [...p25Config.controls, channel] }
+            ? {...p25Config, controls: [...p25Config.controls, channel]}
             : newSite(channel));
         setProfiles((previous) => ({
           ...(importedSite || automaticControl
             ? saveSite(previous, target)
             : previous),
-          lastControl: channel,
+          lastControl: channel
         }));
-        next = { ...next, p25AutoCenter: target.autoCenter !== false };
+        next = {...next, p25AutoCenter: target.autoCenter !== false};
       }
       setSettings(next);
       return true;
@@ -1059,9 +1153,11 @@ export default function App() {
   async function start(
     kind: "live" | "test",
     override?: Settings,
-    monitor: NfmMonitorConfig | null = null,
+    monitor: NfmMonitorConfig | null = null
   ): Promise<boolean> {
-    if (busy) return false;
+    if (busy) {
+      return false;
+    }
     setError("");
     setBusy(true);
     setFrozen(false);
@@ -1088,12 +1184,12 @@ export default function App() {
     p25Pending.current = [];
     p25Timing.current = [];
     p25Status.current = null;
-    setP25Feed({ status: null, events: [] });
+    setP25Feed({status: null, events: []});
     setP25Generation((n) => n + 1);
     setP25Test(kind === "test");
     nfmPending.current = [];
     nfmStatus.current = null;
-    setNfmFeed({ status: null, events: [] });
+    setNfmFeed({status: null, events: []});
     setNfmTest(kind === "test");
     rtlLatest.current = null;
     rtlPending.current = [];
@@ -1110,105 +1206,108 @@ export default function App() {
         ? {
             ...settingsRef.current,
             gain: rfDraft.auto ? null : rfDraft.gain,
-            ppm: Number(rfDraft.ppm),
+            ppm: Number(rfDraft.ppm)
           }
         : settingsRef.current);
-    if (current.decoder === "meteor")
-      current = { ...current, meteor: defaultLiveDoppler(current.meteor) };
-    const testProfile =
-      current.decoder === "dmr"
-        ? {
-            center: 438400000,
-            channel: 438500000,
-            span: SAMPLE_RATE,
-            decoder: "dmr" as const,
-          }
-        : current.decoder === "ais"
-        ? {
-            center: AIS_CENTER,
-            channel:
-              current.ais.channels === "both"
-                ? AIS_CENTER
-                : AIS_CHANNELS[current.ais.channels],
-            span: SAMPLE_RATE,
-            decoder: "ais" as const,
-          }
-        : current.decoder === "gps"
-          ? {
-              center: gpsFrequency(current.gps),
-              channel: gpsFrequency(current.gps),
-              span: SAMPLE_RATE,
-              decoder: "gps" as const,
-            }
-          : current.decoder === "adsb"
-            ? {
-                center: 1090000000,
-                channel: 1090000000,
-                span: SAMPLE_RATE,
-                decoder: "adsb" as const,
-              }
-            : current.decoder === "meteor"
-              ? {
-                  center: 137750000,
-                  channel: 137900000,
-                  span: 600000,
-                  decoder: "meteor" as const,
-                }
-              : current.decoder === "rtl433"
-                ? {
-                    center: 433750000,
-                    channel: 433920000,
-                    span: 600000,
-                    decoder: "rtl433" as const,
-                  }
-                : current.decoder === "ook"
-                  ? {
-                      center: 433750000,
-                      channel: 433920000,
-                      span: 600000,
-                      decoder: "ook" as const,
-                    }
-                  : current.decoder === "nfm"
-                    ? {
-                        center: 462400000,
-                        channel: 462562500,
-                        span: 600000,
-                        decoder: "nfm" as const,
-                      }
-                    : current.decoder === "p25"
-                      ? {
-                          center: 852400000,
-                          channel: 853075000,
-                          span: SAMPLE_RATE,
-                          decoder: "p25" as const,
-                        }
-                      : current.decoder === "wwv"
-                        ? {
-                            center: 25050000,
-                            channel: 25000000,
-                            span: 150000,
-                            decoder: "wwv" as const,
-                          }
-                        : current.decoder === "goes"
-                          ? {
-                              center: GOES_HZ,
-                              channel: GOES_HZ,
-                              span: SAMPLE_RATE,
-                              decoder: "goes" as const,
-                            }
-                          : current.decoder === "am"
-                            ? {
-                                center: 120000000,
-                                channel: 120100000,
-                                span: 300000,
-                                decoder: "am" as const,
-                              }
-                            : {
-                                center: defaults.center,
-                                channel: defaults.channel,
-                                span: current.span,
-                                decoder: "wfm" as const,
-                              };
+    if (current.decoder === "meteor") {
+      current = {...current, meteor: defaultLiveDoppler(current.meteor)};
+    }
+    let testProfile;
+    if (current.decoder === "dmr") {
+      testProfile = {
+        center: 438400000,
+        channel: 438500000,
+        span: SAMPLE_RATE,
+        decoder: "dmr" as const
+      };
+    } else if (current.decoder === "ais") {
+      testProfile = {
+        center: AIS_CENTER,
+        channel:
+          current.ais.channels === "both"
+            ? AIS_CENTER
+            : AIS_CHANNELS[current.ais.channels],
+        span: SAMPLE_RATE,
+        decoder: "ais" as const
+      };
+    } else if (current.decoder === "gps") {
+      testProfile = {
+        center: gpsFrequency(current.gps),
+        channel: gpsFrequency(current.gps),
+        span: SAMPLE_RATE,
+        decoder: "gps" as const
+      };
+    } else if (current.decoder === "adsb") {
+      testProfile = {
+        center: 1090000000,
+        channel: 1090000000,
+        span: SAMPLE_RATE,
+        decoder: "adsb" as const
+      };
+    } else if (current.decoder === "meteor") {
+      testProfile = {
+        center: 137750000,
+        channel: 137900000,
+        span: 600000,
+        decoder: "meteor" as const
+      };
+    } else if (current.decoder === "rtl433") {
+      testProfile = {
+        center: 433750000,
+        channel: 433920000,
+        span: 600000,
+        decoder: "rtl433" as const
+      };
+    } else if (current.decoder === "ook") {
+      testProfile = {
+        center: 433750000,
+        channel: 433920000,
+        span: 600000,
+        decoder: "ook" as const
+      };
+    } else if (current.decoder === "nfm") {
+      testProfile = {
+        center: 462400000,
+        channel: 462562500,
+        span: 600000,
+        decoder: "nfm" as const
+      };
+    } else if (current.decoder === "p25") {
+      testProfile = {
+        center: 852400000,
+        channel: 853075000,
+        span: SAMPLE_RATE,
+        decoder: "p25" as const
+      };
+    } else if (current.decoder === "wwv") {
+      testProfile = {
+        center: 25050000,
+        channel: 25000000,
+        span: 150000,
+        decoder: "wwv" as const
+      };
+    } else if (current.decoder === "goes") {
+      testProfile = {
+        center: GOES_HZ,
+        channel: GOES_HZ,
+        span: SAMPLE_RATE,
+        decoder: "goes" as const
+      };
+    } else if (current.decoder === "am") {
+      testProfile = {
+        center: 120000000,
+        channel: 120100000,
+        span: 300000,
+        decoder: "am" as const
+      };
+    } else {
+      testProfile = {
+        center: defaults.center,
+        channel: defaults.channel,
+        span: current.span,
+        decoder: "wfm" as const
+      };
+    }
     const testManifest = decoders.find((d) => d.id === testProfile.decoder)!;
     const s =
       kind === "test" && !override
@@ -1217,7 +1316,7 @@ export default function App() {
             ...testProfile,
             bandwidth: testManifest.bandwidths.includes(current.bandwidth)
               ? current.bandwidth
-              : testManifest.requirements.bandwidthHz,
+              : testManifest.requirements.bandwidthHz
           }
         : current;
     try {
@@ -1230,12 +1329,13 @@ export default function App() {
       const connected = await starting;
       const applied = connected ?? s;
       setSettings(applied);
-      if (kind === "live")
+      if (kind === "live") {
         setRfDraft({
           gain: applied.gain ?? receiver.gain.min,
           auto: applied.gain === null,
-          ppm: String(applied.ppm),
+          ppm: String(applied.ppm)
         });
+      }
       setSource(kind);
       setAppliedMonitor(monitor);
       return true;
@@ -1248,24 +1348,28 @@ export default function App() {
   }
   function meteorBiasControl(command: MeteorBiasCommand) {
     if (source !== "replay") {
-      if (command.action === "apply")
+      if (command.action === "apply") {
         setSettings((s) => ({
           ...s,
-          meteor: { ...s.meteor, frequencyBiasHz: command.biasHz },
+          meteor: {...s.meteor, frequencyBiasHz: command.biasHz}
         }));
-      if (command.action === "auto")
+      }
+      if (command.action === "auto") {
         setSettings((s) => ({
           ...s,
-          meteor: { ...s.meteor, autoBias: command.enabled },
+          meteor: {...s.meteor, autoBias: command.enabled}
         }));
+      }
     }
     radio.current!.setMeteorBias(command);
   }
   async function startMeteorReplay(
     request: MeteorReplayRequest,
-    fromLibrary = false,
+    fromLibrary = false
   ) {
-    if (busy || active) return;
+    if (busy || active) {
+      return;
+    }
     setBusy(true);
     setError("");
     resetMeteor();
@@ -1281,23 +1385,29 @@ export default function App() {
         request.file,
         request.source,
         request.settings,
-        request.options,
+        request.options
       );
-      if (fromLibrary) setSettings(request.settings);
+      if (fromLibrary) {
+        setSettings(request.settings);
+      }
       setReplayView({
         settings: request.settings,
-        sampleRate: request.source.sampleRate,
+        sampleRate: request.source.sampleRate
       });
       setSource("replay");
     } catch (e) {
-      if (fromLibrary) throw e;
+      if (fromLibrary) {
+        throw e;
+      }
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   }
   async function startIqReplay(request: IqReplayRequest, fromLibrary = false) {
-    if (busy || active) return;
+    if (busy || active) {
+      return;
+    }
     setBusy(true);
     setError("");
     audio.current!.pause();
@@ -1324,21 +1434,24 @@ export default function App() {
           durationSeconds: null,
           frequencyOffsetHz: 0,
           autoBias: false,
-          fast: request.fast ?? false,
-        },
+          fast: request.fast ?? false
+        }
       );
       // GOES and GPS replay can use a different sample rate and RF center from the receiver.
       // Keep the live settings intact and apply file tuning only to the replay view.
-      if (fromLibrary || !["goes", "gps"].includes(request.settings.decoder))
+      if (fromLibrary || !["goes", "gps"].includes(request.settings.decoder)) {
         setSettings(request.settings);
+      }
       setReplayView({
         settings: request.settings,
-        sampleRate: request.source.sampleRate,
+        sampleRate: request.source.sampleRate
       });
       setSource("replay");
       setFrozen(false);
     } catch (error) {
-      if (fromLibrary) throw error;
+      if (fromLibrary) {
+        throw error;
+      }
       setError(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(false);
@@ -1350,7 +1463,9 @@ export default function App() {
     setPlaying(false);
     await radio.current!.stop();
     flushRtl();
-    if (ookLatest.current) setOokStatus(ookLatest.current);
+    if (ookLatest.current) {
+      setOokStatus(ookLatest.current);
+    }
     if (ookPending.current.length) {
       const captures = ookPending.current.splice(0);
       setOokCaptures((old) => [...old, ...captures].slice(-100));
@@ -1360,25 +1475,29 @@ export default function App() {
     setBusy(false);
   }
   async function replayAsset(item: Asset, spectrum: boolean) {
-    if (busy || active || recordLocked)
+    if (busy || active || recordLocked) {
       throw Error("Stop the current source before replaying.");
-    const { prepareReplay } = await import("./library/replay");
+    }
+    const {prepareReplay} = await import("./library/replay");
     const request = await prepareReplay(item, settings, spectrum);
-    if (request.options) await startMeteorReplay(request, true);
-    else await startIqReplay(request, true);
+    if (request.options) {
+      await startMeteorReplay(request, true);
+    } else {
+      await startIqReplay(request, true);
+    }
     replayFiles.update({
       file: request.file,
       metadata: request.metadata,
       format: request.source.format,
       rate: String(request.source.sampleRate),
-      fast: false,
+      fast: false
     });
     setLibraryId(undefined);
     setNotesOpen(false);
   }
   async function startRecording(
     request: RecordingRequest,
-    plan?: Schedule,
+    plan?: Schedule
   ): Promise<string> {
     if (
       recordIntent.current ||
@@ -1387,22 +1506,25 @@ export default function App() {
       findLock.current ||
       !active ||
       source === "replay"
-    )
+    ) {
       throw Error("Receiver busy or unavailable.");
+    }
     if (
       plan &&
       (recording.blob || (recording.metadata && !recording.metadataSaved))
-    )
+    ) {
       throw Error("Download or discard the previous capture first.");
+    }
     const session = radio.current!;
     const previous = settingsRef.current;
     const current = plan
-      ? { ...plan.settings, acceleration: previous.acceleration }
+      ? {...plan.settings, acceleration: previous.acceleration}
       : previous;
-    if (current.sampleRate !== previous.sampleRate)
+    if (current.sampleRate !== previous.sampleRate) {
       throw Error(
-        "The saved tuning requires " + current.sampleRate / 1e6 + " MSPS.",
+        "The saved tuning requires " + current.sampleRate / 1e6 + " MSPS."
       );
+    }
     const originalSource = sourceRef.current;
     const retune =
       !!plan &&
@@ -1419,25 +1541,27 @@ export default function App() {
         request,
         current,
         source === "test" || !!receiver.generated,
-        source === "live" ? receiver.format : "cu8",
+        source === "live" ? receiver.format : "cu8"
       );
       if (
         sourceRef.current !== originalSource ||
         settingsRef.current !== previous ||
         !session.isRunning
-      )
+      ) {
         throw Error(
-          "Receiver changed while preparing storage. Start the recording again.",
+          "Receiver changed while preparing storage. Start the recording again."
         );
+      }
       if (retune) {
         temporaryTuning.current = true;
-        if (!(await apply(current, plan.monitor, false, undefined, true)))
+        if (!(await apply(current, plan.monitor, false, undefined, true))) {
           throw Error("Could not apply saved tuning.");
+        }
         restore = true;
         setRfDraft({
           gain: current.gain ?? 25.4,
           auto: current.gain === null,
-          ppm: String(current.ppm),
+          ppm: String(current.ppm)
         });
       }
       const finished = new Promise<RecordingState>((resolve, reject) => {
@@ -1454,18 +1578,21 @@ export default function App() {
       const timer = plan
         ? window.setTimeout(
             () => void session.stopRecording("Scheduled capture timed out"),
-            (request.seconds + 3) * 1000,
+            (request.seconds + 3) * 1000
           )
         : undefined;
-      if (!plan) recordIntent.current = false;
+      if (!plan) {
+        recordIntent.current = false;
+      }
       let result: RecordingState;
       try {
         result = await finished;
       } finally {
         clearTimeout(timer);
       }
-      if (result.reason === "Receiver or decoder configuration changed")
+      if (result.reason === "Receiver or decoder configuration changed") {
         restore = false;
+      }
       status =
         result.phase === "error"
           ? result.reason
@@ -1475,11 +1602,16 @@ export default function App() {
             " · " +
             result.info!.filename;
     } finally {
-      if (sink) await sink.abort().catch(() => {});
+      if (sink) {
+        await sink.abort().catch(() => {});
+      }
       if (restore && temporaryTuning.current) {
         if (session.isRunning && sourceRef.current === originalSource) {
-          if (!(await apply(previous, appliedMonitor, false, undefined, true)))
+          if (
+            !(await apply(previous, appliedMonitor, false, undefined, true))
+          ) {
             status += " · Could not restore tuning";
+          }
         } else {
           setSettings(previous);
         }
@@ -1495,8 +1627,9 @@ export default function App() {
     try {
       await startRecording(request);
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError"))
+      if (!(e instanceof DOMException && e.name === "AbortError")) {
         setError(e instanceof Error ? e.message : String(e));
+      }
     }
   }
   function scheduledRecording(plan: Schedule) {
@@ -1506,9 +1639,9 @@ export default function App() {
         seconds: plan.interval.seconds,
         folder: plan.folder,
         title: plan.name,
-        mode: "library",
+        mode: "library"
       },
-      plan,
+      plan
     );
   }
   async function toggleAudio() {
@@ -1523,7 +1656,7 @@ export default function App() {
       setPlaying(true);
     } catch (e) {
       setError(
-        `Audio could not start: ${e instanceof Error ? e.message : String(e)}`,
+        `Audio could not start: ${e instanceof Error ? e.message : String(e)}`
       );
     } finally {
       setAudioBusy(false);
@@ -1537,35 +1670,108 @@ export default function App() {
           25000,
           Math.min(
             replayView?.sampleRate ?? s.sampleRate,
-            Math.min(s.span, replayView?.sampleRate ?? s.sampleRate) * factor,
-          ),
-        ),
-      ),
+            Math.min(s.span, replayView?.sampleRate ?? s.sampleRate) * factor
+          )
+        )
+      )
     }));
   const selectChannel = (channel: number) => {
-    if (["gps", "ais", "goes"].includes(settingsRef.current.decoder)) return;
-    if (!busy) void apply({ ...settingsRef.current, channel });
+    if (["gps", "ais", "goes"].includes(settingsRef.current.decoder)) {
+      return;
+    }
+    if (!busy) {
+      void apply({...settingsRef.current, channel});
+    }
   };
   const monitoredPreset = appliedMonitor?.presets.find(
-    (p) => p.id === nfmFeed.status?.selectedId,
+    (p) => p.id === nfmFeed.status?.selectedId
   );
   const inputRate = replayView?.sampleRate ?? settings.sampleRate;
   // A disconnected SpyServer's last shared slice is not a limit on the next
   // connection. Read and validate its current limits when connecting again.
   const centerLimits =
     sourceOptions.kind === "spyserver" && source !== "live"
-      ? { minHz: 0, maxHz: sourceDefaults("spyserver").maxHz }
+      ? {minHz: 0, maxHz: sourceDefaults("spyserver").maxHz}
       : receiver;
-  const displaySettings = replayView
-    ? { ...replayView.settings, span: Math.min(settings.span, inputRate) }
-    : monitoredPreset
-      ? {
-          ...settings,
-          channel: monitoredPreset.frequency,
-          bandwidth: monitoredPreset.bandwidth,
-        }
-      : settings;
+  let displaySettings;
+  if (replayView) {
+    displaySettings = {
+      ...replayView.settings,
+      span: Math.min(settings.span, inputRate)
+    };
+  } else if (monitoredPreset) {
+    displaySettings = {
+      ...settings,
+      channel: monitoredPreset.frequency,
+      bandwidth: monitoredPreset.bandwidth
+    };
+  } else {
+    displaySettings = settings;
+  }
 
+  const sourceName = () => {
+    if (source === "replay") {
+      return "replay";
+    }
+    if (source === "test") {
+      return "test signal";
+    }
+    return "receiver";
+  };
+  const connectLabel = () => {
+    if (busy) {
+      return "Connecting…";
+    }
+    if (sourceOptions.kind === "rtl") {
+      return "Connect RTL-SDR";
+    }
+    if (sourceOptions.kind === "hackrf") {
+      return "Connect HackRF";
+    }
+    if (sourceOptions.kind === "spyserver") {
+      return "Connect SpyServer";
+    }
+    return "Connect SDR bridge";
+  };
+  const testLabel = () => {
+    if (settings.decoder === "dmr") {
+      return "Try DMR test signal";
+    }
+    if (settings.decoder === "ais") {
+      return "Try AIS test signal";
+    }
+    if (settings.decoder === "gps") {
+      return "Try GPS acquisition test";
+    }
+    if (settings.decoder === "adsb") {
+      return "Try ADS-B test signal";
+    }
+    if (settings.decoder === "meteor") {
+      return "Try Meteor noise test signal";
+    }
+    if (settings.decoder === "rtl433") {
+      return "Try rtl_433 test signal";
+    }
+    if (settings.decoder === "ook") {
+      return "Try OOK / ASK test signal";
+    }
+    if (settings.decoder === "nfm") {
+      return "Try NFM test signal";
+    }
+    if (settings.decoder === "p25") {
+      return "Try P25 Trunking test signal";
+    }
+    if (settings.decoder === "wwv") {
+      return "Try WWV test signal";
+    }
+    if (settings.decoder === "am") {
+      return "Try AM test signal";
+    }
+    if (settings.decoder === "goes") {
+      return "Try GOES test signal";
+    }
+    return "Try FM test signal";
+  };
   const receiverPanel = (
     <CollapsibleSection
       className="panel receiver-panel"
@@ -1610,7 +1816,7 @@ export default function App() {
         value={settings.acceleration}
         speechEnabled={speechEnabled}
         disabled={active || busy || speechEnabled}
-        onChange={(acceleration) => setSettings((s) => ({ ...s, acceleration }))}
+        onChange={(acceleration) => setSettings((s) => ({...s, acceleration}))}
       />
       <div className="capture-row">
         <span>Stream rate</span>
@@ -1631,12 +1837,7 @@ export default function App() {
           disabled={busy}
           onClick={() => void stop()}
         >
-          <Square size={15} fill="currentColor" /> Stop{" "}
-          {source === "replay"
-            ? "replay"
-            : source === "test"
-              ? "test signal"
-              : "receiver"}
+          <Square size={15} fill="currentColor" /> Stop {sourceName()}
         </button>
       ) : (
         <>
@@ -1646,51 +1847,245 @@ export default function App() {
             onClick={() => void start("live")}
           >
             <Power size={17} />
-            {busy
-              ? "Connecting…"
-              : sourceOptions.kind === "rtl"
-                ? "Connect RTL-SDR"
-                : sourceOptions.kind === "hackrf"
-                  ? "Connect HackRF"
-                  : sourceOptions.kind === "spyserver"
-                    ? "Connect SpyServer"
-                    : "Connect SDR bridge"}
+            {connectLabel()}
           </button>
           <button
             className="button test-button"
             disabled={busy || settings.sampleRate !== SAMPLE_RATE}
             onClick={() => void start("test")}
           >
-            <FlaskConical size={15} />{" "}
-            {settings.decoder === "dmr" ? "Try DMR test signal" : settings.decoder === "ais"
-              ? "Try AIS test signal"
-              : settings.decoder === "gps"
-                ? "Try GPS acquisition test"
-                : settings.decoder === "adsb"
-                  ? "Try ADS-B test signal"
-                  : settings.decoder === "meteor"
-                    ? "Try Meteor noise test signal"
-                    : settings.decoder === "rtl433"
-                      ? "Try rtl_433 test signal"
-                      : settings.decoder === "ook"
-                        ? "Try OOK / ASK test signal"
-                        : settings.decoder === "nfm"
-                          ? "Try NFM test signal"
-                          : settings.decoder === "p25"
-                            ? "Try P25 Trunking test signal"
-                            : settings.decoder === "wwv"
-                              ? "Try WWV test signal"
-                              : settings.decoder === "am"
-                                ? "Try AM test signal"
-                                : settings.decoder === "goes"
-                                  ? "Try GOES test signal"
-                                  : "Try FM test signal"}
+            <FlaskConical size={15} /> {testLabel()}
           </button>
         </>
       )}
     </CollapsibleSection>
   );
 
+  const tuningHint = () => {
+    if (source === "replay") {
+      return "Stop IQ replay before tuning.";
+    }
+    if (recordLocked || recordIntent.current) {
+      return "Finish the recording before tuning.";
+    }
+    if (busy) {
+      return "Tuning is paused during receiver changes and scans.";
+    }
+    return undefined;
+  };
+  const searchLabel = () => {
+    if (searchMode) {
+      if (searchMode === "dmr") {
+        return "Discovering DMR channels…";
+      }
+      return "Finding frequency…";
+    }
+    if (busy) {
+      return "Applying…";
+    }
+    if (source === "live") {
+      return `${receiver.name} connected`;
+    }
+    if (source === "replay") {
+      return "Replaying local I/Q";
+    }
+    if (source === "test") {
+      return "Generated test signal";
+    }
+    return "Receiver disconnected";
+  };
+  const spectrumStatus = () => {
+    if (frozen) {
+      return "View frozen · reception continues";
+    }
+    if (active) {
+      if (source === "replay") {
+        return `Recorded I/Q · ${(inputRate / 1e6).toFixed(4)} MSPS`;
+      }
+      if (source === "test") {
+        if (settings.decoder === "dmr") {
+          return "Generated DMR IQ · voice tones and fleet";
+        }
+        if (settings.decoder === "ais") {
+          return "Generated AIS IQ · demonstration vessels";
+        }
+        if (settings.decoder === "gps") {
+          return "Generated GPS IQ · PRN 1 acquisition test, no position data";
+        }
+        if (settings.decoder === "adsb") {
+          return "Generated ADS-B IQ · synthetic aircraft";
+        }
+        if (settings.decoder === "meteor") {
+          return "Generated noise · acquisition test, no satellite imagery";
+        }
+        if (settings.decoder === "wwv") {
+          return `Synthetic WWV IQ · ${testSpeed}×`;
+        }
+        if (settings.decoder === "rtl433") {
+          return "Generated rtl_433 IQ · OOK + FSK devices";
+        }
+        if (settings.decoder === "ook") {
+          return "Generated OOK / ASK IQ · PWM test payload A6";
+        }
+        if (settings.decoder === "nfm") {
+          return "Generated NFM IQ · scheduled FRS test calls";
+        }
+        if (settings.decoder === "p25") {
+          return "Generated P25 IQ · test vocoder data";
+        }
+        if (settings.decoder === "am") {
+          return "Synthetic AM IQ · 1 kHz tone + adjacent station";
+        }
+        if (settings.decoder === "goes") {
+          return "Generated GOES IQ · simulated image and bulletin";
+        }
+        return "Synthetic IQ · L 1 kHz / R 2 kHz";
+      }
+      return "Live IQ stream";
+    }
+    if (metrics.samples) {
+      return "Stopped · last received spectrum";
+    }
+    return "Waiting for receiver";
+  };
+  const spectrumHint = () => {
+    if (settings.decoder === "dmr") {
+      return "DMR · both slots";
+    }
+    if (settings.decoder === "ais") {
+      return "AIS 1 · 161.975 MHz / AIS 2 · 162.025 MHz";
+    }
+    if (settings.decoder === "gps") {
+      if (settings.gps.signal === "l2c") {
+        return "GPS L2C · fixed 1227.600 MHz";
+      }
+      return "GPS L1 · fixed 1575.420 MHz";
+    }
+    if (settings.decoder === "goes") {
+      return "GOES HRIT · fixed 1694.1 MHz";
+    }
+    return "Click spectrum to tune decoder";
+  };
+  const frequencyLabel = () => {
+    if (appliedMonitor) {
+      if (monitoredPreset) {
+        return "Selected audio frequency";
+      }
+      return "Bank reference frequency";
+    }
+    if (settings.decoder === "p25") {
+      return "Control frequency";
+    }
+    return "Decoder frequency";
+  };
+  const audioOutput = () => {
+    if (!active || settings.decoder === "none") {
+      return "—";
+    }
+    if (settings.decoder === "dmr") {
+      return "AMBE+2 · packets · fleet";
+    }
+    if (settings.decoder === "ais") {
+      return "Vessels · AIS 1 / AIS 2";
+    }
+    if (settings.decoder === "gps") {
+      return "GPS observations · navigation / position";
+    }
+    if (settings.decoder === "adsb") {
+      return "Aircraft · Mode S / ADS-B";
+    }
+    if (settings.decoder === "meteor") {
+      return "Satellite images · LRPT";
+    }
+    if (settings.decoder === "rtl433") {
+      return "Device messages · JSON";
+    }
+    if (settings.decoder === "ook") {
+      return "Pulse timings + interpreted data";
+    }
+    if (settings.decoder === "nfm") {
+      return "Mono · narrowband FM";
+    }
+    if (settings.decoder === "p25") {
+      return "P25 · IMBE / AMBE+2";
+    }
+    if (settings.decoder === "wwv") {
+      return "Mono · AM voice + time code";
+    }
+    if (settings.decoder === "am") {
+      return "Mono · AM envelope";
+    }
+    if (settings.decoder === "goes") {
+      return "HRIT imagery · EMWIN files";
+    }
+    if (!settings.stereo) {
+      return "Mono · forced";
+    }
+    if (metrics.stereo) {
+      return "Stereo · pilot locked";
+    }
+    return "Mono · awaiting stereo pilot";
+  };
+  const audioAction = () => {
+    if (audioBusy) {
+      return "Starting audio…";
+    }
+    if (playing) {
+      return "Pause audio";
+    }
+    return "Play audio";
+  };
+  const audioHint = () => {
+    if (settings.decoder === "dmr") {
+      return "Use Now Playing to mix DMR slots";
+    }
+    if (settings.decoder === "ais") {
+      return "Vessel decoder · inspect AIS positions and raw messages";
+    }
+    if (settings.decoder === "gps") {
+      return "GPS decoder · inspect RF observations, navigation and position";
+    }
+    if (settings.decoder === "adsb") {
+      return "Aircraft decoder · inspect the aircraft map and raw frames";
+    }
+    if (settings.decoder === "meteor") {
+      return "Image decoder · inspect satellite channels below the spectrum";
+    }
+    if (settings.decoder === "rtl433") {
+      return "Data decoder · inspect device messages below the spectrum";
+    }
+    if (settings.decoder === "ook") {
+      return "Data decoder · inspect captured bursts below the spectrum";
+    }
+    if (settings.decoder === "goes") {
+      return "Image and data decoder · inspect received products below the spectrum";
+    }
+    if (source === "test" && settings.decoder === "wwv" && testSpeed > 1) {
+      return "Switch the WWV test to 1× to hear audio";
+    }
+    if (playing) {
+      return `48 kHz PCM · ${metrics.stereo ? "stereo" : "mono"} · ${source === "test" ? "generated test tones" : settings.decoder.toUpperCase()}`;
+    }
+    return "Audio starts only when you press play";
+  };
+  const gainHint = () => {
+    if (sourceOptions.kind === "spyserver") {
+      return "Gain is a server index. Device gain may be fixed when sharing a receiver.";
+    }
+    if (sourceOptions.kind === "soapy") {
+      return "Gain follows the native driver. Antenna power is not controlled by the bridge.";
+    }
+    return "Bias tee off. Gain rounds to a supported hardware step.";
+  };
+  const receiverStatus = () => {
+    if (active) {
+      if (source === "test") {
+        return "TEST SOURCE";
+      }
+      return "RECEIVING";
+    }
+    return "IDLE";
+  };
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -1754,20 +2149,15 @@ export default function App() {
               source === "live"
                 ? receiver
                 : {
-                    ...sourceDefaults(sourceOptions.kind, sourceOptions.iqFormat),
+                    ...sourceDefaults(
+                      sourceOptions.kind,
+                      sourceOptions.iqFormat
+                    ),
                     nativeRate: settings.sampleRate,
-                    sampleRate: settings.sampleRate,
+                    sampleRate: settings.sampleRate
                   }
             }
-            blocked={
-              source === "replay"
-                ? "Stop IQ replay before tuning."
-                : recordLocked || recordIntent.current
-                  ? "Finish the recording before tuning."
-                  : busy
-                    ? "Tuning is paused during receiver changes and scans."
-                    : undefined
-            }
+            blocked={tuningHint()}
             receiverError={error}
             onTune={(next) => apply(next)}
           />
@@ -1796,19 +2186,7 @@ export default function App() {
             </div>
             <div className={`connection-pill ${active ? "connected" : ""}`}>
               <span />
-              {searchMode
-                ? searchMode === "dmr"
-                  ? "Discovering DMR channels…"
-                  : "Finding frequency…"
-                : busy
-                  ? "Applying…"
-                  : source === "live"
-                    ? `${receiver.name} connected`
-                    : source === "replay"
-                      ? "Replaying local I/Q"
-                      : source === "test"
-                        ? "Generated test signal"
-                        : "Receiver disconnected"}
+              {searchLabel()}
             </div>
           </div>
         )}
@@ -1916,7 +2294,7 @@ export default function App() {
                         onChange={(e) =>
                           setSettings((s) => ({
                             ...s,
-                            span: Number(e.target.value),
+                            span: Number(e.target.value)
                           }))
                         }
                       >
@@ -1937,8 +2315,8 @@ export default function App() {
                             75000,
                             25000,
                             displaySettings.span,
-                            inputRate,
-                          ]),
+                            inputRate
+                          ])
                         ]
                           .filter((v) => v <= inputRate)
                           .sort((a, b) => b - a)
@@ -1994,40 +2372,7 @@ export default function App() {
                     <div className="plot-footer">
                       <span>
                         <span className="trace-dot" />
-                        {frozen
-                          ? "View frozen · reception continues"
-                          : active
-                            ? source === "replay"
-                              ? `Recorded I/Q · ${(inputRate / 1e6).toFixed(4)} MSPS`
-                              : source === "test"
-                                ? settings.decoder === "dmr" ? "Generated DMR IQ · voice tones and fleet" : settings.decoder === "ais"
-                                  ? "Generated AIS IQ · demonstration vessels"
-                                  : settings.decoder === "gps"
-                                    ? "Generated GPS IQ · PRN 1 acquisition test, no position data"
-                                    : settings.decoder === "adsb"
-                                      ? "Generated ADS-B IQ · synthetic aircraft"
-                                      : settings.decoder === "meteor"
-                                        ? "Generated noise · acquisition test, no satellite imagery"
-                                        : settings.decoder === "wwv"
-                                          ? `Synthetic WWV IQ · ${testSpeed}×`
-                                          : settings.decoder === "rtl433"
-                                            ? "Generated rtl_433 IQ · OOK + FSK devices"
-                                            : settings.decoder === "ook"
-                                              ? "Generated OOK / ASK IQ · PWM test payload A6"
-                                              : settings.decoder === "nfm"
-                                                ? "Generated NFM IQ · scheduled FRS test calls"
-                                                : settings.decoder === "p25"
-                                                  ? "Generated P25 IQ · test vocoder data"
-                                                  : settings.decoder === "am"
-                                                    ? "Synthetic AM IQ · 1 kHz tone + adjacent station"
-                                                    : settings.decoder ===
-                                                        "goes"
-                                                      ? "Generated GOES IQ · simulated image and bulletin"
-                                                      : "Synthetic IQ · L 1 kHz / R 2 kHz"
-                                : "Live IQ stream"
-                            : metrics.samples
-                              ? "Stopped · last received spectrum"
-                              : "Waiting for receiver"}
+                        {spectrumStatus()}
                       </span>
                       <span>
                         {FFT_SIZE.toLocaleString()} FFT <b>·</b>{" "}
@@ -2059,20 +2404,10 @@ export default function App() {
                       <PlotRefresh
                         fps={plots.spectrumFps}
                         onChange={(spectrumFps) =>
-                          setPlots((p) => ({ ...p, spectrumFps }))
+                          setPlots((p) => ({...p, spectrumFps}))
                         }
                       />
-                      <span className="spectrum-hint">
-                        {settings.decoder === "dmr" ? "DMR · both slots" : settings.decoder === "ais"
-                          ? "AIS 1 · 161.975 MHz / AIS 2 · 162.025 MHz"
-                          : settings.decoder === "gps"
-                            ? settings.gps.signal === "l2c"
-                              ? "GPS L2C · fixed 1227.600 MHz"
-                              : "GPS L1 · fixed 1575.420 MHz"
-                            : settings.decoder === "goes"
-                              ? "GOES HRIT · fixed 1694.1 MHz"
-                              : "Click spectrum to tune decoder"}
-                      </span>
+                      <span className="spectrum-hint">{spectrumHint()}</span>
                     </div>
                   </>
                 )}
@@ -2100,7 +2435,9 @@ export default function App() {
                   receiver={receiver}
                   onAcquire={acquireSurvey}
                   fixed={
-                    recordLocked || source === "replay" || source === "test" ||
+                    recordLocked ||
+                    source === "replay" ||
+                    source === "test" ||
                     receiver.canControl === false
                   }
                   playing={playing}
@@ -2110,7 +2447,7 @@ export default function App() {
                   busy={busy || recordLocked}
                   replay={replay}
                   onApply={(options, tune) =>
-                    apply({ ...settingsRef.current, ...tune, dmr: options })
+                    apply({...settingsRef.current, ...tune, dmr: options})
                   }
                   onReplay={startIqReplay}
                   onStop={stop}
@@ -2138,7 +2475,7 @@ export default function App() {
                         options.channels === "both"
                           ? AIS_CENTER
                           : AIS_CHANNELS[options.channels],
-                      bandwidth: options.channels === "both" ? 75000 : 25000,
+                      bandwidth: options.channels === "both" ? 75000 : 25000
                     })
                   }
                   onReplay={startIqReplay}
@@ -2217,7 +2554,7 @@ export default function App() {
                       meteor,
                       ...(frequency === undefined
                         ? {}
-                        : { channel: frequency, center: frequency - 150000 }),
+                        : {channel: frequency, center: frequency - 150000})
                     })
                   }
                 />
@@ -2243,7 +2580,7 @@ export default function App() {
                 onStop={stop}
                 onOptions={(same) => {
                   radio.current!.setSameOptions(same);
-                  setSettings((s) => ({ ...s, same }));
+                  setSettings((s) => ({...s, same}));
                 }}
               />
             </Suspense>
@@ -2253,7 +2590,7 @@ export default function App() {
                   data={multiplex}
                   options={plots.multiplex}
                   onOptionsChange={(multiplex) =>
-                    setPlots((p) => ({ ...p, multiplex }))
+                    setPlots((p) => ({...p, multiplex}))
                   }
                   acceleration={settings.acceleration}
                   active={active}
@@ -2278,7 +2615,7 @@ export default function App() {
                 active={active}
                 test={rtlTest}
                 busy={busy}
-                onApply={(rtl433) => void apply({ ...settings, rtl433 })}
+                onApply={(rtl433) => void apply({...settings, rtl433})}
                 onClear={() => {
                   rtlPending.current = [];
                   setRtlMessages([]);
@@ -2293,7 +2630,7 @@ export default function App() {
                 active={active}
                 test={ookTest}
                 busy={busy}
-                onApply={(ook) => apply({ ...settings, ook })}
+                onApply={(ook) => apply({...settings, ook})}
                 onClear={() => {
                   ookPending.current = [];
                   setOokCaptures([]);
@@ -2354,7 +2691,7 @@ export default function App() {
                   onChange={(e) => {
                     const decoder = e.target.value as Settings["decoder"];
                     void apply(
-                      selectDecoder(settings, decoder, profiles.lastControl),
+                      selectDecoder(settings, decoder, profiles.lastControl)
                     );
                   }}
                 >
@@ -2368,8 +2705,8 @@ export default function App() {
                           sampleRate: settings.sampleRate,
                           availableSampleRate: Math.min(
                             receiver.maxNativeRate ?? receiver.nativeRate,
-                            settings.sampleRate,
-                          ),
+                            settings.sampleRate
+                          )
                         })
                       }
                       title={
@@ -2378,8 +2715,8 @@ export default function App() {
                           sampleRate: settings.sampleRate,
                           availableSampleRate: Math.min(
                             receiver.maxNativeRate ?? receiver.nativeRate,
-                            settings.sampleRate,
-                          ),
+                            settings.sampleRate
+                          )
                         }) ?? undefined
                       }
                     >
@@ -2393,7 +2730,7 @@ export default function App() {
                 {decoders.find((d) => d.id === settings.decoder)?.description}
               </p>
               {settings.decoder === "am" && (
-                <p className="caption" style={{ marginBottom: 16 }}>
+                <p className="caption" style={{marginBottom: 16}}>
                   Current tuner path: {(receiver.minHz / 1e6).toFixed(2)}–
                   {(receiver.maxHz / 1e6).toFixed(2)} MHz. Selecting AM
                   preserves your tuned frequency.
@@ -2416,18 +2753,12 @@ export default function App() {
                     e.preventDefault();
                     void apply({
                       ...settings,
-                      channel: Number(channelInput) * 1e6,
+                      channel: Number(channelInput) * 1e6
                     });
                   }}
                 >
                   <label className="field-label" htmlFor="channel">
-                    {appliedMonitor
-                      ? monitoredPreset
-                        ? "Selected audio frequency"
-                        : "Bank reference frequency"
-                      : settings.decoder === "p25"
-                        ? "Control frequency"
-                        : "Decoder frequency"}
+                    {frequencyLabel()}
                   </label>
                   <div className="channel-input">
                     <input
@@ -2465,7 +2796,7 @@ export default function App() {
                         onChange={(e) =>
                           void apply({
                             ...settings,
-                            bandwidth: Number(e.target.value),
+                            bandwidth: Number(e.target.value)
                           })
                         }
                       >
@@ -2495,7 +2826,7 @@ export default function App() {
                           onChange={(e) =>
                             void apply({
                               ...settings,
-                              deemphasis: Number(e.target.value),
+                              deemphasis: Number(e.target.value)
                             })
                           }
                         >
@@ -2521,7 +2852,7 @@ export default function App() {
                         onChange={(e) => {
                           const stereo = e.target.value === "auto";
                           radio.current!.setWfmStereo(stereo);
-                          setSettings((previous) => ({ ...previous, stereo }));
+                          setSettings((previous) => ({...previous, stereo}));
                         }}
                       >
                         <option value="auto">
@@ -2546,7 +2877,7 @@ export default function App() {
                         setRds(null);
                         setSettings((previous) => ({
                           ...previous,
-                          rds: enabled,
+                          rds: enabled
                         }));
                       }}
                     />
@@ -2561,9 +2892,7 @@ export default function App() {
                           ? monitoredPreset.squelch
                           : settings.squelch
                       }
-                      onChange={(squelch) =>
-                        void apply({ ...settings, squelch })
-                      }
+                      onChange={(squelch) => void apply({...settings, squelch})}
                       disabled={busy || !!appliedMonitor}
                     />
                     <label className="preset-field">
@@ -2577,7 +2906,7 @@ export default function App() {
                         onChange={(e) =>
                           void apply({
                             ...settings,
-                            nfmDeviation: Number(e.target.value),
+                            nfmDeviation: Number(e.target.value)
                           })
                         }
                       >
@@ -2592,7 +2921,7 @@ export default function App() {
                       value={
                         monitoredPreset ? monitoredPreset.tone : settings.tone
                       }
-                      onChange={(tone) => void apply({ ...settings, tone })}
+                      onChange={(tone) => void apply({...settings, tone})}
                       disabled={busy || !!appliedMonitor}
                     />
                     <p className="caption">
@@ -2620,7 +2949,7 @@ export default function App() {
                               ...settings,
                               center: hz + 50000,
                               channel: hz,
-                              span: 150000,
+                              span: 150000
                             })
                           }
                         >
@@ -2684,10 +3013,10 @@ export default function App() {
                         checked={p25Config.autoCenter !== false}
                         onChange={(e) => {
                           const autoCenter = e.target.checked;
-                          setP25Config((c) => ({ ...c, autoCenter }));
+                          setP25Config((c) => ({...c, autoCenter}));
                           setSettings((previous) => ({
                             ...previous,
-                            p25AutoCenter: autoCenter,
+                            p25AutoCenter: autoCenter
                           }));
                         }}
                       />
@@ -2706,7 +3035,7 @@ export default function App() {
                         onChange={(event) =>
                           setP25Config((previous) => ({
                             ...previous,
-                            autoControl: event.target.checked,
+                            autoControl: event.target.checked
                           }))
                         }
                       />
@@ -2731,37 +3060,7 @@ export default function App() {
                   role="status"
                 >
                   <span>Output</span>
-                  <strong>
-                    {!active || settings.decoder === "none"
-                      ? "—"
-                      : settings.decoder === "dmr" ? "AMBE+2 · packets · fleet" : settings.decoder === "ais"
-                        ? "Vessels · AIS 1 / AIS 2"
-                        : settings.decoder === "gps"
-                          ? "GPS observations · navigation / position"
-                          : settings.decoder === "adsb"
-                            ? "Aircraft · Mode S / ADS-B"
-                            : settings.decoder === "meteor"
-                              ? "Satellite images · LRPT"
-                              : settings.decoder === "rtl433"
-                                ? "Device messages · JSON"
-                                : settings.decoder === "ook"
-                                  ? "Pulse timings + interpreted data"
-                                  : settings.decoder === "nfm"
-                                    ? "Mono · narrowband FM"
-                                    : settings.decoder === "p25"
-                                      ? "P25 · IMBE / AMBE+2"
-                                      : settings.decoder === "wwv"
-                                        ? "Mono · AM voice + time code"
-                                        : settings.decoder === "am"
-                                          ? "Mono · AM envelope"
-                                          : settings.decoder === "goes"
-                                            ? "HRIT imagery · EMWIN files"
-                                            : !settings.stereo
-                                              ? "Mono · forced"
-                                              : metrics.stereo
-                                                ? "Stereo · pilot locked"
-                                                : "Mono · awaiting stereo pilot"}
-                  </strong>
+                  <strong>{audioOutput()}</strong>
                 </div>
                 <button
                   className={`button ${playing ? "audio-playing" : "audio-button"}`}
@@ -2773,7 +3072,9 @@ export default function App() {
                       ?.outputs.includes("audio") ||
                     busy ||
                     audioBusy ||
-                    (settings.decoder === "dmr" && source === "replay" && !!dmr?.fast) ||
+                    (settings.decoder === "dmr" &&
+                      source === "replay" &&
+                      !!dmr?.fast) ||
                     (source === "test" &&
                       settings.decoder === "wwv" &&
                       testSpeed > 1)
@@ -2784,11 +3085,7 @@ export default function App() {
                   ) : (
                     <Headphones size={17} />
                   )}
-                  {audioBusy
-                    ? "Starting audio…"
-                    : playing
-                      ? "Pause audio"
-                      : "Play audio"}
+                  {audioAction()}
                   {playing && (
                     <span className="audio-animation">
                       <i />
@@ -2814,29 +3111,7 @@ export default function App() {
                   />
                   <span>{volume}%</span>
                 </div>
-                <span className="audio-caption">
-                  {settings.decoder === "dmr" ? "Use Now Playing to mix DMR slots" : settings.decoder === "ais"
-                    ? "Vessel decoder · inspect AIS positions and raw messages"
-                    : settings.decoder === "gps"
-                      ? "GPS decoder · inspect RF observations, navigation and position"
-                      : settings.decoder === "adsb"
-                        ? "Aircraft decoder · inspect the aircraft map and raw frames"
-                        : settings.decoder === "meteor"
-                          ? "Image decoder · inspect satellite channels below the spectrum"
-                          : settings.decoder === "rtl433"
-                            ? "Data decoder · inspect device messages below the spectrum"
-                            : settings.decoder === "ook"
-                              ? "Data decoder · inspect captured bursts below the spectrum"
-                              : settings.decoder === "goes"
-                                ? "Image and data decoder · inspect received products below the spectrum"
-                                : source === "test" &&
-                                    settings.decoder === "wwv" &&
-                                    testSpeed > 1
-                                  ? "Switch the WWV test to 1× to hear audio"
-                                  : playing
-                                    ? `48 kHz PCM · ${metrics.stereo ? "stereo" : "mono"} · ${source === "test" ? "generated test tones" : settings.decoder.toUpperCase()}`
-                                    : "Audio starts only when you press play"}
-                </span>
+                <span className="audio-caption">{audioHint()}</span>
               </div>
             </CollapsibleSection>
 
@@ -2872,7 +3147,7 @@ export default function App() {
                 value={rfDraft.gain}
                 disabled={busy || rfDraft.auto}
                 onChange={(e) =>
-                  setRfDraft((s) => ({ ...s, gain: Number(e.target.value) }))
+                  setRfDraft((s) => ({...s, gain: Number(e.target.value)}))
                 }
               />
               <div className="gain-ends">
@@ -2885,7 +3160,7 @@ export default function App() {
                     checked={rfDraft.auto}
                     disabled={busy || !receiver.gain.auto}
                     onChange={(e) =>
-                      setRfDraft((s) => ({ ...s, auto: e.target.checked }))
+                      setRfDraft((s) => ({...s, auto: e.target.checked}))
                     }
                   />{" "}
                   Auto gain
@@ -2905,7 +3180,7 @@ export default function App() {
                     value={rfDraft.ppm}
                     disabled={busy || !receiver.ppm}
                     onChange={(e) =>
-                      setRfDraft((s) => ({ ...s, ppm: e.target.value }))
+                      setRfDraft((s) => ({...s, ppm: e.target.value}))
                     }
                   />
                   <span>ppm</span>
@@ -2919,9 +3194,9 @@ export default function App() {
                     {
                       ...settings,
                       gain: rfDraft.auto ? null : rfDraft.gain,
-                      ppm: Number(rfDraft.ppm),
+                      ppm: Number(rfDraft.ppm)
                     },
-                    appliedMonitor,
+                    appliedMonitor
                   )
                 }
               >
@@ -2937,13 +3212,7 @@ export default function App() {
                   : `${settings.gain.toFixed(receiver.gain.unit ? 0 : 1)} ${receiver.gain.unit ?? "dB"}`}{" "}
                 · {settings.ppm} ppm{rfPending ? " · Pending RF changes" : ""}
               </p>
-              <p className="caption">
-                {sourceOptions.kind === "spyserver"
-                  ? "Gain is a server index. Device gain may be fixed when sharing a receiver."
-                  : sourceOptions.kind === "soapy"
-                    ? "Gain follows the native driver. Antenna power is not controlled by the bridge."
-                    : "Bias tee off. Gain rounds to a supported hardware step."}
-              </p>
+              <p className="caption">{gainHint()}</p>
             </CollapsibleSection>
 
             <RecordingPanel
@@ -2957,7 +3226,7 @@ export default function App() {
               target={{
                 settings,
                 monitor: appliedMonitor,
-                generated: source === "test" || !!receiver.generated,
+                generated: source === "test" || !!receiver.generated
               }}
               onScheduled={scheduledRecording}
               onStart={recordNow}
@@ -2991,7 +3260,7 @@ export default function App() {
               const next = {
                 ...presetSettings(p, settingsRef.current),
                 center,
-                span: SAMPLE_RATE,
+                span: SAMPLE_RATE
               };
               return active
                 ? apply(next, monitor)
@@ -3000,26 +3269,26 @@ export default function App() {
                     {
                       ...next,
                       gain: rfDraft.auto ? null : rfDraft.gain,
-                      ppm: Number(rfDraft.ppm),
+                      ppm: Number(rfDraft.ppm)
                     },
-                    monitor,
+                    monitor
                   );
             }}
             onStopMonitor={() => {
               const selected =
                 appliedMonitor?.presets.find(
-                  (p) => p.id === nfmFeed.status?.selectedId,
+                  (p) => p.id === nfmFeed.status?.selectedId
                 ) ?? appliedMonitor?.presets[0];
               return apply(
                 selected
                   ? presetSettings(selected, settingsRef.current)
-                  : settingsRef.current,
+                  : settingsRef.current
               );
             }}
             onHold={(id) => {
               radio.current!.setNfmHold(id);
               audio.current!.clear();
-              setAppliedMonitor((c) => (c ? { ...c, holdId: id } : null));
+              setAppliedMonitor((c) => (c ? {...c, holdId: id} : null));
             }}
           />
 
@@ -3029,13 +3298,7 @@ export default function App() {
               <div className="signal-strip-heading">
                 <Activity size={18} />
                 <span>Signal monitor</span>
-                <small>
-                  {active
-                    ? source === "test"
-                      ? "TEST SOURCE"
-                      : "RECEIVING"
-                    : "IDLE"}
-                </small>
+                <small>{receiverStatus()}</small>
               </div>
             }
             className="signal-strip panel"
@@ -3086,7 +3349,9 @@ export default function App() {
           receiver={receiver}
           live={source === "live"}
           disabled={
-            receiverBusy || searchMode === "dmr" || recordLocked ||
+            receiverBusy ||
+            searchMode === "dmr" ||
+            recordLocked ||
             (active && source !== "live")
           }
           onAcquire={acquireFrequencySearch}
@@ -3102,9 +3367,9 @@ export default function App() {
                 Math.min(
                   limit[1],
                   c.frequency -
-                    Math.min(settings.sampleRate, receiver.nativeRate) * 0.2,
-                ),
-              ),
+                    Math.min(settings.sampleRate, receiver.nativeRate) * 0.2
+                )
+              )
             );
             if (
               !(await apply({
@@ -3112,12 +3377,13 @@ export default function App() {
                 decoder: "none",
                 center,
                 channel: Math.round(c.frequency),
-                span: settings.sampleRate,
+                span: settings.sampleRate
               }))
-            )
+            ) {
               throw Error(
-                "Could not tune the candidate. Check the receiver connection and try again.",
+                "Could not tune the candidate. Check the receiver connection and try again."
               );
+            }
           }}
         />
         <footer className="app-footer">

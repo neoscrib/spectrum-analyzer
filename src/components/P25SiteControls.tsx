@@ -1,13 +1,13 @@
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import {useState} from "react";
+import {ChevronDown} from "lucide-react";
 import {
   controlMHz as mhz,
   MAX_CONTROLS,
   minnesotaArmer,
   siteFor,
-  validControl,
+  validControl
 } from "../p25/profiles";
-import type { P25Config } from "../p25/model";
+import type {P25Config} from "../p25/model";
 
 interface Props {
   sites: P25Config[];
@@ -22,7 +22,7 @@ export function P25SiteControls({
   config,
   control,
   onTune,
-  onSave,
+  onSave
 }: Props) {
   const [alternate, setAlternate] = useState("");
   const primary = config.controls[0];
@@ -41,9 +41,11 @@ export function P25SiteControls({
           value={saved ? primary : ""}
           onChange={(e) => {
             const value = e.target.value;
-            if (value === "minnesota")
+            if (value === "minnesota") {
               void onTune(minnesotaArmer.controls[0], minnesotaArmer);
-            else if (value) void onTune(Number(value));
+            } else if (value) {
+              void onTune(Number(value));
+            }
           }}
         >
           {!saved && <option value="">New site · {mhz(control)} MHz</option>}
@@ -104,7 +106,7 @@ export function P25SiteControls({
               onClick={() =>
                 onSave({
                   ...config,
-                  controls: config.controls.filter((h) => h !== f),
+                  controls: config.controls.filter((h) => h !== f)
                 })
               }
             >
@@ -116,8 +118,10 @@ export function P25SiteControls({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!validControl(hz) || owner || hz === primary) return;
-              onSave({ ...config, controls: [...config.controls, hz] });
+              if (!validControl(hz) || owner || hz === primary) {
+                return;
+              }
+              onSave({...config, controls: [...config.controls, hz]});
               setAlternate("");
             }}
           >

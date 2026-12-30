@@ -1,8 +1,9 @@
+import {own} from "../own";
 import {
   type AisFields,
   type AisMessage,
   type AisOptions,
-  type Vessel,
+  type Vessel
 } from "./model";
 const dynamic = new Set([
   "position",
@@ -20,21 +21,23 @@ const dynamic = new Set([
   "utcDate",
   "altitudeM",
   "offPosition",
-  "virtual",
+  "virtual"
 ]);
 export function aisField<K extends keyof AisFields>(
   v: Vessel,
   key: K,
   now: number,
-  options: AisOptions,
+  options: AisOptions
 ): AisFields[K] | undefined {
-  const f = v.fields[key as string];
-  const ttl =
-    key === "position"
-      ? options.positionSeconds
-      : dynamic.has(key as string)
-        ? Math.min(180, options.positionSeconds)
-        : options.staticSeconds;
+  const f = own(v.fields, String(key));
+  let ttl;
+  if (key === "position") {
+    ttl = options.positionSeconds;
+  } else if (dynamic.has(key as string)) {
+    ttl = Math.min(180, options.positionSeconds);
+  } else {
+    ttl = options.staticSeconds;
+  }
   return f && now - f.at >= 0 && now - f.at <= ttl
     ? (f.value as AisFields[K])
     : undefined;
@@ -65,7 +68,9 @@ export class VesselTracker {
     this.entries.clear();
     this.seen.clear();
     this.messages.length = 0;
-    for (const k in this.byType) delete this.byType[k];
+    for (const k of Object.keys(this.byType)) {
+      Reflect.deleteProperty(this.byType, k);
+    }
     this.evicted = 0;
     this.malformed = 0;
     this.uniqueCapped = false;
@@ -75,20 +80,27 @@ export class VesselTracker {
     for (const v of this.entries.values()) {
       v.position = undefined;
       v.trail = [];
-      for (const key of dynamic) delete v.fields[key];
+      for (const key of dynamic) {
+        Reflect.deleteProperty(v.fields, key);
+      }
     }
   }
   ingest(m: AisMessage) {
     this.byType[m.type] = (this.byType[m.type] ?? 0) + 1;
     this.messages.push(m);
-    if (this.messages.length > 128) this.messages.shift();
+    if (this.messages.length > 128) {
+      this.messages.shift();
+    }
     if (!m.valid) {
       this.malformed++;
       return;
     }
     if (!this.seen.has(m.mmsi)) {
-      if (this.seen.size < 4096) this.seen.add(m.mmsi);
-      else this.uniqueCapped = true;
+      if (this.seen.size < 4096) {
+        this.seen.add(m.mmsi);
+      } else {
+        this.uniqueCapped = true;
+      }
     }
     // Unknown message bodies do not establish an entity kind or position.
     let v = this.entries.get(m.mmsi);
@@ -96,7 +108,7 @@ export class VesselTracker {
       this.expire(m.seconds);
       if (this.entries.size >= 512) {
         const oldest = [...this.entries.values()].sort(
-          (a, b) => a.lastSeen - b.lastSeen,
+          (a, b) => a.lastSeen - b.lastSeen
         )[0];
         this.entries.delete(oldest.mmsi);
         this.evicted++;
@@ -109,39 +121,48 @@ export class VesselTracker {
         messages: 0,
         channel: m.channel,
         signalDbfs: m.signalDbfs,
-        fields: {},
+        fields: Object.create(null),
         trail: [],
-        recent: [],
+        recent: []
       };
       this.entries.set(m.mmsi, v);
     }
     v.messages++;
     v.recent.push(m);
-    if (v.recent.length > 8) v.recent.shift();
-    if (m.seconds < v.lastSeen) return;
+    if (v.recent.length > 8) {
+      v.recent.shift();
+    }
+    if (m.seconds < v.lastSeen) {
+      return;
+    }
     v.lastSeen = m.seconds;
     v.channel = m.channel;
     v.signalDbfs = m.signalDbfs;
-    if (m.kind) v.kind = m.kind;
-    for (const [key, value] of Object.entries(m.data))
-      if (
-        value !== undefined &&
-        (!v.fields[key] || m.seconds >= v.fields[key].at)
-      )
-        v.fields[key] = { value, at: m.seconds, type: m.type };
+    if (m.kind) {
+      v.kind = m.kind;
+    }
+    for (const [key, value] of Object.entries(m.data)) {
+      const previous = own(v.fields, String(key));
+      if (value !== undefined && (!previous || m.seconds >= previous.at)) {
+        Reflect.set(v.fields, key, {value, at: m.seconds, type: m.type});
+      }
+    }
     if (m.data.position !== undefined) {
       if (m.data.position) {
-        const p = { ...m.data.position, at: m.seconds },
-          previous = v.position;
+        const p = {...m.data.position, at: m.seconds};
+        const previous = v.position;
         v.position = p;
         if (
           !previous ||
           previous.lat !== p.lat ||
           previous.lon !== p.lon ||
           p.at - previous.at >= 30
-        )
+        ) {
           v.trail.push(p);
-      } else v.position = undefined;
+        }
+      } else {
+        v.position = undefined;
+      }
     }
     this.pruneTrail(v, m.seconds);
   }
@@ -151,17 +172,20 @@ export class VesselTracker {
       .slice(-256);
   }
   private expire(now: number) {
-    for (const [id, v] of this.entries)
+    for (const [id, v] of this.entries) {
       if (now - v.lastSeen > this.options.expireSeconds) {
         this.entries.delete(id);
         this.evicted++;
       }
+    }
   }
   snapshot(now: number) {
     this.expire(now);
-    for (const v of this.entries.values()) this.pruneTrail(v, now);
+    for (const v of this.entries.values()) {
+      this.pruneTrail(v, now);
+    }
     return [...this.entries.values()].sort((a, b) =>
-      a.mmsi.localeCompare(b.mmsi),
+      a.mmsi.localeCompare(b.mmsi)
     );
   }
 }

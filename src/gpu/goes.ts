@@ -1,6 +1,6 @@
-import type { Scan } from "../goes/archive";
-import { Buffers } from "./compute";
-import { bounded, type Hardware } from "./runtime";
+import type {Scan} from "../goes/archive";
+import {Buffers} from "./compute";
+import {bounded, type Hardware} from "./runtime";
 
 // Each row begins with a presence flag. Preserve valid black pixels and
 // leave holes transparent, using the same nearest-neighbor sampling as PNG.
@@ -19,24 +19,26 @@ const shader = `
 
 export async function imagePreview(hw: Hardware) {
   const d = hw.device;
-  const module = d.createShaderModule({ code: shader });
+  const module = d.createShaderModule({code: shader});
   const format = navigator.gpu.getPreferredCanvasFormat();
   const pipeline = await bounded(
     d.createRenderPipelineAsync({
       layout: "auto",
-      vertex: { module, entryPoint: "vertex" },
-      fragment: { module, entryPoint: "fragment", targets: [{ format }] },
+      vertex: {module, entryPoint: "vertex"},
+      fragment: {module, entryPoint: "fragment", targets: [{format}]}
     }),
-    5000,
+    5000
   );
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgpu");
-  if (!context) throw Error("No GPU canvas");
-  context.configure({ device: d, format, alphaMode: "premultiplied" });
-  let pool: Buffers | undefined,
-    buffer: GPUBuffer,
-    group: GPUBindGroup,
-    packed = new Uint32Array();
+  if (!context) {
+    throw Error("No GPU canvas");
+  }
+  context.configure({device: d, format, alphaMode: "premultiplied"});
+  let pool: Buffers | undefined;
+  let buffer: GPUBuffer;
+  let group: GPUBindGroup;
+  let packed = new Uint32Array();
   return {
     dispose() {
       pool?.dispose();
@@ -46,28 +48,32 @@ export async function imagePreview(hw: Hardware) {
       ctx: CanvasRenderingContext2D,
       scan: Scan,
       y0: number,
-      height: number,
+      height: number
     ) {
       hw.check();
-      const { width: w, height: h } = ctx.canvas;
-      const stride = 1 + Math.ceil(scan.width / 4),
-        size = 3 + h * stride;
+      const {width: w, height: h} = ctx.canvas;
+      const stride = 1 + Math.ceil(scan.width / 4);
+      const size = 3 + h * stride;
       if (!pool || packed.length < size) {
-        if (size * 4 > 32 * 1024 * 1024)
+        if (size * 4 > 32 * 1024 * 1024) {
           throw Error("Preview too large for GPU staging");
+        }
         pool?.dispose();
         pool = new Buffers(hw);
         packed = new Uint32Array(size);
         buffer = pool.buffer(packed.byteLength);
-        group = pool.bind(pipeline, { 0: buffer });
+        group = pool.bind(pipeline, {0: buffer});
       }
       packed.set([stride, scan.width, w]);
       const bytes = new Uint8Array(packed.buffer);
+      const rows = new DataView(packed.buffer);
       for (let j = 0; j < h; j++) {
-        const source = scan.rows.get(y0 + Math.floor((j * height) / h)),
-          at = 3 + j * stride;
-        packed[at] = Number(!!source);
-        if (source) bytes.set(source, (at + 1) * 4);
+        const source = scan.rows.get(y0 + Math.floor((j * height) / h));
+        const at = 3 + j * stride;
+        rows.setUint32(at * 4, Number(!!source), true);
+        if (source) {
+          bytes.set(source, (at + 1) * 4);
+        }
       }
       d.queue.writeBuffer(buffer, 0, packed, 0, size);
       if (canvas.width !== w || canvas.height !== h) {
@@ -80,9 +86,9 @@ export async function imagePreview(hw: Hardware) {
           {
             view: context.getCurrentTexture().createView(),
             loadOp: "clear",
-            storeOp: "store",
-          },
-        ],
+            storeOp: "store"
+          }
+        ]
       });
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, group);
@@ -90,6 +96,6 @@ export async function imagePreview(hw: Hardware) {
       pass.end();
       d.queue.submit([encoder.finish()]);
       ctx.drawImage(canvas, 0, 0);
-    },
+    }
   };
 }

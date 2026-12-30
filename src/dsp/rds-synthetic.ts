@@ -9,7 +9,9 @@ export function encodeRdsBlock(word: number, offset: number): number {
   let check = 0;
   for (let bit = 15; bit >= -10; bit--) {
     check = (check << 1) | (bit >= 0 ? (word >>> bit) & 1 : 0);
-    if (check & 0x400) check ^= 0x5b9;
+    if (check & 0x400) {
+      check ^= 0x5b9;
+    }
   }
   return (word << 10) | (check ^ offset);
 }
@@ -28,25 +30,24 @@ export function rdsTestGroups(): number[][] {
       RDS_TEST_PI,
       common | 8 | ps,
       0,
-      (RDS_TEST_PS.charCodeAt(ps * 2) << 8) |
-        RDS_TEST_PS.charCodeAt(ps * 2 + 1),
+      (RDS_TEST_PS.charCodeAt(ps * 2) << 8) | RDS_TEST_PS.charCodeAt(ps * 2 + 1)
     ]);
     const at = segment * 4;
     groups.push([
       RDS_TEST_PI,
       common | 0x2000 | segment,
       (text.charCodeAt(at) << 8) | text.charCodeAt(at + 1),
-      (text.charCodeAt(at + 2) << 8) | text.charCodeAt(at + 3),
+      (text.charCodeAt(at + 2) << 8) | text.charCodeAt(at + 3)
     ]);
   }
   const mjd = Date.UTC(2026, 10, 24) / 86400000 + 40587;
-  const hour = 18,
-    minute = 30;
+  const hour = 18;
+  const minute = 30;
   groups.push([
     RDS_TEST_PI,
     common | 0x4000 | (mjd >>> 15),
     ((mjd & 0x7fff) << 1) | (hour >>> 4),
-    ((hour & 15) << 12) | (minute << 6) | 0x20 | 12,
+    ((hour & 15) << 12) | (minute << 6) | 0x20 | 12
   ]); // UTC−06:00.
   return groups;
 }
@@ -67,8 +68,10 @@ export class RdsTestEncoder {
     const groups = rdsTestGroups();
     for (const group of [...groups, ...groups]) {
       group.forEach((word, index) => {
-        const code = encodeRdsBlock(word, offsets[index]);
-        for (let bit = 25; bit >= 0; bit--) bits.push((code >>> bit) & 1);
+        const code = encodeRdsBlock(word, offsets.at(index)!);
+        for (let bit = 25; bit >= 0; bit--) {
+          bits.push((code >>> bit) & 1);
+        }
       });
     }
     let previous = 0;

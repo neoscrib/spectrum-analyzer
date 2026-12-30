@@ -1,22 +1,22 @@
-import { readFile } from "node:fs/promises";
-import { deflateRawSync, crc32 } from "node:zlib";
-import { beforeAll, expect, it } from "vitest";
+import {readFile} from "node:fs/promises";
+import {deflateRawSync, crc32} from "node:zlib";
+import {beforeAll, expect, it} from "vitest";
 import * as native from "../wasm/goes";
-import { goesPlugin } from "../dsp/goes-plugin";
-import { decoderTransfers } from "../dsp/decoder-events";
-import { defaults, moveCenter, validateSettings } from "../model";
-import { inspectIqReplay } from "../recording/replay";
-import { addBatch, type Archive } from "./archive";
-import { Assembler, crc16 } from "./assembler";
-import { GoesSignal, demoPackets, multiplex, packet } from "./fixtures";
-import { GOES_BAND, GOES_HZ } from "./model";
-import { payload, Session } from "./products";
+import {goesPlugin} from "../dsp/goes-plugin";
+import {decoderTransfers} from "../dsp/decoder-events";
+import {defaults, moveCenter, validateSettings} from "../model";
+import {inspectIqReplay} from "../recording/replay";
+import {addBatch, type Archive} from "./archive";
+import {Assembler, crc16} from "./assembler";
+import {GoesSignal, demoPackets, multiplex, packet} from "./fixtures";
+import {GOES_BAND, GOES_HZ} from "./model";
+import {payload, Session} from "./products";
 
 beforeAll(async () => {
   await native.default({
     module_or_path: await readFile(
-      new URL("../wasm/goes_bg.wasm", import.meta.url),
-    ),
+      new URL("../wasm/goes_bg.wasm", import.meta.url)
+    )
   });
 });
 const settings = {
@@ -24,7 +24,7 @@ const settings = {
   decoder: "goes" as const,
   center: GOES_HZ - 180000,
   channel: GOES_HZ,
-  bandwidth: GOES_BAND,
+  bandwidth: GOES_BAND
 };
 it("locks on offset CU8, corrects four interleaved RS lanes and transfers both segments, a bulletin and diagnostics", async () => {
   const plugin = await goesPlugin(settings);
@@ -35,10 +35,13 @@ it("locks on offset CU8, corrects four interleaved RS lanes and transfers both s
     const samples = n % 2 ? 55555 : 47891;
     const out = plugin.process(signal.process(settings.center, samples), first);
     first += samples;
-    if (n === 50) out.push(...plugin.finish!());
-    for (const e of structuredClone(out, { transfer: decoderTransfers(out) })) {
-      if (e.type === "telemetry" && e.protocol === "goes")
+    if (n === 50) {
+      out.push(...plugin.finish!());
+    }
+    for (const e of structuredClone(out, {transfer: decoderTransfers(out)})) {
+      if (e.type === "telemetry" && e.protocol === "goes") {
         archive = addBatch(archive, e.batch);
+      }
     }
   }
   plugin.dispose();
@@ -47,14 +50,14 @@ it("locks on offset CU8, corrects four interleaved RS lanes and transfers both s
   expect(archive?.status.crcErrors).toBe(0);
   expect(Math.abs(archive!.status.offset + 34200)).toBeLessThan(300);
   expect(
-    archive?.scans.find((s) => s.rows.size === 192)?.rows.get(99)?.length,
+    archive?.scans.find((s) => s.rows.size === 192)?.rows.get(99)?.length
   ).toBe(192);
   expect(
     archive?.files.some(
       (f) =>
         f.kind === "EMWIN" &&
-        new TextDecoder().decode(f.data).includes("Synthetic EMWIN"),
-    ),
+        new TextDecoder().decode(f.data).includes("Synthetic EMWIN")
+    )
   ).toBe(true);
 }, 15000);
 
@@ -64,16 +67,19 @@ it("reacquires after signal loss and never treats noise or uncorrectable blocks 
     for (const [offset, errors, lock] of [
       [65000, 0, true],
       [65000, 84, false],
-      [-40100, 0, true],
+      [-40100, 0, true]
     ] as const) {
       const before = rx.valid();
       const signal = new GoesSignal(offset, errors);
-      for (let i = 0; i < 14; i++) rx.process(signal.process());
+      for (let i = 0; i < 14; i++) {
+        rx.process(signal.process());
+      }
       expect(rx.locked()).toBe(lock);
       expect(rx.valid() > before).toBe(lock);
       const valid = rx.valid();
-      for (let i = 0; i < 6; i++)
+      for (let i = 0; i < 6; i++) {
         rx.process(new Uint8Array(65536 * 2).fill(128));
+      }
       expect(rx.valid()).toBe(valid);
       expect(rx.locked()).toBe(false);
     }
@@ -99,32 +105,32 @@ it.each(["cs16", "cf32"] as const)(
     } finally {
       rx.free();
     }
-  },
+  }
 );
 it("validates fixed channel and SigMF bandwidth, rates and sample formats", async () => {
   expect(() =>
-    validateSettings(moveCenter(settings, GOES_HZ + 700000)),
+    validateSettings(moveCenter(settings, GOES_HZ + 700000))
   ).toThrow(/inside/);
-  expect(() => validateSettings({ ...settings, channel: GOES_HZ - 1 })).toThrow(
-    /1694/,
+  expect(() => validateSettings({...settings, channel: GOES_HZ - 1})).toThrow(
+    /1694/
   );
   const file = new File([new Uint8Array(4096)], "goes.sigmf-data");
   const meta = (rate: number) =>
     new File(
       [
         JSON.stringify({
-          global: { "core:sample_rate": rate, "core:datatype": "ci16_le" },
-          captures: [{ "core:frequency": GOES_HZ }],
-        }),
+          global: {"core:sample_rate": rate, "core:datatype": "ci16_le"},
+          captures: [{"core:frequency": GOES_HZ}]
+        })
       ],
-      "goes.sigmf-meta",
+      "goes.sigmf-meta"
     );
   const request = await inspectIqReplay(file, meta(5000000), settings);
   expect(request.source.format).toBe("cs16");
   expect(request.settings.center).toBe(GOES_HZ);
   expect(request.settings.channel).toBe(GOES_HZ);
   await expect(inspectIqReplay(file, meta(1000000), settings)).rejects.toThrow(
-    /sample rate/,
+    /sample rate/
   );
 });
 it("isolates channels, ignores duplicate frames, handles count rollover and discards a corrupt packet", () => {
@@ -142,7 +148,7 @@ it("isolates channels, ignores duplicate frames, handles count rollover and disc
     files: 6,
     lines: 384,
     missing: 0,
-    crcErrors: 0,
+    crcErrors: 0
   });
   const bad = frames[0].slice();
   bad[44] ^= 1;
@@ -155,16 +161,20 @@ it("handles a split packet header, an out-of-order image and dropped frames with
   const a = new Assembler(native);
   const frames = multiplex(
     [filler, p[0], ...p.slice(14), ...p.slice(1, 14)],
-    0,
+    0
   );
   expect(frames[1][8]).toBe(p[0][2]);
-  for (const f of frames) a.push(f, 1);
+  for (const f of frames) {
+    a.push(f, 1);
+  }
   const result = a.take();
   expect(result.files).toBe(3);
   expect(result.strips[0].y).toBe(96);
   const b = new Assembler(native);
   frames.forEach((f, n) => {
-    if (n !== 4) b.push(f, 1);
+    if (n !== 4) {
+      b.push(f, 1);
+    }
   });
   const damaged = b.take();
   expect(damaged.missing).toBe(1);
@@ -174,9 +184,9 @@ it("handles a split packet header, an out-of-order image and dropped frames with
 it("decodes a reference libsz Rice scanline, strips padding and keeps missing rows empty", () => {
   // libaec 1.1.5 SZ_BufftoBuffCompress, options=177, bpp=8, ppb=32, pps=37.
   const packed = Uint8Array.from(
-    Buffer.from("601fc7f8ff1fed552d552d552d551000524fffffff", "hex"),
+    Buffer.from("601fc7f8ff1fed552d552d552d551000524fffffff", "hex")
   );
-  const expected = Uint8Array.from({ length: 37 }, (_, i) => i % 8);
+  const expected = Uint8Array.from({length: 37}, (_, i) => i % 8);
   expect(native.rice_line(packed, 37, 32, 177)).toEqual(expected);
   expect(native.rice_line(packed.subarray(0, 3), 37, 32, 177).length).toBe(0);
   const f = new Session(2, 22, 0, native, () => {});
@@ -213,22 +223,22 @@ it("decodes a reference libsz Rice scanline, strips padding and keeps missing ro
       0,
       177,
       32,
-      1,
+      1
     ),
     0,
-    0,
+    0
   );
   expect(f.append(packed, 0, 1)?.pixels).toEqual(expected);
   expect(f.append(packed, 1, 2)?.y).toBe(2);
   expect(() => f.finish(3)).toThrow(/Incomplete/);
 });
 it("reads EMWIN ZIP data descriptors with a verified central directory and falls back on bad CRC or oversized claims", () => {
-  const info = { name: "test.lrit", product: 9, seconds: 0, vc: 22 };
-  const body = Buffer.from("FORECAST TEST"),
-    packed = deflateRawSync(body);
-  const name = Buffer.from("forecast.TXT"),
-    c = 30 + name.length + packed.length + 16,
-    end = c + 46 + name.length;
+  const info = {name: "test.lrit", product: 9, seconds: 0, vc: 22};
+  const body = Buffer.from("FORECAST TEST");
+  const packed = deflateRawSync(body);
+  const name = Buffer.from("forecast.TXT");
+  const c = 30 + name.length + packed.length + 16;
+  const end = c + 46 + name.length;
   const zip = Buffer.alloc(end + 22);
   zip.writeUInt32LE(0x04034b50, 0);
   zip[6] = 8;
@@ -280,7 +290,7 @@ it("uses the stereo WAV data chunk and recorded sample rate with the chosen RF c
     offset: 54,
     length: 4096,
     format: "cs16",
-    sampleRate: 5000000,
+    sampleRate: 5000000
   });
   wav.writeUInt16LE(1, 22);
   await expect(request()).rejects.toThrow(/two channels/);
@@ -293,7 +303,7 @@ it("retains a bounded history of distinct scans and products while updating rows
   const frames = multiplex(demoPackets(0), 0);
   const a = new Assembler(native);
   frames.forEach((f) => a.push(f, 0));
-  const { products, strips, ...counts } = a.take();
+  const {products, strips, ...counts} = a.take();
   const batch = {
     ...counts,
     source: "live" as const,
@@ -307,14 +317,14 @@ it("retains a bounded history of distinct scans and products while updating rows
     corrected: 0,
     viterbi: 0,
     constellation: new Float32Array(),
-    products: Array.from({ length: 121 }, (_, i) => ({
+    products: Array.from({length: 121}, (_, i) => ({
       ...products[0],
-      seconds: i,
+      seconds: i
     })),
-    strips: Array.from({ length: 17 }, (_, i) => ({
+    strips: Array.from({length: 17}, (_, i) => ({
       ...strips[0],
-      key: String(i),
-    })),
+      key: String(i)
+    }))
   };
   const snapshot = addBatch(null, batch);
   expect(snapshot.files).toHaveLength(120);
@@ -324,17 +334,17 @@ it("retains a bounded history of distinct scans and products while updating rows
   const next = addBatch(snapshot, {
     ...batch,
     products: [],
-    strips: [{ ...strips[1], key: "1" }],
+    strips: [{...strips[1], key: "1"}]
   });
   expect(next.scans[0].key).toBe("1");
   expect(next.scans[0].rows.size).toBeGreaterThan(
-    snapshot.scans.at(-1)!.rows.size,
+    snapshot.scans.at(-1)!.rows.size
   );
   const large = new Uint8Array(8 * 1024 * 1024);
   const capped = addBatch(snapshot, {
     ...batch,
     strips: [],
-    products: batch.products.slice(0, 5).map((f) => ({ ...f, data: large })),
+    products: batch.products.slice(0, 5).map((f) => ({...f, data: large}))
   });
   expect(capped.files).toHaveLength(4);
 });

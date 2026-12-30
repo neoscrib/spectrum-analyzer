@@ -1,6 +1,6 @@
 # Spectrum
 
-A browser-based SDR spectrum analyzer with a WebUSB receiver and WebAssembly ADS-B / Mode S aircraft tracking, WFM stereo, NFM, AM, optional EAS/SAME audio, OOK/ASK, rtl_433, WWV time-code, DMR voice, Capacity Plus trunk following, packet data and fleet tracking, P25 Trunking Phase I/II, Meteor-M LRPT, and GOES HRIT / EMWIN decoders. React, TypeScript, and Vite; decoding runs locally. Receive IQ from WebUSB, the local SoapySDR bridge or a network SpyServer. RadioReference alias lookup and TLE refresh are optional network services.
+A browser-based SDR spectrum analyzer with a WebUSB receiver and WebAssembly ADS-B / Mode S aircraft tracking, WFM stereo, NFM, AM, optional EAS/SAME audio, OOK/ASK, rtl_433, WWV time-code, NXDN48 digital voice, DMR voice, Capacity Plus trunk following, packet data and fleet tracking, P25 Trunking Phase I/II, Meteor-M LRPT, and GOES HRIT / EMWIN decoders. React, TypeScript, and Vite; decoding runs locally. Receive IQ from WebUSB, the local SoapySDR bridge or a network SpyServer. RadioReference alias lookup and TLE refresh are optional network services.
 
 ```sh
 npm ci
@@ -51,7 +51,7 @@ Retunes use the normal drained-read/revision pipeline plus 120 ms of discarded p
 
 On desktop the left sidebar groups **Receiver** (including center frequency), **Decode as…** (channel and filter), **RF settings**, **Processing** and **Recording**. It scrolls independently so tuning stays within reach while you inspect a long list of messages. The page, notebook and library share the sidebar’s thin scrollbar style. When opening notes or the library for the first time, the header button shows a spinner while the module loads. Use **Display span** in the spectrum header to zoom and **Audio output** below the plot for playback, volume and WFM stereo mode.
 
-The workspace shows tools for the current decoder. **EAS / SAME** is available for AM, NFM and WFM. **Multiplex spectrum** and **RDS / RBDS** appear for WFM. These three panels start collapsed. **Audio output** stays open for decoders with audio. **Local transcription** appears for AM, WFM, NFM, WWV and P25, and stays accessible while enabled or busy. **Find Frequency** is below the other tools.
+The workspace shows tools for the current decoder. **EAS / SAME** is available for AM, NFM and WFM. **Multiplex spectrum** and **RDS / RBDS** appear for WFM. These three panels start collapsed. **Audio output** stays open for decoders with audio. **Local transcription** appears for AM, WFM, NFM, WWV, NXDN48 and P25, and stays accessible while enabled or busy. **Find Frequency** is below the other tools.
 
 At 581–960 px, **Receiver** and **Decode as…** sit side by side above the plots. At 580 px and below, **Receiver** comes first, followed by the spectrum and decoder controls. Expanders share a left-aligned chevron that points right when closed and down when open. Form values, reception, playback, recording and decoder history survive folding and resizing. Folding the spectrum or multiplex view pauses its FFT work. The saved RF display preference stays unchanged.
 
@@ -317,7 +317,7 @@ Tune a channel and choose **Recording** below **RF settings**. Select a format, 
 | Ogg Opus · 96 kbps | 0.73 MB | Smaller stereo files with the browser's [WebCodecs encoder](https://developer.mozilla.org/en-US/docs/Web/API/AudioEncoder). Available when supported |
 | Raw IQ + SigMF | 288 MB at 2.4 MSPS CU8 | Full RF window for later analysis or decoding |
 
-Audio comes directly from WFM, NFM, AM, WWV, P25 or DMR. Speaker volume and **Play audio** have no effect. The file preserves decoder squelch and quiet gaps. Simultaneous decoded P25 or DMR calls share one timeline before playback-only mute, solo, gain and pan. Scanning and automatic retuning pause on the selected RF window while recording.
+Audio comes directly from WFM, NFM, AM, WWV, P25, NXDN48 or DMR. Speaker volume and **Play audio** have no effect. The file preserves decoder squelch and quiet gaps. Simultaneous decoded P25, NXDN48 or DMR calls share one timeline before playback-only mute, solo, gain and pan. Scanning and automatic retuning pause on the selected RF window while recording.
 
 **Library** is the default where available. Recordings stay in this browser's origin private file system (OPFS). Choose **Open library** to preview or download audio. **Create notebook entry** automatically links each completed file to a new note with its tuning, time and duration. Set **Notebook folder** to a path such as `Radio/Weather`, leave it blank for the notebook root, or uncheck the option to save the file alone. Missing folders are created. Export important files or back up notes with their attachments before clearing site data. For manual recordings, a local folder and a bounded in-memory download are also available.
 
@@ -448,6 +448,19 @@ Keep the newest **100 bursts** in memory, inspect older bursts while acquisition
 **Try OOK / ASK test signal** generates PWM `A6` at **433.920 MHz**, captured around 433.750 MHz: 500/1000 µs highs, 500 µs lows, once per second, alternating on/off and nonzero-low ASK. Select PWM and apply 500/1000 µs to display `10100110` / `A6` (or `59` with inversion). All test captures are labelled generated, including exports and after stopping. Tests pass actual CU8 through WASM at both offset signs, reject an adjacent carrier and short glitches, preserve chunk boundaries, bound unterminated input, recover OOK and ASK, and exercise settings/history/export/responsive UI. **Live OOK reception was confirmed by the user on November 20, 2026:** ceiling-fan control signals were decoded and used to implement an ESPHome/ESP32 controller with a WRL-10534 transmitter.
 
 `wasm/src/ook.rs` uses the shared mixer/complex FIR/decimator, then a second complex filter and magnitude detector at 120 kSPS, yielding **8.33 µs sample spacing**. Actual edge accuracy also depends on RF bandwidth, filter delay/ringing, signal level, and threshold; narrow filters blur short pulses. Filtering, thresholding, glitch qualification and burst acquisition run in WASM. The module emits typed pulse-message and telemetry events rather than audio. Implementation is original to this project; no rtl_433 decoder code is bundled.
+
+## NXDN48 digital voice
+
+Select **Decode as… → NXDN48 · digital voice** in a 2.4 MSPS CU8 capture. Set **Decoder frequency** to the center of a 6.25 kHz traffic channel and choose **Play audio**. For a demo without hardware, choose **Try NXDN test signal**. The generated IQ alternates 1 kHz and 1.5 kHz tones on talkgroup 42 with a silent privacy-marked call on talkgroup 99.
+
+- **Channel plan & RAN** adds up to seven more frequencies in MHz. All channels inside the usable capture run simultaneously. Keep the primary frequency and additional channels in the same RF window. Frequencies outside it are skipped. Leave the radio access number blank for all RANs, or specify 0 through 63. Applying the plan restarts decoding.
+- **Now Playing** lets you solo, mute, pan and adjust gain per channel. **Recent calls** retains up to 60 calls, including the RAN, source radio, destination and voice status. Click a radio ID to name it. **Talkgroups & listening** saves aliases and listening choices separately from DMR and P25.
+- **Local transcription** works on live calls and real-time IQ replay with speaker playback on or off. Enable it before a call. It respects **Talkgroups & listening** and the RAN filter. Search the transcripts by radio ID or alias. Fast replay skips transcription.
+- **Replay NXDN IQ** accepts raw CU8 plus optional SigMF metadata. A Spectrum recording stores the primary channel, additional channels and RAN in `global["spectrum:nxdn"]`. External SigMF channel annotations labeled NXDN or NXDN48 with a 6,250 Hz span can supply up to eight frequencies. The decoder obtains all call data from the samples. File settings stay separate from the live channel plan. Fast replay skips audio.
+
+The worker uses the shared CPU or WebGPU channelizer, then demodulates 2,400 symbols/s in a separate WASM receiver per channel. It checks frame sync, LICH parity and the SACCH and FACCH1 CRCs, including late entry from four consecutive SACCH fragments. A validated clear voice header opens a per-call AMBE+2 decoder. Lost framing, release or a RAN change closes the gate. Privacy-marked, unsupported and unconfirmed voice remains silent. See the [NXDN Common Air Interface, Part 1-A](https://qsl.net/kb9mwr/projects/dv/nxdn/NXDN-TS-1-A_v0103.pdf) for the air interface and signaling fields.
+
+This monitors known NXDN48 voice frequencies in parallel. It does not follow control-channel grants, retune to other RF windows, decode packet data or support NXDN96. To check a local clear-voice capture, set `NXDN_CAPTURE` to a CU8 file with a matching `.sigmf-meta` sidecar before running `npm run test:browser:nxdn`. The default check uses only generated signals.
 
 ## DMR voice, packet data and fleet tracking
 
@@ -604,6 +617,7 @@ Every decoder has a separate, lazily instantiated binary; selecting an idle deco
 | Meteor-M LRPT | `meteor` | 48 KB |
 | rtl_433 | `dsp_core` + `rtl433` | 626 KB |
 | GPS L1 C/A and L2C | `gps_simd` (or portable `gps`) | 1,003 KiB (609 KiB portable) |
+| NXDN48 digital voice | `dsp_core` + `nxdn` + `dmr_voice` | 208 KiB |
 | DMR voice & data | `dsp_core` + `dmr` + `dmr_voice` | 5.8 MiB |
 | AIS maritime | `ais` | 44 KB |
 
@@ -676,6 +690,7 @@ npm run test:browser:gps-l2c # Signal switching, replay, export and mobile layou
 npm run test:browser:gps # GPS controls, generated RF and optional real/position replay
 npm run test:ais         # Actual dual-channel AIS WASM, impairment tests and bounded-memory benchmark
 npm run test:dmr         # Go protocol tests, vet and the JS/WASM decoder boundary under Node
+npm run test:browser:nxdn # NXDN48 playback, aliases, responsive controls and optional local replay
 npm run test:browser:dmr # DMR voice, Capacity Plus, fleet, exports, mobile, replay and optional tcpdump
 npm run test:browser:notes # Local Markdown notes, tuning, recording and replay guards, mobile layout
 npm run test:browser:ais # AIS RF → registry/map, offline, exports, mobile, replay and UI CPU stress

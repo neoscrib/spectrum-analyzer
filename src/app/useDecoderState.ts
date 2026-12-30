@@ -1,3 +1,4 @@
+import type {NxdnBatch} from "../nxdn/model";
 import {type Metrics, emptyMetrics} from "./metrics";
 import type {AdsbBatch} from "../adsb/model";
 import type {GpsBatch} from "../gps/model";
@@ -28,6 +29,8 @@ export interface DecoderState {
   setGps: React.Dispatch<React.SetStateAction<GpsBatch | null>>;
   goes: Archive | null;
   setGoes: React.Dispatch<React.SetStateAction<Archive | null>>;
+  nxdn: NxdnBatch | null;
+  setNxdn: React.Dispatch<React.SetStateAction<NxdnBatch | null>>;
   dmr: DmrBatch | null;
   setDmr: React.Dispatch<React.SetStateAction<DmrBatch | null>>;
   ais: AisBatch | null;
@@ -96,6 +99,7 @@ export interface DecoderState {
 export const useDecoderState = (): DecoderState => {
   const [gps, setGps] = useState<GpsBatch | null>(null);
   const [goes, setGoes] = useState<Archive | null>(null);
+  const [nxdn, setNxdn] = useState<NxdnBatch | null>(null);
   const [dmr, setDmr] = useState<DmrBatch | null>(null);
   const [ais, setAis] = useState<AisBatch | null>(null);
   const adsbQueue = useRef<AdsbBatch[]>([]);
@@ -157,6 +161,8 @@ export const useDecoderState = (): DecoderState => {
     goes,
     setGoes,
     dmr,
+    nxdn,
+    setNxdn,
     setDmr,
     ais,
     setAis,

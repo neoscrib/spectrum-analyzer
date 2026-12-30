@@ -154,11 +154,13 @@ export class TranscriptionController {
     if (!this.session.state.enabled || this.session.state.phase !== "ready") {
       return;
     }
-    if (
-      !this.session.state.receivers.some((r) => r.id === packet.receiver.id)
-    ) {
-      this.session.state.receivers.push(packet.receiver);
-      this.session.state.receivers = this.session.state.receivers.slice(-200);
+    const receivers = this.session.state.receivers;
+    const known = receivers.find((r) => r.id === packet.receiver.id);
+    if (!known || known.label !== packet.receiver.label) {
+      // Refresh a renamed receiver without changing the labels on past calls.
+      this.session.state.receivers = known
+        ? receivers.map((r) => (r === known ? packet.receiver : r))
+        : [...receivers, packet.receiver].slice(-200);
       this.session.publish();
     }
     if (this.session.config.receivers[packet.receiver.id]?.enabled === false) {

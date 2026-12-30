@@ -83,6 +83,7 @@
     "test:browser:gps": "node scripts/browser-gps-check.mjs",
     "build:dmr": "bash scripts/build-dmr.sh",
     "test:dmr": "cd wasm/dmr && go test ./... && go vet ./... && GOOS=js GOARCH=wasm go test -exec=\"env -i PATH=$PATH $(go env GOROOT)/lib/wasm/go_js_wasm_exec\" -run TestDecoderWorker ./...",
+    "test:browser:nxdn": "node scripts/browser-nxdn-check.mjs",
     "test:browser:dmr": "node scripts/browser-dmr-check.mjs && node scripts/browser-dmr-capacity-check.mjs",
     "build:ais": "bash scripts/build-ais.sh",
     "test:ais": "node scripts/check-ais.mjs",

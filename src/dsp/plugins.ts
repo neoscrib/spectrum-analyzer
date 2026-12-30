@@ -39,6 +39,8 @@ export const createDecoder = async (
   switch (s.decoder) {
     case "goes":
       return (await import("./goes-plugin")).goesPlugin(s, input);
+    case "nxdn":
+      return (await import("./nxdn-plugin")).nxdnPlugin(s, input);
     case "dmr":
       return (await import("./dmr-plugin")).dmrPlugin(s, input);
     case "ais":

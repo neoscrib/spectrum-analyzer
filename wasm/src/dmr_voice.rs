@@ -1,4 +1,4 @@
-//! DMR and P25 Phase II use the same 72-bit AMBE+2 channel coding.
+//! DMR, NXDN48 and P25 Phase II use the same 72-bit AMBE+2 channel coding.
 //! Keep prediction and error concealment local to one call.
 use p25::ambe::{Ambe2Decoder, FrameOutcome, decode_frame};
 use wasm_bindgen::prelude::*;
@@ -27,7 +27,15 @@ impl DmrVocoder {
         if burst.len() != 27 {
             return Vec::new();
         }
-        let mut audio = Vec::with_capacity(480);
+        self.decode_slots(burst)
+    }
+
+    /// One to four contiguous 20 ms AMBE+2 slots, including NXDN half-frames.
+    pub fn decode_slots(&mut self, burst: &[u8]) -> Vec<f32> {
+        if !matches!(burst.len(), 9 | 18 | 27 | 36) {
+            return Vec::new();
+        }
+        let mut audio = Vec::with_capacity(burst.len() / 9 * 160);
         for bytes in burst.as_chunks::<9>().0 {
             let dibits: [u8; 36] = std::array::from_fn(|i| (bytes[i / 4] >> (6 - 2 * (i % 4))) & 3);
             let frame = decode_frame(&dibits);
@@ -52,6 +60,8 @@ mod tests {
     fn decodes_dmrgo_air_frames() {
         let mut decoder = DmrVocoder::new();
         assert!(decoder.decode(&[0; 26]).is_empty());
+        assert!(decoder.decode_slots(&[0; 17]).is_empty());
+        assert_eq!(DmrVocoder::new().decode_slots(&[0; 36]).len(), 640);
         for (hz, slot) in [
             (1000, [0x8a, 0xae, 0x8e, 0xe9, 0x46, 0xe4, 0x40, 0x04, 0x4e]),
             (1500, [0xb8, 0x8c, 0x8c, 0xeb, 0x70, 0xc4, 0x40, 0x04, 0x4a]),

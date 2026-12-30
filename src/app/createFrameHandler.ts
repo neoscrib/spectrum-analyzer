@@ -90,6 +90,8 @@ const telemetry = (
       return;
     case "goes":
       return s.setGoes((old) => addBatch(old, event.batch));
+    case "nxdn":
+      return s.setNxdn(event.batch);
     case "dmr":
       if (event.batch.discovery) {
         return hardware.surveySink.current?.(event.batch.discovery);
@@ -126,7 +128,7 @@ const playback = (
   ) {
     return;
   }
-  audio.push(event.samples, event.dmr ?? event.p25);
+  audio.push(event.samples, event.nxdn ?? event.dmr ?? event.p25);
 };
 
 const route = (targets: FrameTargets, event: DecoderEvent) => {

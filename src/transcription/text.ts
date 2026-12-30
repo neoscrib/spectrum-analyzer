@@ -1,3 +1,13 @@
+import type {SpeechReceiver} from "./types";
+
+export const sourceRadioLabel = (r: SpeechReceiver): string => {
+  if (r.sourceRadioId === undefined) {
+    return "";
+  }
+  const alias = r.sourceRadioAlias ? " (" + r.sourceRadioAlias + ")" : "";
+  return "Radio " + r.sourceRadioId + alias;
+};
+
 /** Overlap is only removed within the same logical transmission. Require at
  * least two exact words: a single repeated radio word may be intentional. */
 export const appendTranscript = (

@@ -151,7 +151,7 @@ export const startRecording = (
   if (audio) {
     runtime.audioCapture = new AudioTimeline(
       runtime.settings.sampleRate,
-      ["p25", "dmr"].includes(runtime.settings.decoder),
+      ["p25", "dmr", "nxdn"].includes(runtime.settings.decoder),
       seconds,
       (bytes) => recorder.push(bytes)
     );

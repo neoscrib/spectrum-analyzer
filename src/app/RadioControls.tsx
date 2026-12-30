@@ -46,6 +46,9 @@ export const RadioControls: React.FC = () => {
     return "Connect SDR bridge";
   };
   const testLabel = () => {
+    if (settings.decoder === "nxdn") {
+      return "Try NXDN test signal";
+    }
     if (settings.decoder === "dmr") {
       return "Try DMR test signal";
     }

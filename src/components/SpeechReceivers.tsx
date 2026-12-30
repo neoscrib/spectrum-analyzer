@@ -52,8 +52,9 @@ export const SpeechReceivers: React.FC<ISpeechReceiversProps> = ({
         <Summary>Receiver preferences ({receivers.length})</Summary>
         <p className="caption">
           All available voice receivers are included by default. NFM bank
-          channels remain separate; P25 Trunking follows the decoder’s selected
-          clear calls and voice limit.
+          channels stay separate. P25 and NXDN48 follow the decoder’s listening
+          choices for clear calls. NXDN48 groups receivers by RAN and
+          destination.
         </p>
         {receivers.map((r) => (
           <div className="transcription-receiver" key={r.id}>

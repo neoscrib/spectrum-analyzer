@@ -1,3 +1,4 @@
+import {defaultNxdn} from "../nxdn/model";
 import {SAMPLE_RATE, type Settings} from "../model";
 import type {ReceiverInfo} from "../sources/model";
 import type {IqFormat} from "../meteor/model";
@@ -117,7 +118,10 @@ export const captureMetadata = (
       {
         global: {
           "core:datatype": sigmfType(format),
-          ...(s.decoder === "meteor" || s.decoder === "dmr" || info.receiver
+          ...(s.decoder === "meteor" ||
+          s.decoder === "dmr" ||
+          s.decoder === "nxdn" ||
+          info.receiver
             ? {
                 "core:extensions": [
                   {name: "spectrum", version: "1.0.0", optional: true}
@@ -127,6 +131,14 @@ export const captureMetadata = (
                   : {}),
                 ...(info.receiver ? {"spectrum:receiver": info.receiver} : {}),
                 ...(s.decoder === "gps" ? {"spectrum:gps": s.gps} : {}),
+                ...(s.decoder === "nxdn"
+                  ? {
+                      "spectrum:nxdn": {
+                        ...(s.nxdn ?? defaultNxdn),
+                        channelHz: Math.round(s.channel)
+                      }
+                    }
+                  : {}),
                 ...(s.decoder === "dmr"
                   ? {"spectrum:dmr": {channelHz: s.channel}}
                   : {}),

@@ -42,6 +42,10 @@ it("limits alerts, playback and speech to compatible decoders and preserves sess
   expect(panel(alerts)).toBeNull();
   expect(audio()).toBeTruthy();
   expect(panel(speech)).toBeNull();
+  switchTo("nxdn");
+  expect(panel(alerts)).toBeNull();
+  expect(audio()).toBeTruthy();
+  expect(panel(speech)).toBeTruthy();
   switchTo("wwv");
   expect(panel(alerts)).toBeNull();
   expect(panel(speech)).toBeTruthy();

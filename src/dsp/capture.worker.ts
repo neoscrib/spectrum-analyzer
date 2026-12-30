@@ -130,7 +130,8 @@ const process = async (data?: ArrayBuffer) => {
   for (const event of result.events) {
     if (
       event.type === "telemetry" &&
-      (event.protocol === "dmr" ||
+      (event.protocol === "nxdn" ||
+        event.protocol === "dmr" ||
         event.protocol === "ais" ||
         event.protocol === "goes")
     ) {

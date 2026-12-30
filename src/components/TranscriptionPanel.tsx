@@ -113,8 +113,8 @@ export const TranscriptionPanel: React.FC<ITranscriptionPanelProps> = ({
     >
       {!supported && (
         <p className="caption">
-          This decoder has no speech input. Switch to AM, WFM, NFM, WWV or P25
-          to transcribe radio audio.
+          This decoder has no speech input. Switch to AM, WFM, NFM, WWV, NXDN48
+          or P25 to transcribe radio audio.
         </p>
       )}
       <p className="caption">

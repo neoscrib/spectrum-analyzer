@@ -36,6 +36,9 @@ export const RfPlot: React.FC = () => {
         return `Recorded I/Q · ${(inputRate / 1e6).toFixed(4)} MSPS`;
       }
       if (source === "test") {
+        if (settings.decoder === "nxdn") {
+          return "Generated NXDN48 IQ · test tones";
+        }
         if (settings.decoder === "dmr") {
           return "Generated DMR IQ · voice tones and fleet";
         }
@@ -82,6 +85,9 @@ export const RfPlot: React.FC = () => {
     return "Waiting for receiver";
   };
   const spectrumHint = () => {
+    if (settings.decoder === "nxdn") {
+      return "NXDN48 · 6.25 kHz";
+    }
     if (settings.decoder === "dmr") {
       return "DMR · both slots";
     }

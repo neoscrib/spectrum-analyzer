@@ -1,3 +1,4 @@
+import {sourceRadioLabel} from "../transcription/text";
 import {memo} from "react";
 import type {TransmissionTranscript} from "../transcription/types";
 import {Summary} from "./Summary";
@@ -21,8 +22,9 @@ const channel = ({receiver: r}: TransmissionTranscript): string => {
   if (r.modulation !== r.label) {
     parts.push(r.modulation);
   }
-  if (r.sourceRadioId) {
-    parts.push("Radio " + r.sourceRadioId);
+  const radio = sourceRadioLabel(r);
+  if (radio) {
+    parts.push(radio);
   }
   if (r.slot) {
     parts.push("Slot " + r.slot);

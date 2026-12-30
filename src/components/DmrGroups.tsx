@@ -1,3 +1,4 @@
+import type {NxdnBatch} from "../nxdn/model";
 import {Summary} from "./Summary";
 import {own} from "../own";
 import {useState} from "react";
@@ -7,7 +8,8 @@ import type {Preferences} from "./DmrVoice";
 
 interface IDmrGroupsProps {
   calls: DmrCall[];
-  batch: DmrBatch | null;
+  batch: DmrBatch | NxdnBatch | null;
+  channels?: number[] | undefined;
   names: Record<number, string>;
   listen: Record<number, boolean>;
   defaultListen: boolean;
@@ -19,6 +21,7 @@ interface IDmrGroupsProps {
 export const DmrGroups: React.FC<IDmrGroupsProps> = ({
   calls,
   batch,
+  channels,
   names,
   listen,
   defaultListen,
@@ -27,6 +30,7 @@ export const DmrGroups: React.FC<IDmrGroupsProps> = ({
   privateCalls
 }) => {
   const [newId, setNewId] = useState("");
+  const maxId = channels ? 65535 : 16777215;
   const groups = Array.from(
     new Set([
       ...calls.filter((c) => c.Group).map((c) => c.Target),
@@ -37,7 +41,7 @@ export const DmrGroups: React.FC<IDmrGroupsProps> = ({
       ...Object.keys(listen).map(Number)
     ])
   )
-    .filter(validRadioId)
+    .filter((id) => validRadioId(id) && id <= maxId)
     .sort((a, b) => a - b);
 
   return (
@@ -67,7 +71,7 @@ export const DmrGroups: React.FC<IDmrGroupsProps> = ({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (validRadioId(+newId)) {
+            if (validRadioId(+newId) && +newId <= maxId) {
               setPrefs({
                 ...prefs,
                 names: {...names, [+newId]: names[+newId] ?? ""}
@@ -81,7 +85,7 @@ export const DmrGroups: React.FC<IDmrGroupsProps> = ({
             placeholder="Talkgroup ID"
             type="number"
             min="1"
-            max="16777215"
+            max={maxId}
             required
             value={newId}
             onChange={(e) => setNewId(e.target.value)}
@@ -91,7 +95,7 @@ export const DmrGroups: React.FC<IDmrGroupsProps> = ({
       </div>
       {!!groups.length && (
         <div className="p25-table-scroll">
-          <table aria-label="DMR talkgroups">
+          <table aria-label={channels ? "NXDN talkgroups" : "DMR talkgroups"}>
             <thead>
               <tr>
                 <th>Talkgroup</th>

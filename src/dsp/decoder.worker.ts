@@ -18,6 +18,7 @@ self.onmessage = ({data}: MessageEvent<DecoderRequest & {id: number}>) => {
     .then(async () => {
       switch (data.type) {
         case "speech-options":
+          configuration = {...configuration, speech: data.enabled};
           decoder?.setSpeechEnabled?.(data.enabled);
           break;
         case "same-options":
@@ -27,7 +28,12 @@ self.onmessage = ({data}: MessageEvent<DecoderRequest & {id: number}>) => {
           settings = {...settings, same: data.options};
           break;
         case "configure":
-          if (settings?.gps?.signal !== data.settings.gps?.signal) {
+          if (
+            settings?.decoder !== data.settings.decoder ||
+            settings?.gps?.signal !== data.settings.gps?.signal ||
+            settings?.nxdn?.ran !== data.settings.nxdn?.ran
+          ) {
+            source?.dispose?.();
             source = undefined;
           }
           configuration = data;
@@ -108,12 +114,14 @@ self.onmessage = ({data}: MessageEvent<DecoderRequest & {id: number}>) => {
         case "process": {
           const iq =
             data.type === "test"
-              ? (source ??= await createTestSource(settings.decoder)).process(
-                  settings.center
-                )
+              ? (source ??= await createTestSource(
+                  settings.decoder,
+                  settings.nxdn?.ran
+                )).process(settings.center)
               : new Uint8Array(data.data);
           if (
-            (settings.decoder === "dmr" ||
+            (settings.decoder === "nxdn" ||
+              settings.decoder === "dmr" ||
               settings.decoder === "meteor" ||
               settings.decoder === "goes") &&
             expectedSample !== undefined &&
@@ -126,6 +134,7 @@ self.onmessage = ({data}: MessageEvent<DecoderRequest & {id: number}>) => {
               configuration.monitor,
               input
             );
+            decoder?.setSpeechEnabled?.(configuration.speech ?? false);
           }
           let events;
           if (iq.length === 0 && decoder?.finish) {

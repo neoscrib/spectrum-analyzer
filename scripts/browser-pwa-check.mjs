@@ -136,7 +136,7 @@ try {
     );
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   });
-  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 20);
+  assert.equal(cached.filter((path) => path.endsWith(".wasm")).length, 21);
   assert(cached.some((path) => path.includes("whisper-single.wasm")));
   assert(cached.some((path) => path.includes("whisper-threads.wasm")));
   assert(cached.includes("/whisper/whisper-webgpu.wasm"));
@@ -146,6 +146,7 @@ try {
     "Model weights must not enter the app precache"
   );
   assert(cached.some((path) => /dmr-[^/]*\.wasm$/.test(path)));
+  assert(cached.some((path) => /nxdn_bg-[^/]*\.wasm$/.test(path)));
   assert(cached.some((path) => /dmr_voice_bg-[^/]*\.wasm$/.test(path)));
   assert(cached.some((path) => /goes_bg.*\.wasm$/.test(path)));
   assert(cached.some((path) => /ais[^/]*\.wasm$/.test(path)));
@@ -209,6 +210,7 @@ try {
   assert(await page.evaluate(() => !!navigator.usb));
   const decoded = [];
   for (const decoder of [
+    "nxdn",
     "dmr",
     "ais",
     "gps",
@@ -235,6 +237,13 @@ try {
         () =>
           page.evaluate((kind) => {
             return window.__offlineEvents?.some((event) => {
+              if (kind === "nxdn") {
+                return (
+                  event.protocol === "nxdn" &&
+                  event.batch.voice > 0 &&
+                  window.__offlineEvents.some((e) => e.nxdn && e.samples > 0)
+                );
+              }
               if (kind === "dmr") {
                 return (
                   event.protocol === "dmr" &&

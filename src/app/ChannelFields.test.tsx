@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import {it, expect} from "vitest";
+import {it, expect, vi} from "vitest";
 import {act} from "@testing-library/react";
 import {defaults} from "../model";
 import {selectDecoder} from "../decoder-settings";
@@ -17,4 +17,43 @@ it("switches the frequency field to six decimal places for P25", () => {
   expect(ui.getByLabelText("Control frequency").getAttribute("step")).toBe(
     "0.000001"
   );
+});
+
+it("keeps a file's precise NXDN channel and RAN separate from the live tuning", async () => {
+  const ui = mountAnalyzer(<ChannelFields />);
+  const {model} = ui;
+  const live = {
+    ...selectDecoder(defaults, "nxdn"),
+    nxdn: {channels: [100118750], ran: 6}
+  };
+  act(() => model().hardware.setSettings(live));
+  const settings = {
+    ...live,
+    center: 438400000,
+    channel: 438506250,
+    nxdn: {channels: [], ran: 12}
+  };
+  const file = new File([new Uint8Array(1024)], "file.cu8");
+  vi.spyOn(model().hardware.radio, "replay").mockResolvedValue();
+  await act(() =>
+    model().replayActions.startIqReplay({
+      settings,
+      file,
+      source: {
+        sampleRate: 2400000,
+        format: "cu8",
+        center: settings.center,
+        offset: 0,
+        length: file.size,
+        referenceTime: undefined
+      }
+    })
+  );
+  const field = ui.getByLabelText("Decoder frequency");
+  expect(field.getAttribute("value")).toBe("438.50625");
+  expect(field.hasAttribute("readonly")).toBe(true);
+  expect(model().hardware.settings).toEqual(live);
+  expect(model().display.displaySettings.nxdn?.ran).toBe(12);
+  act(() => model().hardware.setSource("idle"));
+  expect(field.hasAttribute("readonly")).toBe(false);
 });

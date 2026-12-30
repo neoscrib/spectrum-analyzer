@@ -1,3 +1,4 @@
+import {sourceRadioLabel} from "../transcription/text";
 import {downloadText} from "../download";
 import {useLayoutEffect, useRef, useState} from "react";
 import type {TranscriptionController} from "../transcription/controller";
@@ -10,10 +11,22 @@ import {TranscriptRows} from "./TranscriptRows";
 
 export const textExport = (rows: TransmissionTranscript[]): string =>
   rows
-    .map(
-      (r) =>
-        `${new Date(r.startedAt).toISOString()} · ${r.receiver.label} · ${r.receiver.frequencyHz ? (r.receiver.frequencyHz / 1e6).toFixed(6) + " MHz" : "PCM"} · ${r.receiver.modulation} · ${r.receiver.source}\n${r.text || `[${r.status}]`}`
-    )
+    .map(({receiver, startedAt, text, status}) => {
+      const frequency = receiver.frequencyHz
+        ? (receiver.frequencyHz / 1e6).toFixed(6) + " MHz"
+        : "PCM";
+      const header = [
+        new Date(startedAt).toISOString(),
+        receiver.label,
+        frequency,
+        receiver.modulation,
+        receiver.source,
+        sourceRadioLabel(receiver)
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return header + "\n" + (text || `[${status}]`);
+    })
     .join("\n\n");
 interface ITranscriptHistoryProps {
   state: TranscriptionState;
@@ -46,7 +59,7 @@ export const TranscriptHistory: React.FC<ITranscriptHistoryProps> = ({
   const rows = state.rows.filter(
     (r) =>
       (!search ||
-        `${r.text} ${r.receiver.label} ${r.receiver.modulation}`
+        `${r.text} ${r.receiver.label} ${r.receiver.modulation} ${sourceRadioLabel(r.receiver)}`
           .toLowerCase()
           .includes(search.toLowerCase())) &&
       (!receiver || r.receiver.id === receiver) &&

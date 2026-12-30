@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import {expect, it, vi} from "vitest";
-import {fireEvent, render} from "@testing-library/react";
+import {afterEach, expect, it, vi} from "vitest";
+import {cleanup, fireEvent, render} from "@testing-library/react";
 import {request, setup} from "../transcription/transcription.fixture";
 import type {TransmissionTranscript} from "../transcription/types";
 import {textExport, TranscriptHistory} from "./TranscriptHistory";
+
+afterEach(cleanup);
 
 const transcript = (
   text: string,
@@ -68,4 +70,37 @@ it("displays newest matches first, keeps exports chronological and resumes follo
   fireEvent.click(follow);
   expect(log.scrollTop).toBe(0);
   expect(visible()).toEqual(["Unit three", "Unit two", "Unit one"]);
+});
+
+it("shows, searches and exports an NXDN speaker ID and alias", () => {
+  const {controller} = setup();
+  const row = transcript("Unit calling", 1000);
+  row.receiver = {
+    id: "nxdn:6:tg:42",
+    modulation: "NXDN48",
+    label: "Dispatch · Talkgroup 42 · RAN 6",
+    frequencyHz: 438512500,
+    source: "replay",
+    sourceRadioId: 1001,
+    sourceRadioAlias: "North crew"
+  };
+  const ui = render(
+    <TranscriptHistory
+      controller={controller}
+      receivers={[row.receiver]}
+      state={{...controller.getSnapshot(), rows: [row]}}
+      run={vi.fn<() => Promise<void>>()}
+      setError={vi.fn<() => void>()}
+    />
+  );
+  const search = ui.getByLabelText("Search transcripts");
+  for (const value of ["1001", "north crew", "Talkgroup 42"]) {
+    fireEvent.change(search, {target: {value}});
+    expect(ui.getByRole("article").textContent).toContain(
+      "Radio 1001 (North crew)"
+    );
+  }
+  fireEvent.change(search, {target: {value: "1002"}});
+  expect(ui.queryByRole("article")).toBeNull();
+  expect(textExport([row])).toContain("Radio 1001 (North crew)");
 });

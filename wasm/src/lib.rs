@@ -3,6 +3,10 @@
 //! separate runtime module used by WFM, AM, WWV, OOK and rtl_433.
 #[allow(dead_code)]
 mod dsp;
+#[cfg(feature = "nxdn")]
+mod nxdn;
+#[cfg(feature = "nxdn")]
+pub use nxdn::{NxdnReceiver, NxdnTestSource};
 #[cfg(feature = "same")]
 mod same;
 #[allow(unused_imports)]

@@ -9,6 +9,7 @@ const expected = {
   nfm: ["NfmDecoder"],
   ook: ["OokDecoder"],
   p25: ["P25TestSource", "Receiver"],
+  nxdn: ["NxdnReceiver", "NxdnTestSource"],
   dmr_voice: ["DmrVocoder"],
   same: ["SameDecoder"],
   goes: ["GoesReceiver", "inflate_emwin", "rice_line"],

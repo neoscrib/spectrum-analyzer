@@ -112,6 +112,9 @@ export const createTuning = (
           "Stop replay before changing receiver or decoder settings."
         );
       }
+      if (next.decoder === "nxdn") {
+        next = {...next, channel: Math.round(next.channel)};
+      }
       if (next.decoder === "p25") {
         const channel = Math.round(next.channel);
         if (!validControl(channel)) {
@@ -165,6 +168,7 @@ export const createTuning = (
       setGps(null);
       setGoes(null);
       setDmr(null);
+      signals.setNxdn(null);
       lastWwv.current = null;
       setWwvOrigin(source === "idle" ? null : source);
       p25Pending.current = [];

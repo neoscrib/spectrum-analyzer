@@ -76,7 +76,7 @@ export class AudioTimeline {
       const ring = this.ring;
       for (const event of frame.events) {
         if (event.type === "audio") {
-          const stream = event.p25 ?? event.dmr;
+          const stream = event.p25 ?? event.dmr ?? event.nxdn;
           if (!stream) {
             continue;
           }

@@ -2,6 +2,7 @@ import type {Asset} from "../library/db";
 import type {MeteorBiasCommand} from "../meteor/bias";
 import type {MeteorReplayRequest} from "../components/MeteorPanel";
 import type {IqReplayRequest} from "../recording/replay";
+import {defaultNxdn} from "../nxdn/model";
 import {validateSettings} from "../model";
 import {emptyMetrics} from "./metrics";
 import type {ReceiverState} from "./useReceiverState";
@@ -135,6 +136,7 @@ export const createReplay = (
     setGps(null);
     setGoes(null);
     setDmr(null);
+    signals.setNxdn(null);
     setAis(null);
     adsbQueue.current = [];
     setSameSession((s) => s + 1);
@@ -148,9 +150,19 @@ export const createReplay = (
         autoBias: false,
         fast: request.fast ?? false
       });
-      // GOES and GPS replay can use a different sample rate and RF center from the receiver.
-      // Keep the live settings intact and apply file tuning only to the replay view.
-      if (fromLibrary || !["goes", "gps"].includes(request.settings.decoder)) {
+      // A recording can have its own RF center, rate and NXDN channel plan.
+      // File-specific channels must not overwrite the operator's saved plan.
+      if (request.settings.decoder === "nxdn") {
+        if (settings.decoder !== "nxdn") {
+          setSettings({
+            ...request.settings,
+            nxdn: settings.nxdn ?? defaultNxdn
+          });
+        }
+      } else if (
+        fromLibrary ||
+        !["goes", "gps"].includes(request.settings.decoder)
+      ) {
         setSettings(request.settings);
       }
       setReplayView({

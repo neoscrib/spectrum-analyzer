@@ -5,6 +5,7 @@ import type {IqFormat} from "./meteor/model";
 export type DecoderId =
   | "goes"
   | "dmr"
+  | "nxdn"
   | "ais"
   | "gps"
   | "adsb"
@@ -47,6 +48,19 @@ export const decoders: DecoderManifest[] = [
     },
     outputs: ["audio", "telemetry", "message"],
     bandwidths: [12500]
+  },
+  {
+    id: "nxdn",
+    name: "NXDN48 · digital voice",
+    description: "6.25 kHz · AMBE+2 · monitor up to eight channels",
+    requirements: {
+      minSampleRate: 6250,
+      bandwidthHz: 6250,
+      inputSampleRate: 2400000
+    },
+    outputs: ["audio", "telemetry"],
+    speechInput: "tap",
+    bandwidths: [6250]
   },
   {
     id: "ais",

@@ -57,3 +57,33 @@ it("times out at the RF duration even if a digital channel is quiet", () => {
   }
   expect(total).toEqual(384000);
 });
+
+it("places simultaneous NXDN receiver audio at the shared RF time in a recording", () => {
+  const blocks: Int16Array[] = [];
+  const mixer = new AudioTimeline(2400000, true, 0, (bytes) =>
+    blocks.push(new Int16Array(bytes))
+  );
+  const voice = (lane: number): DecoderEvent => ({
+    type: "audio",
+    sampleRate: 48000,
+    channels: 2,
+    firstSample: 0,
+    samples: new Float32Array([0.25, -0.25]),
+    nxdn: {
+      dmrSlot: lane,
+      group: true,
+      id: lane,
+      talkgroup: 42,
+      frequency: 438500000 + lane * 12500,
+      startFrame: 9600,
+      captureFrame: 10560,
+      concealedFrames: 0
+    }
+  });
+  mixer.push({samples: 96000, events: [voice(1), voice(2)]});
+  mixer.flush();
+  expect(blocks[0]?.length).toBe(3840);
+  expect(Array.from(blocks[0]?.slice(1918, 1924) ?? [])).toEqual([
+    0, 0, 16384, -16384, 0, 0
+  ]);
+});

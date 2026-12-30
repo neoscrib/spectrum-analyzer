@@ -1,3 +1,4 @@
+import type {NxdnBatch} from "./nxdn/model";
 import type {GoesBatch} from "./goes/model";
 import type {DmrBatch, DmrAudioChunk} from "./dmr/model";
 import type {Decision} from "./gpu/runtime";
@@ -66,6 +67,7 @@ export type DecoderEvent =
       batch: GoesBatch;
     }
   | ({type: "speech-audio"} & Omit<SpeechAudio, "epoch" | "referenceMs">)
+  | {type: "telemetry"; protocol: "nxdn"; batch: NxdnBatch}
   | {type: "telemetry"; protocol: "dmr"; batch: DmrBatch}
   | {type: "telemetry"; protocol: "ais"; batch: AisBatch}
   | {type: "telemetry"; protocol: "gps"; batch: GpsBatch}
@@ -101,6 +103,7 @@ export type DecoderEvent =
       channels: 2;
       firstSample: number;
       p25?: P25AudioChunk;
+      nxdn?: DmrAudioChunk;
       dmr?: DmrAudioChunk;
     }
   | {

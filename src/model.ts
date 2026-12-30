@@ -1,3 +1,4 @@
+import {validNxdn, type NxdnOptions} from "./nxdn/model";
 import {parseRecord} from "./json";
 import {isAcceleration, type Acceleration} from "./gpu/runtime";
 import {GOES_HZ} from "./goes/model";
@@ -39,6 +40,7 @@ import {
 
 export interface Settings {
   acceleration: Acceleration;
+  nxdn?: NxdnOptions;
   dmr: DmrOptions;
   /** Transient receiver inputs for one DMR discovery dwell. */
   dmrScan?: number[];
@@ -95,6 +97,9 @@ export const defaults: Settings = {
 export const validateSettings = (s: Settings): void => {
   if (!isAcceleration(s.acceleration)) {
     throw Error("Invalid DSP acceleration mode.");
+  }
+  if (s.nxdn !== undefined && !validNxdn(s.nxdn)) {
+    throw Error("Invalid NXDN channel plan or radio access number.");
   }
   validateDmr(s.dmr);
   validateAis(s.ais);
@@ -321,6 +326,9 @@ export const readSettings = (): Settings => {
       } catch {
         delete saved.gpsAlternate;
       }
+    }
+    if (!validNxdn(saved.nxdn)) {
+      delete saved.nxdn;
     }
     delete saved.dmrScan;
     saved.dmr = {...dmrDefaults, ...saved.dmr};

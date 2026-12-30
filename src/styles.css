@@ -4178,3 +4178,30 @@ summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
   .span-control label { position: absolute; clip-path: inset(50%); }
   .app-header .app-access-button { padding-inline: 7px; }
 }
+
+.nxdn-panel .ais-detail-readings {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.nxdn-panel .ais-details[open] > summary { margin-bottom: 12px; }
+@container (max-width: 735px) {
+  .nxdn-panel .dmr-voice .p25-now-playing tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "slot status" "destination radio" "alias alias" "mix mix";
+  }
+  .nxdn-panel .p25-now-playing td:first-child .p25-call-mode {
+    display: inline;
+    margin-left: 6px;
+  }
+}
+@media (max-width: 580px) {
+  .nxdn-panel .ais-detail-readings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ais-controls.nxdn-plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px auto;
+  align-items: end;
+}
+.nxdn-plan :is(label, input) { min-width: 0; width: 100%; }
+@media (max-width: 860px) {
+  .ais-controls.nxdn-plan { grid-template-columns: minmax(0, 1fr); }
+}

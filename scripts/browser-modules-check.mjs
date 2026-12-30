@@ -7,6 +7,7 @@ const browser = await chromium.launch({
 });
 const url = process.env.APP_URL || "http://127.0.0.1:5176";
 const expected = {
+  nxdn: ["dmr_voice", "dsp_core", "nxdn"],
   dmr: ["dmr", "dmr_voice", "dsp_core"],
   ais: ["ais"],
   goes: ["goes"],
@@ -162,6 +163,7 @@ try {
     .find((worker) => /capture\.worker/.test(worker.url()));
   assert(capture);
   for (const decoder of [
+    "nxdn",
     "dmr",
     "ais",
     "gps",

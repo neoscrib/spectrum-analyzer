@@ -23,7 +23,11 @@ export const supportsReplay = (info: CaptureInfo): boolean => {
   if (id === "meteor") {
     return true;
   }
-  if (!["am", "nfm", "wfm", "gps", "ais", "goes", "adsb", "dmr"].includes(id)) {
+  if (
+    !["am", "nfm", "wfm", "gps", "ais", "goes", "adsb", "nxdn", "dmr"].includes(
+      id
+    )
+  ) {
     return false;
   }
   const limits = replayLimits(id);
@@ -81,6 +85,13 @@ export const prepareReplay = async (
       break;
     case "ais":
       settings.ais = s.ais;
+      break;
+    case "nxdn":
+      if (s.nxdn) {
+        settings.nxdn = s.nxdn;
+      } else {
+        delete settings.nxdn;
+      }
       break;
     case "dmr":
       settings.dmr = s.dmr;

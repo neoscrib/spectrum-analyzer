@@ -1,3 +1,5 @@
+import type {NxdnSpeechPreferences} from "../nxdn/speech";
+import type {NxdnBatch} from "../nxdn/model";
 import {parseRecord, isRecord} from "../json";
 import {useEffect, useMemo, useState} from "react";
 import {type DmrBatch, type DmrCall, type DmrControls} from "../dmr/model";
@@ -9,13 +11,11 @@ import {DmrNowPlaying} from "./DmrNowPlaying";
 import {DmrRecentCalls} from "./DmrRecentCalls";
 import {DmrGroups} from "./DmrGroups";
 
-const storageKey = "spectrum.dmr.voice.v1";
-
 export type Preferences = Omit<DmrControls, "mix"> & {
   names: Record<number, string>;
 };
 
-const readPreferences = (): Preferences => {
+const readPreferences = (storageKey: string): Preferences => {
   const prefs: Preferences = {
     defaultListen: true,
     privateCalls: true,
@@ -51,23 +51,30 @@ const laneName = (lane: number) => {
 };
 
 interface IDmrVoiceProps {
-  batch: DmrBatch | null;
+  batch: DmrBatch | NxdnBatch | null;
+  channels?: number[] | undefined;
   playing: boolean;
   active: boolean;
   labels: Record<string, string>;
   onLabels: (labels: Record<string, string>) => void;
   onControls: (controls: DmrControls) => void;
+  onSpeechPreferences?: (prefs: NxdnSpeechPreferences) => void;
 }
 
 export const DmrVoice: React.FC<IDmrVoiceProps> = ({
   batch,
+  channels,
   active,
   playing,
   labels,
   onLabels,
-  onControls
+  onControls,
+  onSpeechPreferences
 }) => {
-  const [prefs, setPrefs] = useState(readPreferences);
+  const storageKey = channels
+    ? "spectrum.nxdn.voice.v1"
+    : "spectrum.dmr.voice.v1";
+  const [prefs, setPrefs] = useState(() => readPreferences(storageKey));
   const [mix, setMix] = useState(DEFAULT_P25_MIX);
   const {names, defaultListen, privateCalls, listen} = prefs;
   useEffect(() => {
@@ -76,11 +83,14 @@ export const DmrVoice: React.FC<IDmrVoiceProps> = ({
     } catch {
       /* Session only */
     }
-  }, [prefs]);
+  }, [prefs, storageKey]);
   useEffect(
     () => onControls({mix, defaultListen, privateCalls, listen}),
     [mix, defaultListen, privateCalls, listen, onControls]
   );
+  useEffect(() => {
+    onSpeechPreferences?.({...prefs, radios: labels});
+  }, [onSpeechPreferences, prefs, labels]);
   const aliases = useMemo(
     () =>
       Object.entries(labels)
@@ -91,8 +101,13 @@ export const DmrVoice: React.FC<IDmrVoiceProps> = ({
   const calls = batch?.calls ?? [];
   const capacity = batch?.capacity;
   const following = !!capacity?.following;
-  useEffect(() => setMix(DEFAULT_P25_MIX), [following]);
+  const plan = channels?.join(",");
+  useEffect(() => setMix(DEFAULT_P25_MIX), [following, plan]);
   const nameOf = (n: number) => {
+    const hz = channels?.at(n - 1);
+    if (hz !== undefined) {
+      return (hz / 1e6).toFixed(5) + " MHz";
+    }
     if (following) {
       if (n <= 16) {
         return "LSN " + n;
@@ -130,6 +145,7 @@ export const DmrVoice: React.FC<IDmrVoiceProps> = ({
           active={active}
           calls={calls}
           batch={batch}
+          channels={channels}
           playing={playing}
           mix={mix}
           setMix={setMix}
@@ -140,6 +156,7 @@ export const DmrVoice: React.FC<IDmrVoiceProps> = ({
         <DmrRecentCalls
           calls={calls}
           batch={batch}
+          channels={channels}
           nameOf={nameOf}
           following={following}
           names={names}
@@ -147,6 +164,7 @@ export const DmrVoice: React.FC<IDmrVoiceProps> = ({
         <DmrGroups
           calls={calls}
           batch={batch}
+          channels={channels}
           names={names}
           listen={listen}
           defaultListen={defaultListen}

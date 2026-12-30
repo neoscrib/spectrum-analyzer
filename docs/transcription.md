@@ -1,6 +1,6 @@
 # Local radio transcription
 
-Select AM, WFM, NFM, WWV or P25, then open **Local transcription** to choose
+Select AM, WFM, NFM, WWV, NXDN48 or P25, then open **Local transcription** to choose
 settings and enable it. Switching to another decoder keeps an active session
 accessible so you can finish a download or disable transcription. It starts disabled
 on every page load. The default is **base.en**, two inference threads, and
@@ -59,8 +59,16 @@ Transcription taps PCM before BrowserAudio applies playback enable/mute or gain:
 | Decoder | Speech input | Boundaries / identity |
 | --- | --- | --- |
 | NFM | 24 kHz mono discriminator tap, shared with SAME without taking the buffer twice | Existing RF/code squelch; one receiver per preset, including parallel bank receivers |
+| NXDN48 | Original 8 kHz mono AMBE+2 voice before playback mixing | Each clear call has a separate stream. Receiver preferences follow a talkgroup or individual destination within a RAN across frequencies. |
 | P25 Trunking | Original 8 kHz mono decoded voice, before playback interpolation/mixing | Selected clear calls only; talkgroup receiver and distinct stream assignment ID / TDMA slot |
 | AM / WFM / WWV | Existing 48 kHz stereo demodulated PCM | Stereo averaged to mono; configurable energy gate plus optional VAD |
+
+For NXDN48, choose **Enable transcription** and wait for **ready**. The RAN filter
+and **Talkgroups & listening** determine which clear calls reach transcription.
+Speaker playback, channel mute, solo, gain and pan are independent. Live reception
+and normal IQ replay supply voice. Fast replay and privacy-marked calls supply none.
+Each transcript records the actual frequency, RAN, destination and source radio.
+Search by source ID or alias, including aliases saved before the call.
 
 Muted or soloed playback does not suppress an allocated P25 Trunking voice stream's
 transcription. Listen policies and the native simultaneous-voice limit still

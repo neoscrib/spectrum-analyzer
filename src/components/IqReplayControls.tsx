@@ -39,9 +39,15 @@ export const IqReplayControls: React.FC<IIqReplayControlsProps> = ({
   const [preparing, setPreparing] = useState(false);
   const disabled = active || busy || preparing;
   const limits = replayLimits(settings.decoder);
-  const allowFast = ["none", "gps", "dmr", "ais", "goes", "adsb"].includes(
-    settings.decoder
-  );
+  const allowFast = [
+    "none",
+    "gps",
+    "nxdn",
+    "dmr",
+    "ais",
+    "goes",
+    "adsb"
+  ].includes(settings.decoder);
   const wav =
     settings.decoder === "goes" && /\.wav$/i.test(files.file?.name ?? "");
   const rate = files.rate ?? String(settings.sampleRate);

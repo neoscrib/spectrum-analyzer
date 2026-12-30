@@ -8,6 +8,10 @@ export class DmrVocoder {
      * Three over-air voice slots per 60 ms burst. Output is mono 8 kHz.
      */
     decode(burst: Uint8Array | number[]): Float32Array;
+    /**
+     * One to four contiguous 20 ms AMBE+2 slots, including NXDN half-frames.
+     */
+    decode_slots(burst: Uint8Array | number[]): Float32Array;
     constructor();
     readonly concealed: number;
 }
@@ -19,6 +23,7 @@ export interface InitOutput {
     readonly __wbg_dmrvocoder_free: (a: number, b: number) => void;
     readonly dmrvocoder_concealed: (a: number) => number;
     readonly dmrvocoder_decode: (a: number, b: number, c: number) => [number, number];
+    readonly dmrvocoder_decode_slots: (a: number, b: number, c: number) => [number, number];
     readonly dmrvocoder_new: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

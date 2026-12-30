@@ -129,7 +129,7 @@ export const RadioAliasDialog: React.FC<IRadioAliasDialogProps> = ({
           )}
         <p className="caption">
           {fleet
-            ? "Saved in this browser as the DMR fleet label for this radio."
+            ? "Saved in this browser for this decoder."
             : "Saved in this browser and included in SDRTrunk XML exports."}
         </p>
         {error && <p role="alert">{error}</p>}

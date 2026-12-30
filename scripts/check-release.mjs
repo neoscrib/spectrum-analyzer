@@ -81,6 +81,7 @@ try {
   await run("test:browser:schedules");
   await run("test:browser:replay");
   await run("test:browser:goes");
+  await run("test:browser:nxdn");
   await run("test:browser:dmr");
   await run("test:browser:gps-l2c");
   await run("test:browser:p25-profiles");

@@ -4,6 +4,9 @@ import {lazy, Suspense} from "react";
 import {useAnalyzer} from "./useAnalyzer";
 
 const GoesPanel = lazy(() => import("../components/GoesPanel"));
+const NxdnPanel = lazy(() =>
+  import("../components/NxdnPanel").then((m) => ({default: m.NxdnPanel}))
+);
 const DmrPanel = lazy(() => import("../components/DmrPanel"));
 const AisPanel = lazy(() => import("../components/AisPanel"));
 const GpsPanel = lazy(() => import("../components/GpsPanel"));
@@ -24,11 +27,12 @@ export const DigitalPanels: React.FC = () => {
       settingsRef,
       radio
     },
-    signals: {goes, dmr, ais, metrics, gps, adsbQueue, sameSession},
+    display: {displaySettings},
+    signals: {goes, nxdn, dmr, ais, metrics, gps, adsbQueue, sameSession},
     replayActions: {startIqReplay},
     reception: {stop},
     acquisition: {acquireSurvey},
-    speech: {setDmrControls},
+    speech: {setDmrControls, setNxdnSpeechPreferences},
     tuning: {apply}
   } = useAnalyzer();
 
@@ -44,6 +48,25 @@ export const DigitalPanels: React.FC = () => {
             replay={replay}
             onReplay={startIqReplay}
             onStop={stop}
+          />
+        </Suspense>
+      )}
+      {settings.decoder === "nxdn" && (
+        <Suspense fallback={<p className="caption">Loading NXDN…</p>}>
+          <NxdnPanel
+            batch={nxdn}
+            onSpeechPreferences={setNxdnSpeechPreferences}
+            active={active}
+            busy={busy || recordLocked}
+            playing={playing}
+            settings={source === "replay" ? displaySettings : settings}
+            replay={replay}
+            onReplay={startIqReplay}
+            onStop={stop}
+            onControls={setDmrControls}
+            onApply={(options) =>
+              apply({...settingsRef.current, nxdn: options})
+            }
           />
         </Suspense>
       )}

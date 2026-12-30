@@ -1,3 +1,4 @@
+import type {NxdnBatch} from "../nxdn/model";
 import {own} from "../own";
 import {type DmrBatch, type DmrCall, suppressionLabels} from "../dmr/model";
 import {DEFAULT_P25_MIX, type P25Mix} from "../p25/audio";
@@ -12,7 +13,8 @@ interface IDmrNowPlayingProps {
   active: boolean;
   calls: DmrCall[];
 
-  batch: DmrBatch | null;
+  batch: DmrBatch | NxdnBatch | null;
+  channels?: number[] | undefined;
   playing: boolean;
   mix: P25Mix;
   setMix: React.Dispatch<React.SetStateAction<P25Mix>>;
@@ -25,6 +27,7 @@ export const DmrNowPlaying: React.FC<IDmrNowPlayingProps> = ({
   active,
   calls,
   batch,
+  channels,
   playing,
   mix,
   setMix,
@@ -36,7 +39,9 @@ export const DmrNowPlaying: React.FC<IDmrNowPlayingProps> = ({
   const following = !!capacity?.following;
   const current = active ? calls.filter((c) => !c.End) : [];
   let lanes;
-  if (following) {
+  if (channels) {
+    lanes = channels.map((_, i) => i + 1);
+  } else if (following) {
     lanes = Array.from(
       new Set([
         ...capacity.monitored.flatMap((r) => [r.number * 2 - 1, r.number * 2]),
@@ -51,6 +56,11 @@ export const DmrNowPlaying: React.FC<IDmrNowPlayingProps> = ({
   const audioStatus = () => {
     if (batch?.fast) {
       return "Fast replay skips audio. Turn off “Process as fast as possible” to listen.";
+    }
+    if (channels) {
+      return playing
+        ? "Listening to clear voice on monitored channels."
+        : "Select Play audio to hear clear NXDN calls.";
     }
     if (following) {
       if (playing) {
@@ -76,7 +86,9 @@ export const DmrNowPlaying: React.FC<IDmrNowPlayingProps> = ({
         <button onClick={() => setMix(DEFAULT_P25_MIX)}>Reset mix</button>
       </div>
       <div className="p25-table-scroll">
-        <table aria-label="Active DMR channels">
+        <table
+          aria-label={channels ? "Active NXDN channels" : "Active DMR channels"}
+        >
           <thead>
             <tr>
               {[
@@ -154,7 +166,9 @@ export const DmrNowPlaying: React.FC<IDmrNowPlayingProps> = ({
                       </small>
                     )}
                     {c?.color !== undefined && (
-                      <small className="p25-call-mode">CC {c.color}</small>
+                      <small className="p25-call-mode">
+                        {channels ? "RAN" : "CC"} {c.color}
+                      </small>
                     )}
                   </td>
                   <td>{renderTarget()}</td>
@@ -188,7 +202,8 @@ export const DmrNowPlaying: React.FC<IDmrNowPlayingProps> = ({
       </div>
       <p className="caption">
         {audioStatus()}{" "}
-        {current.some((c) => !c.slot) &&
+        {!channels &&
+          current.some((c) => !c.slot) &&
           "Phase indicates alternating bursts while slot numbers are unknown."}
       </p>
     </section>

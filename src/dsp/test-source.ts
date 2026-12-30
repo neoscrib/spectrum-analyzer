@@ -1,16 +1,27 @@
 import type {Settings} from "../model";
 
 export interface TestSource {
+  dispose?(): void;
   process(center: number, count?: number): Uint8Array;
 }
 
 /** Fixtures are optional dependencies of the selected decoder worker. */
 export const createTestSource = async (
-  kind: Settings["decoder"]
+  kind: Settings["decoder"],
+  ran?: number | null
 ): Promise<TestSource> => {
   switch (kind) {
     case "goes":
       return new (await import("../goes/fixtures")).GoesSignal();
+    case "nxdn": {
+      const native = await import("../wasm/nxdn");
+      await native.default();
+      const generator = new native.NxdnTestSource(ran ?? 12);
+      return {
+        dispose: () => generator.free(),
+        process: (center, count = 65536) => generator.process(center, count)
+      };
+    }
     case "dmr":
       return new (await import("../dmr/fixtures")).DmrSignal();
     case "ais":

@@ -16,6 +16,7 @@ const tuning = (
 // preferences and preserve the current zoom for the default FM example.
 const testTuning = (s: Settings): Tuning => {
   switch (s.decoder) {
+    case "nxdn":
     case "dmr":
       return tuning(438400000, 438500000);
     case "ais":

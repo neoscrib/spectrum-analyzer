@@ -31,6 +31,19 @@ export class DmrVocoder {
         wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
         return v2;
     }
+    /**
+     * One to four contiguous 20 ms AMBE+2 slots, including NXDN half-frames.
+     * @param {Uint8Array | number[]} burst
+     * @returns {Float32Array}
+     */
+    decode_slots(burst) {
+        const ptr0 = passArray8ToWasm0(burst, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.dmrvocoder_decode_slots(this.__wbg_ptr, ptr0, len0);
+        var v2 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v2;
+    }
     constructor() {
         const ret = wasm.dmrvocoder_new();
         this.__wbg_ptr = ret;

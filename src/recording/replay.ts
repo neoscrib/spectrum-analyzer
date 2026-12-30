@@ -1,3 +1,4 @@
+import {nxdnReplay} from "../nxdn/model";
 import {iqStride} from "../meteor/input";
 import {gpsFrequency, GPS_BANDWIDTH} from "../gps/model";
 import type {Settings} from "../model";
@@ -240,6 +241,9 @@ export const inspectIqReplay = async (
       center,
       sampleRate: rate,
       span: settings.decoder === "none" ? rate : Math.min(settings.span, rate),
+      ...(settings.decoder === "nxdn"
+        ? nxdnReplay(settings, center, metadata)
+        : {}),
       ...(settings.decoder === "dmr"
         ? {
             channel:

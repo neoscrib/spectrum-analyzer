@@ -109,6 +109,7 @@ export const createReception = (
     setGps(null);
     setGoes(null);
     setDmr(null);
+    signals.setNxdn(null);
     setAis(null);
     lastWwv.current = null;
     setWwvOrigin(kind);

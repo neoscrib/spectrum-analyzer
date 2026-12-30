@@ -24,6 +24,9 @@ export interface SpeechReceiver {
   source: "live" | "test" | "replay" | "file";
   talkgroup?: number;
   sourceRadioId?: number;
+  sourceRadioAlias?: string;
+  destinationRadioId?: number;
+  ran?: number;
   slot?: number | undefined;
   signalLevelDbfs?: number;
   bandwidthHz?: number;

@@ -1,3 +1,4 @@
+import type {NxdnBatch} from "../nxdn/model";
 import {
   receiveUTC,
   suppressionLabels,
@@ -9,7 +10,8 @@ import {DmrCaller} from "./DmrCaller";
 
 interface IDmrRecentCallsProps {
   calls: DmrCall[];
-  batch: DmrBatch | null;
+  batch: DmrBatch | NxdnBatch | null;
+  channels?: number[] | undefined;
   nameOf: (n: number) => string;
   following: boolean;
   names: Record<number, string>;
@@ -18,6 +20,7 @@ interface IDmrRecentCallsProps {
 export const DmrRecentCalls: React.FC<IDmrRecentCallsProps> = ({
   calls,
   batch,
+  channels,
   nameOf,
   following,
   names
@@ -28,13 +31,13 @@ export const DmrRecentCalls: React.FC<IDmrRecentCallsProps> = ({
         Recent calls <span>· {calls.length}</span>
       </h3>
       <div className="p25-table-scroll">
-        <table aria-label="Recent DMR calls">
+        <table aria-label={channels ? "Recent NXDN calls" : "Recent DMR calls"}>
           <thead>
             <tr>
               {[
                 batch?.referenceTime ? "Time (UTC)" : "Time (session)",
                 "Channel",
-                "CC",
+                channels ? "RAN" : "CC",
                 "Destination",
                 "Alias",
                 "Radio",
@@ -63,7 +66,9 @@ export const DmrRecentCalls: React.FC<IDmrRecentCallsProps> = ({
                     {utc ? utc.slice(11, 19) + "Z" : c.start.toFixed(1) + " s"}
                   </td>
                   <td>
-                    {nameOf(c.Lane)}
+                    {channels
+                      ? (c.frequency / 1e6).toFixed(5) + " MHz"
+                      : nameOf(c.Lane)}
                     {following &&
                       " · " + (c.frequency / 1e6).toFixed(5) + " MHz"}
                   </td>

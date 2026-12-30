@@ -1,5 +1,6 @@
 import {ChevronDown} from "lucide-react";
 import {decoders} from "../model";
+import {controlMHz} from "../p25/profiles";
 import {mhz} from "./frequency-format";
 import {useAnalyzer} from "./useAnalyzer";
 
@@ -7,9 +8,17 @@ export const ChannelFields: React.FC = () => {
   const {
     signals: {appliedMonitor},
     display: {monitoredPreset, displaySettings},
-    hardware: {settings, channelInput, setChannelInput},
+    hardware: {settings, channelInput, setChannelInput, source},
     tuning: {apply}
   } = useAnalyzer();
+  const nxReplay = settings.decoder === "nxdn" && source === "replay";
+  const locked = !!appliedMonitor || nxReplay;
+  const displayedFrequency = () => {
+    if (nxReplay) {
+      return controlMHz(displaySettings.channel);
+    }
+    return appliedMonitor ? mhz(displaySettings.channel) : channelInput;
+  };
   const frequencyLabel = () => {
     if (appliedMonitor) {
       if (monitoredPreset) {
@@ -41,17 +50,17 @@ export const ChannelFields: React.FC = () => {
           <input
             id="channel"
             type="number"
-            step={settings.decoder === "p25" ? "0.000001" : "0.0001"}
-            value={appliedMonitor ? mhz(displaySettings.channel) : channelInput}
-            readOnly={!!appliedMonitor}
+            step={
+              settings.decoder === "p25" || settings.decoder === "nxdn"
+                ? "0.000001"
+                : "0.0001"
+            }
+            value={displayedFrequency()}
+            readOnly={locked}
             onChange={(e) => setChannelInput(e.target.value)}
           />
           <span>MHz</span>
-          <button
-            type="submit"
-            aria-label="Tune decoder"
-            disabled={!!appliedMonitor}
-          >
+          <button type="submit" aria-label="Tune decoder" disabled={locked}>
             Set
           </button>
         </div>
@@ -64,7 +73,7 @@ export const ChannelFields: React.FC = () => {
           <div className="select-wrap full">
             <select
               id="bandwidth"
-              disabled={!!appliedMonitor}
+              disabled={locked}
               value={displaySettings.bandwidth}
               onChange={(e) =>
                 void apply({

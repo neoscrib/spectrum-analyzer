@@ -18,12 +18,21 @@ export const replay = async (
   }
   if (
     settings.decoder !== "meteor" &&
-    !["none", "am", "nfm", "wfm", "adsb", "gps", "goes", "dmr", "ais"].includes(
-      settings.decoder
-    )
+    ![
+      "none",
+      "am",
+      "nfm",
+      "wfm",
+      "adsb",
+      "gps",
+      "goes",
+      "nxdn",
+      "dmr",
+      "ais"
+    ].includes(settings.decoder)
   ) {
     throw Error(
-      "Select Spectrum only, Meteor-M, AM, NFM, WFM, ADS-B, GPS, GOES, DMR or AIS for IQ replay."
+      "Select Spectrum only, Meteor-M, AM, NFM, WFM, ADS-B, GPS, GOES, DMR, NXDN or AIS for IQ replay."
     );
   }
   if (
@@ -89,7 +98,8 @@ const replayLoop = async (
         runtime.settings?.decoder !== "meteor" &&
         !(
           fast &&
-          (runtime.settings?.decoder === "dmr" ||
+          (runtime.settings?.decoder === "nxdn" ||
+            runtime.settings?.decoder === "dmr" ||
             runtime.settings?.decoder === "ais" ||
             runtime.settings?.decoder === "goes" ||
             runtime.settings?.decoder === "gps")

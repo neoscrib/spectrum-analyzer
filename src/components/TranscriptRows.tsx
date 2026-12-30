@@ -48,7 +48,7 @@ export const TranscriptRows: React.FC<ITranscriptRowsProps> = ({
       {!rows.length && (
         <p className="caption">
           No matching transmissions. Enable transcription, then receive AM, FM,
-          or clear P25 Trunking voice.
+          WWV, or clear NXDN48 or P25 voice.
         </p>
       )}
       {rows.toReversed().map((row) => (

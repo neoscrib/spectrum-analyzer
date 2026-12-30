@@ -733,6 +733,28 @@ try {
   await history.evaluate((el) => {
     el.style.height = "";
   });
+  // Generated NXDN tones verify attribution and call boundaries. VAD may
+  // filter the tones, so do not expect a particular phrase or transcription.
+  await radio.getByLabel("Decoder", {exact: true}).selectOption("nxdn");
+  await radio.getByRole("button", {name: "Try NXDN test signal"}).click();
+  await expect(
+    radio.getByRole("button", {name: "Play audio", exact: true})
+  ).toBeEnabled();
+  const nxRows = panel
+    .getByTestId("transcript-row")
+    .filter({hasText: "NXDN48"});
+  for (const id of [1001, 1002]) {
+    await expect(nxRows.filter({hasText: "Radio " + id}).first()).toContainText(
+      "Talkgroup 42 · RAN 12",
+      {timeout: 15000}
+    );
+  }
+  await expect(radio.getByLabel("Recent NXDN calls")).toContainText(
+    "Privacy indicated",
+    {timeout: 8000}
+  );
+  await radio.getByRole("button", {name: "Stop test signal"}).click();
+  await expect(nxRows.filter({hasText: "Radio 1003"})).toHaveCount(0);
   await panel.getByLabel("Enable local transcription").uncheck();
   for (const width of [1440, 768, 581, 580, 390, 320]) {
     await radio.setViewportSize({width, height: 1100});

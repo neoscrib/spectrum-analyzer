@@ -84,7 +84,7 @@ it("declares alert and transcription inputs separately from audio playback", () 
       .filter((d) => d.speechInput === "tap")
       .map((d) => d.id)
       .sort()
-  ).toEqual(["nfm", "p25"]);
+  ).toEqual(["nfm", "nxdn", "p25"]);
   expect(
     decoders
       .filter((d) => d.supportsSame || d.speechInput)

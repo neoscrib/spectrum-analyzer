@@ -18,7 +18,7 @@ export const AudioControls: React.FC = () => {
       setVolume,
       audio
     },
-    signals: {metrics, dmr},
+    signals: {metrics, dmr, nxdn},
     reception: {toggleAudio}
   } = useAnalyzer();
   if (
@@ -32,6 +32,9 @@ export const AudioControls: React.FC = () => {
     }
     if (settings.decoder === "dmr") {
       return "AMBE+2 · packets · fleet";
+    }
+    if (settings.decoder === "nxdn") {
+      return "NXDN48 · AMBE+2";
     }
     if (settings.decoder === "nfm") {
       return "Mono · narrowband FM";
@@ -63,6 +66,9 @@ export const AudioControls: React.FC = () => {
     return "Play audio";
   };
   const audioHint = () => {
+    if (settings.decoder === "nxdn") {
+      return "Use Now Playing to mix NXDN channels";
+    }
     if (settings.decoder === "dmr") {
       return "Use Now Playing to mix DMR slots";
     }
@@ -96,6 +102,9 @@ export const AudioControls: React.FC = () => {
             !active ||
             busy ||
             audioBusy ||
+            (settings.decoder === "nxdn" &&
+              source === "replay" &&
+              !!nxdn?.fast) ||
             (settings.decoder === "dmr" &&
               source === "replay" &&
               !!dmr?.fast) ||

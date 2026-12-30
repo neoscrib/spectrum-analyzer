@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import type {Settings} from "../model";
 import type {MeteorOptions, IqFormat} from "../meteor/model";
 import type {useMeteorReplay} from "./useMeteorReplay";
@@ -54,7 +55,7 @@ export const MeteorReplay: React.FC<IMeteorReplayProps> = ({
 
   return (
     <details className="meteor-replay">
-      <summary>Replay recorded I/Q</summary>
+      <Summary>Replay recorded I/Q</Summary>
       <fieldset
         disabled={busy || preparing || source !== "idle"}
         className="meteor-form"

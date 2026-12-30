@@ -1,3 +1,4 @@
+import {ChartArea} from "lucide-react";
 import {Spectrum} from "../components/Spectrum";
 import {PlotRefresh} from "../components/PlotRefresh";
 import {CollapsibleSection} from "../components/CollapsibleSection";
@@ -9,7 +10,6 @@ export const RfPlot: React.FC = () => {
   const {
     plotState: {
       frozen,
-      spectrumOpen,
       setSpectrumOpen,
       setFrozen,
       spectrumVisible,
@@ -97,6 +97,9 @@ export const RfPlot: React.FC = () => {
     if (settings.decoder === "goes") {
       return "GOES HRIT · fixed 1694.1 MHz";
     }
+    if (settings.decoder === "none") {
+      return "Select a decoder to tune a channel";
+    }
     return "Click spectrum to tune decoder";
   };
 
@@ -104,28 +107,29 @@ export const RfPlot: React.FC = () => {
     <CollapsibleSection
       title="Spectrum & waterfall"
       aria-label="Spectrum analyzer"
-      className="spectrum-section"
-      expanded={spectrumOpen}
+      className="spectrum-section analyzer"
+      icon={ChartArea}
+      header={
+        <div className="spectrum-heading">
+          <h2>Spectrum &amp; waterfall</h2>
+          {spectrumDisplayed ? (
+            <SpectrumTuning />
+          ) : (
+            <span className="chip">
+              {spectrumVisible ? "Folded" : "Plots off"}
+            </span>
+          )}
+        </div>
+      }
+      expanded={spectrumDisplayed}
       onExpandedChange={(open) => {
+        if (open && !spectrumVisible) {
+          setSpectrumVisible(true);
+        }
         setSpectrumOpen(open);
         setFrozen(false);
       }}
     >
-      <SpectrumTuning />
-      <div className="spectrum-visibility">
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={spectrumVisible}
-            aria-controls="rf-spectrum"
-            onChange={(e) => {
-              setSpectrumVisible(e.target.checked);
-              setFrozen(false);
-            }}
-          />
-          Show spectrum &amp; waterfall
-        </label>
-      </div>
       <div id="rf-spectrum" hidden={!spectrumDisplayed}>
         {spectrumDisplayed && (
           <>

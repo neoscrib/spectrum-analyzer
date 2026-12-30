@@ -29,6 +29,8 @@ export const RadioPanels: React.FC = () => {
       wwvOrigin,
       sameQueue,
       sameSession,
+      pendingRds,
+      setRds,
       rds,
       rdsTest,
       rtlStatus,
@@ -105,6 +107,13 @@ export const RadioPanels: React.FC = () => {
           <RdsPanel
             status={rds}
             enabled={settings.rds}
+            disabled={busy || source === "replay"}
+            onEnabledChange={(enabled) => {
+              radio.setWfmRds(enabled);
+              pendingRds.current = null;
+              setRds(null);
+              setSettings((previous) => ({...previous, rds: enabled}));
+            }}
             active={active}
             test={rdsTest}
           />

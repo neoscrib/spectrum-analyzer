@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {useEffect, useState} from "react";
 import {
   observe,
@@ -90,7 +91,7 @@ export const AccelerationControl: React.FC<IAccelerationControlProps> = ({
       </p>
       {value !== "cpu" && checks.length > 0 && (
         <details>
-          <summary>Recent acceleration checks</summary>
+          <Summary>Recent acceleration checks</Summary>
           {checks.map((d) => (
             <p key={d.workload}>
               <strong>

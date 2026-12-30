@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {required} from "../required.ts";
 import {useState} from "react";
 import {ChevronDown} from "lucide-react";
@@ -93,7 +94,7 @@ export const P25SiteControls: React.FC<IP25SiteControlsProps> = ({
         </div>
       )}
       <details>
-        <summary>Alternate controls</summary>
+        <Summary>Alternate controls</Summary>
         <p className="caption">
           Add only controls for the same site. They share aliases, history and
           automatic control search.

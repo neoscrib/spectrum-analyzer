@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {useMemo, useState} from "react";
 import type {SameRecord} from "../same/model";
 import {matchesFilters} from "../same/history";
@@ -50,7 +51,7 @@ export const SameAlertHistory: React.FC<ISameAlertHistoryProps> = ({
       open={expanded}
       onToggle={(e) => setExpanded(e.currentTarget.open)}
     >
-      <summary>Alert history · {records.length} records</summary>
+      <Summary>Alert history · {records.length} records</Summary>
       <p className="caption">
         Message purge is not the end of the hazard. SAME has no checksum or
         authentication. A single header is unconfirmed; repeated agreement and

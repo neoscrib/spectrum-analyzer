@@ -1,3 +1,5 @@
+import {Summary} from "./Summary";
+import {SatelliteDish} from "lucide-react";
 import {useEffect, useState} from "react";
 import {CollapsibleSection} from "./CollapsibleSection";
 import {
@@ -75,6 +77,7 @@ export const GpsPanel: React.FC<IGpsPanelProps> = ({
 
   return (
     <CollapsibleSection
+      icon={SatelliteDish}
       className="gps-panel"
       title={name}
       aria-label="GPS reception"
@@ -175,7 +178,7 @@ export const GpsPanel: React.FC<IGpsPanelProps> = ({
       <GpsNavigation batch={batch} l2={l2} />
       <GpsExport batch={batch} name={name} settings={settings} />
       <details className="gps-replay">
-        <summary>Replay GPS IQ</summary>
+        <Summary>Replay GPS IQ</Summary>
         <p className="caption">
           CU8, signed 16-bit little-endian and float32 little-endian at 2.046–8
           MSPS. Legacy SigMF “ci16” is interpreted as little-endian.

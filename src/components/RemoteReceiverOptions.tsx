@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import type {SourceOptions} from "../sources/model";
 import {discoverBridge, type BridgeReceiver} from "../sources/soapy";
 
@@ -68,7 +69,7 @@ export const RemoteReceiverOptions: React.FC<IRemoteReceiverOptionsProps> = ({
         />
       </label>
       <details>
-        <summary>Bridge authentication</summary>
+        <Summary>Bridge authentication</Summary>
         <label>
           Access token
           <input
@@ -134,7 +135,7 @@ export const RemoteReceiverOptions: React.FC<IRemoteReceiverOptionsProps> = ({
         PlutoSDR. HTTPS apps require a trusted wss:// endpoint.
       </p>
       <details>
-        <summary>Bridge setup</summary>
+        <Summary>Bridge setup</Summary>
         <p className="caption">
           On the computer attached to the radio, install its SoapySDR module and
           Python bindings. From the Spectrum repository:

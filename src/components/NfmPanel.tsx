@@ -1,3 +1,4 @@
+import {AudioWaveform} from "lucide-react";
 import {CollapsibleSection} from "./CollapsibleSection";
 import {type NfmTelemetry, toneLabel} from "../presets/model";
 
@@ -26,6 +27,7 @@ export const NfmPanel: React.FC<INfmPanelProps> = ({status, test, active}) => {
 
   return (
     <CollapsibleSection
+      icon={AudioWaveform}
       className="nfm-panel"
       aria-label="NFM reception"
       title="Narrowband FM"

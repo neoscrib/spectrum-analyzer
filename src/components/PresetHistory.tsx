@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {downloadText} from "../download";
 import type {ActivityRecord} from "../presets/model";
 
@@ -16,7 +17,7 @@ export const PresetHistory: React.FC<IPresetHistoryProps> = ({
 }) => {
   return (
     <details className="preset-history" open>
-      <summary>Activity history · {history.length} observations</summary>
+      <Summary>Activity history · {history.length} observations</Summary>
       <div className="preset-actions">
         <button
           onClick={() => {

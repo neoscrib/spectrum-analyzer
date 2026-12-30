@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import type {AisBatch, AisMessage, AisOptions} from "../ais/model";
 import {aisNmea} from "../ais/parse";
 import {download} from "../meteor/iq";
@@ -36,9 +37,9 @@ export const AisMessages: React.FC<IAisMessagesProps> = ({
   return (
     <>
       <details className="ais-details">
-        <summary>
+        <Summary>
           Raw messages · last {b?.messages.length ?? 0} / 128 retained
-        </summary>
+        </Summary>
         <div className="ais-table-scroll">
           <table className="ais-table" data-testid="ais-messages">
             <thead>
@@ -98,10 +99,10 @@ export const AisMessages: React.FC<IAisMessagesProps> = ({
           open
           data-testid="ais-message-inspector"
         >
-          <summary>
+          <Summary>
             Message · type {message.type} · MMSI {message.mmsi} ·{" "}
             {message.channel}
-          </summary>
+          </Summary>
           <p className="caption">
             Sample {message.sample.toLocaleString()} ·{" "}
             {message.seconds.toFixed(9)} s into stream
@@ -115,7 +116,7 @@ export const AisMessages: React.FC<IAisMessagesProps> = ({
           <h3>Raw payload hex</h3>
           <pre>{message.hex.match(/.{1,2}/g)?.join(" ")}</pre>
           <details>
-            <summary>Raw payload bits</summary>
+            <Summary>Raw payload bits</Summary>
             <pre>
               {message.hex
                 .match(/../g)

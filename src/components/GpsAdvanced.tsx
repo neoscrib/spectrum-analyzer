@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import type {GpsOptions} from "../gps/model";
 
 interface IGpsAdvancedProps {
@@ -15,7 +16,7 @@ export const GpsAdvanced: React.FC<IGpsAdvancedProps> = ({
 }) => {
   return (
     <details className="gps-advanced">
-      <summary>Advanced acquisition</summary>
+      <Summary>Advanced acquisition</Summary>
       <div className="gps-controls">
         <label>
           Search frequency bias (Hz)

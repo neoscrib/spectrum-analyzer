@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import type {GoesBatch} from "../goes/model";
 import {GoesConstellation} from "./GoesConstellation";
 
@@ -32,7 +33,7 @@ export const GoesStats: React.FC<IGoesStatsProps> = ({s}) => {
         </dl>
       </div>
       <details className="goes-details">
-        <summary>Link diagnostics</summary>
+        <Summary>Link diagnostics</Summary>
         <p className="caption">
           927 ksym/s · BPSK · 1.205 MHz · NRZ-M · RS (255,223) × 4
         </p>

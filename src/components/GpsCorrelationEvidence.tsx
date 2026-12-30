@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {useState} from "react";
 import type {GpsBatch, GpsPeak, GpsChannel} from "../gps/model";
 import {GpsCorrelation} from "./GpsCorrelation";
@@ -24,7 +25,7 @@ export const GpsCorrelationEvidence: React.FC<IGpsCorrelationEvidenceProps> = ({
 
   return (
     <details className="gps-diagnostics">
-      <summary>Acquisition correlation evidence</summary>
+      <Summary>Acquisition correlation evidence</Summary>
       {results.length ? (
         <>
           <label>

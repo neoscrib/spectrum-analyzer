@@ -1,5 +1,5 @@
 import {downloadText} from "../download";
-import {useEffect, useRef, useState} from "react";
+import {useLayoutEffect, useRef, useState} from "react";
 import type {TranscriptionController} from "../transcription/controller";
 import type {
   TransmissionTranscript,
@@ -38,9 +38,9 @@ export const TranscriptHistory: React.FC<ITranscriptHistoryProps> = ({
   const [follow, setFollow] = useState(true);
   const scroll = useRef<HTMLDivElement>(null);
   const lastScrollGesture = useRef(-Infinity);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (follow && scroll.current) {
-      scroll.current.scrollTop = scroll.current.scrollHeight;
+      scroll.current.scrollTop = 0;
     }
   }, [state.rows, follow]);
   const rows = state.rows.filter(

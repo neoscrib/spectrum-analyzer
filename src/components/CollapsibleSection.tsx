@@ -4,18 +4,16 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode
 } from "react";
-import {ChevronDown} from "lucide-react";
-import {usePhoneLayout} from "./usePhoneLayout";
+import {ChevronRight, type LucideIcon} from "lucide-react";
 
-/** Disclosure hides mounted content, preserving decoder, form and replay state.
- * Phone-only sections remain expanded on desktop regardless of their phone state. */
+/** Keep decoder state, form drafts and active sessions mounted while folded. */
 interface ICollapsibleSectionProps extends Omit<
   ComponentPropsWithoutRef<"section">,
   "title"
 > {
   title: string;
   header?: ReactNode;
-  mobileOnly?: boolean;
+  icon?: LucideIcon;
   defaultOpen?: boolean;
   expanded?: boolean;
   onExpandedChange?: (open: boolean) => void;
@@ -25,7 +23,7 @@ interface ICollapsibleSectionProps extends Omit<
 export const CollapsibleSection: React.FC<ICollapsibleSectionProps> = ({
   title,
   header,
-  mobileOnly = true,
+  icon: Icon,
   defaultOpen = true,
   expanded,
   onExpandedChange,
@@ -34,39 +32,40 @@ export const CollapsibleSection: React.FC<ICollapsibleSectionProps> = ({
   className = "",
   ...props
 }) => {
-  const mobile = usePhoneLayout();
   const [localOpen, setLocalOpen] = useState(defaultOpen);
   const id = useId();
-  const canCollapse = !mobileOnly || mobile;
-  const open = !canCollapse || (expanded ?? localOpen);
+  const open = expanded ?? localOpen;
 
   return (
     <section
       {...props}
-      className={`${className} collapsible-section ${canCollapse ? "can-collapse" : ""} ${open ? "is-expanded" : "is-collapsed"}`}
+      className={
+        "collapsible-section " +
+        className +
+        (open ? " is-expanded" : " is-collapsed")
+      }
     >
-      {(header || canCollapse) && (
-        <div className="collapsible-heading">
-          {header ?? <h2>{title}</h2>}
-          {canCollapse && (
-            <button
-              className="section-toggle"
-              type="button"
-              aria-label={title}
-              title={`${open ? "Collapse" : "Expand"} ${title}`}
-              aria-expanded={open}
-              aria-controls={id}
-              disabled={toggleDisabled}
-              onClick={() => {
-                setLocalOpen(!open);
-                onExpandedChange?.(!open);
-              }}
-            >
-              <ChevronDown size={18} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      )}
+      <div className="collapsible-heading">
+        <button
+          className="section-toggle"
+          type="button"
+          aria-label={title}
+          title={(open ? "Collapse " : "Expand ") + title}
+          aria-expanded={open}
+          aria-controls={id}
+          disabled={toggleDisabled}
+          onClick={() => {
+            if (expanded === undefined) {
+              setLocalOpen(!open);
+            }
+            onExpandedChange?.(!open);
+          }}
+        >
+          <ChevronRight className="disclosure-chevron" size={16} aria-hidden />
+        </button>
+        {Icon && <Icon className="section-icon" size={18} aria-hidden />}
+        {header ?? <h2>{title}</h2>}
+      </div>
       <div id={id} className="collapsible-body" hidden={!open}>
         {children}
       </div>

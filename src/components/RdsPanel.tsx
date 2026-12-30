@@ -1,3 +1,5 @@
+import {Summary} from "./Summary";
+import {RadioTower} from "lucide-react";
 import {CollapsibleSection} from "./CollapsibleSection";
 import {InlineSelect} from "./InlineSelect";
 import {useState} from "react";
@@ -11,6 +13,8 @@ import {
 interface IRdsPanelProps {
   status: RdsStatus | null;
   enabled: boolean;
+  disabled: boolean;
+  onEnabledChange: (enabled: boolean) => void;
   active: boolean;
   test: boolean;
 }
@@ -18,6 +22,8 @@ interface IRdsPanelProps {
 export const RdsPanel: React.FC<IRdsPanelProps> = ({
   status,
   enabled,
+  disabled,
+  onEnabledChange,
   active,
   test
 }) => {
@@ -74,10 +80,10 @@ export const RdsPanel: React.FC<IRdsPanelProps> = ({
 
   return (
     <CollapsibleSection
+      icon={RadioTower}
       className="decoder-details rds-panel"
       aria-label="RDS/RBDS reception"
       title="RDS / RBDS"
-      mobileOnly={false}
       defaultOpen={false}
       header={
         <div className="decoder-heading">
@@ -91,6 +97,15 @@ export const RdsPanel: React.FC<IRdsPanelProps> = ({
         </div>
       }
     >
+      <label className="checkbox-label rds-toggle">
+        <input
+          type="checkbox"
+          checked={enabled}
+          disabled={disabled}
+          onChange={(e) => onEnabledChange(e.target.checked)}
+        />
+        Decode RDS/RBDS
+      </label>
       {enabled ? (
         <>
           {test && (
@@ -162,7 +177,7 @@ export const RdsPanel: React.FC<IRdsPanelProps> = ({
               )}
           </div>
           <details className="rds-details">
-            <summary>Broadcast details</summary>
+            <Summary>Broadcast details</Summary>
             <table>
               <tbody>
                 <tr>
@@ -220,9 +235,7 @@ export const RdsPanel: React.FC<IRdsPanelProps> = ({
           </p>
         </>
       ) : (
-        <p className="caption">
-          Enable Decode RDS/RBDS in the WFM panel to read station information.
-        </p>
+        <p className="caption">Enable decoding to read station information.</p>
       )}
     </CollapsibleSection>
   );

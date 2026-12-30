@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState, useSyncExternalStore} from "react";
-import {AudioLines} from "lucide-react";
+import {Speech} from "lucide-react";
 import {CollapsibleSection} from "./CollapsibleSection";
 import type {TranscriptionController} from "../transcription/controller";
 import type {TranscriptionConfig} from "../transcription/types";
@@ -9,10 +9,12 @@ import {TranscriptHistory} from "./TranscriptHistory";
 
 interface ITranscriptionPanelProps {
   controller: TranscriptionController;
+  supported: boolean;
 }
 
 export const TranscriptionPanel: React.FC<ITranscriptionPanelProps> = ({
-  controller
+  controller,
+  supported
 }) => {
   const state = useSyncExternalStore(
     controller.subscribe,
@@ -30,9 +32,11 @@ export const TranscriptionPanel: React.FC<ITranscriptionPanelProps> = ({
   const refresh = async () =>
     setCached((await controller.models.list()).map((m) => m.id));
   useEffect(() => {
-    void refresh().catch((e) => setError(String(e)));
-    return () => downloadAbort.current?.abort();
-  }, [controller]);
+    if (supported) {
+      void refresh().catch((e) => setError(String(e)));
+    }
+  }, [controller, supported]);
+  useEffect(() => () => downloadAbort.current?.abort(), [controller]);
   const run = async (fn: () => Promise<unknown>) => {
     setError("");
     setBusy(true);
@@ -89,14 +93,14 @@ export const TranscriptionPanel: React.FC<ITranscriptionPanelProps> = ({
 
   return (
     <CollapsibleSection
+      hidden={!supported && !state.enabled && !busy}
       className="panel transcription-panel"
       title="Local transcription"
       aria-label="Local transcription"
-      mobileOnly={false}
       defaultOpen={false}
       header={
         <div className="transcription-heading">
-          <AudioLines size={18} />
+          <Speech size={18} />
           <h2>Local transcription</h2>
           <span className="chip" data-testid="speech-phase">
             {state.phase}
@@ -107,6 +111,12 @@ export const TranscriptionPanel: React.FC<ITranscriptionPanelProps> = ({
         </div>
       }
     >
+      {!supported && (
+        <p className="caption">
+          This decoder has no speech input. Switch to AM, WFM, NFM, WWV or P25
+          to transcribe radio audio.
+        </p>
+      )}
       <p className="caption">
         Whisper runs on this device. Audio and transcripts stay here. Models
         download only when requested; cached models work offline. Playback mute

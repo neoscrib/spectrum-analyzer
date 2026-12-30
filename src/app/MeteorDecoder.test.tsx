@@ -11,7 +11,9 @@ it("loads the LRPT view when selected and removes it on switching away", async (
   const ui = mountAnalyzer(<MeteorDecoder />);
   const {model} = ui;
   act(() => model().hardware.setSettings(selectDecoder(defaults, "meteor")));
-  expect(await ui.findByLabelText("Meteor-M decoder")).toBeTruthy();
+  expect(
+    await ui.findByRole("region", {name: "Meteor-M decoder"})
+  ).toBeTruthy();
   act(() => model().hardware.setSettings(defaults));
-  expect(ui.queryByLabelText("Meteor-M decoder")).toBeNull();
+  expect(ui.queryByRole("region", {name: "Meteor-M decoder"})).toBeNull();
 });

@@ -1,4 +1,4 @@
-import {AccelerationControl} from "../components/AccelerationControl";
+import {CenterTuner} from "./CenterTuner";
 import {FlaskConical, Power, Radio, Square, Usb} from "lucide-react";
 import {CollapsibleSection} from "../components/CollapsibleSection";
 import {SAMPLE_RATE} from "../model";
@@ -15,12 +15,9 @@ export const RadioControls: React.FC = () => {
       receiver,
       receiverInfo,
       active,
-      setSettings,
       replayView
     },
-    plotState: {receiverOpen, setReceiverOpen},
     sources: {chooseCaptureRate, chooseSource},
-    speech: {speechEnabled},
     display: {inputRate},
     reception: {stop, start}
   } = useAnalyzer();
@@ -92,8 +89,6 @@ export const RadioControls: React.FC = () => {
     <CollapsibleSection
       className="panel receiver-panel"
       title="Receiver"
-      expanded={receiverOpen}
-      onExpandedChange={setReceiverOpen}
       aria-label="Receiver"
       header={
         <div className="panel-title">
@@ -128,25 +123,14 @@ export const RadioControls: React.FC = () => {
         disabled={active || busy}
         onChange={chooseSource}
       />
-      <AccelerationControl
-        value={settings.acceleration}
-        speechEnabled={speechEnabled}
-        disabled={active || busy || speechEnabled}
-        onChange={(acceleration) => setSettings((s) => ({...s, acceleration}))}
-      />
+      <CenterTuner />
       <div className="capture-row">
-        <span>Stream rate</span>
+        <span>{replayView ? "Replay rate" : "Stream rate"}</span>
         <strong>
           {(inputRate / 1e6).toFixed(inputRate === SAMPLE_RATE ? 1 : 4)}{" "}
           <small>MSPS</small>
         </strong>
       </div>
-      <p className="caption">
-        {replayView
-          ? "Recorded sample rate."
-          : "Actual stream rate; device rate is shown above."}{" "}
-        Display span and decoder bandwidth are independent.
-      </p>
       {active ? (
         <button
           className="button stop-button"

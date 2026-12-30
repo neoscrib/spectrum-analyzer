@@ -1,6 +1,6 @@
 # GPU acceleration
 
-In **Receiver → DSP acceleration**, choose a mode before starting reception,
+In **Processing → DSP acceleration**, choose a mode before starting reception,
 replay or local transcription. The app saves this preference with the other
 receiver settings. **Recent acceleration checks** shows the latest decision for
 each workload, including measured times or the reason for falling back.

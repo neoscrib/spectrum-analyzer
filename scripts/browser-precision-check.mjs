@@ -198,9 +198,10 @@ try {
       .click();
     for (const width of [768, 390]) {
       await page.setViewportSize({width, height: 1100});
-      await expect(page.locator(".page-heading")).toHaveCount(
-        width <= 580 ? 0 : 1
-      );
+      await expect(page.locator(".page-heading")).toHaveCount(0);
+      await expect(
+        page.getByRole("button", {name: "Receiver", exact: true})
+      ).toBeVisible();
       assert(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth

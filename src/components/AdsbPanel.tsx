@@ -1,3 +1,5 @@
+import {Summary} from "./Summary";
+import {Plane} from "lucide-react";
 import {CollapsibleSection} from "./CollapsibleSection";
 import {useEffect, useMemo, useState, useRef, type RefObject} from "react";
 import type {AdsbBatch} from "../adsb/model";
@@ -80,6 +82,7 @@ export const AdsbPanel: React.FC<IAdsbPanelProps> = (p) => {
 
   return (
     <CollapsibleSection
+      icon={Plane}
       className="adsb-panel"
       aria-label="ADS-B aircraft tracking"
       title="Aircraft · 1090 MHz"
@@ -134,7 +137,7 @@ export const AdsbPanel: React.FC<IAdsbPanelProps> = (p) => {
         replay={p.replay}
       />
       <details>
-        <summary>Recorded IQ & SigMF replay</summary>
+        <Summary>Recorded IQ & SigMF replay</Summary>
         <p className="caption">
           CU8 at 2.4 MSPS · one fixed-frequency capture. Optional SigMF metadata
           supplies center frequency and capture UTC. Replay uses the same
@@ -153,7 +156,7 @@ export const AdsbPanel: React.FC<IAdsbPanelProps> = (p) => {
       </details>
       {error && <p role="alert">{error}</p>}
       <details>
-        <summary>ADS-B diagnostics</summary>
+        <Summary>ADS-B diagnostics</Summary>
         <dl className="adsb-fields">
           {stats &&
             Object.entries(stats).map(([key, value]) => (

@@ -6,7 +6,6 @@ import {selectDecoder} from "../decoder-settings";
 import {ChannelFields} from "./ChannelFields";
 import {AudioModes} from "./AudioModes";
 import {TrunkControls} from "./TrunkControls";
-import {AudioControls} from "./AudioControls";
 import {useAnalyzer} from "./useAnalyzer";
 
 export const DecoderControls: React.FC = () => {
@@ -84,23 +83,23 @@ export const DecoderControls: React.FC = () => {
           tuned frequency.
         </p>
       )}
-      <fieldset
-        disabled={
-          settings.decoder === "none" ||
-          settings.decoder === "adsb" ||
-          settings.decoder === "gps" ||
-          settings.decoder === "ais" ||
-          settings.decoder === "goes" ||
-          busy ||
-          source === "replay"
-        }
-        className="decoder-fields"
-      >
-        <ChannelFields />
-        <AudioModes />
-        <TrunkControls />
-      </fieldset>
-      <AudioControls />
+      {settings.decoder !== "none" && (
+        <fieldset
+          disabled={
+            settings.decoder === "adsb" ||
+            settings.decoder === "gps" ||
+            settings.decoder === "ais" ||
+            settings.decoder === "goes" ||
+            busy ||
+            source === "replay"
+          }
+          className="decoder-fields"
+        >
+          <ChannelFields />
+          <AudioModes />
+          <TrunkControls />
+        </fieldset>
+      )}
     </CollapsibleSection>
   );
 };

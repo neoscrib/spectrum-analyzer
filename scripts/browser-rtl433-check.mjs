@@ -41,7 +41,10 @@ try {
   await expect(page.getByTestId("rtl433-stats")).toContainText("253 / 284");
   await expect(
     page.getByRole("button", {name: "Play audio", exact: true})
-  ).toBeDisabled();
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", {name: "EAS / SAME", exact: true})
+  ).toHaveCount(0);
   // Freeze this real WASM-produced history while exercising linked inspection.
   await page
     .getByRole("button", {name: "Stop test signal", exact: true})

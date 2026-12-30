@@ -1,4 +1,6 @@
-import {own} from "../own";
+import {Summary} from "./Summary";
+import {Check, HardDrive, Trash2} from "lucide-react";
+import {SpeechReceivers} from "./SpeechReceivers";
 import type {TranscriptionController} from "../transcription/controller";
 import type {
   TranscriptionConfig,
@@ -41,9 +43,14 @@ export const TranscriptionSettings: React.FC<ITranscriptionSettingsProps> = ({
   state,
   receivers
 }) => {
+  const applied = controller.getConfig();
+  const inUse = (id: string) =>
+    state.enabled &&
+    (id === applied.model || (id === "silero-v6.2.0" && applied.vad));
+
   return (
     <details className="transcription-settings">
-      <summary>Models & transcription settings</summary>
+      <Summary>Models &amp; transcription settings</Summary>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -78,27 +85,29 @@ export const TranscriptionSettings: React.FC<ITranscriptionSettingsProps> = ({
           </div>
         )}
         {cached.length > 0 && (
-          <ul className="transcription-models">
-            {cached.map((id) => (
-              <li key={id}>
-                {id}
-                <button
-                  type="button"
-                  disabled={
-                    busy ||
-                    (state.enabled &&
-                      (id === controller.getConfig().model ||
-                        (id === "silero-v6.2.0" && controller.getConfig().vad)))
-                  }
-                  onClick={() => void run(() => controller.models.remove(id))}
-                >
-                  Delete cached {id}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="speech-cache">
+            <h3>
+              <HardDrive size={15} aria-hidden /> On this device
+            </h3>
+            <ul className="transcription-models">
+              {cached.map((id) => (
+                <li key={id}>
+                  {id}
+                  <button
+                    aria-label={`Delete cached ${id}`}
+                    title={inUse(id) ? "Model in use" : `Delete cached ${id}`}
+                    type="button"
+                    disabled={busy || inUse(id)}
+                    onClick={() => void run(() => controller.models.remove(id))}
+                  >
+                    <Trash2 size={14} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
-        <label>
+        <label className="speech-prompt">
           Initial prompt
           <textarea
             aria-label="Transcription initial prompt"
@@ -109,78 +118,8 @@ export const TranscriptionSettings: React.FC<ITranscriptionSettingsProps> = ({
             placeholder="Place names, call signs, domain vocabulary…"
           />
         </label>
-        <details>
-          <summary>Transmission boundaries</summary>
-          <div className="transcription-fields">
-            {(
-              [
-                ["preRollMs", "Pre-roll (ms)", 0, 2000],
-                ["postRollMs", "Post-roll (ms)", 0, 3000],
-                ["hangMs", "Squelch hang (ms)", 0, 2000],
-                ["minMs", "Minimum speech / gate-open (ms)", 100, 2000],
-                ["maxMs", "Maximum chunk (ms)", 3000, 30000],
-                ["overlapMs", "Long-chunk overlap (ms)", 0, 2000],
-                ["energyDbfs", "Energy gate without RF squelch (dBFS)", -90, -5]
-              ] as const
-            ).map(([key, label, min, max]) => (
-              <label key={key}>
-                {label}
-                <input
-                  type="number"
-                  value={own(draft, key)}
-                  min={min}
-                  max={max}
-                  onChange={(e) => update(key, Number(e.target.value))}
-                />
-              </label>
-            ))}
-          </div>
-        </details>
-        <details>
-          <summary>Receiver preferences ({receivers.length})</summary>
-          <p className="caption">
-            All available voice receivers are included by default. NFM bank
-            channels remain separate; P25 Trunking follows the decoder’s
-            selected clear calls and voice limit.
-          </p>
-          {receivers.map((r) => (
-            <div className="transcription-receiver" key={r.id}>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  aria-label={`Transcribe ${r.label}`}
-                  checked={draft.receivers[r.id]?.enabled !== false}
-                  onChange={(e) =>
-                    update("receivers", {
-                      ...draft.receivers,
-                      [r.id]: {
-                        ...draft.receivers[r.id],
-                        enabled: e.target.checked
-                      }
-                    })
-                  }
-                />
-                {r.label} · {r.id}
-              </label>
-              <input
-                aria-label={`Prompt for ${r.label}`}
-                maxLength={2000}
-                placeholder="Use global prompt"
-                value={draft.receivers[r.id]?.prompt ?? ""}
-                onChange={(e) =>
-                  update("receivers", {
-                    ...draft.receivers,
-                    [r.id]: {
-                      ...draft.receivers[r.id],
-                      prompt: e.target.value || undefined
-                    }
-                  })
-                }
-              />
-            </div>
-          ))}
-        </details>
-        <div className="transcription-fields">
+        <SpeechReceivers draft={draft} update={update} receivers={receivers} />
+        <div className="speech-history-options">
           <label className="check">
             <input
               type="checkbox"
@@ -189,34 +128,39 @@ export const TranscriptionSettings: React.FC<ITranscriptionSettingsProps> = ({
             />
             Save transcript history on this device
           </label>
-          <label>
-            Retention (hours)
-            <input
-              type="number"
-              min="1"
-              max="720"
-              value={draft.retentionHours}
-              onChange={(e) => update("retentionHours", Number(e.target.value))}
-            />
-          </label>
-          <label>
-            Transcript storage (MiB)
-            <input
-              type="number"
-              min="1"
-              max="100"
-              value={draft.storageMb}
-              onChange={(e) => update("storageMb", Number(e.target.value))}
-            />
-          </label>
+          {draft.persist && (
+            <>
+              <label>
+                Retention (hours)
+                <input
+                  type="number"
+                  min="1"
+                  max="720"
+                  value={draft.retentionHours}
+                  onChange={(e) =>
+                    update("retentionHours", Number(e.target.value))
+                  }
+                />
+              </label>
+              <label>
+                Transcript storage (MiB)
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={draft.storageMb}
+                  onChange={(e) => update("storageMb", Number(e.target.value))}
+                />
+              </label>
+            </>
+          )}
+          <p className="caption">
+            Only text and metadata are saved. Turning this off keeps existing
+            entries until they expire or you clear history.
+          </p>
         </div>
-        <p className="caption">
-          Text and metadata only. Retention starts when saved, including replay.
-          Disabling persistence keeps existing saved history until expiry or
-          deletion. Clear history removes it from this device.
-        </p>
-        <button type="submit" disabled={busy}>
-          Apply transcription settings
+        <button className="button primary" type="submit" disabled={busy}>
+          <Check size={16} aria-hidden /> Apply transcription settings
         </button>
       </form>
     </details>

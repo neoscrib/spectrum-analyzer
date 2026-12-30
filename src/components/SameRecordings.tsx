@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {useState, type RefObject} from "react";
 import type {Settings} from "../model";
 import type {SameBatch, SameRecord} from "../same/model";
@@ -104,7 +105,7 @@ export const SameRecordings: React.FC<ISameRecordingsProps> = ({
 
   return (
     <details>
-      <summary>Recorded audio, IQ replay &amp; generated test</summary>
+      <Summary>Recorded audio, IQ replay &amp; generated test</Summary>
       <p className="caption">
         NOAA example near Mora, Minnesota: 162.425 MHz · NFM · 25 kHz width · ±5
         kHz deviation. Kanabec County: 027065. SAME is sent only during alerts

@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {
   eventLabel,
   receiveUTC,
@@ -104,7 +105,7 @@ export const DmrLayers: React.FC<IDmrLayersProps> = ({e, b}) => {
         </p>
       )}
       <details>
-        <summary>Diagnostic fields</summary>
+        <Summary>Diagnostic fields</Summary>
         <pre>{JSON.stringify(diagnostic(e, b.referenceTime), null, 2)}</pre>
       </details>
     </div>

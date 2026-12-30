@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {AIS_CHANNELS, type AisBatch} from "../ais/model";
 import type {Settings} from "../model";
 import {formatAisNumber} from "./ais-format";
@@ -15,7 +16,7 @@ export const AisDiagnostics: React.FC<IAisDiagnosticsProps> = ({
 }) => {
   return (
     <details className="ais-details" data-testid="ais-diagnostics">
-      <summary>Receiver diagnostics</summary>
+      <Summary>Receiver diagnostics</Summary>
       <div className="ais-table-scroll">
         <table className="ais-table">
           <thead>

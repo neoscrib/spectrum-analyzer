@@ -69,7 +69,6 @@ export const FindFrequency: React.FC<IFindFrequencyProps> = ({
       className="frequency-finder find-frequency-section panel"
       title="Find Frequency"
       aria-label="Find Frequency"
-      mobileOnly={false}
       expanded={open}
       toggleDisabled={ending}
       header={

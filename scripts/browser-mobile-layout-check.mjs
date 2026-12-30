@@ -6,6 +6,56 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
   headless: true
 });
+async function checkDialogLoad(page, name, moduleName, scrollable) {
+  const button = page.getByRole("button", {name, exact: true});
+  const dialog = page.getByRole("dialog", {name, exact: true});
+  const ready = Promise.withResolvers();
+  await page.route(
+    (url) => {
+      const file = url.pathname.split("/").at(-1);
+      return (
+        file === moduleName + ".tsx" ||
+        (file.startsWith(moduleName + "-") && file.endsWith(".js"))
+      );
+    },
+    async (route) => {
+      await ready.promise;
+      await route.continue();
+    },
+    {times: 1}
+  );
+  const top = () =>
+    page.locator(".workspace").evaluate((el) => el.getBoundingClientRect().top);
+  const before = await top();
+  const buttonBox = await button.boundingBox();
+  await button.click();
+  try {
+    await expect(button.locator(".dialog-spinner")).toBeVisible();
+    await expect(
+      page.locator(".app-header .dialog-spinner:visible")
+    ).toHaveCount(1);
+    await expect(button.locator("svg:first-child")).toBeHidden();
+    assert.equal(before, await top());
+    assert.deepEqual(await button.boundingBox(), buttonBox);
+  } finally {
+    ready.resolve();
+  }
+  await expect(dialog).toBeVisible();
+  await expect(button.locator(".dialog-spinner")).toBeHidden();
+  await expect(button.locator("svg:first-child")).toBeVisible();
+  const style = (locator) =>
+    locator.evaluate((el) => [
+      getComputedStyle(el).scrollbarWidth,
+      getComputedStyle(el).scrollbarColor
+    ]);
+  const sidebar = await style(page.locator(".sidebar"));
+  assert.equal(sidebar[0], "thin");
+  assert.deepEqual(await style(page.locator("html")), sidebar);
+  assert.deepEqual(await style(dialog.locator(scrollable)), sidebar);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+}
+
 const result = {};
 const errors = [];
 try {
@@ -56,6 +106,34 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(process.env.APP_URL || "http://127.0.0.1:5176");
   const button = (name) => page.getByRole("button", {name, exact: true});
+  const checkDisclosureLayout = async () => {
+    const speech = button("Local transcription");
+    const settings = page.locator(".transcription-settings > summary");
+    const chevron = (control) => control.locator(".disclosure-chevron");
+    const inset = (control) =>
+      chevron(control).evaluate((el) => el.getBoundingClientRect().left);
+    await speech.click();
+    await expect(chevron(settings)).toHaveCSS("transform", "none");
+    await settings.press("Enter");
+    const down = "matrix(0, 1, -1, 0, 0, 0)";
+    await expect(chevron(settings)).toHaveCSS("transform", down);
+    await expect(chevron(speech)).toHaveCSS("transform", down);
+    const nested = page.locator(".speech-receivers summary").first();
+    await expect(chevron(nested)).toHaveCSS("transform", "none");
+    const reference = await inset(settings);
+    for (const control of [
+      speech,
+      nested,
+      button("Signal monitor"),
+      button("Spectrum & waterfall"),
+      button("EAS / SAME")
+    ]) {
+      assert.equal(await inset(control), reference);
+    }
+    await settings.press("Space");
+    await expect(chevron(settings)).toHaveCSS("transform", "none");
+    await speech.click();
+  };
   const body = async (name) =>
     page.locator(`[id="${await button(name).getAttribute("aria-controls")}"]`);
   const position = (locator) =>
@@ -64,13 +142,29 @@ try {
       return {top: r.top + scrollY, bottom: r.bottom + scrollY};
     });
   await expect(page.locator(".page-heading")).toHaveCount(0);
+  await expect(button("Install app")).toBeVisible();
   await expect(
     page.getByRole("region", {name: "EAS/SAME reception"})
   ).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await checkDialogLoad(
+    page,
+    "Recording library",
+    "Library",
+    ".library-scroll"
+  );
+  await checkDialogLoad(
+    page,
+    "Operator's Notes",
+    "OperatorNotes",
+    ".note-rows"
+  );
+  result.dialogLoadingAndScrollbars = true;
   const primary = [
     "Receiver",
     "Spectrum & waterfall",
     "Signal monitor",
+    "Processing",
     "Decode as…",
     "RF settings",
     "Recording",
@@ -83,13 +177,17 @@ try {
     await expect(button(name)).toHaveAttribute("aria-expanded", "false");
     await expect(await body(name)).toBeHidden();
   }
+  await checkDisclosureLayout();
+  const audio = page.getByRole("region", {name: "Audio output"});
+  await expect(audio).toBeVisible();
+  await expect(button("Audio output")).toHaveCount(0);
   const receiver = page.locator(".receiver-panel");
   const spectrum = page.locator(".analyzer");
   const find = page.locator(".find-frequency-section");
   assert((await position(receiver)).bottom <= (await position(spectrum)).top);
   assert(
     (await position(find)).top >=
-      (await position(page.locator(".workspace"))).bottom
+      (await position(page.locator(".transcription-panel"))).bottom
   );
   assert(
     await page.evaluate(
@@ -203,19 +301,37 @@ try {
   await button("RF settings").click();
   await button("Receiver").click();
   await page.setViewportSize({width: 1440, height: 1100});
-  await expect(page.locator(".page-heading")).toHaveCount(1);
-  for (const name of primary.filter((n) => n !== "Find Frequency")) {
-    await expect(button(name)).toHaveCount(0);
-  }
+  await expect(page.locator(".page-heading")).toHaveCount(0);
+  const rail = page.getByRole("complementary", {name: "Radio controls"});
+  const main = page.getByRole("main");
+  const left = await rail.boundingBox();
+  const right = await main.boundingBox();
+  assert(left.x + left.width <= right.x);
+  assert(
+    (await position(rail)).top >=
+      (await position(page.locator("header.app-header"))).bottom
+  );
+  await expect(button("Receiver")).toHaveAttribute("aria-expanded", "false");
+  await expect(button("RF settings")).toHaveAttribute("aria-expanded", "false");
+  await button("Receiver").press("Enter");
+  await button("RF settings").press("Space");
   await expect(
-    page.getByLabel("Frequency correction", {exact: true})
+    rail.getByLabel("Frequency correction", {exact: true})
+  ).toHaveValue("3");
+  await expect(
+    rail.getByLabel("CENTER FREQUENCY", {exact: true})
   ).toBeVisible();
-  const left = await spectrum.boundingBox();
-  const right = await receiver.boundingBox();
-  assert(right.x > left.x + left.width);
+  await expect(main.getByLabel("Audio volume", {exact: true})).toBeVisible();
+  for (const name of primary.filter((n) => n !== "Find Frequency")) {
+    await expect(button(name)).toHaveAttribute("aria-expanded", "true");
+    await button(name).click();
+    await expect(await body(name)).toBeHidden();
+    await button(name).click();
+    await expect(await body(name)).toBeVisible();
+  }
   assert(
     (await position(find)).top >=
-      (await position(page.locator(".workspace"))).bottom
+      (await position(page.locator(".transcription-panel"))).bottom
   );
   await expect(button("EAS / SAME")).toHaveAttribute("aria-expanded", "false");
   await expect(button("Multiplex spectrum")).toHaveAttribute(
@@ -227,17 +343,26 @@ try {
     "aria-expanded",
     "false"
   );
+  await checkDisclosureLayout();
+  result.alignedExpanders = true;
   await page.screenshot({
     path: "artifacts/mobile-layout-desktop.png",
     fullPage: true
   });
-  result.desktopLayoutPreserved = true;
+  result.leftSidebarAndDesktopDisclosure = true;
+  // Tuning, playback and the plot controls fit together on a laptop.
+  await page.setViewportSize({width: 1366, height: 768});
+  const play = await position(button("Play audio"));
+  assert(play.top >= (await position(spectrum)).bottom && play.bottom <= 768);
+  result.laptopPlayback = true;
   // Every optional top-level decoder view gains phone controls, expanded by default.
   await page.setViewportSize({width: 393, height: 851});
-  await expect(button("Receiver")).toHaveAttribute("aria-expanded", "false");
-  await button("Receiver").click();
+  await expect(button("Receiver")).toHaveAttribute("aria-expanded", "true");
   await page.getByLabel("Decoder", {exact: true}).selectOption("none");
   await expect(button("Multiplex spectrum")).toHaveCount(0);
+  await expect(button("EAS / SAME")).toHaveCount(0);
+  await expect(button("Local transcription")).toHaveCount(0);
+  await expect(audio).toHaveCount(0);
   await expect(button("Spectrum IQ replay")).toHaveAttribute(
     "aria-expanded",
     "true"
@@ -261,8 +386,13 @@ try {
     ["rtl433", "rtl_433"],
     ["wwv", "WWV digital time code"],
     ["adsb", "Aircraft · 1090 MHz"],
+    ["ais", "AIS maritime vessels"],
+    ["gps", "GPS L1 C/A"],
+    ["goes", "GOES HRIT / EMWIN"],
+    ["dmr", "DMR voice & data"],
     ["meteor", "Meteor-M decoder"]
   ]) {
+    await page.setViewportSize({width: 320, height: 720});
     await page.getByLabel("Decoder", {exact: true}).selectOption(decoder);
     await expect(button(title)).toHaveAttribute("aria-expanded", "true");
     await button(title).click();
@@ -275,10 +405,26 @@ try {
       decoder + " overflowed"
     );
   }
-  await page.setViewportSize({width: 580, height: 900});
-  await expect(page.locator(".page-heading")).toHaveCount(0);
-  await page.setViewportSize({width: 581, height: 900});
-  await expect(page.locator(".page-heading")).toHaveCount(1);
+  for (const width of [320, 580, 581, 768, 960, 961, 1024]) {
+    await page.setViewportSize({width, height: 900});
+    const source = await receiver.boundingBox();
+    const plot = await spectrum.boundingBox();
+    if (width <= 960) {
+      assert(source.y + source.height <= plot.y + 1);
+    } else {
+      assert(source.x + source.width <= plot.x);
+    }
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      ),
+      "workspace overflow at " + width
+    );
+    await expect(button("Find Frequency")).toHaveAttribute(
+      "aria-expanded",
+      width <= 580 ? "true" : "false"
+    );
+  }
   result.optionalSectionsAndBreakpoint = true;
   await expect(page.getByRole("alert")).not.toBeVisible();
   assert.deepEqual(errors, []);

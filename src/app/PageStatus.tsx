@@ -3,48 +3,11 @@ import {useAnalyzer} from "./useAnalyzer";
 
 export const PageStatus: React.FC = () => {
   const {
-    hardware: {searchMode, busy, source, receiver, active, error, setError},
-    plotState: {phoneLayout},
+    hardware: {error, setError},
     workspace: {help}
   } = useAnalyzer();
-  const searchLabel = () => {
-    if (searchMode) {
-      if (searchMode === "dmr") {
-        return "Discovering DMR channels…";
-      }
-      return "Finding frequency…";
-    }
-    if (busy) {
-      return "Applying…";
-    }
-    if (source === "live") {
-      return `${receiver.name} connected`;
-    }
-    if (source === "replay") {
-      return "Replaying local I/Q";
-    }
-    if (source === "test") {
-      return "Generated test signal";
-    }
-    return "Receiver disconnected";
-  };
-
   return (
     <>
-      {!phoneLayout && (
-        <div className="page-heading">
-          <div>
-            <div className="eyebrow">THE RADIO SPECTRUM, IN YOUR BROWSER</div>
-            <h1>Explore the airwaves.</h1>
-            <p>Tune in, take a closer look, and decode what you find.</p>
-          </div>
-          <div className={`connection-pill ${active ? "connected" : ""}`}>
-            <span />
-            {searchLabel()}
-          </div>
-        </div>
-      )}
-
       {error && (
         <div role="alert" className="error-banner">
           <span>{error}</span>

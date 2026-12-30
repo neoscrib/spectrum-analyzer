@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {own} from "../own";
 import {useState} from "react";
 import type {MeteorOptions} from "../meteor/model";
@@ -91,7 +92,7 @@ export const MeteorSettings: React.FC<IMeteorSettingsProps> = ({
 
   return (
     <details className="meteor-config">
-      <summary>Transmission and Doppler settings</summary>
+      <Summary>Transmission and Doppler settings</Summary>
       <fieldset disabled={busy || replaying} className="meteor-form">
         <label>
           Satellite profile

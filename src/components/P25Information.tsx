@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {useEffect, useState} from "react";
 import {
   BROADCAST_HEARTBEAT_MS,
@@ -71,20 +72,20 @@ export const P25Information: React.FC<IP25InformationProps> = ({
       aria-label="Control-channel information"
     >
       <details className="p25-summary-accordion">
-        <summary>
+        <Summary>
           <strong>System summary</strong>
           <span>{sourceDescription()}</span>
-        </summary>
+        </Summary>
         <P25SystemSummary information={information} />
       </details>
       <details
         className="p25-broadcasts"
         onToggle={(e) => setBroadcastsOpen(e.currentTarget.open)}
       >
-        <summary>
+        <Summary>
           <strong>System broadcasts</strong>
           <span>{messages.announcements.length} distinct messages</span>
-        </summary>
+        </Summary>
         {messages.announcements.length ? (
           <div className="p25-table-scroll p25-broadcast-table">
             <table aria-label="System broadcast messages">
@@ -153,7 +154,7 @@ export const P25Information: React.FC<IP25InformationProps> = ({
                         <td>{event.time.toFixed(1)}</td>
                         <td>
                           <details className="p25-raw-block">
-                            <summary>Hex</summary>
+                            <Summary>Hex</Summary>
                             <code>{event.message}</code>
                           </details>
                         </td>

@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {useState} from "react";
 import {validateDmr} from "../dmr/model";
 import type {IDmrPanelProps} from "./DmrPanel";
@@ -18,11 +19,11 @@ export const DmrOptionsForm: React.FC<IDmrOptionsFormProps> = ({
 
   return (
     <details className="ais-details">
-      <summary>
+      <Summary>
         Decoder settings ·{" "}
         {o.classify ? "automatic recognition" : "classification off"} ·{" "}
         {o.retention} s retention
-      </summary>
+      </Summary>
       <form
         onSubmit={(e) =>
           void (async () => {

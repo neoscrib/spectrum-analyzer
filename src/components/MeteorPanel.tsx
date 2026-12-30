@@ -1,3 +1,4 @@
+import {Orbit} from "lucide-react";
 import {CollapsibleSection} from "./CollapsibleSection";
 import type {MeteorBiasCommand} from "../meteor/bias";
 import {MeteorBiasControls} from "./MeteorBiasControls";
@@ -130,6 +131,7 @@ export const MeteorPanel: React.FC<IMeteorPanelProps> = ({
 
   return (
     <CollapsibleSection
+      icon={Orbit}
       className="meteor-panel"
       aria-label="Meteor-M decoder"
       title="Meteor-M decoder"

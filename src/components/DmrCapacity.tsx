@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import type {ReceiverInfo} from "../sources/model";
 import type {AcquireSurvey} from "../dmr/discovery";
 import {channelMHz} from "./dmr-format";
@@ -88,10 +89,10 @@ export const DmrCapacity: React.FC<IDmrCapacityProps> = ({
         </p>
       )}
       <details className="ais-details">
-        <summary>
+        <Summary>
           Capacity Plus trunk following ·{" "}
           {following ? labels.length + " mapped" : "Off"}
-        </summary>
+        </Summary>
         <DmrDiscovery
           receiver={receiver}
           channel={channel}

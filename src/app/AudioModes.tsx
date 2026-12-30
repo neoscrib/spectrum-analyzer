@@ -10,7 +10,6 @@ export const AudioModes: React.FC = () => {
       settings,
       busy,
       radio,
-      setSettings,
       receiver,
       testSpeed,
       setTestSpeed,
@@ -18,56 +17,13 @@ export const AudioModes: React.FC = () => {
       audio,
       setPlaying
     },
-    signals: {pendingRds, setRds, appliedMonitor},
+    signals: {appliedMonitor},
     display: {monitoredPreset},
     tuning: {apply}
   } = useAnalyzer();
 
   return (
     <>
-      {settings.decoder === "wfm" && (
-        <div className="mode-field">
-          <label className="field-label" htmlFor="audio-mode">
-            Audio mode
-          </label>
-          <div className="select-wrap full">
-            <select
-              id="audio-mode"
-              disabled={busy}
-              value={settings.stereo ? "auto" : "mono"}
-              onChange={(e) => {
-                const stereo = e.target.value === "auto";
-                radio.setWfmStereo(stereo);
-                setSettings((previous) => ({...previous, stereo}));
-              }}
-            >
-              <option value="auto">Auto stereo · mono fallback</option>
-              <option value="mono">Mono · force mono output</option>
-            </select>
-            <ChevronDown size={13} />
-          </div>
-        </div>
-      )}
-      {settings.decoder === "wfm" && (
-        <label className="checkbox-label rds-toggle">
-          <input
-            type="checkbox"
-            checked={settings.rds}
-            disabled={busy}
-            onChange={(e) => {
-              const enabled = e.target.checked;
-              radio.setWfmRds(enabled);
-              pendingRds.current = null;
-              setRds(null);
-              setSettings((previous) => ({
-                ...previous,
-                rds: enabled
-              }));
-            }}
-          />
-          Decode RDS/RBDS
-        </label>
-      )}
       {settings.decoder === "nfm" && (
         <div className="nfm-controls">
           <SquelchSelect

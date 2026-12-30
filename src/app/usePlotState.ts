@@ -1,15 +1,10 @@
 import {type PlotSettings, loadPlots} from "../plot-settings";
 import {useRef, useState} from "react";
 
-import {usePhoneLayout} from "../components/usePhoneLayout";
 import type {MultiplexSpectrum} from "../types";
 import type {ReceiverState} from "./useReceiverState";
 
 export interface PlotState {
-  phoneLayout: boolean;
-  receiverOpen: boolean;
-  setReceiverOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  spectrumOpen: boolean;
   setSpectrumOpen: React.Dispatch<React.SetStateAction<boolean>>;
   frozen: boolean;
   setFrozen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -32,8 +27,6 @@ export interface PlotState {
 
 export const usePlotState = (hardware: ReceiverState): PlotState => {
   const {settings} = hardware;
-  const phoneLayout = usePhoneLayout();
-  const [receiverOpen, setReceiverOpen] = useState(true);
   const [spectrumOpen, setSpectrumOpen] = useState(true);
   const [frozen, setFrozen] = useState(false);
   const [spectrumVisible, setSpectrumVisible] = useState(() => {
@@ -43,7 +36,7 @@ export const usePlotState = (hardware: ReceiverState): PlotState => {
       return true;
     }
   });
-  const spectrumDisplayed = spectrumVisible && (!phoneLayout || spectrumOpen);
+  const spectrumDisplayed = spectrumVisible && spectrumOpen;
   const spectrumVisibleRef = useRef(spectrumDisplayed);
   spectrumVisibleRef.current = spectrumDisplayed;
   const [peakHold, setPeakHold] = useState(false);
@@ -56,10 +49,6 @@ export const usePlotState = (hardware: ReceiverState): PlotState => {
   const multiplex = useRef<MultiplexSpectrum | null>(null);
 
   return {
-    phoneLayout,
-    receiverOpen,
-    setReceiverOpen,
-    spectrumOpen,
     setSpectrumOpen,
     frozen,
     setFrozen,

@@ -4,7 +4,7 @@ import {render, fireEvent} from "@testing-library/react";
 
 import {TranscriptRows} from "./TranscriptRows";
 
-it("pauses following only when a user scrolls away from the bottom", () => {
+it("pauses following only when a user scrolls down into older transmissions", () => {
   const follow = vi.fn<() => void>();
   const ui = render(
     <TranscriptRows
@@ -15,10 +15,14 @@ it("pauses following only when a user scrolls away from the bottom", () => {
     />
   );
   const log = ui.getByLabelText("Transcript history");
-  Object.defineProperty(log, "scrollHeight", {value: 500});
+  log.scrollTop = 120;
   fireEvent.scroll(log);
   expect(follow).not.toHaveBeenCalled();
   fireEvent.wheel(log);
+  log.scrollTop = 0;
+  fireEvent.scroll(log);
+  expect(follow).not.toHaveBeenCalled();
+  log.scrollTop = 120;
   fireEvent.scroll(log);
   expect(follow).toHaveBeenCalledWith(false);
 });

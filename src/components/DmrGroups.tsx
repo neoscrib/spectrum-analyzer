@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {own} from "../own";
 import {useState} from "react";
 import type {DmrBatch, DmrCall} from "../dmr/model";
@@ -41,7 +42,7 @@ export const DmrGroups: React.FC<IDmrGroupsProps> = ({
 
   return (
     <details className="p25-history">
-      <summary>Talkgroups &amp; listening · {groups.length}</summary>
+      <Summary>Talkgroups &amp; listening · {groups.length}</Summary>
       <div className="dmr-listen">
         <label>
           <input

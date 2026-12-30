@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {Satellite} from "lucide-react";
 import type {Archive} from "../goes/archive";
 import type {Settings} from "../model";
@@ -59,6 +60,7 @@ export const GoesPanel: React.FC<IGoesPanelProps> = (p) => {
 
   return (
     <CollapsibleSection
+      icon={Satellite}
       className="ais-panel goes-panel"
       title="GOES HRIT / EMWIN"
       aria-label="GOES reception"
@@ -99,7 +101,7 @@ export const GoesPanel: React.FC<IGoesPanelProps> = (p) => {
         Save products before restarting or retuning.
       </p>
       <details className="ais-details">
-        <summary>Replay GOES IQ</summary>
+        <Summary>Replay GOES IQ</Summary>
         <p className="caption">
           Use 1.5–6 MSPS IQ containing 1694.1 MHz. Stereo IQ WAV uses the file’s
           sample rate and the current capture center.

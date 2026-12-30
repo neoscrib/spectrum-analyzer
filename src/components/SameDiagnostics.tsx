@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import type {SameBatch, SameRecord} from "../same/model";
 
 interface ISameDiagnosticsProps {
@@ -11,7 +12,7 @@ export const SameDiagnostics: React.FC<ISameDiagnosticsProps> = ({
 }) => {
   return (
     <details className="same-diagnostics">
-      <summary>Decoder diagnostics</summary>
+      <Summary>Decoder diagnostics</Summary>
       <p className="caption">
         Retained headers: {records.filter((r) => r.header).length} parsed /{" "}
         {records.filter((r) => r.verification === "recovered").length} recovered

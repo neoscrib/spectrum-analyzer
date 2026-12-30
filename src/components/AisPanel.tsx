@@ -1,3 +1,5 @@
+import {Summary} from "./Summary";
+import {Ship} from "lucide-react";
 import {useEffect, useState} from "react";
 import {CollapsibleSection} from "./CollapsibleSection";
 import type {AisBatch, AisMessage, AisOptions} from "../ais/model";
@@ -65,6 +67,7 @@ export const AisPanel: React.FC<IAisPanelProps> = (p) => {
 
   return (
     <CollapsibleSection
+      icon={Ship}
       className="ais-panel"
       title="AIS maritime vessels"
       aria-label="AIS reception"
@@ -161,7 +164,7 @@ export const AisPanel: React.FC<IAisPanelProps> = (p) => {
       <AisDiagnostics b={b} backlog={p.backlog} settings={p.settings} />
       <AisMessages b={b} o={o} setMessage={setMessage} message={message} />
       <details className="ais-details ais-replay">
-        <summary>Replay AIS IQ</summary>
+        <Summary>Replay AIS IQ</Summary>
         <p className="caption">
           CU8, signed 16-bit LE and float32 LE are supported. Dual-channel
           reception needs both channels in band and at least 96 kSPS;

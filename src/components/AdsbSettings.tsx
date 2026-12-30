@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {InlineSelect} from "./InlineSelect";
 import {useState} from "react";
 import type {Settings} from "../model";
@@ -25,7 +26,7 @@ export const AdsbSettings: React.FC<IAdsbSettingsProps> = ({
 
   return (
     <details>
-      <summary>Receiver location & decoder options</summary>
+      <Summary>Receiver location & decoder options</Summary>
       <p className="caption">
         Coordinates are optional. They enable distance/bearing, range checks and
         nearby surface CPR. Receiver-relative single-frame CPR assumes the

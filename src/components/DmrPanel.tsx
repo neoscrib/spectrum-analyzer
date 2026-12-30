@@ -1,3 +1,5 @@
+import {Summary} from "./Summary";
+import {RadioTower} from "lucide-react";
 import type {ReceiverInfo} from "../sources/model";
 import type {AcquireSurvey} from "../dmr/discovery";
 import {DmrCapacity} from "./DmrCapacity";
@@ -99,6 +101,7 @@ export const DmrPanel: React.FC<IDmrPanelProps> = (p) => {
 
   return (
     <CollapsibleSection
+      icon={RadioTower}
       className="ais-panel dmr-panel"
       title="DMR voice & data"
       aria-label="DMR reception"
@@ -195,9 +198,9 @@ export const DmrPanel: React.FC<IDmrPanelProps> = (p) => {
         <DmrEntity chosen={chosen} labels={labels} saveLabels={saveLabels} />
       )}
       <details className="ais-details" open>
-        <summary>
+        <Summary>
           Protocol inspector · {b?.events.length ?? 0} retained events
-        </summary>
+        </Summary>
         {b ? (
           <DmrInspector b={b} />
         ) : (

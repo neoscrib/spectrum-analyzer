@@ -6,7 +6,7 @@ import {CollapsibleSection} from "./CollapsibleSection";
 
 it("keeps child inputs mounted and out of the accessibility tree while collapsed", () => {
   const ui = render(
-    <CollapsibleSection title="Receiver" mobileOnly={false}>
+    <CollapsibleSection title="Receiver">
       <input aria-label="Frequency" />
     </CollapsibleSection>
   );

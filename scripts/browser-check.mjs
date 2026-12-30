@@ -97,7 +97,7 @@ const probe = () =>
 try {
   await page.goto(url);
   await expect(
-    page.getByRole("heading", {name: "Explore the airwaves."})
+    page.getByRole("heading", {name: "Spectrum & waterfall"})
   ).toBeVisible();
   await page.getByRole("button", {name: "Try FM test signal"}).click();
   await expect(
@@ -199,9 +199,16 @@ try {
   await canvas.click({
     position: {x: 52 + (box.width - 68) * (0.5 - 650000 / 2400000), y: 150}
   });
-  await expect(page.getByLabel("Decoder frequency", {exact: true})).toHaveValue(
-    "99.3500"
-  );
+  // A browser click lands on a whole CSS pixel. Its RF width varies with the sidebar.
+  const hertzPerPixel = 2400000 / (box.width - 68);
+  await expect
+    .poll(async () => {
+      const mhz = await page
+        .getByLabel("Decoder frequency", {exact: true})
+        .inputValue();
+      return Math.abs(Number(mhz) * 1e6 - 99350000);
+    })
+    .toBeLessThanOrEqual(hertzPerPixel);
   await expect
     .poll(async () => (await probe()).rms, {timeout: 10000})
     .toBeLessThan(0.01);
@@ -238,7 +245,7 @@ try {
   await page.getByLabel("Decoder", {exact: true}).selectOption("none");
   await expect(
     page.getByRole("button", {name: "Play audio", exact: true})
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect.poll(async () => (await probe()).rms).toBeLessThan(0.001);
   await page.getByLabel("Decoder", {exact: true}).selectOption("wfm");
   await page.getByRole("button", {name: "Play audio", exact: true}).click();

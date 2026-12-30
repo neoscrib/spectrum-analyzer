@@ -1,5 +1,5 @@
 import {receiverStatus} from "./metrics";
-import {Activity} from "lucide-react";
+import {Activity, Signal, Gauge, Cpu, Layers3} from "lucide-react";
 import {CollapsibleSection} from "../components/CollapsibleSection";
 import {useAnalyzer} from "./useAnalyzer";
 
@@ -14,8 +14,8 @@ export const SignalMonitor: React.FC = () => {
       title="Signal monitor"
       header={
         <div className="signal-strip-heading">
-          <Activity size={18} />
-          <span>Signal monitor</span>
+          <Activity size={18} aria-hidden />
+          <h2>Signal monitor</h2>
           <small>{receiverStatus(source)}</small>
         </div>
       }
@@ -23,6 +23,7 @@ export const SignalMonitor: React.FC = () => {
       aria-label="Signal measurements"
     >
       <div className="measurement">
+        <Signal size={18} aria-hidden />
         <span>Input power</span>
         <strong>
           {active && metrics.samples ? metrics.rms.toFixed(1) : "—"}{" "}
@@ -30,6 +31,7 @@ export const SignalMonitor: React.FC = () => {
         </strong>
       </div>
       <div className="measurement">
+        <Gauge size={18} aria-hidden />
         <span>
           {sourceOptions.kind === "soapy"
             ? "Converted IQ clipping"
@@ -43,6 +45,7 @@ export const SignalMonitor: React.FC = () => {
         </strong>
       </div>
       <div className="measurement">
+        <Cpu size={18} aria-hidden />
         <span>DSP processing</span>
         <strong>
           {active && metrics.samples ? Math.round(metrics.cpu) : "—"}{" "}
@@ -50,6 +53,7 @@ export const SignalMonitor: React.FC = () => {
         </strong>
       </div>
       <div className="measurement">
+        <Layers3 size={18} aria-hidden />
         <span>Worker backlog</span>
         <strong>
           {active ? metrics.backlog : "—"} <small>blocks</small>

@@ -1,3 +1,5 @@
+import {decoders} from "../decoders";
+import {Siren} from "lucide-react";
 import {CollapsibleSection} from "./CollapsibleSection";
 import {useEffect, useRef, useState, type RefObject} from "react";
 import type {Settings} from "../model";
@@ -32,7 +34,8 @@ export const SamePanel: React.FC<ISamePanelProps> = ({
   replay,
   onStop
 }) => {
-  const supported = ["am", "nfm", "wfm"].includes(settings.decoder);
+  const supported = !!decoders.find((d) => d.id === settings.decoder)
+    ?.supportsSame;
   const history = useRef(new SameHistory());
   const [records, setRecords] = useState<SameRecord[]>([]);
   const [diagnostics, setDiagnostics] = useState<Record<string, SameBatch>>({});
@@ -53,6 +56,9 @@ export const SamePanel: React.FC<ISamePanelProps> = ({
     }
   }, [settings.same.enabled]);
   useEffect(() => {
+    if (!supported) {
+      return;
+    }
     const timer = setInterval(() => {
       if (!queue.current.length && !imported.current.length) {
         return;
@@ -86,11 +92,9 @@ export const SamePanel: React.FC<ISamePanelProps> = ({
         );
       }
     }, 250);
-    return () => {
-      clearInterval(timer);
-      fileWorker.current?.terminate();
-    };
-  }, [queue]);
+    return () => clearInterval(timer);
+  }, [queue, supported]);
+  useEffect(() => () => fileWorker.current?.terminate(), []);
   const decodingState = () => {
     if (supported && settings.same.enabled) {
       if (active) {
@@ -106,10 +110,11 @@ export const SamePanel: React.FC<ISamePanelProps> = ({
 
   return (
     <CollapsibleSection
+      hidden={!supported}
+      icon={Siren}
       className="decoder-details same-panel"
       aria-label="EAS/SAME reception"
       title="EAS / SAME"
-      mobileOnly={false}
       defaultOpen={false}
       header={
         <div className="decoder-heading">

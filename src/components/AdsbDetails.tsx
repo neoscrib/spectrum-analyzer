@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {displayValue} from "./display-value";
 import {field, type AdsbBatch, type Aircraft} from "../adsb/model";
 import {methods, formatAdsbNumber} from "./adsb-format";
@@ -70,7 +71,7 @@ export const AdsbDetails: React.FC<IAdsbDetailsProps> = ({
         ))}
       </dl>
       <details>
-        <summary>Recent raw Mode S frames · latest 12</summary>
+        <Summary>Recent raw Mode S frames · latest 12</Summary>
         {[...chosen.recent].reverse().map((m, i) => {
           const integrityLabel = () => {
             if (m.corrected) {

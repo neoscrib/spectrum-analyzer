@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import type {P25AudioIssue, P25Feed} from "../p25/model";
 
 export const timingLabels: Record<P25AudioIssue["kind"], string> = {
@@ -15,9 +16,9 @@ export const P25AudioTiming: React.FC<IP25AudioTimingProps> = ({feed}) => {
 
   return (
     <details className="p25-history">
-      <summary>
+      <Summary>
         Audio timing{timing.length ? ` · ${timing.length} recent` : ""}
-      </summary>
+      </Summary>
       <p className="caption">
         {timing.length
           ? "The last 20 events show late packets, gaps in decoded audio and playback resets. Phase I concealment totals the time repeated or muted within a packet."

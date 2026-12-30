@@ -119,10 +119,13 @@ try {
     await expect.poll(async () => (await hashCanvas()).hash).toBe(hash);
     channels.push({apid, ...(await hashCanvas())});
   }
-  assert.equal(await page.getByLabel("Audio volume").isVisible(), true);
+  await expect(page.getByLabel("Audio volume")).toHaveCount(0);
   await expect(
     page.getByRole("button", {name: "Play audio", exact: true})
-  ).toBeDisabled();
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", {name: "EAS / SAME", exact: true})
+  ).toHaveCount(0);
   if (!process.env.CHECK_OFFLINE) {
     assert.equal(
       fetched.filter((url) => !/meteor[^/]*\.wasm/.test(url)).length,

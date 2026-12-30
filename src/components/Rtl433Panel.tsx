@@ -1,3 +1,4 @@
+import {Antenna} from "lucide-react";
 import {CollapsibleSection} from "./CollapsibleSection";
 import {useEffect, useState} from "react";
 import {Rtl433Message as MessageCard} from "./Rtl433Message";
@@ -57,6 +58,7 @@ export const Rtl433Panel: React.FC<IRtl433PanelProps> = ({
 
   return (
     <CollapsibleSection
+      icon={Antenna}
       className="rtl433-panel"
       aria-label="rtl_433 reception"
       title="rtl_433"

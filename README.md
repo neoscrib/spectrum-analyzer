@@ -29,7 +29,7 @@ Capture rates up to **20 MSPS** are available on compatible sources. Spectrum di
 
 ## GPU acceleration
 
-Use **Receiver → DSP acceleration** to choose **Automatic**, **CPU only** or
+Use **Processing → DSP acceleration** to choose **Automatic**, **CPU only** or
 **Prefer GPU**. Automatic benchmarks workloads separately. Expand **Recent
 acceleration checks** to see which ones used WebGPU. Every decoder benefits
 from the shared display path. Selected DSP workloads and local speech can also
@@ -47,11 +47,13 @@ Retunes use the normal drained-read/revision pipeline plus 120 ms of discarded p
 
 `npm test` covers intermittent and persistent signals, changed baseline activity, multiple correlated candidates, inconclusive searches, overlapping/DC/edge coverage, retune/reaction exclusions, cancellation, stale revisions, and restoration. With the development server running, `npm run test:browser:find-frequency` sends generated intermittent IQ through a simulated HackRF USB interface and the actual capture worker. It checks discovery, confirmation at offset tuner positions, duplicate ranges, normal tuning/capture handoff, cancellation, and mobile layout; no physical radio is accessed.
 
-## Phone layout
+## Workspace and phone layout
 
-At the existing phone breakpoint (580 px and below), the introductory page heading is omitted and Receiver appears before the spectrum/waterfall. Main cards and decoder output sections can be folded with their heading controls and start expanded. EAS/SAME and RDS/RBDS are collapsible on every screen size and start collapsed. Find Frequency is a separate card beneath the rest of the workspace.
+On desktop the left sidebar groups **Receiver** (including center frequency), **Decode as…** (channel and filter), **RF settings**, **Processing** and **Recording**. It scrolls independently so tuning stays within reach while you inspect a long list of messages. The page, notebook and library share the sidebar’s thin scrollbar style. When opening notes or the library for the first time, the header button shows a spinner while the module loads. Use **Display span** in the spectrum header to zoom and **Audio output** below the plot for playback, volume and WFM stereo mode.
 
-Folding keeps form values, IQ/replay state and decoder history mounted. Reception and audio continue; folding the spectrum or multiplex view pauses that view’s FFT work without changing the saved display preference. Desktop restores the full phone-only sections while preserving the phone’s fold choices. `npm run test:browser:mobile-layout` checks phone/desktop ordering, default fold states, optional decoder panels, resize behavior, preserved controls and live test-audio continuity.
+The workspace shows tools for the current decoder. **EAS / SAME** is available for AM, NFM and WFM. **Multiplex spectrum** and **RDS / RBDS** appear for WFM. These three panels start collapsed. **Audio output** stays open for decoders with audio. **Local transcription** appears for AM, WFM, NFM, WWV and P25, and stays accessible while enabled or busy. **Find Frequency** is below the other tools.
+
+At 581–960 px, **Receiver** and **Decode as…** sit side by side above the plots. At 580 px and below, **Receiver** comes first, followed by the spectrum and decoder controls. Expanders share a left-aligned chevron that points right when closed and down when open. Form values, reception, playback, recording and decoder history survive folding and resizing. Folding the spectrum or multiplex view pauses its FFT work. The saved RF display preference stays unchanged.
 
 ## Install and use offline
 
@@ -173,7 +175,7 @@ The receiver block rate and browser can limit the actual rate. For example,
 65,536 samples per block at 2.4 MSPS allow about 37 updates per second.
 Both refresh settings and multiplex decay are saved in this browser.
 
-Uncheck **Show spectrum & waterfall** above the plots to hide both views and their plot controls. The display preference persists locally. While hidden, the main RF FFT and canvas rendering stop; tuning, decoder panels, audio, and IQ recording keep running. Showing the plots again starts a fresh live display. The WFM multiplex spectrum has its own independent visibility control.
+Uncheck **Show spectrum & waterfall** in **Processing** to keep both plots hidden across sessions. Reopen the spectrum panel to turn them back on. The display preference persists locally. While hidden, the main RF FFT and canvas rendering stop; tuning, decoder panels, audio, and IQ recording keep running. Showing the plots again starts a fresh live display. The WFM multiplex spectrum has its own independent visibility control.
 
 The shared analog DSP folds symmetric FIR taps, uses fixed-size chunks and independent accumulators, and processes I/Q together to share coefficient loads and ring bookkeeping. Mixer/decimation counters avoid high-rate integer division. NFM squelch compares linear power with the existing 3 dB hysteresis; dB conversion remains in telemetry. CTCSS evaluates its tolerance candidates together on one unwrapped sample window. These optimizations use portable scalar WASM and do not require SIMD support.
 
@@ -255,7 +257,7 @@ including inline decoder tags. For the default decoder, use the JSON backup.
 
 ## RDS / RBDS station information
 
-**Decode RDS/RBDS** is enabled by default for WFM. The station panel shows the
+Expand **RDS / RBDS** to switch **Decode RDS/RBDS** on or off. It starts enabled for WFM. The panel shows the
 transmitted **PI code**, eight-character **Program Service name**, **RadioText**,
 and **program type**. Broadcast details are collapsed by default and contain
 TP/TA, music/speech, the broadcast UTC clock and local offset, group counts, and

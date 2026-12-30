@@ -1,3 +1,4 @@
+import {Summary} from "../components/Summary";
 import {useState} from "react";
 import type {Asset} from "./db";
 import {Media} from "./Media";
@@ -15,7 +16,7 @@ export const AssetPreview: React.FC<IAssetPreviewProps> = ({
 
   return (
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Preview</summary>
+      <Summary>Preview</Summary>
       {open && <Media item={item} />}
     </details>
   );

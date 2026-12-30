@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import type {MeteorBiasCommand, MeteorBiasStatus} from "../meteor/bias";
 
 interface IMeteorBiasControlsProps {
@@ -138,7 +139,7 @@ export const MeteorBiasControls: React.FC<IMeteorBiasControlsProps> = ({
         </div>
       </div>
       <details open={!automatic}>
-        <summary>Manual bias controls</summary>
+        <Summary>Manual bias controls</Summary>
         <p className="caption">
           Measure without changing the bias, then apply the estimate as manual
           tuning. During reception, turn off continuous correction first.

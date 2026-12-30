@@ -1,3 +1,4 @@
+import {FileAudio} from "lucide-react";
 import {CollapsibleSection} from "./CollapsibleSection";
 import type {Settings} from "../model";
 import type {ReplayState} from "../radio";
@@ -23,6 +24,7 @@ export const SpectrumReplay: React.FC<ISpectrumReplayProps> = ({
 }) => {
   return (
     <CollapsibleSection
+      icon={FileAudio}
       className="panel receiver-source"
       aria-label="Spectrum IQ replay"
       title="Spectrum IQ replay"

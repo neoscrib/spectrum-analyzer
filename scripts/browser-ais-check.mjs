@@ -55,7 +55,10 @@ try {
   await expect(panel).toContainText("GENERATED RF TEST");
   await expect(
     page.getByRole("button", {name: "Play audio", exact: true})
-  ).toBeDisabled();
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", {name: "EAS / SAME", exact: true})
+  ).toHaveCount(0);
   await panel
     .getByRole("button", {name: "Fit visible vessels", exact: true})
     .click();

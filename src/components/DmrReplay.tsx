@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {useState} from "react";
 import {IqReplayControls} from "./IqReplayControls";
 import type {IqReplayRequest} from "../recording/replay";
@@ -25,7 +26,7 @@ export const DmrReplay: React.FC<IDmrReplayProps> = ({
 
   return (
     <details className="ais-details ais-replay">
-      <summary>Replay DMR IQ</summary>
+      <Summary>Replay DMR IQ</Summary>
       <p className="caption">
         2.4 MSPS CU8. Spectrum DMR recordings restore the channel. Otherwise
         tune it inside the recorded band before replay or the file center is

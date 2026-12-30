@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import type {TranscriptionState} from "../transcription/types";
 import {useState} from "react";
 import type {TranscriptionController} from "../transcription/controller";
@@ -19,7 +20,7 @@ export const TranscriptionBenchmark: React.FC<ITranscriptionBenchmarkProps> = ({
 
   return (
     <details>
-      <summary>Performance & local WAV benchmark</summary>
+      <Summary>Performance & local WAV benchmark</Summary>
       <div className="transcription-metrics">
         <span>
           Initialization{" "}

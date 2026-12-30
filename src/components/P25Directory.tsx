@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {isRecord} from "../json";
 import {useEffect, useRef, useState} from "react";
 import {mergeAliases, validateRules, type P25Config} from "../p25/model";
@@ -76,7 +77,7 @@ export const P25Directory: React.FC<IP25DirectoryProps> = ({
 
   return (
     <details className="p25-directory">
-      <summary>Alias directory · RadioReference</summary>
+      <Summary>Alias directory · RadioReference</Summary>
       <p className="caption">
         Enter the numeric system ID from the RadioReference database URL. Lookup
         requires a Premium account and an approved application key on the

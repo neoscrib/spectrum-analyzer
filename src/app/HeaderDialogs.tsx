@@ -46,7 +46,13 @@ export const HeaderDialogs: React.FC = () => {
   return (
     <>
       {notesOpen !== null && (
-        <Suspense fallback={<p role="status">Opening notes…</p>}>
+        <Suspense
+          fallback={
+            <span role="status" className="dialog-loading loading-notes">
+              Opening notes…
+            </span>
+          }
+        >
           <OperatorNotes
             open={notesOpen}
             target={noteTarget}
@@ -73,7 +79,13 @@ export const HeaderDialogs: React.FC = () => {
       )}
 
       {libraryId !== undefined && (
-        <Suspense fallback={<p role="status">Opening library…</p>}>
+        <Suspense
+          fallback={
+            <span role="status" className="dialog-loading loading-library">
+              Opening library…
+            </span>
+          }
+        >
           <Library
             focusId={libraryId}
             blocked={active || busy || recordLocked}

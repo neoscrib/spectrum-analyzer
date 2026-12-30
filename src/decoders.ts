@@ -32,6 +32,8 @@ export interface DecoderManifest {
     "audio" | "telemetry" | "timecode" | "sync" | "message" | "image"
   )[];
   bandwidths: number[];
+  supportsSame?: true;
+  speechInput?: "pcm" | "tap";
 }
 export const decoders: DecoderManifest[] = [
   {
@@ -100,6 +102,8 @@ export const decoders: DecoderManifest[] = [
   },
   {
     id: "wfm",
+    supportsSame: true,
+    speechInput: "pcm",
     name: "WFM · broadcast FM",
     description: "Wideband FM · auto stereo · RDS/RBDS · 48 kHz",
     requirements: {
@@ -112,6 +116,8 @@ export const decoders: DecoderManifest[] = [
   },
   {
     id: "am",
+    supportsSame: true,
+    speechInput: "pcm",
     name: "AM · amplitude modulation",
     description: "AM envelope audio · mono · 48 kHz",
     requirements: {
@@ -124,6 +130,8 @@ export const decoders: DecoderManifest[] = [
   },
   {
     id: "nfm",
+    supportsSame: true,
+    speechInput: "tap",
     name: "NFM · narrowband FM",
     description: "Analog FM voice · squelch · CTCSS / DCS",
     requirements: {
@@ -186,6 +194,7 @@ export const decoders: DecoderManifest[] = [
   },
   {
     id: "p25",
+    speechInput: "tap",
     name: "P25 Trunking",
     description: "Phase I / II · IMBE / AMBE+2 audio + talkgroups",
     requirements: {
@@ -198,6 +207,7 @@ export const decoders: DecoderManifest[] = [
   },
   {
     id: "wwv",
+    speechInput: "pcm",
     name: "WWV · NIST time code",
     description: "AM audio + 100 Hz digital UTC time code",
     requirements: {

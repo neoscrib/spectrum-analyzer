@@ -1,5 +1,5 @@
 import {lazy, Suspense, useEffect, useState} from "react";
-import {Check, Copy, Map as MapIcon} from "lucide-react";
+import {Check, Copy, ChevronRight} from "lucide-react";
 import type {GpsBatch} from "../gps/model";
 
 const GpsPositionMap = lazy(() => import("./GpsPositionMap"));
@@ -77,6 +77,16 @@ export const GpsPositionActions: React.FC<IGpsPositionActionsProps> = ({
       <div className="gps-position-buttons">
         <button
           type="button"
+          className="inline-disclosure"
+          disabled={!canPlot}
+          aria-expanded={!!canPlot && open}
+          onClick={() => setOpen(!open)}
+        >
+          <ChevronRight className="disclosure-chevron" size={16} aria-hidden />
+          {open && canPlot ? "Hide map" : "Show map"}
+        </button>
+        <button
+          type="button"
           className="button"
           onClick={() => void copy()}
           disabled={!valid}
@@ -88,16 +98,6 @@ export const GpsPositionActions: React.FC<IGpsPositionActionsProps> = ({
             <Copy size={15} aria-hidden="true" />
           )}
           {copied ? "Copied" : "Copy coordinates"}
-        </button>
-        <button
-          type="button"
-          className="button"
-          disabled={!canPlot}
-          aria-expanded={!!canPlot && open}
-          onClick={() => setOpen(!open)}
-        >
-          <MapIcon size={15} aria-hidden="true" />
-          {open && canPlot ? "Hide map" : "Show map"}
         </button>
         <span className="caption">{mapHint()}</span>
       </div>

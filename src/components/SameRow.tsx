@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {memo} from "react";
 import type {SameRecord} from "../same/model";
 import {verified, local} from "./same-display";
@@ -88,7 +89,7 @@ export const SameRow: React.FC<ISameRowProps> = memo<ISameRowProps>(
         </td>
         <td>
           <details>
-            <summary>Details · {local(r.received)}</summary>
+            <Summary>Details · {local(r.received)}</Summary>
             {h && (
               <dl className="same-fields">
                 <div>

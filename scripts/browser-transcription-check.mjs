@@ -657,7 +657,7 @@ try {
     panel.getByTestId("transcript-row").filter({hasText: "completed"})
   ).toHaveCount(3, {timeout: 60000});
   await expect(
-    panel.getByTestId("transcript-row").filter({hasText: "NFM"}).last()
+    panel.getByTestId("transcript-row").filter({hasText: "NFM"}).first()
   ).toContainText(/country/i);
   results.radio = await radio.evaluate(() => window.__speechProbe);
   assert(results.radio.inferenceFrames > 20);
@@ -688,30 +688,63 @@ try {
     await readFile("artifacts/transcription/transcripts.json", "utf8")
   ).transcripts;
   assert(exportRows.every((r) => !("audio" in r) && !("samples" in r)));
+  const history = panel.getByLabel("Transcript history", {exact: true});
+  const timestamps = () =>
+    history
+      .locator("time")
+      .evaluateAll((times) => times.map((t) => Date.parse(t.dateTime)));
+  // RF sample times can include fractions of a millisecond beyond ISO dates.
+  const timestamp = (row) => Math.trunc(row.startedAt);
+  const chronological = exportRows.map(timestamp);
+  assert.deepEqual(
+    chronological,
+    chronological.toSorted((a, b) => a - b)
+  );
+  assert.deepEqual(await timestamps(), chronological.toReversed());
+  const latest = history.getByTestId("transcript-row").first();
+  const details = latest.locator(".transcript-details");
+  await expect(details).toBeHidden();
+  await expect(latest.locator(".transcript-text")).toBeVisible();
+  await latest.locator("summary").press("Enter");
+  await expect(details).toBeVisible();
+  await latest.locator("summary").press("Space");
+  await expect(details).toBeHidden();
+  await panel.getByLabel("Search transcripts").fill("NFM");
+  assert.deepEqual(
+    await timestamps(),
+    exportRows
+      .filter((r) => r.receiver.modulation === "NFM")
+      .map(timestamp)
+      .reverse()
+  );
   await panel.getByLabel("Search transcripts").fill("no-such-text");
   await expect(panel.getByTestId("transcript-row")).toHaveCount(0);
   await panel.getByLabel("Search transcripts").fill("");
-  const history = panel.getByLabel("Transcript history", {exact: true});
   await history.evaluate((el) => {
-    el.style.height = "100px";
-    el.scrollTop = el.scrollHeight;
+    el.style.height = "90px";
   });
   await expect(panel.getByLabel("Follow latest")).toBeChecked();
+  await expect.poll(() => history.evaluate((el) => el.scrollTop)).toBe(0);
   await history.hover();
-  await radio.mouse.wheel(0, -500);
+  await radio.mouse.wheel(0, 500);
   await expect(panel.getByLabel("Follow latest")).not.toBeChecked();
   await panel.getByLabel("Follow latest").check();
-  await expect
-    .poll(() =>
-      history.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)
-    )
-    .toBeLessThan(5);
+  await expect.poll(() => history.evaluate((el) => el.scrollTop)).toBe(0);
   await history.evaluate((el) => {
     el.style.height = "";
   });
   await panel.getByLabel("Enable local transcription").uncheck();
-  for (const width of [1440, 768, 390]) {
+  for (const width of [1440, 768, 581, 580, 390, 320]) {
     await radio.setViewportSize({width, height: 1100});
+    await expect
+      .poll(() =>
+        history
+          .locator("article, summary")
+          .evaluateAll((elements) =>
+            elements.every((el) => el.scrollWidth <= el.clientWidth)
+          )
+      )
+      .toBe(true);
     await expect
       .poll(() =>
         radio.evaluate(() => document.documentElement.scrollWidth <= innerWidth)

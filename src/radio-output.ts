@@ -16,11 +16,9 @@ export const speechFrame = (runtime: RadioRuntime, frame: Frame): void => {
     return;
   }
   const s = runtime.settings;
+  const pcm = decoders.find((d) => d.id === s.decoder)?.speechInput === "pcm";
   for (const event of frame.events) {
-    if (
-      event.type !== "speech-audio" &&
-      !(event.type === "audio" && ["am", "wfm", "wwv"].includes(s.decoder))
-    ) {
+    if (event.type !== "speech-audio" && !(event.type === "audio" && pcm)) {
       continue;
     }
     const packet =

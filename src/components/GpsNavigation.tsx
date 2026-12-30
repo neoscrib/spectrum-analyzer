@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {useState} from "react";
 import type {GpsBatch} from "../gps/model";
 
@@ -80,10 +81,10 @@ export const GpsNavigation: React.FC<IGpsNavigationProps> = ({batch, l2}) => {
 
   return (
     <details className="gps-diagnostics">
-      <summary>
+      <Summary>
         Navigation messages · {frames.length} retained{" "}
         {l2 ? "CRC-valid CNAV messages" : "parity-valid subframes"}
-      </summary>
+      </Summary>
       {renderNavigation()}
     </details>
   );

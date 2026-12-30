@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {own} from "../own";
 import {useEffect, useState} from "react";
 import {validateAis, type AisBatch, type AisOptions} from "../ais/model";
@@ -31,7 +32,7 @@ export const AisSettings: React.FC<IAisSettingsProps> = ({
 
   return (
     <details className="ais-details">
-      <summary>Receiver location and tracking settings</summary>
+      <Summary>Receiver location and tracking settings</Summary>
       <div className="ais-controls">
         <label>
           AIS channels

@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {displayValue} from "./display-value";
 import {useState} from "react";
 import type {Rtl433Message as Message} from "../rtl433/model";
@@ -21,7 +22,7 @@ export const Rtl433Message: React.FC<IRtl433MessageProps> = ({
       data-message-id={m.id}
       onToggle={(e) => setExpanded(e.currentTarget.open)}
     >
-      <summary>
+      <Summary>
         <strong>{displayValue(m.data.model ?? "Unknown device")}</strong>
         <span>
           {m.data.id !== undefined
@@ -33,7 +34,7 @@ export const Rtl433Message: React.FC<IRtl433MessageProps> = ({
           {m.source === "test" ? "GENERATED TEST" : "LIVE"} ·{" "}
           {displayValue(m.data.time ?? "—")}
         </span>
-      </summary>
+      </Summary>
       {expanded && <Rtl433PacketInspector message={m} />}
     </details>
   );

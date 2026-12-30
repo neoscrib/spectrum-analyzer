@@ -65,3 +65,29 @@ it("declares P25 trunking and reserves the channelizer capture margin", () => {
     /whole decoder channel/i
   );
 });
+
+it("declares alert and transcription inputs separately from audio playback", () => {
+  expect(
+    decoders
+      .filter((d) => d.supportsSame)
+      .map((d) => d.id)
+      .sort()
+  ).toEqual(["am", "nfm", "wfm"]);
+  expect(
+    decoders
+      .filter((d) => d.speechInput === "pcm")
+      .map((d) => d.id)
+      .sort()
+  ).toEqual(["am", "wfm", "wwv"]);
+  expect(
+    decoders
+      .filter((d) => d.speechInput === "tap")
+      .map((d) => d.id)
+      .sort()
+  ).toEqual(["nfm", "p25"]);
+  expect(
+    decoders
+      .filter((d) => d.supportsSame || d.speechInput)
+      .every((d) => d.outputs.includes("audio"))
+  ).toBe(true);
+});

@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {downloadText} from "../download";
 import {ookText, type OokOptions, type OokCapture} from "../ook/model";
 import {OokBurstViewer} from "./OokBurstViewer";
@@ -64,7 +65,7 @@ export const OokCaptureDetails: React.FC<IOokCaptureDetailsProps> = ({
         </button>
       </div>
       <details>
-        <summary>Raw pulse / gap durations (µs)</summary>
+        <Summary>Raw pulse / gap durations (µs)</Summary>
         <div className="ook-raw-scroll">
           <table className="ook-raw">
             <thead>

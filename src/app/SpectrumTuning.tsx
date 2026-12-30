@@ -1,59 +1,18 @@
 import {ChevronDown, Minus, Plus} from "lucide-react";
-import {moveCenter, SAMPLE_RATE} from "../model";
-import {mhz, spanLabel} from "./frequency-format";
+import {SAMPLE_RATE} from "../model";
+import {spanLabel} from "./frequency-format";
 
 import {useAnalyzer} from "./useAnalyzer";
 
 export const SpectrumTuning: React.FC = () => {
   const {
-    tuning: {apply, zoom},
-    hardware: {
-      settings,
-      centerInput,
-      source,
-      replayView,
-      setCenterInput,
-      busy,
-      setSettings
-    },
-    display: {centerLimits, displaySettings, inputRate}
+    tuning: {zoom},
+    hardware: {setSettings},
+    display: {displaySettings, inputRate}
   } = useAnalyzer();
 
   return (
     <div className="tuning-bar">
-      <form
-        className="center-tuner"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void apply(moveCenter(settings, Number(centerInput) * 1e6));
-        }}
-      >
-        <label htmlFor="center">CENTER FREQUENCY</label>
-        <div className="frequency-input">
-          <input
-            id="center"
-            type="number"
-            min={centerLimits.minHz / 1e6}
-            max={centerLimits.maxHz / 1e6}
-            step="0.0001"
-            value={
-              source === "replay" && replayView
-                ? mhz(replayView.settings.center)
-                : centerInput
-            }
-            onChange={(e) => setCenterInput(e.target.value)}
-            disabled={busy || source === "replay"}
-          />
-          <span>MHz</span>
-          <button
-            type="submit"
-            className="tune-button"
-            disabled={busy || source === "replay"}
-          >
-            Tune
-          </button>
-        </div>
-      </form>
       <div className="span-control">
         <label htmlFor="span">DISPLAY SPAN</label>
         <div className="span-input">

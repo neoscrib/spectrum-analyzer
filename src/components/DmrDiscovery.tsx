@@ -1,3 +1,4 @@
+import {ChevronRight} from "lucide-react";
 import {channelMHz} from "./dmr-format";
 import {useEffect, useRef, useState} from "react";
 import type {ReceiverInfo} from "../sources/model";
@@ -109,7 +110,7 @@ export const DmrDiscovery: React.FC<IDmrDiscoveryProps> = ({
       <div className="ais-toolbar">
         <button
           type="button"
-          className="button"
+          className="inline-disclosure"
           aria-expanded={open}
           disabled={running}
           onClick={() => {
@@ -123,6 +124,7 @@ export const DmrDiscovery: React.FC<IDmrDiscoveryProps> = ({
             setOpen(!open);
           }}
         >
+          <ChevronRight className="disclosure-chevron" size={16} aria-hidden />
           Discover channel plan
         </button>
         {!open && (

@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import type {AisMessage, Vessel} from "../ais/model";
 import type {useAisVessels} from "./useAisVessels";
 import {formatAisNumber} from "./ais-format";
@@ -41,7 +42,7 @@ export const AisVesselDetails: React.FC<IAisVesselDetailsProps> = ({
 
   return (
     <details className="ais-details" open>
-      <summary>Selected · {field(vessel, "name") ?? vessel.mmsi}</summary>
+      <Summary>Selected · {field(vessel, "name") ?? vessel.mmsi}</Summary>
       <div className="ais-detail-readings">
         {Object.entries({
           MMSI: vessel.mmsi,

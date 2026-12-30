@@ -9,7 +9,7 @@ import {mountAnalyzer} from "../test/AnalyzerHarness";
 it("offers full-band IQ replay only during spectrum-only inspection", () => {
   const ui = mountAnalyzer(<RecordingControls />);
   const {model} = ui;
-  expect(ui.queryByLabelText("Spectrum IQ replay")).toBeNull();
+  expect(ui.queryByRole("region", {name: "Spectrum IQ replay"})).toBeNull();
   act(() => model().hardware.setSettings({...defaults, decoder: "none"}));
-  expect(ui.getByLabelText("Spectrum IQ replay")).toBeTruthy();
+  expect(ui.getByRole("region", {name: "Spectrum IQ replay"})).toBeTruthy();
 });

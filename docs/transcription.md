@@ -1,12 +1,18 @@
 # Local radio transcription
 
-Open **Local transcription**, choose settings, then enable it. It starts disabled
+Select AM, WFM, NFM, WWV or P25, then open **Local transcription** to choose
+settings and enable it. Switching to another decoder keeps an active session
+accessible so you can finish a download or disable transcription. It starts disabled
 on every page load. The default is **base.en**, two inference threads, and
 optional Silero VAD enabled at a conservative 0.35 threshold. No microphone,
 loopback capture, inference service, account or credentials are used.
 Radio audio and transcripts are never uploaded by this implementation.
 
 ## Models and offline use
+
+Expand **Models & transcription settings**. Choose a speech model and thread count under **Whisper**. For voice activity detection, enable **Use Silero VAD** and adjust the threshold under **Voice detection**. Each section indicates whether the model is available offline. **Import .bin** checks a local file against the selected Whisper model. **On this device** lists stored models and lets you remove unused ones.
+
+Use **Initial prompt** for names, call signs and local vocabulary. Expand **Transmission boundaries** for timing and gating or **Receiver preferences** to override the prompt for a channel. Checking **Save transcript history on this device** reveals retention and storage limits. Choose **Apply transcription settings** to save your changes.
 
 Six models are offered: tiny.en, base.en, small.en, and each model's q5_1
 quantization. Their approximate download sizes are 74/141/465 MiB unquantized
@@ -112,8 +118,12 @@ are actual model outputs, **not** calibrated confidence or RF signal quality.
 
 ## History, controls, and events
 
-The panel supports chronological history, manual-scroll override of follow mode,
-search, receiver/frequency/time filters, copy, JSON/text export, and clear history.
+History shows the newest transmission first by start time. **Follow latest**
+keeps the list at the top. Scroll down to pause following, then check it again
+to return to the newest transmission. Expand a row to see its full local date
+and time, processing times, signal level, IQ filename and model metrics when
+available. Search and receiver, frequency and time filters apply to the list,
+clipboard and exports. Copied text and JSON/text exports stay oldest first.
 Expand settings for model management, threads, VAD, prompts, boundary timing,
 receiver inclusion, and optional persistence. Apply settings explicitly. Saving
 history is off by default. When enabled, `spectrum-speech-history` stores only text

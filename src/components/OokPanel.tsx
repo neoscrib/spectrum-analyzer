@@ -1,3 +1,4 @@
+import {SquareActivity} from "lucide-react";
 import {downloadText} from "../download";
 import {CollapsibleSection} from "./CollapsibleSection";
 import {useState} from "react";
@@ -41,6 +42,7 @@ export const OokPanel: React.FC<IOokPanelProps> = ({
 
   return (
     <CollapsibleSection
+      icon={SquareActivity}
       className="ook-panel"
       aria-label="OOK / ASK reception"
       title="OOK / ASK pulse analyzer"

@@ -1,18 +1,24 @@
 // @vitest-environment jsdom
 import {it, expect, vi} from "vitest";
-import {fireEvent} from "@testing-library/react";
+import {act, fireEvent} from "@testing-library/react";
 
+import {selectDecoder} from "../decoder-settings";
+import {defaults} from "../model";
 import {AudioModes} from "./AudioModes";
 import {mountAnalyzer} from "../test/AnalyzerHarness";
 
-it("changes stereo output without restarting the multiplex decoder", () => {
+it("pauses playback when speeding up a WWV test", () => {
   const ui = mountAnalyzer(<AudioModes />);
   const {model} = ui;
-  const {radio} = model().hardware;
-  const stereo = vi.spyOn(radio, "setWfmStereo");
-  const retune = vi.spyOn(radio, "update");
-  fireEvent.change(ui.getByLabelText("Audio mode"), {target: {value: "mono"}});
-  expect(stereo).toHaveBeenCalledWith(false);
-  expect(model().hardware.settings.stereo).toBe(false);
-  expect(retune).not.toHaveBeenCalled();
+  act(() => {
+    model().hardware.setSettings(selectDecoder(defaults, "wwv"));
+    model().hardware.setSource("test");
+    model().hardware.setTestSpeed(1);
+  });
+  const pause = vi.spyOn(model().hardware.audio, "pause");
+  fireEvent.change(ui.getByLabelText("WWV test speed"), {
+    target: {value: "16"}
+  });
+  expect(model().hardware.testSpeed).toBe(16);
+  expect(pause).toHaveBeenCalledOnce();
 });

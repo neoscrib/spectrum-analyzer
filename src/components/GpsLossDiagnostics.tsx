@@ -1,3 +1,4 @@
+import {Summary} from "./Summary";
 import {useState} from "react";
 import type {GpsDiagnostics} from "../gps/diagnostics";
 
@@ -34,12 +35,12 @@ export const GpsLossDiagnostics: React.FC<IGpsLossDiagnosticsProps> = ({
 
   return (
     <details className="gps-loss">
-      <summary>
+      <Summary>
         Tracking loss diagnostics ·{" "}
         {status.count
           ? `${status.count} captured · ${status.phase}`
           : "Waiting for a group loss"}
-      </summary>
+      </Summary>
       <p className="caption">
         Two or more previously confirmed PRNs losing lock within the selected
         window trigger a capture. Each capture includes 10 seconds before the

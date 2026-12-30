@@ -10,8 +10,11 @@ it("unmounts the spectrum canvas while preserving tuning and plot state", () => 
   const {model} = ui;
   const {settings} = model().hardware;
   expect(ui.container.querySelector("canvas")).toBeTruthy();
-  fireEvent.click(ui.getByLabelText("Show spectrum & waterfall"));
+  fireEvent.click(ui.getByRole("button", {name: "Spectrum & waterfall"}));
   expect(ui.container.querySelector("canvas")).toBeNull();
   expect(model().hardware.settings).toBe(settings);
-  expect(ui.getByLabelText("CENTER FREQUENCY")).toBeTruthy();
+  expect(model().plotState.spectrumVisible).toBe(true);
+  expect(localStorage.getItem("spectrum-show-rf-plots")).toBe("true");
+  fireEvent.click(ui.getByRole("button", {name: "Spectrum & waterfall"}));
+  expect(ui.getByLabelText("DISPLAY SPAN")).toBeTruthy();
 });

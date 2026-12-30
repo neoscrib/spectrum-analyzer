@@ -1,4 +1,4 @@
-import {Headphones, Square, Volume2} from "lucide-react";
+import {ChevronDown, Headphones, Square, Volume2, Play} from "lucide-react";
 import {decoders} from "../model";
 import {useAnalyzer} from "./useAnalyzer";
 
@@ -7,6 +7,8 @@ export const AudioControls: React.FC = () => {
     hardware: {
       active,
       settings,
+      radio,
+      setSettings,
       audioBusy,
       playing,
       source,
@@ -19,30 +21,17 @@ export const AudioControls: React.FC = () => {
     signals: {metrics, dmr},
     reception: {toggleAudio}
   } = useAnalyzer();
+  if (
+    !decoders.find((d) => d.id === settings.decoder)?.outputs.includes("audio")
+  ) {
+    return null;
+  }
   const audioOutput = () => {
-    if (!active || settings.decoder === "none") {
-      return "—";
+    if (!active) {
+      return "Receiver idle";
     }
     if (settings.decoder === "dmr") {
       return "AMBE+2 · packets · fleet";
-    }
-    if (settings.decoder === "ais") {
-      return "Vessels · AIS 1 / AIS 2";
-    }
-    if (settings.decoder === "gps") {
-      return "GPS observations · navigation / position";
-    }
-    if (settings.decoder === "adsb") {
-      return "Aircraft · Mode S / ADS-B";
-    }
-    if (settings.decoder === "meteor") {
-      return "Satellite images · LRPT";
-    }
-    if (settings.decoder === "rtl433") {
-      return "Device messages · JSON";
-    }
-    if (settings.decoder === "ook") {
-      return "Pulse timings + interpreted data";
     }
     if (settings.decoder === "nfm") {
       return "Mono · narrowband FM";
@@ -55,9 +44,6 @@ export const AudioControls: React.FC = () => {
     }
     if (settings.decoder === "am") {
       return "Mono · AM envelope";
-    }
-    if (settings.decoder === "goes") {
-      return "HRIT imagery · EMWIN files";
     }
     if (!settings.stereo) {
       return "Mono · forced";
@@ -80,27 +66,6 @@ export const AudioControls: React.FC = () => {
     if (settings.decoder === "dmr") {
       return "Use Now Playing to mix DMR slots";
     }
-    if (settings.decoder === "ais") {
-      return "Vessel decoder · inspect AIS positions and raw messages";
-    }
-    if (settings.decoder === "gps") {
-      return "GPS decoder · inspect RF observations, navigation and position";
-    }
-    if (settings.decoder === "adsb") {
-      return "Aircraft decoder · inspect the aircraft map and raw frames";
-    }
-    if (settings.decoder === "meteor") {
-      return "Image decoder · inspect satellite channels below the spectrum";
-    }
-    if (settings.decoder === "rtl433") {
-      return "Data decoder · inspect device messages below the spectrum";
-    }
-    if (settings.decoder === "ook") {
-      return "Data decoder · inspect captured bursts below the spectrum";
-    }
-    if (settings.decoder === "goes") {
-      return "Image and data decoder · inspect received products below the spectrum";
-    }
     if (source === "test" && settings.decoder === "wwv" && testSpeed > 1) {
       return "Switch the WWV test to 1× to hear audio";
     }
@@ -111,60 +76,90 @@ export const AudioControls: React.FC = () => {
   };
 
   return (
-    <div className="audio-section">
-      <div
-        className={`stereo-status ${active && metrics.stereo ? "locked" : ""}`}
-        role="status"
-      >
-        <span>Output</span>
-        <strong>{audioOutput()}</strong>
+    <section className="audio-section" aria-label="Audio output">
+      <div className="audio-heading">
+        <Headphones size={18} aria-hidden />
+        <div
+          className={
+            active && metrics.stereo ? "stereo-status locked" : "stereo-status"
+          }
+        >
+          <h2>Audio output</h2>
+          <strong role="status">{audioOutput()}</strong>
+        </div>
       </div>
-      <button
-        className={`button ${playing ? "audio-playing" : "audio-button"}`}
-        onClick={() => void toggleAudio()}
-        disabled={
-          !active ||
-          !decoders
-            .find((d) => d.id === settings.decoder)
-            ?.outputs.includes("audio") ||
-          busy ||
-          audioBusy ||
-          (settings.decoder === "dmr" && source === "replay" && !!dmr?.fast) ||
-          (source === "test" && settings.decoder === "wwv" && testSpeed > 1)
-        }
-      >
-        {playing ? (
-          <Square size={14} fill="currentColor" />
-        ) : (
-          <Headphones size={17} />
+      <div className="audio-body">
+        <button
+          className={`button ${playing ? "audio-playing" : "audio-button"}`}
+          onClick={() => void toggleAudio()}
+          disabled={
+            !active ||
+            busy ||
+            audioBusy ||
+            (settings.decoder === "dmr" &&
+              source === "replay" &&
+              !!dmr?.fast) ||
+            (source === "test" && settings.decoder === "wwv" && testSpeed > 1)
+          }
+        >
+          {playing ? (
+            <Square size={14} fill="currentColor" />
+          ) : (
+            <Play size={15} />
+          )}
+          {audioAction()}
+          {playing && (
+            <span className="audio-animation">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
+        </button>
+        <div className="volume-control">
+          <Volume2 size={16} />
+          <input
+            aria-label="Audio volume"
+            type="range"
+            min="0"
+            max="100"
+            value={volume}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setVolume(v);
+              audio.setVolume(v / 100);
+            }}
+          />
+          <span>{volume}%</span>
+        </div>
+        {settings.decoder === "wfm" && (
+          <div className="mode-field">
+            <label className="field-label" htmlFor="audio-mode">
+              Audio mode
+            </label>
+            <div className="select-wrap full">
+              <select
+                id="audio-mode"
+                disabled={busy || source === "replay"}
+                value={settings.stereo ? "auto" : "mono"}
+                onChange={(e) => {
+                  const stereo = e.target.value === "auto";
+                  radio.setWfmStereo(stereo);
+                  setSettings((previous) => ({...previous, stereo}));
+                }}
+              >
+                <option value="auto">Auto stereo · mono fallback</option>
+                <option value="mono">Mono · force mono output</option>
+              </select>
+              <ChevronDown size={13} />
+            </div>
+          </div>
         )}
-        {audioAction()}
-        {playing && (
-          <span className="audio-animation">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
+        {settings.decoder !== "wfm" && (
+          <span className="audio-caption">{audioHint()}</span>
         )}
-      </button>
-      <div className="volume-control">
-        <Volume2 size={16} />
-        <input
-          aria-label="Audio volume"
-          type="range"
-          min="0"
-          max="100"
-          value={volume}
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            setVolume(v);
-            audio.setVolume(v / 100);
-          }}
-        />
-        <span>{volume}%</span>
       </div>
-      <span className="audio-caption">{audioHint()}</span>
-    </div>
+    </section>
   );
 };

@@ -1,3 +1,4 @@
+import {ChartNoAxesCombined} from "lucide-react";
 import {CollapsibleSection} from "./CollapsibleSection";
 import {InlineSelect} from "./InlineSelect";
 import {PlotRefresh} from "./PlotRefresh";
@@ -37,10 +38,10 @@ export const MultiplexSpectrumView: React.FC<IMultiplexSpectrumViewProps> = ({
 
   return (
     <CollapsibleSection
+      icon={ChartNoAxesCombined}
       className="decoder-details multiplex-panel"
       aria-label="FM multiplex spectrum"
       title="Multiplex spectrum"
-      mobileOnly={false}
       expanded={expanded}
       onExpandedChange={onExpandedChange}
       header={

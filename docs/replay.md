@@ -25,7 +25,7 @@ library copy persists across reloads until deleted or site data is cleared.
 | ADS-B | CU8 | 2.4 MSPS | 1× or fast |
 | AM/NFM/WFM through EAS/SAME | CU8 | 2.4 MSPS | 1× with audio playback |
 
-For DMR audio, select normal speed and **Play audio**. Fast replay processes calls, packet data and positions silently. DMR reads `global["spectrum:dmr"].channelHz` when present. Otherwise the
+For DMR audio, select normal speed and **Play audio**. Fast replay processes calls, packet data and positions silently. DMR reads `global["spectrum:dmr"].channelHz` and optional additional frequencies in `global["spectrum:dmr"].channels` for the current replay. Without this metadata the
 decoder stays on its selected in-band frequency or falls back to the file
 center. For timestamped IP capture export, supply a SigMF capture datetime
 or an explicit UTC start time. Replay age follows the sample clock.

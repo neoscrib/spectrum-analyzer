@@ -3,6 +3,8 @@ import {RadioTower} from "lucide-react";
 import type {ReceiverInfo} from "../sources/model";
 import type {AcquireSurvey} from "../dmr/discovery";
 import {DmrCapacity} from "./DmrCapacity";
+import {DmrMonitor} from "./DmrMonitor";
+import {additionalChannels, monitorFrequencies} from "../dmr/monitor";
 import {DmrVoice} from "./DmrVoice";
 import {useEffect, useMemo, useState} from "react";
 import {CollapsibleSection} from "./CollapsibleSection";
@@ -89,6 +91,22 @@ export const DmrPanel: React.FC<IDmrPanelProps> = (p) => {
     }
     return "Stopped";
   };
+  // After replay the form edits live settings again. Keep the last batch's
+  // frequency order for its call history, even when the two lists differ.
+  const monitored =
+    (p.active ? b?.monitoredHz : undefined) ??
+    (additionalChannels(o).length
+      ? monitorFrequencies(p.settings, p.settings.sampleRate)
+      : undefined);
+  const description = () => {
+    if (b?.capacity?.following) {
+      return "Monitoring both slots of each mapped repeater in the capture.";
+    }
+    if (monitored) {
+      return "Monitoring both slots on each in-band frequency. Capacity Plus detection uses the tuned channel.";
+    }
+    return "Tune the decoder to a 12.5 kHz DMR channel. Both slots are monitored.";
+  };
   const sourceLabel = () => {
     if (b?.source === "test") {
       return "Generated IQ · test tones and synthetic fleet. ";
@@ -117,11 +135,8 @@ export const DmrPanel: React.FC<IDmrPanelProps> = (p) => {
     >
       <p className="caption">
         {sourceLabel()}
-        {b?.capacity?.following
-          ? "Monitoring both slots of each mapped repeater in the capture."
-          : "Tune the decoder to a 12.5 kHz DMR channel. Both slots are monitored."}{" "}
-        Audio is withheld for privacy indications, protection flags and
-        unsupported voice formats.
+        {description()} Audio is withheld for privacy indications, protection
+        flags and unsupported voice formats.
       </p>
       <div className="ais-detail-readings">
         {[
@@ -147,6 +162,12 @@ export const DmrPanel: React.FC<IDmrPanelProps> = (p) => {
           </div>
         ))}
       </div>
+      <DmrMonitor
+        settings={p.settings}
+        monitored={monitored}
+        disabled={p.busy || (p.active && !!p.replay)}
+        onApply={p.onApply}
+      />
       <DmrCapacity
         key={JSON.stringify(o.capacity)}
         receiver={p.receiver}
@@ -161,6 +182,7 @@ export const DmrPanel: React.FC<IDmrPanelProps> = (p) => {
       />
       <DmrVoice
         batch={b}
+        monitored={b ? b.monitoredHz : monitored}
         active={p.active}
         playing={p.playing}
         labels={labels}

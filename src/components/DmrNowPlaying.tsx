@@ -14,6 +14,7 @@ interface IDmrNowPlayingProps {
   calls: DmrCall[];
 
   batch: DmrBatch | NxdnBatch | null;
+  monitored?: number[] | undefined;
   channels?: number[] | undefined;
   playing: boolean;
   mix: P25Mix;
@@ -27,6 +28,7 @@ export const DmrNowPlaying: React.FC<IDmrNowPlayingProps> = ({
   active,
   calls,
   batch,
+  monitored,
   channels,
   playing,
   mix,
@@ -38,16 +40,15 @@ export const DmrNowPlaying: React.FC<IDmrNowPlayingProps> = ({
   const capacity = batch?.capacity;
   const following = !!capacity?.following;
   const current = active ? calls.filter((c) => !c.End) : [];
+  const receivers =
+    monitored?.map((_, i) => i + 1) ??
+    (following && capacity.monitored.map((r) => r.number));
   let lanes;
   if (channels) {
     lanes = channels.map((_, i) => i + 1);
-  } else if (following) {
-    lanes = Array.from(
-      new Set([
-        ...capacity.monitored.flatMap((r) => [r.number * 2 - 1, r.number * 2]),
-        ...current.map((c) => c.Lane)
-      ])
-    );
+  } else if (receivers) {
+    const slots = receivers.flatMap((n) => [n * 2 - 1, n * 2]);
+    lanes = Array.from(new Set([...slots, ...current.map((c) => c.Lane)]));
   } else if (current.some((c) => !c.slot)) {
     lanes = current.map((c) => c.Lane).sort((a, b) => a - b);
   } else {
@@ -61,6 +62,11 @@ export const DmrNowPlaying: React.FC<IDmrNowPlayingProps> = ({
       return playing
         ? "Listening to clear voice on monitored channels."
         : "Select Play audio to hear clear NXDN calls.";
+    }
+    if (monitored) {
+      return playing
+        ? "Listening to both slots on all monitored frequencies."
+        : "Select Play audio to hear clear calls on all monitored frequencies.";
     }
     if (following) {
       if (playing) {

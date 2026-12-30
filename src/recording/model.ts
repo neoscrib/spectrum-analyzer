@@ -1,4 +1,5 @@
 import {defaultNxdn} from "../nxdn/model";
+import {dmrMetadata} from "../dmr/monitor";
 import {SAMPLE_RATE, type Settings} from "../model";
 import type {ReceiverInfo} from "../sources/model";
 import type {IqFormat} from "../meteor/model";
@@ -140,7 +141,7 @@ export const captureMetadata = (
                     }
                   : {}),
                 ...(s.decoder === "dmr"
-                  ? {"spectrum:dmr": {channelHz: s.channel}}
+                  ? {"spectrum:dmr": dmrMetadata(s)}
                   : {}),
                 ...(s.decoder === "ais" ? {"spectrum:ais": s.ais} : {})
               }

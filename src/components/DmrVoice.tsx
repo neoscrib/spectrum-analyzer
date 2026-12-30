@@ -10,6 +10,7 @@ import {P25RadioAliasProvider} from "./P25RadioAliasProvider";
 import {DmrNowPlaying} from "./DmrNowPlaying";
 import {DmrRecentCalls} from "./DmrRecentCalls";
 import {DmrGroups} from "./DmrGroups";
+import {channelMHz} from "./dmr-format";
 
 export type Preferences = Omit<DmrControls, "mix"> & {
   names: Record<number, string>;
@@ -52,6 +53,7 @@ const laneName = (lane: number) => {
 
 interface IDmrVoiceProps {
   batch: DmrBatch | NxdnBatch | null;
+  monitored?: number[] | undefined;
   channels?: number[] | undefined;
   playing: boolean;
   active: boolean;
@@ -63,6 +65,7 @@ interface IDmrVoiceProps {
 
 export const DmrVoice: React.FC<IDmrVoiceProps> = ({
   batch,
+  monitored,
   channels,
   active,
   playing,
@@ -101,12 +104,20 @@ export const DmrVoice: React.FC<IDmrVoiceProps> = ({
   const calls = batch?.calls ?? [];
   const capacity = batch?.capacity;
   const following = !!capacity?.following;
-  const plan = channels?.join(",");
+  const plan = (channels ?? monitored)?.join(",");
   useEffect(() => setMix(DEFAULT_P25_MIX), [following, plan]);
   const nameOf = (n: number) => {
     const hz = channels?.at(n - 1);
     if (hz !== undefined) {
       return (hz / 1e6).toFixed(5) + " MHz";
+    }
+    if (monitored) {
+      const index = n > 16 ? n - 17 : n - 1;
+      const carrier = monitored.at(Math.floor(index / 2));
+      const label = n > 16 ? "Phase " : "Slot ";
+      if (carrier !== undefined) {
+        return channelMHz(carrier) + " MHz · " + label + ((index % 2) + 1);
+      }
     }
     if (following) {
       if (n <= 16) {
@@ -143,6 +154,7 @@ export const DmrVoice: React.FC<IDmrVoiceProps> = ({
       <div className="p25-panel dmr-voice">
         <DmrNowPlaying
           active={active}
+          monitored={monitored}
           calls={calls}
           batch={batch}
           channels={channels}

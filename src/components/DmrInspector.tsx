@@ -12,6 +12,7 @@ export const DmrInspector: React.FC<IDmrInspectorProps> =
     const [pick, setPick] = useState<string | null>(null);
     const [all, setAll] = useState(false);
     const [query, setQuery] = useState("");
+    const showFrequency = b.capacity?.following || !!b.monitoredHz;
     const events = b.events
       .filter(
         (e) =>
@@ -81,7 +82,7 @@ export const DmrInspector: React.FC<IDmrInspectorProps> =
                   <tr>
                     {[
                       b.referenceTime ? "UTC" : "Elapsed",
-                      ...(b.capacity?.following ? ["MHz"] : []),
+                      ...(showFrequency ? ["MHz"] : []),
                       "TS / CC",
                       "Burst",
                       "DMR data",
@@ -121,7 +122,7 @@ export const DmrInspector: React.FC<IDmrInspectorProps> =
                         <td>
                           <button className="ais-mmsi">{time(e, b)}</button>
                         </td>
-                        {b.capacity?.following && (
+                        {showFrequency && (
                           <td>{mhz(e.Frequency ?? b.frequency)}</td>
                         )}
                         <td>

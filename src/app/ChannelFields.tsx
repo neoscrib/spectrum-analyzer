@@ -11,10 +11,12 @@ export const ChannelFields: React.FC = () => {
     hardware: {settings, channelInput, setChannelInput, source},
     tuning: {apply}
   } = useAnalyzer();
-  const nxReplay = settings.decoder === "nxdn" && source === "replay";
-  const locked = !!appliedMonitor || nxReplay;
+  const multichannel =
+    settings.decoder === "nxdn" || settings.decoder === "dmr";
+  const fileTuning = multichannel && source === "replay";
+  const locked = !!appliedMonitor || fileTuning;
   const displayedFrequency = () => {
-    if (nxReplay) {
+    if (fileTuning) {
       return controlMHz(displaySettings.channel);
     }
     return appliedMonitor ? mhz(displaySettings.channel) : channelInput;
@@ -51,9 +53,7 @@ export const ChannelFields: React.FC = () => {
             id="channel"
             type="number"
             step={
-              settings.decoder === "p25" || settings.decoder === "nxdn"
-                ? "0.000001"
-                : "0.0001"
+              settings.decoder === "p25" || multichannel ? "0.000001" : "0.0001"
             }
             value={displayedFrequency()}
             readOnly={locked}

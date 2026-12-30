@@ -3634,7 +3634,8 @@ p {
 .dmr-map-list > .is-rest { background: #30291c55; border-color: #705831; }
 .dmr-map-list .is-rest strong { color: #efbe72; }
 .dmr-discovery .ais-controls { grid-template-columns: minmax(0, 1fr) minmax(140px, 25%); }
-.dmr-discovery textarea {
+.dmr-monitor .ais-controls { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.dmr-monitor textarea, .dmr-discovery textarea {
   width: 100%; padding: 9px; resize: vertical; background: #121a20; color: inherit;
   border: 1px solid var(--border); border-radius: 5px; font: 12px/1.6 var(--mono);
 }
@@ -3649,7 +3650,7 @@ p {
 .dmr-discovery [data-confidence] b { color: var(--green); }
 .dmr-discovery [data-confidence="Low"] b { color: #efbe72; }
 .dmr-discovery [role="alert"], .dmr-discovery [data-confidence="Conflict"] b { color: #ffaaa8; font-size: 12px; }
-@media (max-width: 580px) { .dmr-discovery .ais-controls { grid-template-columns: 1fr; } }
+@media (max-width: 580px) { .dmr-monitor .ais-controls, .dmr-discovery .ais-controls { grid-template-columns: 1fr; } }
 
 .acceleration-control { margin: 14px 0; }
 .acceleration-control details { font-size: 12px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }

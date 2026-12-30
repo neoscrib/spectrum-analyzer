@@ -147,6 +147,47 @@ try {
     .getByRole("button", {name: "Connect RTL-SDR", exact: true})
     .click();
   await expect(cap).toContainText("Detected", {timeout: 15000});
+  // Listen before learning anything about repeater numbering. The third
+  // frequency is outside the window and must not trigger a hardware hop.
+  const monitor = page.locator(".dmr-monitor");
+  const additional = monitor.getByLabel("Additional frequencies (MHz)");
+  await monitor.locator("summary").press("Enter");
+  await additional.fill("438.8, 438.5000\n445.5 MHz");
+  await monitor.getByRole("button", {name: "Apply frequencies"}).click();
+  await expect(monitor).toContainText("2 of 3 in capture");
+  await expect(monitor).toContainText("Outside capture · 445.5000 MHz");
+  await page.getByRole("button", {name: "Play audio", exact: true}).click();
+  await phase("calls");
+  await expect.poll(tones, {timeout: 8000}).toEqual([true, true]);
+  await expect(now).not.toContainText("LSN");
+  await expect(now.locator("tbody tr")).toHaveCount(4);
+  await expect(
+    now.getByRole("row").filter({hasText: "438.5000 MHz · Slot 1"})
+  ).toContainText("TG 42");
+  await expect(history).toContainText("438.8000 MHz · Slot 2");
+  const solo = now.getByLabel("Solo 438.8000 MHz · slot 2");
+  await solo.click();
+  await expect.poll(tones).toEqual([false, true]);
+  await solo.click();
+  await expect.poll(tones).toEqual([true, true]);
+  for (const width of [390, 580, 581, 1440]) {
+    await page.setViewportSize({width, height: 1000});
+    await monitor.screenshot({path: dir + "/monitor-" + width + ".png"});
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    );
+  }
+  await page.getByRole("button", {name: "Pause audio", exact: true}).click();
+  await phase("remote");
+  await step(5);
+  assert(
+    (await page.evaluate(() => window.tunes)).every((f) => f === 438400000)
+  );
+  await phase("idle");
+  await step(1);
+  await monitor.locator("summary").click();
   await cap.locator("summary").click();
   await expect(
     cap.getByRole("button", {name: "Use 438.5000 for R1"})
@@ -201,6 +242,7 @@ try {
   assert.equal(saved.center, 438400000);
   assert.equal(saved.dmrScan, undefined);
   assert.equal(saved.dmr.capacity, undefined);
+  assert.deepEqual(saved.dmr.channels, [438800000, 445500000]);
   await cap.screenshot({path: dir + "/discover.png"});
   await page.setViewportSize({width: 390, height: 900});
   await cap.screenshot({path: dir + "/discover-mobile.png"});
@@ -217,6 +259,8 @@ try {
   );
   await cap.getByRole("button", {name: "Apply channel plan"}).click();
   await expect(cap).toContainText("Following", {timeout: 10000});
+  await expect(monitor).toContainText("Paused for Capacity Plus");
+  await expect(additional).toBeDisabled();
   await step(1);
   await page.getByRole("button", {name: "Play audio", exact: true}).click();
   await phase("calls");

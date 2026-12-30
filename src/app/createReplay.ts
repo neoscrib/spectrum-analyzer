@@ -150,7 +150,7 @@ export const createReplay = (
         autoBias: false,
         fast: request.fast ?? false
       });
-      // A recording can have its own RF center, rate and NXDN channel plan.
+      // A recording can have its own RF center, rate and channel plan.
       // File-specific channels must not overwrite the operator's saved plan.
       if (request.settings.decoder === "nxdn") {
         if (settings.decoder !== "nxdn") {
@@ -158,6 +158,10 @@ export const createReplay = (
             ...request.settings,
             nxdn: settings.nxdn ?? defaultNxdn
           });
+        }
+      } else if (request.settings.decoder === "dmr") {
+        if (settings.decoder !== "dmr") {
+          setSettings({...request.settings, dmr: settings.dmr});
         }
       } else if (
         fromLibrary ||

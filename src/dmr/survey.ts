@@ -1,4 +1,5 @@
 import {captureCenter} from "./capacity";
+import {parseDownlinks} from "./monitor";
 import type {ReceiverInfo} from "../sources/model";
 import type {Carrier, ScanReport} from "./discovery";
 
@@ -8,24 +9,14 @@ export interface ScanWindow {
 }
 
 export function scanWindows(text: string, info: ReceiverInfo): ScanWindow[] {
-  const values = new Set<number>();
+  const values = parseDownlinks(text);
   const ranges = info.frequencyRanges ?? [[info.minHz, info.maxHz]];
-  for (const token of text
-    .replace(/\s*MHz\b/gi, "")
-    .split(/[\s,;]+/)
-    .filter(Boolean)) {
-    const hz = Math.round(Number(token) * 1e6);
-    if (!/^\d+(?:|\.\d{1,6})$/.test(token) || hz < 100000 || hz > 7250000000) {
-      throw Error(
-        "Enter downlinks in MHz, separated by spaces, commas or new lines."
-      );
-    }
+  for (const hz of values) {
     if (!ranges.some(([lo, hi]) => lo <= hz && hz <= hi)) {
-      throw Error(token + " MHz is outside this receiver’s tuning range.");
+      throw Error(hz / 1e6 + " MHz is outside this receiver’s tuning range.");
     }
-    values.add(hz);
   }
-  if (!values.size || values.size > 32) {
+  if (!values.length || values.length > 32) {
     throw Error("Enter 1–32 different downlinks.");
   }
   const half =
@@ -36,7 +27,7 @@ export function scanWindows(text: string, info: ReceiverInfo): ScanWindow[] {
         info.usableBandwidthHz ?? Infinity
       ) / 2
     ) - 6250;
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = values.sort((a, b) => a - b);
   const windows: ScanWindow[] = [];
   while (sorted.length) {
     const first = sorted[0]!;

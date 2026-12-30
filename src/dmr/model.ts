@@ -1,4 +1,5 @@
 import type {ScanReport} from "./discovery";
+import {validChannels} from "./monitor";
 import type {P25AudioChunk} from "../p25/model";
 import type {P25Mix} from "../p25/audio";
 import {
@@ -10,6 +11,7 @@ import {
 import type {ReceiverLocation} from "../adsb/model";
 
 export interface DmrOptions {
+  channels?: number[];
   capacity?: CapacityPlan;
   classify: boolean;
   stale: number;
@@ -29,6 +31,9 @@ export const dmrDefaults: DmrOptions = {
   receiver: null
 };
 export const validateDmr = (o: DmrOptions): void => {
+  if (o?.channels !== undefined && !validChannels(o.channels)) {
+    throw Error("Invalid DMR additional frequencies.");
+  }
   if (o?.capacity !== undefined) {
     validatePlan(o.capacity);
   }
@@ -144,6 +149,8 @@ export interface Observation extends ReceiverLocation {
   validated: true;
 }
 export interface DmrBatch {
+  /** Independent receivers, in audio channel order. No site numbering implied. */
+  monitoredHz?: number[];
   discovery?: ScanReport | undefined;
   capacity?: CapacityStatus;
   calls?: DmrCall[] | undefined;

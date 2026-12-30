@@ -112,7 +112,7 @@ export const createTuning = (
           "Stop replay before changing receiver or decoder settings."
         );
       }
-      if (next.decoder === "nxdn") {
+      if (next.decoder === "nxdn" || next.decoder === "dmr") {
         next = {...next, channel: Math.round(next.channel)};
       }
       if (next.decoder === "p25") {

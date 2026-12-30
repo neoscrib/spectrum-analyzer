@@ -8,6 +8,20 @@ For a local demonstration choose **Try DMR test signal**. This generates interle
 
 The decoder is receive-only. It sends no acknowledgments, queries or location requests to radios. It starts in conventional mode on one carrier. Motorola Capacity Plus following is optional. Tier III and Connect Plus grants are unsupported.
 
+## Additional frequencies
+
+Use this when you know several possible carriers and want to hear traffic without a site map.
+
+1. Set **Decoder frequency** to one carrier. In **DMR voice & data**, open **Additional frequencies**.
+2. Paste up to seven more frequencies in MHz, separated by commas, spaces or new lines. For example, with the decoder on 438.5000 MHz, enter `438.8000, 439.1250`. Duplicate entries and the tuned frequency count only once.
+3. Choose **Apply frequencies** and **Play audio**. Applying starts a new session and saves the list locally. Clear the field and apply to return to a single channel.
+
+Both slots on each frequency run in parallel. **Now Playing** and **Recent calls** identify calls by frequency and slot. Each slot has independent audio controls. Talkgroup listening rules and radio aliases still apply across all DMR frequencies. The protocol inspector and exports include the receiving frequency. Capacity Plus site detection uses only the primary channel, so unrelated sites cannot combine their control reports.
+
+The entire 12.5 kHz channel must fit inside the receiver's usable capture. The summary counts the tuned frequency too. Expand the section to see skipped frequencies. Adjust the receiver center manually to bring them into range. Changing the display zoom has no effect. More active receivers use more processing time.
+
+Enabling **Follow Capacity Plus** pauses this list. Turn following off and apply the channel plan to resume it. Both lists are saved separately. A discovery scan temporarily takes over the receiver.
+
 ## Capacity Plus trunk following
 
 1. Tune **Decoder frequency** to a known downlink. The decoder looks for site status blocks, short link control, neighbor announcements and Motorola voice grants even when following is off. Look for **Detected**, the color code, the rest slot and, when broadcast, a site ID. Idle sites can transmit in short bursts.
@@ -106,7 +120,7 @@ Exports include all retained records regardless of the current filters. Treat ex
 
 ## Recording and replay
 
-Record with the standard IQ controls. DMR adds `global["spectrum:dmr"].channelHz` to the SigMF metadata. **Replay DMR IQ** accepts interleaved unsigned 8-bit IQ at 2.4 MSPS with an optional single-capture SigMF sidecar. Without the extension, an in-band decoder frequency is preserved and an out-of-band one falls back to the file center. Without capture time, enter a known ISO UTC start ending in Z, or keep relative time and leave PCAP disabled. See [shared replay](replay.md).
+Record with the standard IQ controls. DMR adds `global["spectrum:dmr"].channelHz` to the SigMF metadata. When additional frequencies are in use, the same object includes `channels`, an array of up to seven frequencies in Hz. That list applies only during replay and leaves your saved frequencies and Capacity Plus map intact. Files with only `channelHz` use the local monitoring settings. **Replay DMR IQ** accepts interleaved unsigned 8-bit IQ at 2.4 MSPS with an optional single-capture SigMF sidecar. Without the extension, an in-band decoder frequency is preserved and an out-of-band one falls back to the file center. Without capture time, enter a known ISO UTC start ending in Z, or keep relative time and leave PCAP disabled. See [shared replay](replay.md).
 
 Event time is the start of the burst that completes the record, relative to the IQ sample timeline. The live epoch estimates host receipt. These timestamps are not hardware-disciplined. The receiver corrects for the channel filter delay, drains that delay at EOF, and resets on a sample discontinuity. Normal and accelerated replay use sample positions for ordering, age and reassembly. Replay from a new recording starts with empty state.
 
@@ -136,7 +150,7 @@ npm run test:browser:dmr
 (cd wasm/dmr && UPDATE_DMR_FIXTURE=1 go test -run 'TestFleet|TestVoice|TestCapacityFixture')
 ```
 
-The native suite checks independent and combined privacy indicators, protection flags, unsupported formats, Motorola grants, late entry, site activity, coded bursts, corruption, padding, sequence gaps, protected traffic, fragmentation, transport, classifier ambiguity and malformed payloads. Reference records include an [AnyTone defined short data burst](https://github.com/USA-RedDragon/dmrgo/blob/02ffc5d50f130112b7c23d8069a73af722186da4/v2/layer2/packet/anytone_dd_test.go) and independent OK-DMR [LRRP](https://github.com/OK-DMR/ok-dmrlib/blob/e2d33d9c176c88937bf5c8b14108cb871688a5c7/okdmr/tests/dmrlib/motorola/test_lrrp.py) and [HDAP](https://github.com/OK-DMR/ok-dmrlib/blob/e2d33d9c176c88937bf5c8b14108cb871688a5c7/okdmr/tests/dmrlib/hytera/pdu/test_lp.py) vectors. The Capacity Plus browser test uses generated carriers and a simulated USB receiver. It checks simultaneous audio, a rest move across capture windows, a return for announced traffic, retained calls and the phone layout. Browser tests compare arbitrary chunks with fixed-size chunks, replay generated SigMF through the real workers, exercise selection and exports, and invoke tcpdump when installed.
+The native suite checks independent and combined privacy indicators, protection flags, unsupported formats, Motorola grants, late entry, site activity, coded bursts, corruption, padding, sequence gaps, protected traffic, fragmentation, transport, classifier ambiguity and malformed payloads. Reference records include an [AnyTone defined short data burst](https://github.com/USA-RedDragon/dmrgo/blob/02ffc5d50f130112b7c23d8069a73af722186da4/v2/layer2/packet/anytone_dd_test.go) and independent OK-DMR [LRRP](https://github.com/OK-DMR/ok-dmrlib/blob/e2d33d9c176c88937bf5c8b14108cb871688a5c7/okdmr/tests/dmrlib/motorola/test_lrrp.py) and [HDAP](https://github.com/OK-DMR/ok-dmrlib/blob/e2d33d9c176c88937bf5c8b14108cb871688a5c7/okdmr/tests/dmrlib/hytera/pdu/test_lp.py) vectors. The Capacity Plus browser test uses generated carriers and a simulated USB receiver. It checks simultaneous audio and solo controls without a map, skipped frequencies, switching to following, a rest move across capture windows, a return for announced traffic, retained calls and the phone layout. Browser tests compare arbitrary chunks with fixed-size chunks, replay generated SigMF through the real workers, exercise selection and exports, and invoke tcpdump when installed.
 
 A separate playback check used dmrgo's [weak-signal XPR 8400 recording](https://github.com/USA-RedDragon/dmrgo/blob/02ffc5d50f130112b7c23d8069a73af722186da4/v2/cmd/dmrrf/testdata/xpr8400_bs_voice_weak.cu8). After resampling the 256 kSPS CU8 recording to the app's 2.4 MSPS input, the browser decoder matched the recorded call on slot 2, color code 7, talkgroup 9. It produced six 60 ms bursts with zero frames marked concealed. This short recording checks framing and audio output. It cannot establish speech intelligibility across different radios.
 

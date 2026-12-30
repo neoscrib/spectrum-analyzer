@@ -28,9 +28,10 @@ export const DmrReplay: React.FC<IDmrReplayProps> = ({
     <details className="ais-details ais-replay">
       <Summary>Replay DMR IQ</Summary>
       <p className="caption">
-        2.4 MSPS CU8. Spectrum DMR recordings restore the channel. Otherwise
-        tune it inside the recorded band before replay or the file center is
-        used. PCAP requires a capture timestamp.
+        2.4 MSPS CU8. Spectrum DMR recordings restore the tuned channel and any
+        saved additional frequencies for replay. Otherwise tune it inside the
+        recorded band before replay or the file center is used. PCAP requires a
+        capture timestamp.
       </p>
       <div className="ais-controls">
         <label>

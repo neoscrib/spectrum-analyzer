@@ -70,7 +70,7 @@ export const usePreferences = (
   useEffect(() => {
     setCenterInput(mhz(settings.center));
     setChannelInput(
-      settings.decoder === "p25" || settings.decoder === "nxdn"
+      ["p25", "nxdn", "dmr"].includes(settings.decoder)
         ? controlMHz(settings.channel)
         : mhz(settings.channel)
     );

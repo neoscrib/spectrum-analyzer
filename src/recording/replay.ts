@@ -1,4 +1,5 @@
 import {nxdnReplay} from "../nxdn/model";
+import {dmrReplay} from "../dmr/monitor";
 import {iqStride} from "../meteor/input";
 import {gpsFrequency, GPS_BANDWIDTH} from "../gps/model";
 import type {Settings} from "../model";
@@ -73,7 +74,7 @@ export const inspectIqReplay = async (
   let center = settings.center;
   let rate = settings.sampleRate ?? 2400000;
   let format: IqFormat = rawFormat;
-  let dmrChannel: number | undefined;
+  let dmr: unknown;
   let metadata: Record<string, unknown> | undefined;
   let offset = 0;
   let length = file.size;
@@ -108,21 +109,7 @@ export const inspectIqReplay = async (
       "global" in meta && meta.global && typeof meta.global === "object"
         ? (meta.global as Record<string, unknown>)
         : {};
-    const dmr = global["spectrum:dmr"];
-    if (
-      settings.decoder === "dmr" &&
-      dmr &&
-      typeof dmr === "object" &&
-      "channelHz" in dmr
-    ) {
-      if (
-        typeof dmr.channelHz !== "number" ||
-        !Number.isInteger(dmr.channelHz)
-      ) {
-        throw Error("Invalid DMR channel frequency.");
-      }
-      dmrChannel = dmr.channelHz;
-    }
+    dmr = global["spectrum:dmr"];
     const datatype = global["core:datatype"];
     const declared =
       typeof datatype === "string" ? sigmfFormats.get(datatype) : undefined;
@@ -244,15 +231,7 @@ export const inspectIqReplay = async (
       ...(settings.decoder === "nxdn"
         ? nxdnReplay(settings, center, metadata)
         : {}),
-      ...(settings.decoder === "dmr"
-        ? {
-            channel:
-              dmrChannel ??
-              (Math.abs(settings.channel - center) + 6250 <= rate / 2
-                ? settings.channel
-                : center)
-          }
-        : {}),
+      ...(settings.decoder === "dmr" ? dmrReplay(settings, center, dmr) : {}),
       ...(settings.decoder === "none" ? {channel: center} : {})
     }
   };

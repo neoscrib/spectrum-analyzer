@@ -1,5 +1,6 @@
 import {ChannelBank} from "../gpu/bank";
 import {SiteSurvey} from "../dmr/discovery";
+import {additionalChannels, monitorFrequencies} from "../dmr/monitor";
 import {
   CapacityTracker,
   channelSet,
@@ -76,6 +77,7 @@ export const dmrPlugin = async (
       );
   const survey = s.dmrScan ? new SiteSurvey() : undefined;
   const following = !survey && mapped(o.capacity, s.channel);
+  const independent = !survey && additionalChannels(o).length > 0;
   const site = new CapacityTracker(following, o.capacity?.color ?? null);
   const taps = 1201;
   const decimation = 50;
@@ -107,8 +109,10 @@ export const dmrPlugin = async (
     call("close", "", 0, 0);
   };
   const open = () => {
+    // Unmapped frequencies only need local receiver IDs for WASM and mixing.
+    const frequencies = independent ? monitorFrequencies(s, width) : s.dmrScan;
     monitored =
-      s.dmrScan?.map((hz, i) => ({hz, number: i + 1})) ??
+      frequencies?.map((hz, i) => ({hz, number: i + 1})) ??
       channelSet(o.capacity, s.channel, s.center, width);
     if (
       survey &&
@@ -170,7 +174,7 @@ export const dmrPlugin = async (
         pending.push({event, r});
       }
     }
-    // One serial space and one sample clock across all mapped receivers.
+    // One serial space and one sample clock across all receivers.
     pending.sort((a, b) => a.event.At - b.event.At);
     for (const {
       event: {Audio, ...e},
@@ -185,13 +189,15 @@ export const dmrPlugin = async (
         survey.receive(e, r.hz);
         continue;
       }
-      if (following) {
+      if (following || independent) {
         e.Frequency = r.hz;
       }
       if (!site.accepts(e.Color)) {
         continue;
       }
-      if (e.Control) {
+      // Independent carriers can belong to different sites, even with the
+      // same color code. Only the primary contributes to site detection.
+      if (e.Control && (!independent || r.hz === Math.round(s.channel))) {
         site.receive(e, r.hz);
       }
       const {Voice} = e;
@@ -239,7 +245,8 @@ export const dmrPlugin = async (
           calls: voice.snapshot(now, end),
           fast,
           frequency: s.channel,
-          capacity: site.snapshot(now, s.center, monitored),
+          capacity: site.snapshot(now, s.center, independent ? [] : monitored),
+          ...(independent ? {monitoredHz: monitored.map((r) => r.hz)} : {}),
           referenceTime: reference,
           source: input?.replay ? "replay" : "live",
           processingMs,

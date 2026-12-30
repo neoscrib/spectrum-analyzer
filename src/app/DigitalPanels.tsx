@@ -84,7 +84,7 @@ export const DigitalPanels: React.FC = () => {
             }
             playing={playing}
             onControls={setDmrControls}
-            settings={settings}
+            settings={source === "replay" ? displaySettings : settings}
             active={active}
             busy={busy || recordLocked}
             replay={replay}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
+import { InlineSelect } from "./InlineSelect";
 import type { ChannelImage } from "../meteor/types";
 import { CHANNEL_NAMES } from "../meteor/settings";
 import { download } from "../meteor/iq";
@@ -115,8 +116,8 @@ export function MeteorImageChannel({
         </button>
       </div>
       <label className="meteor-scale">
-        Image scale{" "}
-        <select
+        Image scale
+        <InlineSelect
           aria-label="Satellite image zoom"
           value={scale}
           onChange={(e) => setScale(e.target.value)}
@@ -125,7 +126,7 @@ export function MeteorImageChannel({
           <option value="0.5">50%</option>
           <option value="1">100%</option>
           <option value="2">200%</option>
-        </select>
+        </InlineSelect>
       </label>
       <div
         className="meteor-image-scroll"

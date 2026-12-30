@@ -1,4 +1,5 @@
 import { CollapsibleSection } from "./CollapsibleSection";
+import { InlineSelect } from "./InlineSelect";
 import { useEffect, useMemo, useState, useRef, type RefObject } from "react";
 import { AdsbMap } from "./AdsbMap";
 import {
@@ -210,8 +211,8 @@ export function AdsbPanel(p: Props) {
           Follow selected aircraft
         </label>
         <label>
-          Trails{" "}
-          <select
+          Trails
+          <InlineSelect
             aria-label="Aircraft trail duration"
             value={trailSeconds}
             onChange={(e) => setTrailSeconds(Number(e.target.value))}
@@ -220,7 +221,7 @@ export function AdsbPanel(p: Props) {
             <option value={60}>1 minute</option>
             <option value={120}>2 minutes</option>
             <option value={600}>10 minutes</option>
-          </select>
+          </InlineSelect>
         </label>
         <button className="button secondary" onClick={() => setFit(fit + 1)}>
           Fit aircraft
@@ -513,8 +514,8 @@ export function AdsbPanel(p: Props) {
             Receiver-relative local CPR
           </label>
           <label>
-            Maximum receiver range{" "}
-            <select
+            Maximum receiver range
+            <InlineSelect
               aria-label="ADS-B maximum receiver range"
               value={p.settings.adsb.rangeNm}
               disabled={p.busy || (p.active && !!p.replay)}
@@ -530,7 +531,7 @@ export function AdsbPanel(p: Props) {
                   {n} NM
                 </option>
               ))}
-            </select>
+            </InlineSelect>
           </label>
         </div>
       </details>

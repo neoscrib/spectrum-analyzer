@@ -75,7 +75,7 @@ try {
   ];
   for (const name of primary)
     await expect(button(name)).toHaveAttribute("aria-expanded", "true");
-  for (const name of ["EAS / SAME", "RDS / RBDS"]) {
+  for (const name of ["EAS / SAME", "Multiplex spectrum", "RDS / RBDS"]) {
     await expect(button(name)).toHaveAttribute("aria-expanded", "false");
     await expect(await body(name)).toBeHidden();
   }
@@ -110,6 +110,16 @@ try {
     path: "artifacts/mobile-layout-phone.png",
     fullPage: true,
   });
+  // A clipped span control can be hidden by the analyzer's overflow rule
+  // even when the document itself fits the viewport.
+  await page.setViewportSize({ width: 320, height: 720 });
+  const tuning = page.locator(".tuning-bar");
+  assert(await tuning.evaluate((bar) => bar.scrollWidth <= bar.clientWidth));
+  await button("Zoom in").click();
+  await expect(button("Zoom out")).toBeEnabled();
+  await button("Zoom out").click();
+  await expect(button("Zoom out")).toBeDisabled();
+  await page.setViewportSize({ width: 393, height: 851 });
   // Collapsing the spectrum stops RF FFT publication without resetting audio DSP.
   await button("Try FM test signal").click();
   await button("Play audio").click();
@@ -183,7 +193,7 @@ try {
   await expect.poll(rms).toBeGreaterThan(0.05);
   result.audioContinuesWhenFolded = true;
   await button("Stop test signal").click();
-  // Desktop ignores phone-only fold state, while RDS/SAME remain universal.
+  // The three optional WFM sections stay collapsed across layout changes.
   await button("RF settings").click();
   await button("Receiver").click();
   await page.setViewportSize({ width: 1440, height: 1100 });
@@ -201,6 +211,10 @@ try {
       (await position(page.locator(".workspace"))).bottom,
   );
   await expect(button("EAS / SAME")).toHaveAttribute("aria-expanded", "false");
+  await expect(button("Multiplex spectrum")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
   await expect(button("RDS / RBDS")).toHaveAttribute("aria-expanded", "false");
   await expect(button("Find Frequency")).toHaveAttribute(
     "aria-expanded",
@@ -216,6 +230,7 @@ try {
   await expect(button("Receiver")).toHaveAttribute("aria-expanded", "false");
   await button("Receiver").click();
   await page.getByLabel("Decoder", { exact: true }).selectOption("none");
+  await expect(button("Multiplex spectrum")).toHaveCount(0);
   await expect(button("Spectrum IQ replay")).toHaveAttribute(
     "aria-expanded",
     "true",

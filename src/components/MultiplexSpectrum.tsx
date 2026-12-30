@@ -1,4 +1,5 @@
 import { CollapsibleSection } from "./CollapsibleSection";
+import { InlineSelect } from "./InlineSelect";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { MultiplexSpectrum } from "../types";
 import { MULTIPLEX_MAX_HZ } from "../dsp/multiplex-spectrum";
@@ -24,6 +25,7 @@ export function MultiplexSpectrumView({
   current.current = { range, ceiling, active };
 
   useEffect(() => {
+    if (!expanded) return;
     const c = canvas.current!,
       ctx = c.getContext("2d")!;
     let animation = 0;
@@ -124,10 +126,11 @@ export function MultiplexSpectrumView({
         ctx.fill();
         ctx.restore();
       }
+      const separator = w < 240 * dpr ? " " : " · ";
       for (const [hz, label, color] of [
-        [19000, "19 · pilot", "#eac17a"],
-        [38000, "38 · L−R", "#8abfe3"],
-        [57000, "57 · RDS", "#d6a4e7"],
+        [19000, "pilot", "#eac17a"],
+        [38000, "L−R", "#8abfe3"],
+        [57000, "RDS", "#d6a4e7"],
       ] as const) {
         const x = xFor(hz);
         ctx.strokeStyle = color;
@@ -139,7 +142,7 @@ export function MultiplexSpectrumView({
         ctx.setLineDash([]);
         ctx.fillStyle = color;
         ctx.textAlign = "center";
-        ctx.fillText(label, x, top - 9 * dpr);
+        ctx.fillText(hz / 1000 + separator + label, x, top - 9 * dpr);
       }
       ctx.fillStyle = "#879b94";
       ctx.textAlign = "left";
@@ -159,7 +162,9 @@ export function MultiplexSpectrumView({
         ctx.fillText(
           active
             ? "Averaging multiplex power…"
-            : "Start WFM reception or try the FM test signal",
+            : w < 300 * dpr
+              ? "Start WFM or try a test signal"
+              : "Start WFM reception or try the FM test signal",
           left + w / 2,
           (top + bottom) / 2,
         );
@@ -167,27 +172,27 @@ export function MultiplexSpectrumView({
     };
     animation = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(animation);
-  }, [data]);
+  }, [data, expanded]);
 
   return (
     <CollapsibleSection
-      className="multiplex-panel"
-      id="multiplex-spectrum"
+      className="decoder-details multiplex-panel"
       aria-label="FM multiplex spectrum"
       title="Multiplex spectrum"
+      mobileOnly={false}
       expanded={expanded}
       onExpandedChange={onExpandedChange}
       header={
-        <div className="multiplex-heading">
+        <div className="decoder-heading">
           <h2>Multiplex spectrum</h2>
-          <span className="caption">0–65 kHz · averaged power</span>
+          <span className="chip">0–65 kHz</span>
         </div>
       }
     >
-      <div className="plot-toolbar multiplex-toolbar">
+      <div className="multiplex-toolbar">
         <label>
           Vertical zoom
-          <select
+          <InlineSelect
             aria-label="Multiplex dB range"
             value={range}
             onChange={(e) => setRange(Number(e.target.value))}
@@ -197,7 +202,7 @@ export function MultiplexSpectrumView({
                 {value} dB range
               </option>
             ))}
-          </select>
+          </InlineSelect>
         </label>
         <label>
           Top

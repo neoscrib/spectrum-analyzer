@@ -443,7 +443,9 @@ export function Spectrum({
         ctx.font = `${14 * dpr}px 'DM Sans',sans-serif`;
         ctx.fillText(
           source === "idle"
-            ? "Connect a receiver to explore the spectrum"
+            ? w < 300 * dpr
+              ? "Connect a receiver"
+              : "Connect a receiver to explore the spectrum"
             : "Waiting for IQ samples…",
           left + w / 2,
           top + (chartBottom - top) * 0.52,

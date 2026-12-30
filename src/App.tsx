@@ -324,10 +324,7 @@ export default function App() {
   const [peakHold, setPeakHold] = useState(false);
   const [floor, setFloor] = useState(-100);
   const [multiplexOpen, setMultiplexOpen] = useState(false);
-  const [multiplexSectionOpen, setMultiplexSectionOpen] = useState(true);
-  const multiplexSelected = multiplexOpen && settings.decoder === "wfm";
-  const multiplexEnabled =
-    multiplexSelected && (!phoneLayout || multiplexSectionOpen);
+  const multiplexEnabled = multiplexOpen && settings.decoder === "wfm";
   const multiplexVisible = useRef(multiplexEnabled);
   multiplexVisible.current = multiplexEnabled;
   const multiplex = useRef<MultiplexSpectrum | null>(null);
@@ -2233,22 +2230,22 @@ export default function App() {
                 }}
               />
             </Suspense>
-            {multiplexSelected && (
-              <MultiplexSpectrumView
-                data={multiplex}
-                active={active}
-                test={source === "test"}
-                expanded={multiplexSectionOpen}
-                onExpandedChange={setMultiplexSectionOpen}
-              />
-            )}
             {settings.decoder === "wfm" && (
-              <RdsPanel
-                status={rds}
-                enabled={settings.rds}
-                active={active}
-                test={rdsTest}
-              />
+              <>
+                <MultiplexSpectrumView
+                  data={multiplex}
+                  active={active}
+                  test={source === "test"}
+                  expanded={multiplexOpen}
+                  onExpandedChange={setMultiplexOpen}
+                />
+                <RdsPanel
+                  status={rds}
+                  enabled={settings.rds}
+                  active={active}
+                  test={rdsTest}
+                />
+              </>
             )}
             {settings.decoder === "rtl433" && (
               <Rtl433Panel
@@ -2513,17 +2510,6 @@ export default function App() {
                       <ChevronDown size={13} />
                     </div>
                   </div>
-                )}
-                {settings.decoder === "wfm" && (
-                  <button
-                    className={`button multiplex-toggle ${multiplexOpen ? "active" : ""}`}
-                    aria-expanded={multiplexOpen}
-                    aria-controls="multiplex-spectrum"
-                    onClick={() => setMultiplexOpen((open) => !open)}
-                  >
-                    <Activity size={15} /> Multiplex spectrum
-                    <ChevronDown size={14} />
-                  </button>
                 )}
                 {settings.decoder === "wfm" && (
                   <label className="checkbox-label rds-toggle">

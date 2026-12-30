@@ -134,8 +134,8 @@ For a production build without Docker, run `npm run build`, then `STATIC_DIR=../
 
 Use **Try FM test signal** to run generated CU8 IQ through the exact same FFT, WASM decoder, and AudioWorklet. The source is clearly labeled, resets tuning to 100.0000 MHz / 100.1000 MHz, and produces a stereo multiplex with **1 kHz on the left, 2 kHz on the right**, a 19 kHz pilot, and two neighboring test carriers. It never accesses the receiver. Gain and PPM have no effect on this generated source.
 
-**Multiplex spectrum** in the WFM decoder panel opens a one-sided **0–65 kHz**
-plot below the RF spectrum. It observes the real FM discriminator output at
+With WFM selected, expand **Multiplex spectrum** just above **RDS / RBDS**
+to see a one-sided **0–65 kHz** plot. It observes the real FM discriminator output at
 **240 kSPS**, before pilot recovery, stereo decoding, the 15 kHz audio filters,
 de-emphasis, and conversion to 48 kHz PCM. Its 120 kHz Nyquist limit covers the
 whole display. Bin positions use the tap's actual sample rate and FFT length:

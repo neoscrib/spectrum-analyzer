@@ -136,10 +136,15 @@ try {
     name: "Multiplex spectrum",
     exact: true,
   });
+  const view = page.getByRole("region", { name: "FM multiplex spectrum" });
+  const plot = view.locator("canvas");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(view).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "FM multiplex spectrum" }),
-  ).toHaveCount(0);
+    view.getByRole("button", { name: "Multiplex spectrum" }),
+  ).toBeVisible();
+  await expect(plot).toBeHidden();
+  await expect(page.locator(".multiplex-panel + .rds-panel")).toBeVisible();
   await page
     .getByRole("button", { name: "Try FM test signal", exact: true })
     .click();
@@ -169,9 +174,24 @@ try {
   );
   await expect(page.getByTestId("rds-pty")).toHaveText("Country (10)");
   await page.getByRole("button", { name: "RDS / RBDS", exact: true }).click();
-  await page.getByLabel("RDS program type region").selectOption("rds");
+  const region = page.getByLabel("RDS program type region");
+  const fieldStyle = (select) =>
+    select.evaluate((el) => {
+      const field = getComputedStyle(el.parentElement);
+      return [
+        getComputedStyle(el).appearance,
+        field.backgroundColor,
+        field.border,
+        field.borderRadius,
+      ];
+    });
+  const audioStyle = await fieldStyle(
+    page.getByLabel("Audio mode", { exact: true }),
+  );
+  assert.deepEqual(await fieldStyle(region), audioStyle);
+  await region.selectOption("rds");
   await expect(page.getByTestId("rds-pty")).toHaveText("Pop music (10)");
-  await page.getByLabel("RDS program type region").selectOption("rbds");
+  await region.selectOption("rbds");
   const rdsValidBefore = await page.getByTestId("rds-valid").textContent();
   const rdsPanel = page.getByRole("region", { name: "RDS/RBDS reception" });
   const details = rdsPanel.locator("details");
@@ -215,13 +235,16 @@ try {
     window.__stage = "opening";
   });
   await toggle.click();
-  const view = page.getByRole("region", { name: "FM multiplex spectrum" });
-  await expect(view).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(plot).toBeVisible();
+  await expect(region).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => window.__multiplexFrames.length))
     .toBeGreaterThan(5);
   const stereo = await verifyPeaks();
-  await page.getByLabel("Multiplex dB range").selectOption("60");
+  const zoom = page.getByLabel("Multiplex dB range");
+  assert.deepEqual(await fieldStyle(zoom), audioStyle);
+  await zoom.selectOption("60");
   const top = page.getByLabel("Multiplex top level");
   await top.press("End");
   for (let i = 0; i < 4; i++) await top.press("ArrowLeft");
@@ -259,7 +282,9 @@ try {
     window.__stage = "closing";
   });
   await toggle.click();
-  await expect(view).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(plot).toBeHidden();
+  await expect(region).toBeVisible();
   await waitPcm(4); // Allow the one already in-flight block to finish.
   const closedCount = await page.evaluate(
     () => window.__multiplexFrames.length,
@@ -273,6 +298,8 @@ try {
     window.__stage = "reopening";
   });
   await toggle.click();
+  await expect(zoom).toHaveValue("60");
+  await expect(top).toHaveValue("-20");
   await expect
     .poll(() => page.evaluate(() => window.__multiplexFrames.length))
     .toBeGreaterThan(closedCount);

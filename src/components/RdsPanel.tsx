@@ -1,4 +1,5 @@
 import { CollapsibleSection } from "./CollapsibleSection";
+import { InlineSelect } from "./InlineSelect";
 import { useState } from "react";
 import {
   broadcastClock,
@@ -40,13 +41,13 @@ export function RdsPanel({
   const clock = broadcastClock(status?.clock ?? null);
   return (
     <CollapsibleSection
-      className="rds-panel"
+      className="decoder-details rds-panel"
       aria-label="RDS/RBDS reception"
       title="RDS / RBDS"
       mobileOnly={false}
       defaultOpen={false}
       header={
-        <div className="rds-heading">
+        <div className="decoder-heading">
           <h2>RDS / RBDS</h2>
           <span
             className={`chip ${receiving ? "p25-lock" : ""}`}
@@ -98,8 +99,8 @@ export function RdsPanel({
           </div>
           <div className="rds-footer">
             <label>
-              PTY labels{" "}
-              <select
+              PTY labels
+              <InlineSelect
                 aria-label="RDS program type region"
                 value={region}
                 onChange={(e) => {
@@ -114,7 +115,7 @@ export function RdsPanel({
               >
                 <option value="rbds">RBDS · North America</option>
                 <option value="rds">RDS · International</option>
-              </select>
+              </InlineSelect>
             </label>
             <span data-testid="rds-valid">
               {status?.validGroups ?? 0} CRC-valid groups

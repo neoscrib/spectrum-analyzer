@@ -341,13 +341,13 @@ export function SamePanel({
   if (!supported && !records.length) return null;
   return (
     <CollapsibleSection
-      className="rds-panel same-panel"
+      className="decoder-details same-panel"
       aria-label="EAS/SAME reception"
       title="EAS / SAME"
       mobileOnly={false}
       defaultOpen={false}
       header={
-        <div className="rds-heading">
+        <div className="decoder-heading">
           <h2>EAS / SAME</h2>
           <span className="chip">
             {supported && settings.same.enabled
